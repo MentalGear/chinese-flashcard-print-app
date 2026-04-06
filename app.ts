@@ -1,35 +1,52 @@
-import { allEntries, search, getGloss } from 'chinese-lexicon';
+import entries from 'chinese-lexicon/dictionary';
+import { getStatistics } from 'chinese-lexicon/statistics';
 
-// State
+/**
+ * Enhanced Search implementation that mimics the original chinese-lexicon search
+ * but without the dependency on the buggy etymology module.
+ */
+function search(term: string, entries: any[], limit = 100) {
+    term = term.toLowerCase();
+
+    const isSubstringMatch = (text: string, term: string) => text && text.toLowerCase().includes(term);
+    const isWholeWordMatch = (searchOnString: string, searchText: string) => {
+        if (!searchOnString) return false;
+        const escaped = searchText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        return searchOnString.match(new RegExp("\\b" + escaped + "\\b", "i")) != null;
+    };
+
+    return entries
+        .filter(e =>
+            e.definitions.some((d: string) => isSubstringMatch(d, term)) ||
+            isSubstringMatch(e.simp, term) ||
+            isSubstringMatch(e.trad, term) ||
+            isSubstringMatch(e.searchablePinyin, term) ||
+            isSubstringMatch(e.pinyinTones, term) ||
+            isSubstringMatch(e.pinyin, term)
+        )
+        .map(e => {
+            // Basic relevance scoring
+            let relevance = 1;
+            if (isWholeWordMatch(e.simp, term) || isWholeWordMatch(e.trad, term)) relevance += 20;
+            if (isWholeWordMatch(e.searchablePinyin, term) || isWholeWordMatch(e.pinyinTones, term)) relevance += 15;
+            e.definitions.forEach((d: string, i: number) => {
+                if (isWholeWordMatch(d, term)) relevance += (10 / (i + 1));
+                if (isSubstringMatch(d, term)) relevance += (1 / (i + 1));
+            });
+            return { ...e, relevance };
+        })
+        .sort((a, b) => b.relevance - a.relevance)
+        .slice(0, limit);
+}
+
+// Minimal state
 let myCards: any[] = [];
 let currentFilterHsk = 1;
 let searchTerm = '';
 let printMode: 'single' | 'double' = 'single';
 let isPreviewMode = false;
 
-// Initialize
-function init() {
-    loadCards();
-    renderDictionary();
-    renderMyCards();
-    setupEventListeners();
-}
-
-function loadCards() {
-    try {
-        const saved = localStorage.getItem('chinese-flashcards');
-        if (saved) {
-            myCards = JSON.parse(saved);
-        }
-    } catch (e) {
-        console.error('Error loading cards', e);
-    }
-}
-
-function saveCards() {
-    localStorage.setItem('chinese-flashcards', JSON.stringify(myCards));
-}
-
+// Helpers
 function esc(s: string) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g, "&#39;");
 }
@@ -39,7 +56,6 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
         ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}')" title="Add">＋</button>`
         : `<button class="card-action-btn card-delete" onclick="window.removeCard(${index})" title="Remove">✕</button>`;
 
-    // Font size scaling for the big character
     const charCount = c.simp.length;
     let fontSize = "7rem";
     if (charCount > 2) fontSize = "5rem";
@@ -68,7 +84,7 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
                 <div class="card-field-label">Usage / Compounds</div>
                 <div class="card-field-value" style="font-size: 0.75rem; font-weight: 400;">
                     ${c.topWords && c.topWords.length > 0
-                        ? c.topWords.slice(0, 3).map(tw => `<div style="margin-bottom:4px"><strong>${esc(tw.word)}</strong> ${esc(tw.gloss || getGloss(tw.word))}</div>`).join('')
+                        ? c.topWords.slice(0, 3).map(tw => `<div style="margin-bottom:4px"><strong>${esc(tw.word)}</strong> ${esc(tw.gloss || tw.word)}</div>`).join('')
                         : '<div style="color:#999">No examples available</div>'}
                 </div>
             </div>
@@ -90,13 +106,10 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
         const content = side === 'front' ? frontContent : backContent;
         return `
         <div class="card-wrapper mode-${side}">
-            <div class="card">
-                ${content}
-            </div>
+            <div class="card">${content}</div>
             ${isDictionary ? actionButton : (side === 'front' ? actionButton : '')}
         </div>`;
     } else {
-        // UI Layout: Row-based with side-by-side front and back as distinct cards
         return `
         <div class="card-wrapper mode-both">
             <div class="card-row-inner">
@@ -108,6 +121,7 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
     }
 }
 
+// Logic
 function renderDictionary() {
     const grid = document.getElementById('dictionary-grid');
     const title = grid?.previousElementSibling as HTMLElement;
@@ -118,23 +132,25 @@ function renderDictionary() {
 
     if (searchTerm.trim()) {
         if (title) title.textContent = `Search Results: "${searchTerm}"`;
-        filtered = search(searchTerm, 100).filter(e => !latinRegex.test(e.simp));
+        filtered = search(searchTerm, entries, 100).filter(e => !latinRegex.test(e.simp));
     } else {
         if (title) title.textContent = `Dictionary (HSK ${currentFilterHsk})`;
-        filtered = allEntries.filter(e =>
-            e.statistics &&
-            e.statistics.hskLevel === currentFilterHsk &&
-            !latinRegex.test(e.simp)
-        ).slice(0, 50);
+        filtered = entries.filter(e => {
+            const stats = getStatistics(e);
+            return stats && stats.hskLevel === currentFilterHsk && !latinRegex.test(e.simp);
+        }).slice(0, 50);
     }
     
-    grid.innerHTML = filtered.map(c => cardHtml({
-        simp: c.simp,
-        pinyin: c.pinyin,
-        english: c.definitions[0] || '',
-        hsk: c.statistics?.hskLevel,
-        topWords: c.statistics?.topWords
-    }, true)).join('');
+    grid.innerHTML = filtered.map(e => {
+        const stats = getStatistics(e);
+        return cardHtml({
+            simp: e.simp,
+            pinyin: e.pinyin,
+            english: e.definitions[0] || '',
+            hsk: stats?.hskLevel,
+            topWords: stats?.topWords
+        }, true);
+    }).join('');
 }
 
 function renderMyCards() {
@@ -142,17 +158,11 @@ function renderMyCards() {
     const count = document.getElementById('card-count');
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
 
-    // Always update print area (to clear it if needed)
     updatePrintArea();
-
     if (!grid) return;
     
     if (myCards.length === 0) {
-        grid.innerHTML = `
-          <div class="empty-state">
-            <h2>No flashcards added</h2>
-            <p>Click the "＋" button on a dictionary card to add it to your list.</p>
-          </div>`;
+        grid.innerHTML = `<div class="empty-state"><h2>No flashcards added</h2><p>Click the "＋" button on a dictionary card to add it to your list.</p></div>`;
         return;
     }
 
@@ -162,20 +172,13 @@ function renderMyCards() {
 function updatePrintArea() {
     const printArea = document.getElementById('print-area');
     if (!printArea) return;
-
-    if (myCards.length === 0) {
-        printArea.innerHTML = "";
-        return;
-    }
+    if (myCards.length === 0) { printArea.innerHTML = ""; return; }
 
     const padded = [...myCards];
     while (padded.length % 4 !== 0) padded.push(null);
 
     let html = '';
     if (printMode === 'single') {
-        // Front & Back on same side, alternating.
-        // Each word takes 2 slots (Front, then Back).
-        // 4 slots per page means 2 words per page.
         for (let i = 0; i < myCards.length; i += 2) {
             if (!myCards[i]) continue;
             html += '<div class="print-sheet">';
@@ -185,28 +188,19 @@ function updatePrintArea() {
                     html += `<div class="print-card-outer">${cardHtml(c, false, i+j, 'front')}</div>`;
                     html += `<div class="print-card-outer">${cardHtml(c, false, i+j, 'back')}</div>`;
                 } else {
-                    html += `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
-                    html += `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+                    html += `<div class="print-card-outer empty" style="visibility:hidden"></div><div class="print-card-outer empty" style="visibility:hidden"></div>`;
                 }
             }
             html += '</div>';
         }
     } else {
         for (let i = 0; i < padded.length; i += 4) {
-            // Front sheet (Chinese Only)
             html += '<div class="print-sheet print-front">';
             for (let j = 0; j < 4; j++) {
                 const c = padded[i + j];
                 html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+j, 'front')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
             }
-            html += '</div>';
-
-            // Back sheet (Pinyin/English) - Horizontally Mirrored for alignment
-            html += '<div class="print-sheet print-back">';
-            // Reorder for horizontal mirroring: 0,1,2,3 -> 1,0,3,2 (if 2 columns)
-            // But if it's 2x2 grid:
-            // Top-left (0) becomes Top-right (1)
-            // Top-right (1) becomes Top-left (0)
+            html += '</div><div class="print-sheet print-back">';
             const mirroredIndices = [1, 0, 3, 2];
             for (const idxOffset of mirroredIndices) {
                 const c = padded[i + idxOffset];
@@ -218,98 +212,83 @@ function updatePrintArea() {
     printArea.innerHTML = html;
 }
 
-// Attach to window
-(window as any).addCard = (simp: string) => {
-    const entry = allEntries.find(e => e.simp === simp);
-    if (entry) {
-        myCards.push({
-            simp: entry.simp,
-            pinyin: entry.pinyin,
-            english: entry.definitions[0] || '',
-            hsk: entry.statistics?.hskLevel,
-            topWords: entry.statistics?.topWords
+// App lifecycle
+function init() {
+    const saved = localStorage.getItem('chinese-flashcards');
+    if (saved) { try { myCards = JSON.parse(saved); } catch(e) {} }
+    renderDictionary();
+    renderMyCards();
+    setupEventListeners();
+}
+
+function setupEventListeners() {
+    const si = document.getElementById('search-input') as HTMLInputElement;
+    if (si) {
+        let db: any;
+        si.addEventListener('input', (e) => {
+            clearTimeout(db);
+            db = setTimeout(() => { searchTerm = (e.target as HTMLInputElement).value; renderDictionary(); }, 300);
         });
-        saveCards();
+    }
+
+    const hsk = document.getElementById('hsk-filter') as HTMLSelectElement;
+    if (hsk) {
+        hsk.addEventListener('change', (e) => {
+            currentFilterHsk = parseInt((e.target as HTMLSelectElement).value, 10);
+            searchTerm = '';
+            if (si) si.value = '';
+            renderDictionary();
+        });
+    }
+
+    const mode = document.getElementById('print-mode') as HTMLSelectElement;
+    if (mode) {
+        mode.addEventListener('change', (e) => {
+            printMode = (e.target as HTMLSelectElement).value as 'single' | 'double';
+            updatePrintArea();
+        });
+    }
+
+    const tp = document.getElementById('toggle-preview');
+    if (tp) {
+        tp.addEventListener('click', () => {
+            isPreviewMode = !isPreviewMode;
+            document.body.classList.toggle('preview-active', isPreviewMode);
+            if (isPreviewMode) {
+                updatePrintArea();
+                const ctrl = document.createElement('div');
+                ctrl.id = 'preview-controls';
+                ctrl.style.cssText = "position: fixed; top: 15px; right: 20px; z-index: 2000; display: flex; gap: 10px;";
+                const cb = tp.cloneNode(true) as HTMLButtonElement;
+                cb.textContent = 'Close Preview';
+                cb.onclick = () => tp.click();
+                const pb = document.createElement('button');
+                pb.className = 'btn btn-primary';
+                pb.innerHTML = 'Print Now';
+                pb.onclick = () => window.print();
+                ctrl.append(pb, cb);
+                document.body.appendChild(ctrl);
+            } else {
+                document.getElementById('preview-controls')?.remove();
+            }
+        });
+    }
+}
+
+(window as any).addCard = (simp: string) => {
+    const e = entries.find(x => x.simp === simp);
+    if (e) {
+        const stats = getStatistics(e);
+        myCards.push({ simp: e.simp, pinyin: e.pinyin, english: e.definitions[0] || '', hsk: stats?.hskLevel, topWords: stats?.topWords });
+        localStorage.setItem('chinese-flashcards', JSON.stringify(myCards));
         renderMyCards();
     }
 };
 
 (window as any).removeCard = (idx: number) => {
     myCards.splice(idx, 1);
-    saveCards();
+    localStorage.setItem('chinese-flashcards', JSON.stringify(myCards));
     renderMyCards();
 };
-
-function setupEventListeners() {
-    const searchInput = document.getElementById('search-input') as HTMLInputElement;
-    if (searchInput) {
-        let debounce: any;
-        searchInput.addEventListener('input', (e) => {
-            clearTimeout(debounce);
-            debounce = setTimeout(() => {
-                searchTerm = (e.target as HTMLInputElement).value;
-                renderDictionary();
-            }, 300);
-        });
-    }
-
-    const hskSelect = document.getElementById('hsk-filter') as HTMLSelectElement;
-    if (hskSelect) {
-        hskSelect.addEventListener('change', (e) => {
-            currentFilterHsk = parseInt((e.target as HTMLSelectElement).value, 10);
-            searchTerm = '';
-            const si = document.getElementById('search-input') as HTMLInputElement;
-            if (si) si.value = '';
-            renderDictionary();
-        });
-    }
-
-    const modeSelect = document.getElementById('print-mode') as HTMLSelectElement;
-    if (modeSelect) {
-        modeSelect.addEventListener('change', (e) => {
-            printMode = (e.target as HTMLSelectElement).value as 'single' | 'double';
-            updatePrintArea();
-        });
-    }
-
-    const togglePreviewBtn = document.getElementById('toggle-preview');
-    if (togglePreviewBtn) {
-        togglePreviewBtn.addEventListener('click', () => {
-            isPreviewMode = !isPreviewMode;
-            document.body.classList.toggle('preview-active', isPreviewMode);
-
-            // Move toggle button and print button to a floating container in preview mode
-            const topbar = document.querySelector('.topbar') as HTMLElement;
-            const bottombar = document.getElementById('bottombar') as HTMLElement;
-
-            if (isPreviewMode) {
-                // Ensure print area is updated
-                updatePrintArea();
-
-                // Add a floating control bar in preview mode
-                const controls = document.createElement('div');
-                controls.id = 'preview-controls';
-                controls.style.cssText = "position: fixed; top: 15px; right: 20px; z-index: 2000; display: flex; gap: 10px;";
-
-                const closeBtn = togglePreviewBtn.cloneNode(true) as HTMLButtonElement;
-                closeBtn.textContent = 'Close Preview';
-                closeBtn.onclick = () => togglePreviewBtn.click();
-
-                const printBtn = document.createElement('button');
-                printBtn.className = 'btn btn-primary';
-                printBtn.innerHTML = 'Print Now';
-                printBtn.onclick = () => window.print();
-
-                controls.appendChild(printBtn);
-                controls.appendChild(closeBtn);
-                document.body.appendChild(controls);
-            } else {
-                const controls = document.getElementById('preview-controls');
-                if (controls) controls.remove();
-                togglePreviewBtn.textContent = 'Preview Layout';
-            }
-        });
-    }
-}
 
 document.addEventListener('DOMContentLoaded', init);
