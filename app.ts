@@ -1,9 +1,11 @@
-import { allEntries } from 'chinese-lexicon';
+import { allEntries, search, getGloss } from 'chinese-lexicon';
 
 // State
 let myCards: any[] = [];
 let currentFilterHsk = 1;
+let searchTerm = '';
 let printMode: 'single' | 'double' = 'single';
+let isPreviewMode = false;
 
 // Initialize
 function init() {
@@ -32,9 +34,9 @@ function esc(s: string) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g, "&#39;");
 }
 
-function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: number}, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
+function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: number, topWords?: any[]}, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
     const actionButton = isDictionary
-        ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}', '${esc(c.pinyin)}', '${esc(c.english)}', ${c.hsk})" title="Add">＋</button>`
+        ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}')" title="Add">＋</button>`
         : `<button class="card-action-btn card-delete" onclick="window.removeCard(${index})" title="Remove">✕</button>`;
 
     // Font size scaling for the big character
@@ -60,6 +62,15 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
             <div class="card-field">
                 <div class="card-field-label">English</div>
                 <div class="card-field-value english-value">${esc(c.english)}</div>
+            </div>
+            <div class="card-rule"></div>
+            <div class="card-field usage-examples" style="flex:1">
+                <div class="card-field-label">Usage / Compounds</div>
+                <div class="card-field-value" style="font-size: 0.75rem; font-weight: 400;">
+                    ${c.topWords && c.topWords.length > 0
+                        ? c.topWords.slice(0, 3).map(tw => `<div style="margin-bottom:4px"><strong>${esc(tw.word)}</strong> ${esc(tw.gloss || getGloss(tw.word))}</div>`).join('')
+                        : '<div style="color:#999">No examples available</div>'}
+                </div>
             </div>
             <div class="card-rule" ${side === 'both' ? 'style="display:none"' : ''}></div>
             <div class="card-sigs" ${side === 'both' ? 'style="display:none"' : ''}>
@@ -99,21 +110,30 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
 
 function renderDictionary() {
     const grid = document.getElementById('dictionary-grid');
+    const title = grid?.previousElementSibling as HTMLElement;
     if (!grid) return;
     
-    // Filter by HSK and ensure no Latin characters in the simplified version
     const latinRegex = /[a-zA-Z]/;
-    const filtered = allEntries.filter(e =>
-        e.statistics &&
-        e.statistics.hskLevel === currentFilterHsk &&
-        !latinRegex.test(e.simp)
-    ).slice(0, 50);
+    let filtered: any[] = [];
+
+    if (searchTerm.trim()) {
+        if (title) title.textContent = `Search Results: "${searchTerm}"`;
+        filtered = search(searchTerm, 100).filter(e => !latinRegex.test(e.simp));
+    } else {
+        if (title) title.textContent = `Dictionary (HSK ${currentFilterHsk})`;
+        filtered = allEntries.filter(e =>
+            e.statistics &&
+            e.statistics.hskLevel === currentFilterHsk &&
+            !latinRegex.test(e.simp)
+        ).slice(0, 50);
+    }
     
     grid.innerHTML = filtered.map(c => cardHtml({
         simp: c.simp,
         pinyin: c.pinyin,
         english: c.definitions[0] || '',
-        hsk: c.statistics?.hskLevel
+        hsk: c.statistics?.hskLevel,
+        topWords: c.statistics?.topWords
     }, true)).join('');
 }
 
@@ -199,10 +219,19 @@ function updatePrintArea() {
 }
 
 // Attach to window
-(window as any).addCard = (simp: string, pinyin: string, english: string, hsk: number) => {
-    myCards.push({ simp, pinyin, english, hsk });
-    saveCards();
-    renderMyCards();
+(window as any).addCard = (simp: string) => {
+    const entry = allEntries.find(e => e.simp === simp);
+    if (entry) {
+        myCards.push({
+            simp: entry.simp,
+            pinyin: entry.pinyin,
+            english: entry.definitions[0] || '',
+            hsk: entry.statistics?.hskLevel,
+            topWords: entry.statistics?.topWords
+        });
+        saveCards();
+        renderMyCards();
+    }
 };
 
 (window as any).removeCard = (idx: number) => {
@@ -212,10 +241,25 @@ function updatePrintArea() {
 };
 
 function setupEventListeners() {
+    const searchInput = document.getElementById('search-input') as HTMLInputElement;
+    if (searchInput) {
+        let debounce: any;
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(debounce);
+            debounce = setTimeout(() => {
+                searchTerm = (e.target as HTMLInputElement).value;
+                renderDictionary();
+            }, 300);
+        });
+    }
+
     const hskSelect = document.getElementById('hsk-filter') as HTMLSelectElement;
     if (hskSelect) {
         hskSelect.addEventListener('change', (e) => {
             currentFilterHsk = parseInt((e.target as HTMLSelectElement).value, 10);
+            searchTerm = '';
+            const si = document.getElementById('search-input') as HTMLInputElement;
+            if (si) si.value = '';
             renderDictionary();
         });
     }
@@ -225,6 +269,45 @@ function setupEventListeners() {
         modeSelect.addEventListener('change', (e) => {
             printMode = (e.target as HTMLSelectElement).value as 'single' | 'double';
             updatePrintArea();
+        });
+    }
+
+    const togglePreviewBtn = document.getElementById('toggle-preview');
+    if (togglePreviewBtn) {
+        togglePreviewBtn.addEventListener('click', () => {
+            isPreviewMode = !isPreviewMode;
+            document.body.classList.toggle('preview-active', isPreviewMode);
+
+            // Move toggle button and print button to a floating container in preview mode
+            const topbar = document.querySelector('.topbar') as HTMLElement;
+            const bottombar = document.getElementById('bottombar') as HTMLElement;
+
+            if (isPreviewMode) {
+                // Ensure print area is updated
+                updatePrintArea();
+
+                // Add a floating control bar in preview mode
+                const controls = document.createElement('div');
+                controls.id = 'preview-controls';
+                controls.style.cssText = "position: fixed; top: 15px; right: 20px; z-index: 2000; display: flex; gap: 10px;";
+
+                const closeBtn = togglePreviewBtn.cloneNode(true) as HTMLButtonElement;
+                closeBtn.textContent = 'Close Preview';
+                closeBtn.onclick = () => togglePreviewBtn.click();
+
+                const printBtn = document.createElement('button');
+                printBtn.className = 'btn btn-primary';
+                printBtn.innerHTML = 'Print Now';
+                printBtn.onclick = () => window.print();
+
+                controls.appendChild(printBtn);
+                controls.appendChild(closeBtn);
+                document.body.appendChild(controls);
+            } else {
+                const controls = document.getElementById('preview-controls');
+                if (controls) controls.remove();
+                togglePreviewBtn.textContent = 'Preview Layout';
+            }
         });
     }
 }

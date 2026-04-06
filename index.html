@@ -286,14 +286,42 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 /* ══════════════════════════════════════════════════
-   PRINT
+   PRINT & PREVIEW
 ══════════════════════════════════════════════════ */
-@media screen { #print-area { display: none; } }
+@media screen {
+  #print-area { display: none; }
+
+  body.preview-active .app { display: none !important; }
+  body.preview-active #print-area {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    background: #555;
+    padding: 40px 0;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+
+  body.preview-active .print-sheet {
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    margin-bottom: 40px !important;
+    position: relative;
+  }
+
+  /* Close button for preview mode */
+  body.preview-active::after {
+    content: "PREVIEW MODE (Press 'Close Preview' to return)";
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.8); color: white; padding: 6px 16px;
+    border-radius: 20px; font-size: 0.8rem; z-index: 1000;
+    pointer-events: none;
+  }
+}
 
 @media print {
   @page { size: A4 portrait; margin: 0; }
   body > * { display: none !important; }
-  #print-area { display: block !important; }
+  #print-area { display: block !important; background: white !important; padding: 0 !important; }
 
   .print-sheet {
     display: grid !important;
@@ -333,7 +361,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   <!-- TOP BAR -->
   <header class="topbar">
     <span class="topbar-logo">Chinese Flashcards</span>
-    <span class="topbar-sub">HSK Level:
+    <span class="topbar-sub">Search:
+      <input type="text" id="search-input" placeholder="Pinyin, English, or Char" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); border-radius:4px; color:white; padding:4px 8px; font-size:0.8rem; outline:none; width: 160px;">
+    </span>
+    <span class="topbar-sub">HSK:
       <select id="hsk-filter" style="background:transparent; border:none; color:inherit; font-family:inherit; font-weight:600; font-size:inherit; cursor:pointer; outline:none;">
         <option value="1">1</option>
         <option value="2">2</option>
@@ -343,12 +374,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <option value="6">6</option>
       </select>
     </span>
-    <span class="topbar-sub" style="border-left: 1px solid var(--green-3); padding-left: 14px;">Print Mode:
+    <span class="topbar-sub" style="border-left: 1px solid var(--green-3); padding-left: 14px;">Mode:
       <select id="print-mode" style="background:transparent; border:none; color:inherit; font-family:inherit; font-weight:600; font-size:inherit; cursor:pointer; outline:none;">
         <option value="single">Single-Sided</option>
         <option value="double">Double-Sided</option>
       </select>
     </span>
+    <button id="toggle-preview" class="btn btn-outline" style="height:30px; padding: 0 12px; font-size:0.75rem; margin-left: 10px; border-color:rgba(255,255,255,0.4); color:white;">Preview Layout</button>
     <span class="topbar-count" id="card-count">0 cards</span>
   </header>
 
@@ -362,7 +394,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   </main>
 
   <!-- BOTTOM BAR -->
-  <nav class="bottombar">
+  <nav class="bottombar" id="bottombar">
     <button class="btn btn-primary" onclick="window.print()">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
         <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
