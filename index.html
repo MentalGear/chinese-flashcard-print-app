@@ -15,20 +15,26 @@
 /* use beige colorset */
 
 :root {
-  --bg:        #f0f5e8;
-  --card-bg:   #e8f2d8;
-  --green-1:   #2d5a1b;
-  --green-2:   #4a8a2e;
-  --green-3:   #7ab854;
-  --green-4:   #b8d98a;
-  --green-5:   #d9eac8;
-  --ink:       #1a3310;
-  --label:     #4a7030;
-  --shadow:    rgba(30,60,10,.14);
+  --bg:        #fdfbf0; /* Soft beige background */
+  --card-bg:   #fffdef; /* Lighter cream for cards */
+  --primary:   #784a2a; /* Deeper brown */
+  --secondary: #c99c6d; /* Golden sand */
+  --accent:    #f2e9c9; /* Muted yellow-beige */
+  --border:    #ccd5ae; /* Soft olive border */
+  --ink:       #432818; /* Dark brown ink */
+  --label:     #99582a; /* Rust brown for labels */
+  --shadow:    rgba(67, 40, 24, 0.12);
   --bar-h:     68px;
-  --radius:    4px;
+  --radius:    8px;
   --font-head: 'Playfair Display', Georgia, serif;
   --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
+
+  /* Legacy variable mapping for compatibility with existing CSS */
+  --green-1: var(--primary);
+  --green-2: var(--secondary);
+  --green-3: var(--border);
+  --green-4: var(--accent);
+  --green-5: var(--bg);
 }
 
 html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
@@ -37,7 +43,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
-  background: var(--green-1); color: #e8f2d8; padding: 0 28px; height: 56px;
+  background: var(--primary); color: var(--card-bg); padding: 0 28px; height: 56px;
   display: flex; align-items: center; gap: 14px; flex-shrink: 0;
   box-shadow: 0 2px 12px var(--shadow); z-index: 10;
 }
@@ -74,12 +80,48 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── CARD ──────────────────────────────────────── */
 .card {
   width: 297px; min-height: 420px;
-  background: var(--card-bg); border: 1px solid var(--green-4);
-  border-radius: var(--radius); padding: 18px 20px 16px;
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px;
   display: flex; flex-direction: column;
-  box-shadow: 2px 4px 16px var(--shadow); transition: box-shadow .2s;
+  box-shadow: 2px 4px 16px var(--shadow); transition: all .2s;
   font-family: var(--font-body);
+  position: relative;
+  overflow: hidden;
 }
+
+.flashcard-front, .flashcard-back {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.hsk-badge {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: var(--accent);
+    color: var(--label);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+
+.big-char {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary);
+    font-family: var(--font-head);
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pinyin-value { font-size: 1.3rem; color: var(--primary); }
+.english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
 .card:hover { box-shadow: 4px 8px 28px rgba(30,60,10,.2); }
 
 .card-header {
@@ -127,7 +169,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── BOTTOM BAR ────────────────────────────────── */
 .bottombar {
   position: fixed; bottom: 0; left: 0; right: 0; height: var(--bar-h);
-  background: var(--green-1); display: flex; align-items: center;
+  background: var(--primary); display: flex; align-items: center;
   justify-content: center; gap: 16px; padding: 0 24px;
   box-shadow: 0 -2px 16px var(--shadow); z-index: 100;
 }
@@ -222,15 +264,19 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     display: grid !important;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 1fr;
-    gap: 5mm;
-    width: 190mm; height: 267mm;
+    gap: 0;
+    width: 210mm; height: 297mm;
     page-break-after: always; break-after: page;
+    margin: 0;
+    padding: 10mm;
+    box-sizing: border-box;
   }
   .print-card-outer {
-    background: #e8f2d8 !important; border: 1pt solid var(--green-2) !important;
-    border-radius: 2px;
+    background: #fffdef !important; border: 0.5pt solid #ccd5ae !important;
     display: flex !important; flex-direction: column; overflow: hidden;
     -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+    width: 95mm; height: 138mm;
+    box-sizing: border-box;
   }
   .print-card-outer .card {
     border: none !important;
@@ -255,6 +301,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <option value="4">4</option>
         <option value="5">5</option>
         <option value="6">6</option>
+      </select>
+    </span>
+    <span class="topbar-sub" style="border-left: 1px solid var(--green-3); padding-left: 14px;">Print Mode:
+      <select id="print-mode" style="background:transparent; border:none; color:inherit; font-family:inherit; font-weight:600; font-size:inherit; cursor:pointer; outline:none;">
+        <option value="single">Single-Sided</option>
+        <option value="double">Double-Sided</option>
       </select>
     </span>
     <span class="topbar-count" id="card-count">0 cards</span>

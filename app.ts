@@ -3,6 +3,7 @@ import { allEntries } from 'chinese-lexicon';
 // State
 let myCards: any[] = [];
 let currentFilterHsk = 1;
+let printMode: 'single' | 'double' = 'single';
 
 // Initialize
 function init() {
@@ -31,34 +32,34 @@ function esc(s: string) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g, "&#39;");
 }
 
-function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: number}, isDictionary: boolean, index?: number) {
+function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: number}, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
     const actionButton = isDictionary
         ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}', '${esc(c.pinyin)}', '${esc(c.english)}', ${c.hsk})" title="Add">＋</button>`
         : `<button class="card-action-btn card-delete" onclick="window.removeCard(${index})" title="Remove">✕</button>`;
 
-    return `
-    <div class="card-wrapper">
-        <div class="card">
-            <div class="card-header">
-                <div class="card-icon">${esc(c.simp)}</div>
-                <div class="card-title-block">
-                    <div class="card-title">Chinese Flashcard</div>
-                    <div class="card-subtitle">HSK Level ${c.hsk || '?'}</div>
-                </div>
-            </div>
-            <div class="card-field">
-                <div class="card-field-label">Simplified</div>
-                <div class="card-field-value large">${esc(c.simp)}</div>
-            </div>
-            <div class="card-rule"></div>
+    // Font size scaling for the big character
+    const charCount = c.simp.length;
+    let fontSize = "7rem";
+    if (charCount > 2) fontSize = "4rem";
+    if (charCount > 4) fontSize = "3rem";
+
+    const frontContent = `
+        <div class="flashcard-front">
+            <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
+            <div class="big-char" style="font-size: ${fontSize}">${esc(c.simp)}</div>
+        </div>
+    `;
+
+    const backContent = `
+        <div class="flashcard-back">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
-                <div class="card-field-value">${esc(c.pinyin)}</div>
+                <div class="card-field-value pinyin-value">${esc(c.pinyin)}</div>
             </div>
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">English</div>
-                <div class="card-field-value">${esc(c.english)}</div>
+                <div class="card-field-value english-value">${esc(c.english)}</div>
             </div>
             <div class="card-rule"></div>
             <div class="card-sigs">
@@ -72,7 +73,19 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
                 </div>
             </div>
         </div>
-        ${actionButton}
+    `;
+
+    let content = "";
+    if (side === 'front') content = frontContent;
+    else if (side === 'back') content = backContent;
+    else content = frontContent + backContent;
+
+    return `
+    <div class="card-wrapper mode-${side}">
+        <div class="card">
+            ${content}
+        </div>
+        ${isDictionary ? actionButton : (side !== 'back' ? actionButton : '')}
     </div>`;
 }
 
@@ -80,8 +93,13 @@ function renderDictionary() {
     const grid = document.getElementById('dictionary-grid');
     if (!grid) return;
     
-    // Filter by HSK
-    const filtered = allEntries.filter(e => e.statistics && e.statistics.hskLevel === currentFilterHsk).slice(0, 50);
+    // Filter by HSK and ensure no Latin characters in the simplified version
+    const latinRegex = /[a-zA-Z]/;
+    const filtered = allEntries.filter(e =>
+        e.statistics &&
+        e.statistics.hskLevel === currentFilterHsk &&
+        !latinRegex.test(e.simp)
+    ).slice(0, 50);
     
     grid.innerHTML = filtered.map(c => cardHtml({
         simp: c.simp,
@@ -117,26 +135,46 @@ function updatePrintArea() {
     const printArea = document.getElementById('print-area');
     if (!printArea) return;
 
+    if (myCards.length === 0) {
+        printArea.innerHTML = "";
+        return;
+    }
+
     const padded = [...myCards];
-    while (padded.length % 4 !== 0 && padded.length > 0) padded.push(null);
+    while (padded.length % 4 !== 0) padded.push(null);
 
     let html = '';
     for (let i = 0; i < padded.length; i += 4) {
-        html += '<div class="print-sheet">';
-        for (let j = 0; j < 4; j++) {
-            const c = padded[i + j];
-            if (c) {
-                // Remove buttons for print
-                const tempDiv = document.createElement('div');
-                tempDiv.innerHTML = cardHtml(c, false, i+j);
-                const btn = tempDiv.querySelector('.card-action-btn');
-                if (btn) btn.remove();
-                html += `<div class="print-card-outer" style="padding: 10px;">${tempDiv.innerHTML}</div>`;
-            } else {
-                html += `<div class="print-card" style="visibility:hidden"></div>`;
+        if (printMode === 'single') {
+            // Front & Back on same side
+            html += '<div class="print-sheet">';
+            for (let j = 0; j < 4; j++) {
+                const c = padded[i + j];
+                html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+j, 'both')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
             }
+            html += '</div>';
+        } else {
+            // Front sheet (Chinese Only)
+            html += '<div class="print-sheet print-front">';
+            for (let j = 0; j < 4; j++) {
+                const c = padded[i + j];
+                html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+j, 'front')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+            }
+            html += '</div>';
+
+            // Back sheet (Pinyin/English) - Horizontally Mirrored for alignment
+            html += '<div class="print-sheet print-back">';
+            // Reorder for horizontal mirroring: 0,1,2,3 -> 1,0,3,2 (if 2 columns)
+            // But if it's 2x2 grid:
+            // Top-left (0) becomes Top-right (1)
+            // Top-right (1) becomes Top-left (0)
+            const mirroredIndices = [1, 0, 3, 2];
+            for (const idxOffset of mirroredIndices) {
+                const c = padded[i + idxOffset];
+                html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+idxOffset, 'back')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+            }
+            html += '</div>';
         }
-        html += '</div>';
     }
     printArea.innerHTML = html;
 }
@@ -160,6 +198,14 @@ function setupEventListeners() {
         hskSelect.addEventListener('change', (e) => {
             currentFilterHsk = parseInt((e.target as HTMLSelectElement).value, 10);
             renderDictionary();
+        });
+    }
+
+    const modeSelect = document.getElementById('print-mode') as HTMLSelectElement;
+    if (modeSelect) {
+        modeSelect.addEventListener('change', (e) => {
+            printMode = (e.target as HTMLSelectElement).value as 'single' | 'double';
+            updatePrintArea();
         });
     }
 }
