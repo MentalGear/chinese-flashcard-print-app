@@ -40,11 +40,16 @@ function search(term: string, entries: any[], limit = 100) {
 }
 
 // Minimal state
-let myCards: any[] = [];
+let collections: Record<string, any[]> = { 'Default': [] };
+let currentCollection = 'Default';
 let currentFilterHsk = 1;
 let searchTerm = '';
 let printMode: 'single' | 'double' = 'single';
 let isPreviewMode = false;
+
+function getMyCards() {
+    return collections[currentCollection] || [];
+}
 
 // Helpers
 function esc(s: string) {
@@ -156,6 +161,10 @@ function renderDictionary() {
 function renderMyCards() {
     const grid = document.getElementById('my-cards-grid');
     const count = document.getElementById('card-count');
+    const title = grid?.previousElementSibling as HTMLElement;
+    const myCards = getMyCards();
+
+    if (title) title.textContent = `My Flashcards (${currentCollection})`;
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
 
     updatePrintArea();
@@ -167,11 +176,18 @@ function renderMyCards() {
     }
 
     grid.innerHTML = myCards.map((c, idx) => cardHtml(c, false, idx)).join('');
+
+    const sel = document.getElementById('collection-select') as HTMLSelectElement;
+    if (sel) {
+        const options = Object.keys(collections).sort().map(k => `<option value="${esc(k)}" ${k === currentCollection ? 'selected' : ''}>${esc(k)}</option>`).join('');
+        if (sel.innerHTML !== options) sel.innerHTML = options;
+    }
 }
 
 function updatePrintArea() {
     const printArea = document.getElementById('print-area');
     if (!printArea) return;
+    const myCards = getMyCards();
     if (myCards.length === 0) { printArea.innerHTML = ""; return; }
 
     const padded = [...myCards];
@@ -214,11 +230,32 @@ function updatePrintArea() {
 
 // App lifecycle
 function init() {
-    const saved = localStorage.getItem('chinese-flashcards');
-    if (saved) { try { myCards = JSON.parse(saved); } catch(e) {} }
+    const saved = localStorage.getItem('chinese-flashcards-v2');
+    if (saved) {
+        try {
+            const parsed = JSON.parse(saved);
+            if (parsed.collections) collections = parsed.collections;
+            if (parsed.currentCollection) currentCollection = parsed.currentCollection;
+        } catch(e) {}
+    } else {
+        // Migration from v1
+        const old = localStorage.getItem('chinese-flashcards');
+        if (old) {
+            try {
+                collections['Default'] = JSON.parse(old);
+            } catch(e) {}
+        }
+    }
     renderDictionary();
     renderMyCards();
     setupEventListeners();
+}
+
+function saveState() {
+    localStorage.setItem('chinese-flashcards-v2', JSON.stringify({
+        collections,
+        currentCollection
+    }));
 }
 
 function setupEventListeners() {
@@ -238,6 +275,15 @@ function setupEventListeners() {
             searchTerm = '';
             if (si) si.value = '';
             renderDictionary();
+        });
+    }
+
+    const col = document.getElementById('collection-select') as HTMLSelectElement;
+    if (col) {
+        col.addEventListener('change', (e) => {
+            currentCollection = (e.target as HTMLSelectElement).value;
+            saveState();
+            renderMyCards();
         });
     }
 
@@ -279,16 +325,35 @@ function setupEventListeners() {
     const e = entries.find(x => x.simp === simp);
     if (e) {
         const stats = getStatistics(e);
-        myCards.push({ simp: e.simp, pinyin: e.pinyin, english: e.definitions[0] || '', hsk: stats?.hskLevel, topWords: stats?.topWords });
-        localStorage.setItem('chinese-flashcards', JSON.stringify(myCards));
+        if (!collections[currentCollection]) collections[currentCollection] = [];
+        collections[currentCollection].push({ simp: e.simp, pinyin: e.pinyin, english: e.definitions[0] || '', hsk: stats?.hskLevel, topWords: stats?.topWords });
+        saveState();
         renderMyCards();
     }
 };
 
 (window as any).removeCard = (idx: number) => {
+    const myCards = getMyCards();
     myCards.splice(idx, 1);
-    localStorage.setItem('chinese-flashcards', JSON.stringify(myCards));
+    saveState();
     renderMyCards();
+};
+
+(window as any).newCollection = () => {
+    const name = prompt("Enter name for new collection:");
+    if (name && name.trim()) {
+        const trimmed = name.trim();
+        if (!collections[trimmed]) {
+            collections[trimmed] = [];
+            currentCollection = trimmed;
+            saveState();
+            renderMyCards();
+        } else {
+            alert("Collection already exists.");
+            currentCollection = trimmed;
+            renderMyCards();
+        }
+    }
 };
 
 document.addEventListener('DOMContentLoaded', init);
