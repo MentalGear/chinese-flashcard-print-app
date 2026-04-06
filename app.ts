@@ -39,9 +39,9 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
 
     // Font size scaling for the big character
     const charCount = c.simp.length;
-    let fontSize = "7rem";
-    if (charCount > 2) fontSize = "4rem";
-    if (charCount > 4) fontSize = "3rem";
+    let fontSize = (side === 'both') ? "4rem" : "7rem";
+    if (charCount > 2) fontSize = "3rem";
+    if (charCount > 4) fontSize = "2rem";
 
     const frontContent = `
         <div class="flashcard-front">
@@ -61,8 +61,8 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
                 <div class="card-field-label">English</div>
                 <div class="card-field-value english-value">${esc(c.english)}</div>
             </div>
-            <div class="card-rule"></div>
-            <div class="card-sigs">
+            <div class="card-rule" ${side === 'both' ? 'style="display:none"' : ''}></div>
+            <div class="card-sigs" ${side === 'both' ? 'style="display:none"' : ''}>
                 <div class="card-sig">
                     <div class="card-sig-label">Practice</div>
                     <div class="card-sig-line"></div>
@@ -75,15 +75,24 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
         </div>
     `;
 
-    let content = "";
-    if (side === 'front') content = frontContent;
-    else if (side === 'back') content = backContent;
-    else content = frontContent + backContent;
+    let innerContent = "";
+    if (side === 'front') innerContent = frontContent;
+    else if (side === 'back') innerContent = backContent;
+    else {
+        // UI Layout: Row-based with side-by-side front and back
+        innerContent = `
+            <div class="card-row-inner">
+                <div class="card-side-col">${frontContent}</div>
+                <div class="card-divider-col"></div>
+                <div class="card-side-col">${backContent}</div>
+            </div>
+        `;
+    }
 
     return `
     <div class="card-wrapper mode-${side}">
         <div class="card">
-            ${content}
+            ${innerContent}
         </div>
         ${isDictionary ? actionButton : (side !== 'back' ? actionButton : '')}
     </div>`;
