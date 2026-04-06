@@ -45,7 +45,6 @@ let currentCollection = 'Default';
 let currentFilterHsk = 1;
 let searchTerm = '';
 let printMode: 'single' | 'double' = 'single';
-let isPreviewMode = false;
 
 function getMyCards() {
     return collections[currentCollection] || [];
@@ -148,14 +147,36 @@ function renderDictionary() {
     
     grid.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
+        const topWords = (stats?.topWords || []).slice(0, 5).map(tw => {
+            const entry = entries.find(x => x.simp === tw.word);
+            return {
+                word: tw.word,
+                gloss: entry?.definitions[0] || ''
+            };
+        }).filter(tw => tw.word !== e.simp);
+
         return cardHtml({
             simp: e.simp,
             pinyin: e.pinyin,
             english: e.definitions[0] || '',
             hsk: stats?.hskLevel,
-            topWords: stats?.topWords
+            topWords
         }, true);
     }).join('');
+}
+
+function hydrateTopWords(c: any) {
+    if (c.topWords && c.topWords.length > 0 && !c.topWords[0].gloss) {
+        c.topWords = c.topWords.map((tw: any) => {
+            const entry = entries.find(x => x.simp === tw.word);
+            return {
+                word: tw.word,
+                gloss: entry?.definitions[0] || ''
+            };
+        }).filter((tw: any) => tw.word !== c.simp);
+        return true;
+    }
+    return false;
 }
 
 function renderMyCards() {
@@ -163,6 +184,10 @@ function renderMyCards() {
     const count = document.getElementById('card-count');
     const title = grid?.previousElementSibling as HTMLElement;
     const myCards = getMyCards();
+
+    let needsSave = false;
+    myCards.forEach(c => { if (hydrateTopWords(c)) needsSave = true; });
+    if (needsSave) saveState();
 
     if (title) title.textContent = `My Flashcards (${currentCollection})`;
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
@@ -295,38 +320,28 @@ function setupEventListeners() {
         });
     }
 
-    const tp = document.getElementById('toggle-preview');
-    if (tp) {
-        tp.addEventListener('click', () => {
-            isPreviewMode = !isPreviewMode;
-            document.body.classList.toggle('preview-active', isPreviewMode);
-            if (isPreviewMode) {
-                updatePrintArea();
-                const ctrl = document.createElement('div');
-                ctrl.id = 'preview-controls';
-                ctrl.style.cssText = "position: fixed; top: 15px; right: 20px; z-index: 2000; display: flex; gap: 10px;";
-                const cb = tp.cloneNode(true) as HTMLButtonElement;
-                cb.textContent = 'Close Preview';
-                cb.onclick = () => tp.click();
-                const pb = document.createElement('button');
-                pb.className = 'btn btn-primary';
-                pb.innerHTML = 'Print Now';
-                pb.onclick = () => window.print();
-                ctrl.append(pb, cb);
-                document.body.appendChild(ctrl);
-            } else {
-                document.getElementById('preview-controls')?.remove();
-            }
-        });
-    }
 }
 
 (window as any).addCard = (simp: string) => {
     const e = entries.find(x => x.simp === simp);
     if (e) {
         const stats = getStatistics(e);
+        const topWords = (stats?.topWords || []).slice(0, 5).map(tw => {
+            const entry = entries.find(x => x.simp === tw.word);
+            return {
+                word: tw.word,
+                gloss: entry?.definitions[0] || ''
+            };
+        }).filter(tw => tw.word !== simp);
+
         if (!collections[currentCollection]) collections[currentCollection] = [];
-        collections[currentCollection].push({ simp: e.simp, pinyin: e.pinyin, english: e.definitions[0] || '', hsk: stats?.hskLevel, topWords: stats?.topWords });
+        collections[currentCollection].push({
+            simp: e.simp,
+            pinyin: e.pinyin,
+            english: e.definitions[0] || '',
+            hsk: stats?.hskLevel,
+            topWords
+        });
         saveState();
         renderMyCards();
     }
