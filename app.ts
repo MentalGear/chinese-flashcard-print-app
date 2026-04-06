@@ -39,9 +39,9 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
 
     // Font size scaling for the big character
     const charCount = c.simp.length;
-    let fontSize = (side === 'both') ? "4rem" : "7rem";
-    if (charCount > 2) fontSize = "3rem";
-    if (charCount > 4) fontSize = "2rem";
+    let fontSize = "7rem";
+    if (charCount > 2) fontSize = "5rem";
+    if (charCount > 4) fontSize = "3rem";
 
     const frontContent = `
         <div class="flashcard-front">
@@ -75,27 +75,26 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
         </div>
     `;
 
-    let innerContent = "";
-    if (side === 'front') innerContent = frontContent;
-    else if (side === 'back') innerContent = backContent;
-    else {
-        // UI Layout: Row-based with side-by-side front and back
-        innerContent = `
-            <div class="card-row-inner">
-                <div class="card-side-col">${frontContent}</div>
-                <div class="card-divider-col"></div>
-                <div class="card-side-col">${backContent}</div>
+    if (side === 'front' || side === 'back') {
+        const content = side === 'front' ? frontContent : backContent;
+        return `
+        <div class="card-wrapper mode-${side}">
+            <div class="card">
+                ${content}
             </div>
-        `;
+            ${isDictionary ? actionButton : (side === 'front' ? actionButton : '')}
+        </div>`;
+    } else {
+        // UI Layout: Row-based with side-by-side front and back as distinct cards
+        return `
+        <div class="card-wrapper mode-both">
+            <div class="card-row-inner">
+                <div class="card-outer-ui"><div class="card">${frontContent}</div></div>
+                <div class="card-outer-ui"><div class="card">${backContent}</div></div>
+            </div>
+            ${actionButton}
+        </div>`;
     }
-
-    return `
-    <div class="card-wrapper mode-${side}">
-        <div class="card">
-            ${innerContent}
-        </div>
-        ${isDictionary ? actionButton : (side !== 'back' ? actionButton : '')}
-    </div>`;
 }
 
 function renderDictionary() {
@@ -153,16 +152,27 @@ function updatePrintArea() {
     while (padded.length % 4 !== 0) padded.push(null);
 
     let html = '';
-    for (let i = 0; i < padded.length; i += 4) {
-        if (printMode === 'single') {
-            // Front & Back on same side
+    if (printMode === 'single') {
+        // Front & Back on same side, alternating.
+        // Each word takes 2 slots (Front, then Back).
+        // 4 slots per page means 2 words per page.
+        for (let i = 0; i < myCards.length; i += 2) {
+            if (!myCards[i]) continue;
             html += '<div class="print-sheet">';
-            for (let j = 0; j < 4; j++) {
-                const c = padded[i + j];
-                html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+j, 'both')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+            for (let j = 0; j < 2; j++) {
+                const c = myCards[i + j];
+                if (c) {
+                    html += `<div class="print-card-outer">${cardHtml(c, false, i+j, 'front')}</div>`;
+                    html += `<div class="print-card-outer">${cardHtml(c, false, i+j, 'back')}</div>`;
+                } else {
+                    html += `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+                    html += `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+                }
             }
             html += '</div>';
-        } else {
+        }
+    } else {
+        for (let i = 0; i < padded.length; i += 4) {
             // Front sheet (Chinese Only)
             html += '<div class="print-sheet print-front">';
             for (let j = 0; j < 4; j++) {

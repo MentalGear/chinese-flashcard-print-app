@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -70,7 +70,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .cards-grid {
   display: flex; flex-wrap: wrap; gap: 28px;
-  justify-content: center; max-width: 1100px; margin: 0 auto 40px;
+  justify-content: center; max-width: 1200px; margin: 0 auto 40px;
 }
 
 /* ── CARD WRAPPER ──────────────────────────────── */
@@ -86,35 +86,42 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   font-family: var(--font-body);
   position: relative;
   overflow: hidden;
+  width: 105mm; height: 148.5mm; /* A6: 1/4 A4 */
+}
+
+@media screen {
+  .canvas .card {
+    transform: scale(0.6);
+    transform-origin: center center;
+    flex-shrink: 0;
+  }
+  .card-outer-ui {
+    width: calc(105mm * 0.6);
+    height: calc(148.5mm * 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 /* UI Layout (Non-Print) */
 .card-wrapper.mode-both {
     width: 100%;
-    max-width: 900px;
-    margin-bottom: 20px;
-}
-.card-wrapper.mode-both .card {
-    min-height: auto;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: center;
+    min-height: 95mm;
 }
 
 .card-row-inner {
     display: flex;
-    gap: 32px;
+    gap: 15px;
     align-items: center;
-}
-.card-side-col {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    min-height: 120px;
-}
-.card-divider-col {
-    width: 1px;
-    background: var(--border);
-    align-self: stretch;
-    opacity: 0.5;
+    justify-content: center;
+    background: rgba(0,0,0,0.03);
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px dashed var(--border);
 }
 
 .flashcard-front, .flashcard-back {
@@ -284,37 +291,39 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 @media screen { #print-area { display: none; } }
 
 @media print {
-  @page { size: A4 portrait; margin: 10mm; }
+  @page { size: A4 portrait; margin: 0; }
   body > * { display: none !important; }
   #print-area { display: block !important; }
 
   .print-sheet {
     display: grid !important;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 0;
-    width: 210mm; height: 297mm;
-    page-break-after: always; break-after: page;
-    margin: 0;
-    padding: 10mm;
-    box-sizing: border-box;
+    grid-template-columns: 105mm 105mm !important;
+    grid-template-rows: 148.5mm 148.5mm !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    page-break-after: always !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
   }
   .print-card-outer {
-    background: #fffdef !important; border: 0.5pt solid #ccd5ae !important;
-    display: flex !important; flex-direction: column; overflow: hidden;
-    -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
-    width: 95mm; height: 138mm;
-    box-sizing: border-box;
+    width: 105mm !important;
+    height: 148.5mm !important;
+    box-sizing: border-box !important;
+    border: 0.1mm dashed #ccc !important;
+    background: #fffdef !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .print-card-outer .card {
     border: none !important;
     box-shadow: none !important;
-    width: 297px !important;
-    min-height: 420px !important;
+    width: 105mm !important;
+    height: 148.5mm !important;
     background: transparent !important;
     padding: 24px !important;
   }
-  .card-side-col { min-height: 0 !important; }
 }
 </style>
 </head>
