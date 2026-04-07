@@ -40,14 +40,15 @@ function search(term: string, entries: any[], limit = 100) {
 }
 
 // Minimal state
-let collections: Record<string, any[]> = { 'Default': [] };
-let currentCollection = 'Default';
-let currentFilterHsk = 1;
+let collections: Record<string, any[]> = {};
+let currentCollection = '';
+let currentFilterHsk: number | 'all' = 'all';
 let searchTerm = '';
 let printMode: 'single' | 'double' = 'single';
+let currentView: 'start' | 'collection' = 'start';
 
 function getMyCards() {
-    return collections[currentCollection] || [];
+    return currentCollection ? (collections[currentCollection] || []) : [];
 }
 
 // Helpers
@@ -55,15 +56,15 @@ function esc(s: string) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g, "&#39;");
 }
 
-function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: number, topWords?: any[]}, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
+function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: number}, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
     const actionButton = isDictionary
         ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}')" title="Add">＋</button>`
         : `<button class="card-action-btn card-delete" onclick="window.removeCard(${index})" title="Remove">✕</button>`;
 
     const charCount = c.simp.length;
-    let fontSize = "7rem";
-    if (charCount > 2) fontSize = "5rem";
-    if (charCount > 4) fontSize = "3rem";
+    let fontSize = "7.5rem";
+    if (charCount > 2) fontSize = "5.5rem";
+    if (charCount > 4) fontSize = "3.5rem";
 
     const frontContent = `
         <div class="flashcard-front">
@@ -76,21 +77,12 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
         <div class="flashcard-back">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
-                <div class="card-field-value pinyin-value">${esc(c.pinyin)}</div>
+                <div class="card-field-value pinyin-value" style="font-size: 1.6rem">${esc(c.pinyin)}</div>
             </div>
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">English</div>
-                <div class="card-field-value english-value">${esc(c.english)}</div>
-            </div>
-            <div class="card-rule"></div>
-            <div class="card-field usage-examples" style="flex:1">
-                <div class="card-field-label">Usage / Compounds</div>
-                <div class="card-field-value" style="font-size: 0.75rem; font-weight: 400;">
-                    ${c.topWords && c.topWords.length > 0
-                        ? c.topWords.slice(0, 3).map(tw => `<div style="margin-bottom:4px"><strong>${esc(tw.word)}</strong> ${esc(tw.gloss || tw.word)}</div>`).join('')
-                        : '<div style="color:#999">No examples available</div>'}
-                </div>
+                <div class="card-field-value english-value" style="font-size: 1.3rem">${esc(c.english)}</div>
             </div>
             <div class="card-rule" ${side === 'both' ? 'style="display:none"' : ''}></div>
             <div class="card-sigs" ${side === 'both' ? 'style="display:none"' : ''}>
@@ -114,54 +106,62 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
             ${isDictionary ? actionButton : (side === 'front' ? actionButton : '')}
         </div>`;
     } else {
+        // UI Single Card Combined View
         return `
         <div class="card-wrapper mode-both">
-            <div class="card-row-inner">
-                <div class="card-outer-ui"><div class="card">${frontContent}</div></div>
-                <div class="card-outer-ui"><div class="card">${backContent}</div></div>
+            <div class="card ui-card-combined">
+                <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
+                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
+                <div class="card-rule"></div>
+                <div class="card-field">
+                    <div class="card-field-label">Pinyin</div>
+                    <div class="card-field-value" style="font-size: 1.4rem; color: var(--primary)">${esc(c.pinyin)}</div>
+                </div>
+                <div class="card-field">
+                    <div class="card-field-label">English</div>
+                    <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${esc(c.english)}</div>
+                </div>
+                ${actionButton}
             </div>
-            ${actionButton}
         </div>`;
     }
 }
 
 // Logic
 function renderDictionary() {
-    const grid = document.getElementById('dictionary-grid');
-    const title = grid?.previousElementSibling as HTMLElement;
-    if (!grid) return;
+    const list = document.getElementById('dictionary-list');
+    if (!list) return;
     
     const latinRegex = /[a-zA-Z]/;
     let filtered: any[] = [];
 
     if (searchTerm.trim()) {
-        if (title) title.textContent = `Search Results: "${searchTerm}"`;
-        filtered = search(searchTerm, entries, 100).filter(e => !latinRegex.test(e.simp));
+        filtered = search(searchTerm, entries, 100).filter(e => {
+            if (latinRegex.test(e.simp)) return false;
+            if (currentFilterHsk === 'all') return true;
+            const stats = getStatistics(e);
+            return stats && stats.hskLevel === currentFilterHsk;
+        });
     } else {
-        if (title) title.textContent = `Dictionary (HSK ${currentFilterHsk})`;
         filtered = entries.filter(e => {
+            if (currentFilterHsk === 'all') return !latinRegex.test(e.simp);
             const stats = getStatistics(e);
             return stats && stats.hskLevel === currentFilterHsk && !latinRegex.test(e.simp);
-        }).slice(0, 50);
+        }).slice(0, 100);
     }
     
-    grid.innerHTML = filtered.map(e => {
+    list.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
-        const topWords = (stats?.topWords || []).slice(0, 5).map(tw => {
-            const entry = entries.find(x => x.simp === tw.word);
-            return {
-                word: tw.word,
-                gloss: entry?.definitions[0] || ''
-            };
-        }).filter(tw => tw.word !== e.simp);
-
-        return cardHtml({
-            simp: e.simp,
-            pinyin: e.pinyin,
-            english: e.definitions[0] || '',
-            hsk: stats?.hskLevel,
-            topWords
-        }, true);
+        return `
+        <div class="dict-item" onclick="window.addCard('${esc(e.simp)}')">
+            <div class="dict-item-char">${esc(e.simp)}</div>
+            <div class="dict-item-details">
+                <div class="dict-item-pinyin">${esc(e.pinyin)}</div>
+                <div class="dict-item-english">${esc(e.definitions[0])}</div>
+            </div>
+            <div class="dict-item-hsk">HSK ${stats?.hskLevel || '?'}</div>
+            <div class="dict-item-add">＋</div>
+        </div>`;
     }).join('');
 }
 
@@ -179,34 +179,54 @@ function hydrateTopWords(c: any) {
     return false;
 }
 
+function renderCollections() {
+    const grid = document.getElementById('collections-grid');
+    if (!grid) return;
+
+    const keys = Object.keys(collections).sort();
+    let html = keys.map(k => `
+        <div class="collection-card" onclick="window.openCollection('${esc(k)}')">
+            <div class="collection-card-title">${esc(k)}</div>
+            <div class="collection-card-count">${collections[k].length} cards</div>
+        </div>
+    `).join('');
+
+    html += `
+        <div class="collection-card dashed" onclick="window.newCollection()">
+            <div class="collection-card-title">＋ New Collection</div>
+        </div>
+    `;
+
+    grid.innerHTML = html;
+}
+
 function renderMyCards() {
     const grid = document.getElementById('my-cards-grid');
     const count = document.getElementById('card-count');
-    const title = grid?.previousElementSibling as HTMLElement;
+    const nameLabel = document.getElementById('active-collection-name');
     const myCards = getMyCards();
 
-    let needsSave = false;
-    myCards.forEach(c => { if (hydrateTopWords(c)) needsSave = true; });
-    if (needsSave) saveState();
-
-    if (title) title.textContent = `My Flashcards (${currentCollection})`;
+    if (nameLabel) nameLabel.textContent = currentCollection;
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
 
     updatePrintArea();
     if (!grid) return;
     
+    const addBoxHtml = `
+        <div class="card-wrapper mode-both">
+            <div class="card dashed-add-card" onclick="window.openAddModal()">
+                <div class="big-plus">＋</div>
+                <div class="add-text">Add Card</div>
+            </div>
+        </div>
+    `;
+
     if (myCards.length === 0) {
-        grid.innerHTML = `<div class="empty-state"><h2>No flashcards added</h2><p>Click the "＋" button on a dictionary card to add it to your list.</p></div>`;
+        grid.innerHTML = addBoxHtml;
         return;
     }
 
-    grid.innerHTML = myCards.map((c, idx) => cardHtml(c, false, idx)).join('');
-
-    const sel = document.getElementById('collection-select') as HTMLSelectElement;
-    if (sel) {
-        const options = Object.keys(collections).sort().map(k => `<option value="${esc(k)}" ${k === currentCollection ? 'selected' : ''}>${esc(k)}</option>`).join('');
-        if (sel.innerHTML !== options) sel.innerHTML = options;
-    }
+    grid.innerHTML = myCards.map((c, idx) => cardHtml(c, false, idx)).join('') + addBoxHtml;
 }
 
 function updatePrintArea() {
@@ -260,19 +280,18 @@ function init() {
         try {
             const parsed = JSON.parse(saved);
             if (parsed.collections) collections = parsed.collections;
-            if (parsed.currentCollection) currentCollection = parsed.currentCollection;
+            // We don't automatically open currentCollection on reload, we go to start
         } catch(e) {}
     } else {
-        // Migration from v1
         const old = localStorage.getItem('chinese-flashcards');
-        if (old) {
-            try {
-                collections['Default'] = JSON.parse(old);
-            } catch(e) {}
-        }
+        if (old) { try { collections['Default'] = JSON.parse(old); } catch(e) {} }
     }
-    renderDictionary();
-    renderMyCards();
+
+    if (Object.keys(collections).length === 0) {
+        // No collections yet, keep view as start but it'll show the dashed box
+    }
+
+    showView('start');
     setupEventListeners();
 }
 
@@ -284,7 +303,7 @@ function saveState() {
 }
 
 function setupEventListeners() {
-    const si = document.getElementById('search-input') as HTMLInputElement;
+    const si = document.getElementById('search-input-modal') as HTMLInputElement;
     if (si) {
         let db: any;
         si.addEventListener('input', (e) => {
@@ -293,22 +312,12 @@ function setupEventListeners() {
         });
     }
 
-    const hsk = document.getElementById('hsk-filter') as HTMLSelectElement;
+    const hsk = document.getElementById('hsk-filter-modal') as HTMLSelectElement;
     if (hsk) {
         hsk.addEventListener('change', (e) => {
-            currentFilterHsk = parseInt((e.target as HTMLSelectElement).value, 10);
-            searchTerm = '';
-            if (si) si.value = '';
+            const val = (e.target as HTMLSelectElement).value;
+            currentFilterHsk = val === 'all' ? 'all' : parseInt(val, 10);
             renderDictionary();
-        });
-    }
-
-    const col = document.getElementById('collection-select') as HTMLSelectElement;
-    if (col) {
-        col.addEventListener('change', (e) => {
-            currentCollection = (e.target as HTMLSelectElement).value;
-            saveState();
-            renderMyCards();
         });
     }
 
@@ -326,21 +335,19 @@ function setupEventListeners() {
     const e = entries.find(x => x.simp === simp);
     if (e) {
         const stats = getStatistics(e);
-        const topWords = (stats?.topWords || []).slice(0, 5).map(tw => {
-            const entry = entries.find(x => x.simp === tw.word);
-            return {
-                word: tw.word,
-                gloss: entry?.definitions[0] || ''
-            };
-        }).filter(tw => tw.word !== simp);
-
         if (!collections[currentCollection]) collections[currentCollection] = [];
+
+        // Prevent duplicates in same collection
+        if (collections[currentCollection].some(x => x.simp === simp)) {
+            alert("Already in this collection.");
+            return;
+        }
+
         collections[currentCollection].push({
             simp: e.simp,
             pinyin: e.pinyin,
             english: e.definitions[0] || '',
-            hsk: stats?.hskLevel,
-            topWords
+            hsk: stats?.hskLevel
         });
         saveState();
         renderMyCards();
@@ -360,15 +367,40 @@ function setupEventListeners() {
         const trimmed = name.trim();
         if (!collections[trimmed]) {
             collections[trimmed] = [];
-            currentCollection = trimmed;
             saveState();
-            renderMyCards();
+            window.openCollection(trimmed);
         } else {
-            alert("Collection already exists.");
-            currentCollection = trimmed;
-            renderMyCards();
+            window.openCollection(trimmed);
         }
     }
 };
+
+(window as any).showStartView = () => showView('start');
+
+(window as any).openCollection = (name: string) => {
+    currentCollection = name;
+    showView('collection');
+};
+
+(window as any).openAddModal = () => {
+    document.getElementById('add-card-modal')?.classList.add('open');
+    renderDictionary();
+};
+
+(window as any).closeAddModal = () => {
+    document.getElementById('add-card-modal')?.classList.remove('open');
+};
+
+function showView(view: 'start' | 'collection') {
+    currentView = view;
+    document.getElementById('start-view')!.style.display = view === 'start' ? 'block' : 'none';
+    document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
+    document.getElementById('topbar-collection-controls')!.style.display = view === 'collection' ? 'flex' : 'none';
+    document.getElementById('btn-back-to-start')!.style.display = view === 'collection' ? 'block' : 'none';
+    document.getElementById('bottombar')!.style.display = view === 'collection' ? 'flex' : 'none';
+
+    if (view === 'start') renderCollections();
+    else renderMyCards();
+}
 
 document.addEventListener('DOMContentLoaded', init);
