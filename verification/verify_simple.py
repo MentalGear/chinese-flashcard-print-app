@@ -3,12 +3,14 @@ import os
 
 def run_verification(page):
     # 1. Setup
-    page.on("dialog", lambda dialog: dialog.accept("My Collection"))
     page.goto("http://localhost:3000")
     page.wait_for_timeout(1000)
 
     # 2. Create collection
     page.get_by_text("New Collection").click()
+    page.wait_for_timeout(500)
+    page.locator("#col-name-input").fill("My Collection")
+    page.get_by_role("button", name="Save", exact=True).click()
     page.wait_for_timeout(1000)
 
     # 3. Add card (Commit with Done)

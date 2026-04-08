@@ -171,21 +171,22 @@ function renderDictionary() {
         });
         if (banner) banner.innerHTML = `<div class="search-banner">${filtered.length} Search Results found for "${esc(searchTerm)}" in HSK ${currentFilterHsk}</div>`;
     } else {
-        filtered = entries.filter(e => {
-            const stats = getStatistics(e);
-            if (!stats || stats.hskLevel > 6) return false;
-            if (latinRegex.test(e.simp)) return false;
-            if (currentFilterHsk === 'all') return true;
-            return stats.hskLevel === currentFilterHsk;
-        }).slice(0, 100);
         if (banner) banner.innerHTML = '';
+        list.innerHTML = `
+            <div style="padding: 60px 20px; text-align: center; color: var(--label); opacity: 0.8;">
+                <div style="font-size: 3.5rem; margin-bottom: 15px;">🔍</div>
+                <div style="font-family: var(--font-head); font-size: 1.2rem; font-weight: 600; margin-bottom: 8px;">Find Characters</div>
+                <p style="font-size: 0.9rem;">Type in the search box above to find HSK characters and add them to your collection.</p>
+            </div>
+        `;
+        return;
     }
 
     if (scrollContainer) scrollContainer.scrollTop = 0;
     
     list.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
-        const inCollection = stagedCards.some(x => x.simp === e.simp);
+        const inCollection = stagedCards.some(x => x.simp === e.simp && x.pinyin === e.pinyin);
         return `
         <div class="dict-item ${inCollection ? 'in-collection' : ''}" onclick="window.toggleCard('${esc(e.simp)}', this)">
             <div class="dict-item-char">${esc(e.simp)}</div>
@@ -544,7 +545,7 @@ let currentEditingCardIndex: number | null = null;
 (window as any).openEditModal = (idx: number) => {
     currentEditingCardIndex = idx;
     const card = getMyCards()[idx];
-    const entry = entries.find(x => x.simp === card.simp);
+    const entry = entries.find(x => x.simp === card.simp && x.pinyin === card.pinyin);
 
     (document.getElementById('edit-pinyin') as HTMLInputElement).value = card.customPinyin || '';
     (document.getElementById('edit-english') as HTMLInputElement).value = card.customEnglish || '';
@@ -573,7 +574,7 @@ let currentEditingCardIndex: number | null = null;
 document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
     if (currentEditingCardIndex !== null && currentCollection) {
         const card = collections[currentCollection][currentEditingCardIndex];
-        const entry = entries.find(x => x.simp === card.simp);
+        const entry = entries.find(x => x.simp === card.simp && x.pinyin === card.pinyin);
 
         card.customPinyin = (document.getElementById('edit-pinyin') as HTMLInputElement).value.trim();
         card.customEnglish = (document.getElementById('edit-english') as HTMLInputElement).value.trim();

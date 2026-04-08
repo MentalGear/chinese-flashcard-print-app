@@ -142,7 +142,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .dictionary-list-view { display: flex; flex-direction: column; }
 .dict-item {
     display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid rgba(0,0,0,0.05);
-    cursor: pointer; transition: background 0.15s;
+    cursor: pointer; transition: background 0.15s; gap: 20px;
 }
 .dict-item:hover { background: rgba(0,0,0,0.03); }
 .dict-item.in-collection { background: rgba(93, 64, 55, 0.12); }
@@ -184,7 +184,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   box-shadow: 2px 4px 16px var(--shadow); transition: all .2s;
   font-family: var(--font-body);
   position: relative;
-  overflow: hidden;
   width: 105mm; height: 148.5mm; /* A6: 1/4 A4 */
 }
 
@@ -441,16 +440,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 @media print {
+  * { box-sizing: border-box !important; }
+  .card-action-btn, .card-edit-btn { display: none !important; }
   @page { size: A4 portrait; margin: 0; }
   body > * { display: none !important; }
   #print-area { display: block !important; background: white !important; padding: 0 !important; }
 
   .print-sheet {
     display: grid !important;
-    grid-template-columns: 105mm 105mm !important;
-    grid-template-rows: 148.5mm 148.5mm !important;
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 1fr 1fr !important;
     width: 210mm !important;
-    height: 297mm !important;
+    height: 296mm !important;
     page-break-after: always !important;
     margin: 0 !important;
     padding: 0 !important;
