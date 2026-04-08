@@ -1,5 +1,17 @@
 # Chinese Flashcards Printing App
 
+To Fix:
+- 'add card' modal should clear its search input on close
+- collection cards edit/delete should have some proper modals like cards
+- card definition displays are not coherent: in the search / add card modal the symbol 'Shuǐ' shows 'water', when that is added it displays on the card 'English surname Shui'
+- card definitions should show a [...] if there are more definitions available
+
+Print Layout:
+- card background should be transparent (no color to print)
+- the layout is inconsistent based on how many cards there are: if there 5, not all backsides are display, if there is only 1, the second page with the backside has it on the wrong side
+
+----
+
 A web-based application for browsing HSK-leveled dictionary entries, selecting them for study, and printing them as professional-grade A6 flashcards on A4 paper.
 
 ## Features
