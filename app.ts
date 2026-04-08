@@ -15,7 +15,7 @@ function search(term: string, entries: any[], limit = 100) {
         return searchOnString.match(new RegExp("\\b" + escaped + "\\b", "i")) != null;
     };
 
-    return entries
+    const results = entries
         .filter(e =>
             e.definitions.some((d: string) => isSubstringMatch(d, term)) ||
             isSubstringMatch(e.simp, term) ||
@@ -25,18 +25,31 @@ function search(term: string, entries: any[], limit = 100) {
             isSubstringMatch(e.pinyin, term)
         )
         .map(e => {
-            // Basic relevance scoring
-            let relevance = 1;
-            if (isWholeWordMatch(e.simp, term) || isWholeWordMatch(e.trad, term)) relevance += 20;
-            if (isWholeWordMatch(e.searchablePinyin, term) || isWholeWordMatch(e.pinyinTones, term)) relevance += 15;
+            // Search Relevance
+            let relevance = 0;
+            if (e.simp.toLowerCase() === term || e.trad.toLowerCase() === term) relevance += 500;
+            if (isWholeWordMatch(e.simp, term) || isWholeWordMatch(e.trad, term)) relevance += 200;
+            if (isWholeWordMatch(e.searchablePinyin, term) || isWholeWordMatch(e.pinyinTones, term)) relevance += 100;
+
             e.definitions.forEach((d: string, i: number) => {
-                if (isWholeWordMatch(d, term)) relevance += (10 / (i + 1));
-                if (isSubstringMatch(d, term)) relevance += (1 / (i + 1));
+                const dLow = d.toLowerCase();
+                if (dLow === term) relevance += 300 / (i + 1);
+                else if (isWholeWordMatch(d, term)) relevance += 50 / (i + 1);
+                else if (isSubstringMatch(d, term)) relevance += 10 / (i + 1);
             });
-            return { ...e, relevance };
+
+            // Boost for commonality (statistics)
+            const stats = getStatistics(e);
+            const commonality = (7 - (stats?.hskLevel || 7)) * 10 + Math.log10((stats?.movieWordCount || 0) + 1) * 5;
+
+            // Penalty for length (prefer shorter words)
+            const lengthPenalty = e.simp.length * 15;
+
+            return { ...e, score: (relevance + commonality) - lengthPenalty };
         })
-        .sort((a, b) => b.relevance - a.relevance)
-        .slice(0, limit);
+        .sort((a, b) => b.score - a.score);
+
+    return results.slice(0, limit);
 }
 
 // Minimal state
@@ -130,6 +143,8 @@ function cardHtml(c: {simp: string, pinyin: string, english: string, hsk?: numbe
 // Logic
 function renderDictionary() {
     const list = document.getElementById('dictionary-list');
+    const banner = document.getElementById('search-banner-container');
+    const scrollContainer = document.getElementById('modal-body-scroll');
     if (!list) return;
     
     const latinRegex = /[a-zA-Z]/;
@@ -142,25 +157,31 @@ function renderDictionary() {
             const stats = getStatistics(e);
             return stats && stats.hskLevel === currentFilterHsk;
         });
+        if (banner) banner.innerHTML = `<div class="search-banner">${filtered.length} Search Results found for "${esc(searchTerm)}"</div>`;
     } else {
         filtered = entries.filter(e => {
             if (currentFilterHsk === 'all') return !latinRegex.test(e.simp);
             const stats = getStatistics(e);
             return stats && stats.hskLevel === currentFilterHsk && !latinRegex.test(e.simp);
         }).slice(0, 100);
+        if (banner) banner.innerHTML = '';
     }
+
+    if (scrollContainer) scrollContainer.scrollTop = 0;
     
+    const myCards = getMyCards();
     list.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
+        const inCollection = myCards.some(x => x.simp === e.simp);
         return `
-        <div class="dict-item" onclick="window.addCard('${esc(e.simp)}')">
+        <div class="dict-item ${inCollection ? 'in-collection' : ''}" onclick="window.toggleCard('${esc(e.simp)}', this)">
             <div class="dict-item-char">${esc(e.simp)}</div>
             <div class="dict-item-details">
                 <div class="dict-item-pinyin">${esc(e.pinyin)}</div>
                 <div class="dict-item-english">${esc(e.definitions[0])}</div>
             </div>
             <div class="dict-item-hsk">HSK ${stats?.hskLevel || '?'}</div>
-            <div class="dict-item-add">＋</div>
+            <div class="dict-item-add">${inCollection ? '－' : '＋'}</div>
         </div>`;
     }).join('');
 }
@@ -331,34 +352,55 @@ function setupEventListeners() {
 
 }
 
-(window as any).addCard = (simp: string) => {
-    const e = entries.find(x => x.simp === simp);
-    if (e) {
-        const stats = getStatistics(e);
-        if (!collections[currentCollection]) collections[currentCollection] = [];
+(window as any).toggleCard = (simp: string, el?: HTMLElement) => {
+    const myCards = getMyCards();
+    const idx = myCards.findIndex(x => x.simp === simp);
 
-        // Prevent duplicates in same collection
-        if (collections[currentCollection].some(x => x.simp === simp)) {
-            alert("Already in this collection.");
-            return;
+    if (idx !== -1) {
+        // Remove
+        myCards.splice(idx, 1);
+        if (el) {
+            el.classList.remove('in-collection');
+            const addIcon = el.querySelector('.dict-item-add');
+            if (addIcon) addIcon.textContent = '＋';
         }
+    } else {
+        // Add
+        const e = entries.find(x => x.simp === simp);
+        if (e) {
+            const stats = getStatistics(e);
+            if (!collections[currentCollection]) collections[currentCollection] = [];
 
-        collections[currentCollection].push({
-            simp: e.simp,
-            pinyin: e.pinyin,
-            english: e.definitions[0] || '',
-            hsk: stats?.hskLevel
-        });
-        saveState();
-        renderMyCards();
+            collections[currentCollection].push({
+                simp: e.simp,
+                pinyin: e.pinyin,
+                english: e.definitions[0] || '',
+                hsk: stats?.hskLevel
+            });
+
+            if (el) {
+                el.classList.add('in-collection');
+                el.classList.add('animate-pop');
+                setTimeout(() => el.classList.remove('animate-pop'), 300);
+                const addIcon = el.querySelector('.dict-item-add');
+                if (addIcon) addIcon.textContent = '－';
+            }
+        }
     }
+    saveState();
+    renderMyCards();
 };
+
+(window as any).addCard = (simp: string) => (window as any).toggleCard(simp);
 
 (window as any).removeCard = (idx: number) => {
     const myCards = getMyCards();
-    myCards.splice(idx, 1);
-    saveState();
-    renderMyCards();
+    const card = myCards[idx];
+    if (confirm(`Remove "${card.simp}" from this collection?`)) {
+        myCards.splice(idx, 1);
+        saveState();
+        renderMyCards();
+    }
 };
 
 (window as any).newCollection = () => {
