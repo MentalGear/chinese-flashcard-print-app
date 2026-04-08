@@ -1,5 +1,26 @@
 # Chinese Flashcards Printing App
 
+## Corrections needed:
+search modal:
+- title: place 'Add Card' and close button into a first row, below search and hsk toggle
+- if item already in collection: change bg color and show - instead of plus as icon
+- animation when an item is added to collection.
+- search results should be ordered by highest frequency and smallest amount of characters
+- some results are missing like normal "water" one symbol - why is that ?
+- search: place scrolling position to top once results are available
+- if hsk toggle is changed, and search has input, it should filter on that search
+- if search input is set, show a banner before the results: "n Search Results found ..." 
+
+- Show modal to confirm deleting cards from collections
+- Place "Add Card" btn next to Print Selection
+
+
+css
+- search bar background and hsk toggle should also be themed, instead of white
+- cards should fill rows
+
+------
+
 A web-based application for browsing HSK-leveled dictionary entries, selecting them for study, and printing them as professional-grade A6 flashcards on A4 paper.
 
 ## Features

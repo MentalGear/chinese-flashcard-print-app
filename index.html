@@ -81,7 +81,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 .cards-grid {
-  display: flex; flex-wrap: wrap; gap: 28px;
+  display: flex;
+  /* flex-wrap: wrap; */
+  min-width: 280px;
+  gap: 28px;
   justify-content: center; max-width: 1200px; margin: 0 auto 40px;
 }
 
@@ -115,7 +118,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* MODAL STYLES */
 .modal-large { max-width: 800px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
-.modal-header { padding: 20px 25px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; align-items: center; gap: 20px; }
+.modal-header { padding: 20px 25px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; align-items: center; gap: 20px; }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); }
 .modal-search-bar { flex: 1; display: flex; gap: 10px; }
 .modal-select { padding: 8px; border-radius: 6px; border: 1px solid var(--border); background: white; font-family: inherit; outline: none; }
@@ -125,15 +128,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .dictionary-list-view { display: flex; flex-direction: column; }
 .dict-item {
-    display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid rgba(0,0,0,0.05);
+    display: flex; gap: 20px; align-items: center; padding: 12px 25px; border-bottom: 1px solid rgba(0,0,0,0.05);
     cursor: pointer; transition: background 0.15s;
 }
 .dict-item:hover { background: rgba(0,0,0,0.03); }
+.dict-item-hsk { background: var(--accent); color: var(--label); padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin: 0 15px; }
 .dict-item-char { font-size: 2rem; color: var(--primary); width: 60px; font-family: var(--font-head); }
 .dict-item-details { flex: 1; }
 .dict-item-pinyin { font-weight: 600; color: var(--secondary); font-size: 1.1rem; }
 .dict-item-english { font-size: 0.95rem; color: var(--ink); font-style: italic; }
-.dict-item-hsk { background: var(--accent); color: var(--label); padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin: 0 15px; }
 .dict-item-add { font-size: 1.5rem; color: var(--secondary); opacity: 0.5; }
 .dict-item:hover .dict-item-add { opacity: 1; }
 
@@ -326,7 +329,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
 .overlay {
-  position: fixed; inset: 0; background: rgba(10,25,6,.55);
+  position: fixed; inset: 0; background: rgba(0,0,0,.55); background: rgba(54, 43, 43, 0.55);
   backdrop-filter: blur(3px); display: flex; align-items: center;
   justify-content: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity .2s;
 }
@@ -334,7 +337,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .dialog {
   background: var(--card-bg); border: 1px solid var(--green-4); border-radius: 6px;
-  padding: 28px 32px 24px; max-width: 480px; width: 94%;
+  padding: 28px 32px 24px; width: 80vw; max-width: 1000px; width: 94%;
   box-shadow: 0 16px 48px rgba(10,30,5,.3);
   transform: translateY(12px) scale(.97); transition: transform .2s;
 }
@@ -491,11 +494,16 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 <div class="overlay" id="add-card-modal">
   <div class="dialog modal-large">
     <header class="modal-header">
-      <h2 class="modal-title">Add New Card</h2>
+      <div>
+      <h2 class="modal-title">Add Card</h2>
+      <button class="modal-close" onclick="window.closeAddModal()">✕</button>
+      </div>
+
       <div class="modal-search-bar">
+        <label> HSK: </label>
         <select id="hsk-filter-modal" class="modal-select">
           <option value="all">All HSK</option>
-          <option value="1">HSK 1</option>
+          <option value="1">1</option>
           <option value="2">2</option>
           <option value="3">3</option>
           <option value="4">4</option>
@@ -504,7 +512,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         </select>
         <input type="text" id="search-input-modal" placeholder="Search dictionary..." class="modal-input">
       </div>
-      <button class="modal-close" onclick="window.closeAddModal()">✕</button>
     </header>
     <div class="modal-body">
       <div id="dictionary-list" class="dictionary-list-view"></div>
