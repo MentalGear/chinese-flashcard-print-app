@@ -220,7 +220,10 @@ function renderCollections() {
     const keys = Object.keys(collections).sort();
     let html = keys.map(k => `
         <div class="collection-card" onclick="window.openCollection('${esc(k)}')">
-            <button class="collection-edit-btn" onclick="event.stopPropagation(); window.renameCollection('${esc(k)}')" title="Rename">✎</button>
+            <div class="collection-card-actions">
+                <button class="collection-action-btn" onclick="event.stopPropagation(); window.renameCollection('${esc(k)}')" title="Rename">✎</button>
+                <button class="collection-action-btn delete" onclick="event.stopPropagation(); window.deleteCollection('${esc(k)}')" title="Delete">✕</button>
+            </div>
             <div class="collection-card-title">${esc(k)}</div>
             <div class="collection-card-count">${collections[k].length} cards</div>
         </div>
@@ -271,20 +274,29 @@ function updatePrintArea() {
     if (myCards.length === 0) { printArea.innerHTML = ""; return; }
 
     const padded = [...myCards];
-    while (padded.length % 4 !== 0) padded.push(null);
+    // Each sheet has 4 cards. We need front sheet then back sheet for each set of 4.
+    const numSheets = Math.ceil(padded.length / 4);
+    while (padded.length < numSheets * 4) padded.push(null);
 
     let html = '';
-    for (let i = 0; i < padded.length; i += 4) {
+    for (let s = 0; s < numSheets; s++) {
+        const startIdx = s * 4;
+
+        // Front sheet
         html += '<div class="print-sheet print-front">';
         for (let j = 0; j < 4; j++) {
-            const c = padded[i + j];
-            html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+j, 'front')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+            const c = padded[startIdx + j];
+            html += c ? `<div class="print-card-outer">${cardHtml(c, false, startIdx + j, 'front')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
         }
-        html += '</div><div class="print-sheet print-back">';
-        const mirroredIndices = [1, 0, 3, 2];
-        for (const idxOffset of mirroredIndices) {
-            const c = padded[i + idxOffset];
-            html += c ? `<div class="print-card-outer">${cardHtml(c, false, i+idxOffset, 'back')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
+        html += '</div>';
+
+        // Back sheet (mirrored)
+        html += '<div class="print-sheet print-back">';
+        // Mirroring: 0 <-> 1, 2 <-> 3
+        const mirroredOffsets = [1, 0, 3, 2];
+        for (const offset of mirroredOffsets) {
+            const c = padded[startIdx + offset];
+            html += c ? `<div class="print-card-outer">${cardHtml(c, false, startIdx + offset, 'back')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
         }
         html += '</div>';
     }
@@ -342,7 +354,16 @@ function setupEventListeners() {
 }
 
 (window as any).toggleCard = (simp: string, el?: HTMLElement) => {
-    const idx = stagedCards.findIndex(x => x.simp === simp);
+    // We use a combined key of simp + pinyin because '水' has two entries (surname vs water)
+    // Find the entry that matches what was clicked
+    let clickedEntry: any;
+    if (el) {
+        const pinyin = el.querySelector('.dict-item-pinyin')?.textContent;
+        clickedEntry = entries.find(x => x.simp === simp && x.pinyin === pinyin);
+    }
+    if (!clickedEntry) clickedEntry = entries.find(x => x.simp === simp);
+
+    const idx = stagedCards.findIndex(x => x.simp === clickedEntry.simp && x.pinyin === clickedEntry.pinyin);
 
     if (idx !== -1) {
         // Remove
@@ -354,13 +375,13 @@ function setupEventListeners() {
         }
     } else {
         // Add
-        const e = entries.find(x => x.simp === simp);
+        const e = clickedEntry;
         if (e) {
             const stats = getStatistics(e);
             stagedCards.push({
                 simp: e.simp,
                 pinyin: e.pinyin,
-                english: e.definitions[0] || '',
+                english: e.definitions[0] + (e.definitions.length > 1 ? ' (...)' : ''),
                 hsk: stats?.hskLevel
             });
 
@@ -405,35 +426,86 @@ document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
     }
 });
 
+let collectionToRename: string | null = null;
+let isRenameMode = false;
+
 (window as any).newCollection = () => {
-    const name = prompt("Enter name for new collection:");
-    if (name && name.trim()) {
-        const trimmed = name.trim();
-        if (!collections[trimmed]) {
-            collections[trimmed] = [];
-            saveState();
-            window.openCollection(trimmed);
-        } else {
-            window.openCollection(trimmed);
-        }
-    }
+    collectionToRename = null;
+    isRenameMode = false;
+    const title = document.getElementById('col-modal-title');
+    if (title) title.textContent = "New Collection";
+    (document.getElementById('col-name-input') as HTMLInputElement).value = "";
+    document.getElementById('collection-name-modal')?.classList.add('open');
 };
 
 (window as any).renameCollection = (oldName: string) => {
-    const newName = prompt("Rename collection to:", oldName);
-    if (newName && newName.trim() && newName.trim() !== oldName) {
-        const trimmed = newName.trim();
-        if (collections[trimmed]) {
-            alert("A collection with that name already exists.");
-            return;
+    collectionToRename = oldName;
+    isRenameMode = true;
+    const title = document.getElementById('col-modal-title');
+    if (title) title.textContent = "Rename Collection";
+    (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
+    document.getElementById('collection-name-modal')?.classList.add('open');
+};
+
+(window as any).closeCollectionNameModal = () => {
+    document.getElementById('collection-name-modal')?.classList.remove('open');
+};
+
+document.getElementById('btn-save-collection')?.addEventListener('click', () => {
+    const input = document.getElementById('col-name-input') as HTMLInputElement;
+    const name = input.value.trim();
+    if (!name) return;
+
+    if (isRenameMode && collectionToRename) {
+        if (name !== collectionToRename) {
+            if (collections[name]) {
+                alert("A collection with that name already exists.");
+                return;
+            }
+            collections[name] = collections[collectionToRename];
+            delete collections[collectionToRename];
+            if (currentCollection === collectionToRename) currentCollection = name;
+            saveState();
+            renderCollections();
+            if (currentView === 'collection') renderMyCards();
         }
-        collections[trimmed] = collections[oldName];
-        delete collections[oldName];
-        if (currentCollection === oldName) currentCollection = trimmed;
+    } else {
+        if (!collections[name]) {
+            collections[name] = [];
+            saveState();
+            window.openCollection(name);
+        } else {
+            window.openCollection(name);
+        }
+    }
+    window.closeCollectionNameModal();
+});
+
+let collectionToDelete: string | null = null;
+
+(window as any).deleteCollection = (name: string) => {
+    collectionToDelete = name;
+    const label = document.getElementById('delete-col-name');
+    if (label) label.textContent = name;
+    document.getElementById('delete-collection-modal')?.classList.add('open');
+};
+
+(window as any).closeDeleteCollectionModal = () => {
+    document.getElementById('delete-collection-modal')?.classList.remove('open');
+};
+
+document.getElementById('btn-confirm-delete-col')?.addEventListener('click', () => {
+    if (collectionToDelete) {
+        delete collections[collectionToDelete];
+        if (currentCollection === collectionToDelete) {
+            currentCollection = "";
+            window.showStartView();
+        }
         saveState();
         renderCollections();
+        window.closeDeleteCollectionModal();
     }
-};
+});
 
 (window as any).showStartView = () => showView('start');
 
@@ -459,6 +531,12 @@ document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
 
 (window as any).closeAddModal = () => {
     document.getElementById('add-card-modal')?.classList.remove('open');
+    searchTerm = '';
+    const si = document.getElementById('search-input-modal') as HTMLInputElement;
+    if (si) si.value = '';
+    const hsk = document.getElementById('hsk-filter-modal') as HTMLSelectElement;
+    if (hsk) hsk.value = 'all';
+    currentFilterHsk = 'all';
 };
 
 let currentEditingCardIndex: number | null = null;
