@@ -163,6 +163,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     aspect-ratio: 105 / 148.5;
     max-width: 340px;
     flex-shrink: 0;
+
+    /* to allow showing edit/delete hover button - find another way to make cards equal height maybe using flexbox */
+    overflow: visible; 
   }
   .ui-card-combined {
     display: flex;
