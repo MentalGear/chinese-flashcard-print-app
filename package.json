@@ -1,8 +1,12 @@
 {
   "name": "chinese-flashcard-print-app",
-  "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "dev": "bun index.html",
+    "build": "bun build app.ts --minify --outfile dist/app.js",
+    "build:static": "bun build index.html --outdir dist/static"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },
