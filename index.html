@@ -110,8 +110,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     box-shadow: 2px 4px 12px var(--shadow);
     transition: all 0.2s;
     min-height: 160px;
+    position: relative;
 }
 .collection-card:hover { transform: translateY(-4px); box-shadow: 4px 8px 20px var(--shadow); border-color: var(--secondary); }
+.collection-card:hover .collection-edit-btn { opacity: 1; }
+.collection-edit-btn {
+    position: absolute; top: 10px; right: 10px;
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.2s; border: none; cursor: pointer;
+}
+.collection-edit-btn:hover { background: var(--border); }
 .collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; }
 .collection-card.dashed:hover { background: rgba(0,0,0,0.02); }
 .collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--primary); text-align: center; }
@@ -119,6 +129,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* MODAL STYLES */
 .modal-large { max-width: 800px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
+.modal-medium { max-width: 550px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
 .modal-header { padding: 0; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; }
 .modal-header-row { display: flex; align-items: center; justify-content: space-between; padding: 15px 25px; }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); }
@@ -134,7 +145,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     cursor: pointer; transition: background 0.15s;
 }
 .dict-item:hover { background: rgba(0,0,0,0.03); }
-.dict-item.in-collection { background: rgba(93, 64, 55, 0.08); }
+.dict-item.in-collection { background: rgba(93, 64, 55, 0.12); }
 .dict-item.in-collection .dict-item-char { color: var(--secondary); }
 
 @keyframes cardPop {
@@ -163,6 +174,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── CARD WRAPPER ──────────────────────────────── */
 .card-wrapper { position: relative; }
 .card-wrapper:hover .card-action-btn { opacity: 1; transform: scale(1); }
+.card-wrapper:hover .card-edit-btn { opacity: 1; transform: scale(1); }
 
 /* ── CARD ──────────────────────────────────────── */
 .card {
@@ -315,12 +327,20 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   position: absolute; width: 28px; height: 28px; border: none; border-radius: 50%;
   cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
-  z-index: 5; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
+  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
 }
-.card-delete { top: -10px; right: -10px; background: #1a1a1a; color: #fff; }
-.card-delete:hover { background: #000; }
-.card-add { top: -10px; right: -10px; background: var(--green-2); color: #fff; }
-.card-add:hover { background: var(--green-1); }
+.card-delete { top: -10px; right: -10px; background: #c62828; color: #fff; }
+.card-delete:hover { background: #b71c1c; }
+.card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
+.card-add:hover { background: var(--primary); }
+.card-edit-btn {
+  position: absolute; top: -10px; left: -10px; width: 28px; height: 28px; border: none; border-radius: 50%;
+  cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
+  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
+  background: var(--accent); color: var(--primary);
+}
+.card-edit-btn:hover { background: var(--border); }
 
 /* ── EMPTY STATE ───────────────────────────────── */
 .empty-state { text-align: center; padding: 80px 20px; color: var(--label); width: 100%; }
@@ -366,8 +386,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── FORM ──────────────────────────────────────── */
 .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 13px; }
 .form-row label { font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--label); }
-.form-row input, .form-row select {
-  background: white; border: 1px solid var(--green-4); border-radius: var(--radius);
+.form-row input, .form-row select, .form-row textarea {
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 8px 12px; font-family: var(--font-body); font-size: .9rem; color: var(--ink);
   outline: none; transition: border-color .15s, box-shadow .15s;
 }
@@ -469,12 +489,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
     <div id="topbar-collection-controls" style="display:none; align-items:center; gap:15px; flex:1">
       <span class="topbar-sub" id="active-collection-name" style="font-weight:700"></span>
-      <span class="topbar-sub" style="border-left: 1px solid var(--secondary); padding-left: 14px;">Mode:
-        <select id="print-mode" style="background:transparent; border:none; color:inherit; font-family:inherit; font-weight:600; font-size:inherit; cursor:pointer; outline:none;">
-          <option value="single">Single-Sided</option>
-          <option value="double">Double-Sided</option>
-        </select>
-      </span>
       <span class="topbar-count" id="card-count" style="margin-left:auto">0 cards</span>
     </div>
 
@@ -537,6 +551,54 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <div id="search-banner-container"></div>
     <div class="modal-body" id="modal-body-scroll">
       <div id="dictionary-list" class="dictionary-list-view"></div>
+    </div>
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--bg); display: flex; justify-content: flex-end;">
+      <button class="btn btn-primary" onclick="window.commitAddModal()">Done</button>
+    </footer>
+  </div>
+</div>
+
+<!-- EDIT CARD MODAL -->
+<div class="overlay" id="edit-card-modal">
+  <div class="dialog modal-medium">
+    <header class="modal-header">
+      <div class="modal-header-row">
+        <h2 class="modal-title">Edit Card</h2>
+        <button class="modal-close" onclick="window.closeEditModal()">✕</button>
+      </div>
+    </header>
+    <div class="modal-body" style="padding: 25px;">
+      <div class="form-row">
+        <label>Pinyin Override</label>
+        <input type="text" id="edit-pinyin" placeholder="Default pinyin...">
+      </div>
+      <div class="form-row">
+        <label>English Override</label>
+        <input type="text" id="edit-english" placeholder="Default definition...">
+      </div>
+      <div class="form-row">
+        <label>Personal Notes</label>
+        <textarea id="edit-notes" style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-family: inherit; font-size: .9rem; min-height: 80px; resize: vertical; outline: none;" placeholder="Add private notes..."></textarea>
+      </div>
+      <div class="form-row" style="margin-top: 15px;">
+        <label style="margin-bottom: 10px; display: block;">Select Definitions to Show</label>
+        <div id="edit-definitions-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 150px; overflow-y: auto; padding-right: 5px;"></div>
+      </div>
+    </div>
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--bg); display: flex; justify-content: flex-end;">
+      <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
+    </footer>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div class="overlay" id="delete-confirm-modal">
+  <div class="dialog" style="text-align: center;">
+    <h2 class="modal-title" style="margin-bottom: 20px;">Remove Card?</h2>
+    <p style="margin-bottom: 30px;">Are you sure you want to remove <strong id="delete-card-name"></strong> from this collection?</p>
+    <div style="display: flex; gap: 15px; justify-content: center;">
+      <button class="btn btn-outline" onclick="window.closeDeleteModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-delete" style="background: #c62828; color: white;">Remove</button>
     </div>
   </div>
 </div>
