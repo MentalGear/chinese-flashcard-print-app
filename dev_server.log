@@ -1,0 +1,28 @@
+$ bun index.html
+Bun v1.2.14 dev server ready in 87.29 ms
+
+url: http://localhost:3000/
+Bundled page in 1457ms: index.html
+Reloaded in 40ms: index.html
+[x2] Reloaded in 27ms: index.html
+[x3] Reloaded in 27ms: app.ts
+[x4] Reloaded in 23ms: app.ts
+[x5] Reloaded in 35ms: app.ts
+[x6] Reloaded in 5ms: index.html
+[x7] Reloaded in 7ms: index.html
+[x8] Reloaded in 8ms: app.ts
+[x9] Reloaded in 3ms: index.html
+[x10] Reloaded in 2ms: index.html
+[x11] Reloaded in 59ms: app.ts
+[x12] Reloaded in 13ms: index.html
+[x13] Reloaded in 19ms: index.html
+[x14] Reloaded in 4ms: index.html
+[x15] Reloaded in 6ms: index.html
+[x16] Reloaded in 3ms: index.html
+[x17] Reloaded in 5ms: index.html
+[x18] Reloaded in 4ms: index.html
+[x19] Reloaded in 4ms: index.html
+[x20] Reloaded in 7ms: app.ts
+[x21] Reloaded in 16ms: app.ts
+[x22] Reloaded in 4ms: app.ts
+[x23] Reloaded in 7ms: app.ts

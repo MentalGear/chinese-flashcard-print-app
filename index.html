@@ -29,12 +29,6 @@
   --font-head: 'Playfair Display', Georgia, serif;
   --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
 
-  /* Legacy variable mapping for compatibility with existing CSS */
-  --green-1: var(--primary);
-  --green-2: var(--secondary);
-  --green-3: var(--border);
-  --green-4: var(--accent);
-  --green-5: var(--bg);
 }
 
 html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
@@ -54,13 +48,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 .topbar-logo { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--card-bg); }
 .topbar-sub {
-  font-size: .78rem; color: var(--green-4); font-weight: 300;
+  font-size: .78rem; color: var(--accent); font-weight: 300;
   letter-spacing: .06em; text-transform: uppercase;
   border-left: 1px solid var(--secondary); padding-left: 14px;
 }
-.topbar-count { margin-left: auto; font-size: .8rem; color: var(--green-4); letter-spacing: .04em; }
+.topbar-count { margin-left: auto; font-size: .8rem; color: var(--accent); letter-spacing: .04em; }
 .topbar-settings {
-  background: none; border: none; cursor: pointer; color: var(--green-4);
+  background: none; border: none; cursor: pointer; color: var(--accent);
   display: flex; align-items: center; padding: 4px; border-radius: 4px;
   transition: color .15s;
 }
@@ -76,13 +70,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .canvas { flex: 1; overflow-y: auto; padding: 32px 24px calc(var(--bar-h) + 24px); }
 
 .section-title {
-  max-width: 1100px; margin: 0 auto 20px; font-family: var(--font-head); font-size: 1.5rem; color: var(--green-1);
-  border-bottom: 2px solid var(--green-3); padding-bottom: 8px;
+  max-width: 1100px; margin: 0 auto 20px; font-family: var(--font-head); font-size: 1.5rem; color: var(--primary);
+  border-bottom: 2px solid var(--border); padding-bottom: 8px;
 }
 
 .cards-grid {
-  display: flex; flex-wrap: wrap; gap: 28px;
-  justify-content: center; max-width: 1200px; margin: 0 auto 40px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 28px;
+    max-width: 1200px;
+    margin: 0 auto 40px;
+    justify-items: center;
 }
 
 .collections-grid {
@@ -106,8 +104,24 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     box-shadow: 2px 4px 12px var(--shadow);
     transition: all 0.2s;
     min-height: 160px;
+    position: relative;
 }
 .collection-card:hover { transform: translateY(-4px); box-shadow: 4px 8px 20px var(--shadow); border-color: var(--secondary); }
+.collection-card:hover .collection-card-actions { opacity: 1; }
+.collection-card-actions {
+    position: absolute; top: 10px; right: 10px;
+    display: flex; gap: 8px;
+    opacity: 0; transition: opacity 0.2s;
+}
+.collection-action-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    border: none; cursor: pointer; transition: background 0.2s;
+}
+.collection-action-btn:hover { background: var(--border); }
+.collection-action-btn.delete { background: #fbe9e7; color: #c62828; }
+.collection-action-btn.delete:hover { background: #ffcdd2; }
 .collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; }
 .collection-card.dashed:hover { background: rgba(0,0,0,0.02); }
 .collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--primary); text-align: center; }
@@ -115,20 +129,40 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* MODAL STYLES */
 .modal-large { max-width: 800px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
-.modal-header { padding: 20px 25px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; align-items: center; gap: 20px; }
-.modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); }
-.modal-search-bar { flex: 1; display: flex; gap: 10px; }
-.modal-select { padding: 8px; border-radius: 6px; border: 1px solid var(--border); background: white; font-family: inherit; outline: none; }
-.modal-input { flex: 1; padding: 8px 15px; border-radius: 6px; border: 1px solid var(--border); font-family: inherit; outline: none; }
-.modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); }
+.modal-medium { max-width: 550px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
+.modal-header { padding: 0; border-bottom: 1px solid var(--border); background: var(--card-bg); display: flex; flex-direction: column; }
+.modal-header-row { display: flex; align-items: center; justify-content: space-between; padding: 15px 25px; }
+.modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: 700; }
+.modal-search-row { display: flex; gap: 10px; padding: 10px 25px 20px; }
+.modal-select { padding: 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-family: inherit; outline: none; }
+.modal-input { flex: 1; padding: 8px 15px; border-radius: 6px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-family: inherit; outline: none; }
+.modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); padding: 5px; line-height: 1; }
 .modal-body { flex: 1; overflow-y: auto; padding: 10px 0; background: var(--card-bg); }
 
 .dictionary-list-view { display: flex; flex-direction: column; }
 .dict-item {
     display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid rgba(0,0,0,0.05);
-    cursor: pointer; transition: background 0.15s;
+    cursor: pointer; transition: background 0.15s; gap: 20px;
 }
 .dict-item:hover { background: rgba(0,0,0,0.03); }
+.dict-item.in-collection { background: rgba(93, 64, 55, 0.12); }
+.dict-item.in-collection .dict-item-char { color: var(--secondary); }
+
+@keyframes cardPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); background: var(--accent); }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: cardPop 0.3s ease-out; }
+
+.search-banner {
+    padding: 10px 25px;
+    background: var(--accent);
+    color: var(--primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+}
 .dict-item-char { font-size: 2rem; color: var(--primary); width: 60px; font-family: var(--font-head); }
 .dict-item-details { flex: 1; }
 .dict-item-pinyin { font-weight: 600; color: var(--secondary); font-size: 1.1rem; }
@@ -140,6 +174,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── CARD WRAPPER ──────────────────────────────── */
 .card-wrapper { position: relative; }
 .card-wrapper:hover .card-action-btn { opacity: 1; transform: scale(1); }
+.card-wrapper:hover .card-edit-btn { opacity: 1; transform: scale(1); }
 
 /* ── CARD ──────────────────────────────────────── */
 .card {
@@ -149,7 +184,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   box-shadow: 2px 4px 16px var(--shadow); transition: all .2s;
   font-family: var(--font-body);
   position: relative;
-  overflow: hidden;
   width: 105mm; height: 148.5mm; /* A6: 1/4 A4 */
 }
 
@@ -265,12 +299,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .card-header {
   display: flex; align-items: center; gap: 14px;
-  padding-bottom: 14px; border-bottom: 2px solid var(--green-2); margin-bottom: 16px;
+  padding-bottom: 14px; border-bottom: 2px solid var(--secondary); margin-bottom: 16px;
 }
-.card-icon { width: 54px; height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; color: var(--green-1); }
+.card-icon { width: 54px; height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; color: var(--primary); }
 
-.card-title-block { border-left: 2px solid var(--green-2); padding-left: 12px; }
-.card-title { font-family: var(--font-head); font-size: 1rem; font-weight: 700; color: var(--green-1); letter-spacing: .04em; text-transform: uppercase; }
+.card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
+.card-title { font-family: var(--font-head); font-size: 1rem; font-weight: 700; color: var(--primary); letter-spacing: .04em; text-transform: uppercase; }
 .card-subtitle { font-size: .72rem; color: var(--label); margin-top: 2px; }
 
 .card-field { margin-bottom: 10px; }
@@ -278,31 +312,39 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-field-value { font-size: 0.9rem; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .card-field-value.large { font-size: 1.2rem; }
 
-.card-rule { height: 1px; background: var(--green-4); margin: 8px 0 10px; }
+.card-rule { height: 1px; background: var(--accent); margin: 8px 0 10px; }
 
 .card-sigs { display: flex; gap: 12px; margin-top: auto; padding-top: 14px; }
 .card-sig { flex: 1; }
 .card-sig-label { font-size: .62rem; color: var(--label); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
 .card-sig-role { font-size: .8rem; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
 .card-sig-president { font-size: .7rem; color: var(--label); font-style: italic; margin-bottom: 18px; min-height: 18px; }
-.card-sig-line { height: 1px; background: var(--green-3); }
+.card-sig-line { height: 1px; background: var(--border); }
 
 /* ── CARD ACTION BUTTONS ───────────────────────── */
 .card-action-btn {
   position: absolute; width: 28px; height: 28px; border: none; border-radius: 50%;
   cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
-  z-index: 5; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
+  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
 }
-.card-delete { top: -10px; right: -10px; background: #1a1a1a; color: #fff; }
-.card-delete:hover { background: #000; }
-.card-add { top: -10px; right: -10px; background: var(--green-2); color: #fff; }
-.card-add:hover { background: var(--green-1); }
+.card-delete { top: -10px; right: -10px; background: #c62828; color: #fff; }
+.card-delete:hover { background: #b71c1c; }
+.card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
+.card-add:hover { background: var(--primary); }
+.card-edit-btn {
+  position: absolute; top: -10px; left: -10px; width: 28px; height: 28px; border: none; border-radius: 50%;
+  cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
+  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
+  background: var(--accent); color: var(--primary);
+}
+.card-edit-btn:hover { background: var(--border); }
 
 /* ── EMPTY STATE ───────────────────────────────── */
 .empty-state { text-align: center; padding: 80px 20px; color: var(--label); width: 100%; }
 .empty-state svg { opacity: .2; margin: 0 auto 20px; display: block; }
-.empty-state h2 { font-family: var(--font-head); font-size: 1.4rem; color: var(--green-2); margin-bottom: 8px; }
+.empty-state h2 { font-family: var(--font-head); font-size: 1.4rem; color: var(--secondary); margin-bottom: 8px; }
 .empty-state p { font-size: .9rem; opacity: .7; }
 
 /* ── BOTTOM BAR ────────────────────────────────── */
@@ -319,37 +361,39 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   transition: filter .15s, transform .1s;
 }
 .btn:active { transform: scale(.97); }
-.btn-primary { background: var(--green-3); color: var(--green-1); }
+.btn-primary { background: var(--border); color: var(--primary); }
 .btn-primary:hover { filter: brightness(1.08); }
-.btn-outline { background: transparent; border: 2px solid var(--green-4); color: var(--green-4); }
-.btn-outline:hover { background: rgba(216,234,200,.1); }
+.btn-outline { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+.btn-outline:hover { background: rgba(141, 110, 99, 0.1); }
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
 .overlay {
-  position: fixed; inset: 0; background: rgba(10,25,6,.55);
-  backdrop-filter: blur(3px); display: flex; align-items: center;
-  justify-content: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity .2s;
+  position: fixed; inset: 0; background: rgba(40, 30, 25, 0.65);
+  backdrop-filter: blur(4px); display: flex; align-items: center;
+  justify-content: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity .25s ease-out;
 }
 .overlay.open { opacity: 1; pointer-events: all; }
 
 .dialog {
-  background: var(--card-bg); border: 1px solid var(--green-4); border-radius: 6px;
-  padding: 28px 32px 24px; max-width: 480px; width: 94%;
-  box-shadow: 0 16px 48px rgba(10,30,5,.3);
-  transform: translateY(12px) scale(.97); transition: transform .2s;
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+  padding: 0; max-width: 480px; width: 94%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  transform: translateY(20px) scale(.98); transition: transform .25s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  overflow: hidden;
+  color: var(--ink);
 }
 .overlay.open .dialog { transform: translateY(0) scale(1); }
 
 /* ── FORM ──────────────────────────────────────── */
 .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 13px; }
 .form-row label { font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--label); }
-.form-row input, .form-row select {
-  background: white; border: 1px solid var(--green-4); border-radius: var(--radius);
+.form-row input, .form-row select, .form-row textarea {
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 8px 12px; font-family: var(--font-body); font-size: .9rem; color: var(--ink);
   outline: none; transition: border-color .15s, box-shadow .15s;
 }
 .form-row input:focus, .form-row select:focus {
-  border-color: var(--green-2); box-shadow: 0 0 0 2px rgba(74,138,46,.15);
+  border-color: var(--secondary); box-shadow: 0 0 0 2px rgba(141, 110, 99, 0.2);
 }
 
 /* ── DARK MODE ─────────────────────────────────── */
@@ -364,12 +408,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     --ink:       #e8ddd5;
     --label:     #c4a484;
     --shadow:    rgba(0,0,0,.8);
-
-    --green-1:   var(--primary);
-    --green-2:   var(--secondary);
-    --green-3:   var(--border);
-    --green-4:   var(--accent);
-    --green-5:   var(--bg);
   }
 
   .topbar, .bottombar {
@@ -402,16 +440,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 @media print {
+  * { box-sizing: border-box !important; }
+  .card-action-btn, .card-edit-btn { display: none !important; }
   @page { size: A4 portrait; margin: 0; }
   body > * { display: none !important; }
   #print-area { display: block !important; background: white !important; padding: 0 !important; }
 
   .print-sheet {
     display: grid !important;
-    grid-template-columns: 105mm 105mm !important;
-    grid-template-rows: 148.5mm 148.5mm !important;
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 1fr 1fr !important;
     width: 210mm !important;
-    height: 297mm !important;
+    height: 296mm !important;
     page-break-after: always !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -446,12 +486,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
     <div id="topbar-collection-controls" style="display:none; align-items:center; gap:15px; flex:1">
       <span class="topbar-sub" id="active-collection-name" style="font-weight:700"></span>
-      <span class="topbar-sub" style="border-left: 1px solid var(--secondary); padding-left: 14px;">Mode:
-        <select id="print-mode" style="background:transparent; border:none; color:inherit; font-family:inherit; font-weight:600; font-size:inherit; cursor:pointer; outline:none;">
-          <option value="single">Single-Sided</option>
-          <option value="double">Double-Sided</option>
-        </select>
-      </span>
       <span class="topbar-count" id="card-count" style="margin-left:auto">0 cards</span>
     </div>
 
@@ -475,6 +509,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
   <!-- BOTTOM BAR -->
   <nav class="bottombar" id="bottombar" style="display:none">
+    <button class="btn btn-outline" onclick="window.openAddModal()">
+      <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
+    </button>
     <button class="btn btn-primary" onclick="window.print()">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
         <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
@@ -491,8 +528,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 <div class="overlay" id="add-card-modal">
   <div class="dialog modal-large">
     <header class="modal-header">
-      <h2 class="modal-title">Add New Card</h2>
-      <div class="modal-search-bar">
+      <div class="modal-header-row">
+        <h2 class="modal-title">Add New Card</h2>
+        <button class="modal-close" onclick="window.closeAddModal()">✕</button>
+      </div>
+      <div class="modal-search-row">
         <select id="hsk-filter-modal" class="modal-select">
           <option value="all">All HSK</option>
           <option value="1">HSK 1</option>
@@ -504,10 +544,92 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         </select>
         <input type="text" id="search-input-modal" placeholder="Search dictionary..." class="modal-input">
       </div>
-      <button class="modal-close" onclick="window.closeAddModal()">✕</button>
     </header>
-    <div class="modal-body">
+    <div id="search-banner-container"></div>
+    <div class="modal-body" id="modal-body-scroll">
       <div id="dictionary-list" class="dictionary-list-view"></div>
+    </div>
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
+      <button class="btn btn-primary" onclick="window.commitAddModal()">Done</button>
+    </footer>
+  </div>
+</div>
+
+<!-- EDIT CARD MODAL -->
+<div class="overlay" id="edit-card-modal">
+  <div class="dialog modal-medium">
+    <header class="modal-header">
+      <div class="modal-header-row">
+        <h2 class="modal-title">Edit Card</h2>
+        <button class="modal-close" onclick="window.closeEditModal()">✕</button>
+      </div>
+    </header>
+    <div class="modal-body" style="padding: 25px;">
+      <div class="form-row">
+        <label>Pinyin Override</label>
+        <input type="text" id="edit-pinyin" placeholder="Default pinyin...">
+      </div>
+      <div class="form-row">
+        <label>English Override</label>
+        <input type="text" id="edit-english" placeholder="Default definition...">
+      </div>
+      <div class="form-row">
+        <label>Personal Notes</label>
+        <textarea id="edit-notes" style="background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-family: inherit; font-size: .9rem; min-height: 80px; resize: vertical; outline: none;" placeholder="Add private notes..."></textarea>
+      </div>
+      <div class="form-row" style="margin-top: 15px;">
+        <label style="margin-bottom: 10px; display: block;">Select Definitions to Show</label>
+        <div id="edit-definitions-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 150px; overflow-y: auto; padding-right: 5px;"></div>
+      </div>
+    </div>
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
+      <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
+    </footer>
+  </div>
+</div>
+
+<!-- DELETE CARD CONFIRM MODAL -->
+<div class="overlay" id="delete-confirm-modal">
+  <div class="dialog" style="text-align: center; padding: 30px;">
+    <h2 class="modal-title" style="margin-bottom: 20px;">Remove Card?</h2>
+    <p style="margin-bottom: 30px;">Are you sure you want to remove <strong id="delete-card-name"></strong> from this collection?</p>
+    <div style="display: flex; gap: 15px; justify-content: center;">
+      <button class="btn btn-outline" onclick="window.closeDeleteModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-delete" style="background: #c62828; color: white;">Remove</button>
+    </div>
+  </div>
+</div>
+
+<!-- COLLECTION NAME MODAL (New & Rename) -->
+<div class="overlay" id="collection-name-modal">
+  <div class="dialog modal-medium">
+    <header class="modal-header">
+      <div class="modal-header-row">
+        <h2 class="modal-title" id="col-modal-title">Collection</h2>
+        <button class="modal-close" onclick="window.closeCollectionNameModal()">✕</button>
+      </div>
+    </header>
+    <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
+      <div class="form-row">
+        <label>Collection Name</label>
+        <input type="text" id="col-name-input" placeholder="My New Collection...">
+      </div>
+    </div>
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end; gap: 10px;">
+      <button class="btn btn-outline" onclick="window.closeCollectionNameModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-collection">Save</button>
+    </footer>
+  </div>
+</div>
+
+<!-- DELETE COLLECTION CONFIRM MODAL -->
+<div class="overlay" id="delete-collection-modal">
+  <div class="dialog" style="text-align: center; padding: 30px;">
+    <h2 class="modal-title" style="margin-bottom: 20px;">Delete Collection?</h2>
+    <p style="margin-bottom: 30px;">Are you sure you want to delete <strong id="delete-col-name"></strong>? This cannot be undone.</p>
+    <div style="display: flex; gap: 15px; justify-content: center;">
+      <button class="btn btn-outline" onclick="window.closeDeleteCollectionModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-delete-col" style="background: #c62828; color: white;">Delete</button>
     </div>
   </div>
 </div>
