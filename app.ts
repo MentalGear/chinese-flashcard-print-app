@@ -92,22 +92,15 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
         </div>
     `;
 
-    const backSideHanziContent = `
-        <div class="flashcard-back-hanzi" style="display:none">
-            <div class="big-char" style="font-size: ${fontSize}; opacity: 0.1;">${esc(c.simp)}</div>
-        </div>
-    `;
 
     const pinyinToShow = c.customPinyin || c.pinyin;
     const englishToShow = c.customEnglish || c.english;
     const hasNotes = !!c.notes;
 
     const formatEnglish = (eng: string) => {
-        if (eng.includes('; ')) {
-            const parts = eng.split('; ').filter(x => x.trim());
-            return `<ul style="margin-left: 18px; list-style-type: disc;">${parts.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
-        }
-        return esc(eng);
+        const parts = (eng || '').split('; ').filter(x => x.trim());
+        if (parts.length === 0) return '';
+        return `<ul class="definition-list">${parts.map(p => `<li class="definition-item">${esc(p)}</li>`).join('')}</ul>`;
     };
 
     const backContent = `
@@ -146,7 +139,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
     } else {
         // UI Single Card Combined View
         const isSelected = (window as any).isCardSelectedForPrint && (window as any).isCardSelectedForPrint(index);
-        const checkboxMode = (window as any).printSelectionMode;
+        const checkboxMode = printSelectionMode; // Use local state
 
         return `
         <div class="card-wrapper mode-both" data-index="${index}">
@@ -166,8 +159,8 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                     <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 0.85rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ''}
-                ${actionButton}
-                ${editButton}
+                ${checkboxMode ? '' : actionButton}
+                ${checkboxMode ? '' : editButton}
             </div>
         </div>`;
     }
@@ -178,12 +171,16 @@ function renderDictionary() {
     const list = document.getElementById('dictionary-list');
     const banner = document.getElementById('search-banner-container');
     const scrollContainer = document.getElementById('modal-body-scroll');
+    const loading = document.getElementById('search-loading');
     if (!list) return;
     
     const latinRegex = /[a-zA-Z]/;
     let filtered: any[] = [];
 
     if (searchTerm.trim()) {
+        if (loading) loading.classList.add('show');
+        // Small delay to allow spinner to show
+        setTimeout(() => {
         filtered = search(searchTerm, entries, 100).filter(e => {
             if (latinRegex.test(e.simp)) return false;
             const stats = getStatistics(e);
@@ -192,8 +189,12 @@ function renderDictionary() {
             return stats.hskLevel === currentFilterHsk;
         });
         if (banner) banner.innerHTML = `<div class="search-banner">${filtered.length} Search Results found for "${esc(searchTerm)}" in HSK ${currentFilterHsk}</div>`;
+        if (loading) loading.classList.remove('show');
+        renderDictionaryItems(filtered);
+        }, 10);
     } else {
         if (banner) banner.innerHTML = '';
+        if (loading) loading.classList.remove('show');
         list.innerHTML = `
             <div style="padding: 60px 20px; text-align: center; color: var(--label); opacity: 0.8;">
                 <div style="font-size: 3.5rem; margin-bottom: 15px;">🔍</div>
@@ -205,14 +206,17 @@ function renderDictionary() {
     }
 
     if (scrollContainer) scrollContainer.scrollTop = 0;
-    
+}
+
+function renderDictionaryItems(filtered: any[]) {
+    const list = document.getElementById('dictionary-list');
+    if (!list) return;
+
     list.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
         const inCollection = stagedCards.some(x => x.simp === e.simp && x.pinyin === e.pinyin);
-        const defsToShow = e.definitions.slice(0, 5);
-        const defsHtml = defsToShow.length > 1
-            ? `<ul style="margin-left: 18px; margin-top: 4px;">${defsToShow.map((d: string) => `<li>${esc(d)}</li>`).join('')}</ul>`
-            : esc(defsToShow[0]);
+        const defsToShow = e.definitions; // Show all definitions
+        const defsHtml = `<ul class="definition-list">${defsToShow.map((d: string) => `<li class="definition-item">${esc(d)}</li>`).join('')}</ul>`;
 
         return `
         <div class="dict-item ${inCollection ? 'in-collection' : ''}" onclick="window.toggleCard('${esc(e.simp)}', this)">
@@ -248,10 +252,6 @@ function renderCollections() {
     const keys = Object.keys(collections).sort();
     let html = keys.map(k => `
         <div class="collection-card" onclick="window.openCollection('${esc(k)}')">
-            <div class="collection-card-actions">
-                <button class="collection-action-btn" onclick="event.stopPropagation(); window.renameCollection('${esc(k)}')" title="Rename">✎</button>
-                <button class="collection-action-btn delete" onclick="event.stopPropagation(); window.deleteCollection('${esc(k)}')" title="Delete">✕</button>
-            </div>
             <div class="collection-card-title">${esc(k)}</div>
             <div class="collection-card-count">${collections[k].length} cards</div>
         </div>
@@ -271,11 +271,16 @@ function renderMyCards() {
     const count = document.getElementById('card-count');
     const nameLabel = document.getElementById('active-collection-name');
     const titleText = document.getElementById('collection-title-text');
+    const barDefault = document.getElementById('bottombar-default');
+    const barSelection = document.getElementById('bottombar-selection');
     const myCards = getMyCards();
 
     if (nameLabel) nameLabel.textContent = currentCollection;
     if (titleText) titleText.textContent = currentCollection;
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
+
+    if (barDefault) barDefault.style.display = printSelectionMode ? 'none' : 'flex';
+    if (barSelection) barSelection.style.display = printSelectionMode ? 'flex' : 'none';
 
     updatePrintArea();
     if (!grid) return;
@@ -378,6 +383,9 @@ function init() {
     }
 
     window.addEventListener('popstate', (event) => {
+        // Close all modals first
+        document.querySelectorAll('.overlay.open').forEach(el => el.classList.remove('open'));
+
         if (event.state && event.state.view) {
             if (event.state.view === 'collection') {
                 currentCollection = event.state.name;
@@ -519,6 +527,7 @@ let isRenameMode = false;
     if (deleteBtn) deleteBtn.style.display = 'none';
     (document.getElementById('col-name-input') as HTMLInputElement).value = "";
     document.getElementById('collection-name-modal')?.classList.add('open');
+    history.pushState({modal: 'collection'}, '', '#new-collection');
     setTimeout(() => document.getElementById('col-name-input')?.focus(), 50);
 };
 
@@ -531,6 +540,7 @@ let isRenameMode = false;
     if (deleteBtn) deleteBtn.style.display = 'block';
     (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
     document.getElementById('collection-name-modal')?.classList.add('open');
+    history.pushState({modal: 'collection', rename: oldName}, '', `#rename-collection-${encodeURIComponent(oldName)}`);
     setTimeout(() => document.getElementById('col-name-input')?.focus(), 50);
 };
 
@@ -623,6 +633,7 @@ document.getElementById('btn-delete-collection-from-modal')?.addEventListener('c
 (window as any).openAddModal = () => {
     stagedCards = JSON.parse(JSON.stringify(getMyCards()));
     document.getElementById('add-card-modal')?.classList.add('open');
+    history.pushState({modal: 'add'}, '', '#add-card');
     setTimeout(() => {
         const si = document.getElementById('search-input-modal');
         if (si) si.focus();
@@ -653,31 +664,34 @@ let currentEditingCardIndex: number | null = null;
 
 (window as any).openEditModal = (idx: number) => {
     currentEditingCardIndex = idx;
+    history.pushState({modal: 'edit', index: idx}, '', `#edit-card-${idx}`);
     const card = getMyCards()[idx];
     const entry = entries.find(x => x.simp === card.simp && x.pinyin === card.pinyin);
 
     const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
-    const englishInput = document.getElementById('edit-english') as HTMLInputElement;
     const notesInput = document.getElementById('edit-notes') as HTMLTextAreaElement;
     const resetPinyin = document.getElementById('reset-pinyin');
-    const resetEnglish = document.getElementById('reset-english');
 
     pinyinInput.value = card.customPinyin || card.pinyin || '';
-    englishInput.value = card.customEnglish || card.english || '';
     notesInput.value = card.notes || '';
 
     if (resetPinyin) resetPinyin.style.display = card.customPinyin ? 'block' : 'none';
-    if (resetEnglish) resetEnglish.style.display = card.customEnglish ? 'block' : 'none';
 
     const list = document.getElementById('edit-definitions-list');
     if (list && entry) {
         list.innerHTML = entry.definitions.map((d: string, i: number) => {
             const checked = card.selectedDefs ? card.selectedDefs.includes(i) : (i === 0);
+            const override = card.definitionOverrides ? (card.definitionOverrides[i] || "") : "";
+            const placeholder = d;
+
             return `
-            <label style="display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 0.9rem;">
-                <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="margin-top: 3px;">
-                <span>${esc(d)}</span>
-            </label>`;
+            <div style="display: flex; gap: 12px; align-items: flex-start;">
+                <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="margin-top: 10px; width: 18px; height: 18px; cursor: pointer;">
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                    <div style="font-size: 0.8rem; color: var(--label); text-transform: uppercase;">Definition ${i+1}</div>
+                    <input type="text" class="def-override-input" data-index="${i}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); font-family: inherit; font-size: 0.95rem;">
+                </div>
+            </div>`;
         }).join('');
     }
 
@@ -693,28 +707,12 @@ document.getElementById('reset-pinyin')?.addEventListener('click', () => {
     }
 });
 
-document.getElementById('reset-english')?.addEventListener('click', () => {
-    if (currentEditingCardIndex !== null && currentCollection) {
-        const card = collections[currentCollection][currentEditingCardIndex];
-        const englishInput = document.getElementById('edit-english') as HTMLInputElement;
-        englishInput.value = card.english;
-        document.getElementById('reset-english')!.style.display = 'none';
-    }
-});
-
 document.getElementById('edit-pinyin')?.addEventListener('input', (e) => {
     if (currentEditingCardIndex !== null && currentCollection) {
         const card = collections[currentCollection][currentEditingCardIndex];
         const val = (e.target as HTMLInputElement).value.trim();
-        document.getElementById('reset-pinyin')!.style.display = (val && val !== card.pinyin) ? 'block' : 'none';
-    }
-});
-
-document.getElementById('edit-english')?.addEventListener('input', (e) => {
-    if (currentEditingCardIndex !== null && currentCollection) {
-        const card = collections[currentCollection][currentEditingCardIndex];
-        const val = (e.target as HTMLInputElement).value.trim();
-        document.getElementById('reset-english')!.style.display = (val && val !== card.english) ? 'block' : 'none';
+        const resetBtn = document.getElementById('reset-pinyin');
+        if (resetBtn) resetBtn.style.display = (val && val !== card.pinyin) ? 'block' : 'none';
     }
 });
 
@@ -729,24 +727,34 @@ document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
         const entry = entries.find(x => x.simp === card.simp && x.pinyin === card.pinyin);
 
         const newPinyin = (document.getElementById('edit-pinyin') as HTMLInputElement).value.trim();
-        const newEnglish = (document.getElementById('edit-english') as HTMLInputElement).value.trim();
-
         card.customPinyin = (newPinyin === card.pinyin) ? "" : newPinyin;
-        card.customEnglish = (newEnglish === card.english) ? "" : newEnglish;
         card.notes = (document.getElementById('edit-notes') as HTMLTextAreaElement).value.trim();
 
         const checkboxes = document.querySelectorAll('.def-checkbox:checked') as NodeListOf<HTMLInputElement>;
         card.selectedDefs = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
 
-        // If no custom English but multiple defs selected, join them
-        if (!card.customEnglish && card.selectedDefs.length > 0 && entry) {
-            card.english = card.selectedDefs.map(i => entry.definitions[i]).join('; ');
-            if (entry.definitions.length > card.selectedDefs.length) {
-                card.english += ' (...)';
+        const overrideInputs = document.querySelectorAll('.def-override-input') as NodeListOf<HTMLInputElement>;
+        card.definitionOverrides = {};
+        overrideInputs.forEach(input => {
+            const idx = parseInt(input.dataset.index || "0", 10);
+            const val = input.value.trim();
+            if (val && entry && val !== entry.definitions[idx]) {
+                card.definitionOverrides[idx] = val;
             }
-        } else if (!card.customEnglish && entry) {
-            card.english = entry.definitions[0];
-            if (entry.definitions.length > 1) card.english += ' (...)';
+        });
+
+        // Reconstruct English display string based on selections and overrides
+        if (entry) {
+            card.english = card.selectedDefs.map(i => card.definitionOverrides[i] || entry.definitions[i]).join('; ');
+            if (entry.definitions.length > card.selectedDefs.length) {
+                // Actually, if they manually selected all, we don't need (...)
+                // But the logic before was a bit vague. Let's only add (...) if not all are selected.
+                let allSelected = true;
+                for (let i=0; i<entry.definitions.length; i++) {
+                    if (!card.selectedDefs.includes(i)) { allSelected = false; break; }
+                }
+                if (!allSelected) card.english += ' (...)';
+            }
         }
 
         saveState();
@@ -799,47 +807,53 @@ document.addEventListener('click', (e) => {
 };
 
 (window as any).toggleSettingsModal = () => {
-    document.getElementById('settings-modal')?.classList.toggle('open');
+    const modal = document.getElementById('settings-modal');
+    if (modal?.classList.contains('open')) {
+        modal.classList.remove('open');
+    } else {
+        modal?.classList.add('open');
+        history.pushState({modal: 'settings'}, '', '#settings');
+    }
 };
 
 (window as any).setTheme = (theme: string) => {
     const root = document.documentElement;
-    if (theme === 'vibrant-blue') {
-        root.style.setProperty('--bg', '#e3f2fd');
-        root.style.setProperty('--card-bg', '#ffffff');
-        root.style.setProperty('--primary', '#1565c0');
-        root.style.setProperty('--secondary', '#1976d2');
-        root.style.setProperty('--accent', '#bbdefb');
-        root.style.setProperty('--border', '#90caf9');
-        root.style.setProperty('--ink', '#0d47a1');
-        root.style.setProperty('--label', '#1e88e5');
-    } else if (theme === 'vibrant-green') {
-        root.style.setProperty('--bg', '#e8f5e9');
-        root.style.setProperty('--card-bg', '#ffffff');
-        root.style.setProperty('--primary', '#2e7d32');
-        root.style.setProperty('--secondary', '#388e3c');
-        root.style.setProperty('--accent', '#c8e6c9');
-        root.style.setProperty('--border', '#a5d6a7');
-        root.style.setProperty('--ink', '#1b5e20');
-        root.style.setProperty('--label', '#43a047');
-    } else if (theme === 'vibrant-red') {
-        root.style.setProperty('--bg', '#ffebee');
-        root.style.setProperty('--card-bg', '#ffffff');
-        root.style.setProperty('--primary', '#c62828');
-        root.style.setProperty('--secondary', '#d32f2f');
-        root.style.setProperty('--accent', '#ffcdd2');
-        root.style.setProperty('--border', '#ef9a9a');
-        root.style.setProperty('--ink', '#b71c1c');
-        root.style.setProperty('--label', '#e53935');
-    } else if (theme === 'vibrant-purple') {
-        root.style.setProperty('--bg', '#f3e5f5');
-        root.style.setProperty('--card-bg', '#ffffff');
-        root.style.setProperty('--primary', '#6a1b9a');
-        root.style.setProperty('--secondary', '#7b1fa2');
-        root.style.setProperty('--accent', '#e1bee7');
-        root.style.setProperty('--border', '#ce93d8');
-        root.style.setProperty('--ink', '#4a148c');
-        root.style.setProperty('--label', '#8e24aa');
+    if (theme === 'warm-sepia') {
+        root.style.setProperty('--bg', '#f2ece0');
+        root.style.setProperty('--card-bg', '#f9f5ed');
+        root.style.setProperty('--primary', '#5d4037');
+        root.style.setProperty('--secondary', '#795548');
+        root.style.setProperty('--accent', '#d7ccc8');
+        root.style.setProperty('--border', '#c7b7a7');
+        root.style.setProperty('--ink', '#3e2723');
+        root.style.setProperty('--label', '#8d6e63');
+    } else if (theme === 'cool-grey') {
+        root.style.setProperty('--bg', '#eceff1');
+        root.style.setProperty('--card-bg', '#f5f7f8');
+        root.style.setProperty('--primary', '#37474f');
+        root.style.setProperty('--secondary', '#546e7a');
+        root.style.setProperty('--accent', '#cfd8dc');
+        root.style.setProperty('--border', '#b0bec5');
+        root.style.setProperty('--ink', '#263238');
+        root.style.setProperty('--label', '#78909c');
+    } else if (theme === 'aged-paper') {
+        root.style.setProperty('--bg', '#e7dfcc');
+        root.style.setProperty('--card-bg', '#efe9db');
+        root.style.setProperty('--primary', '#4a3d33');
+        root.style.setProperty('--secondary', '#6b5c4d');
+        root.style.setProperty('--accent', '#cfc4ac');
+        root.style.setProperty('--border', '#bdb29a');
+        root.style.setProperty('--ink', '#2c2520');
+        root.style.setProperty('--label', '#8b7a66');
+    } else if (theme === 'dark-parchment') {
+        root.style.setProperty('--bg', '#2c2724');
+        root.style.setProperty('--card-bg', '#3d3632');
+        root.style.setProperty('--primary', '#d7ccc8');
+        root.style.setProperty('--secondary', '#bcaaa4');
+        root.style.setProperty('--accent', '#4e443f');
+        root.style.setProperty('--border', '#5d544f');
+        root.style.setProperty('--ink', '#f5f2f0');
+        root.style.setProperty('--label', '#a1887f');
     } else {
         // Reset to default antique (approximate from CSS)
         root.style.removeProperty('--bg');
@@ -855,7 +869,9 @@ document.addEventListener('click', (e) => {
 };
 
 (window as any).toggleChineseFont = (useNoto: boolean) => {
-    document.documentElement.style.setProperty('--font-chinese', useNoto ? "'Noto Sans SC', sans-serif" : "inherit");
+    const root = document.documentElement;
+    const fontValue = useNoto ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
+    root.style.setProperty('--font-chinese', fontValue);
     localStorage.setItem('chinese-flashcards-font', useNoto ? 'noto' : 'default');
 };
 
@@ -866,26 +882,40 @@ document.addEventListener('click', (e) => {
     if (mode === 'all') {
         printSelectionMode = false;
         selectedIndicesForPrint.clear();
-        (window as any).printSelectionMode = printSelectionMode;
         renderMyCards();
         window.print();
-    } else if (mode === 'manual') {
+    } else {
         printSelectionMode = true;
         selectedIndicesForPrint.clear();
-        myCards.forEach((_, i) => selectedIndicesForPrint.add(i));
-        (window as any).printSelectionMode = printSelectionMode;
-        renderMyCards();
-    } else if (mode === 'new') {
-        printSelectionMode = true;
-        selectedIndicesForPrint.clear();
-        // New heuristic: Select the last 4 cards if they exist
-        const start = Math.max(0, myCards.length - 4);
-        for (let i = start; i < myCards.length; i++) {
-            selectedIndicesForPrint.add(i);
+        if (mode === 'manual') {
+            myCards.forEach((_, i) => selectedIndicesForPrint.add(i));
+        } else if (mode === 'new') {
+            const start = Math.max(0, myCards.length - 4);
+            for (let i = start; i < myCards.length; i++) {
+                selectedIndicesForPrint.add(i);
+            }
         }
-        (window as any).printSelectionMode = printSelectionMode;
         renderMyCards();
     }
+};
+
+(window as any).cancelPrintSelection = () => {
+    printSelectionMode = false;
+    selectedIndicesForPrint.clear();
+    renderMyCards();
+};
+
+(window as any).confirmPrintSelection = () => {
+    // Check if anything is selected
+    if (selectedIndicesForPrint.size === 0) {
+        alert("Please select at least one card to print.");
+        return;
+    }
+    window.print();
+    // Keep mode open or close it? Let's close it after printing.
+    printSelectionMode = false;
+    selectedIndicesForPrint.clear();
+    renderMyCards();
 };
 
 document.addEventListener('DOMContentLoaded', init);
