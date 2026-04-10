@@ -354,8 +354,8 @@ function init() {
     const savedFont = localStorage.getItem('chinese-flashcards-font');
     if (savedFont === 'noto') {
         (window as any).toggleChineseFont(true);
-        const fontToggle = document.getElementById('font-chinese-toggle') as HTMLInputElement;
-        if (fontToggle) fontToggle.checked = true;
+    } else {
+        (window as any).toggleChineseFont(false);
     }
 
     const saved = localStorage.getItem('chinese-flashcards-v2');
@@ -685,11 +685,10 @@ let currentEditingCardIndex: number | null = null;
             const placeholder = d;
 
             return `
-            <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="margin-top: 10px; width: 18px; height: 18px; cursor: pointer;">
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
                 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-                    <div style="font-size: 0.8rem; color: var(--label); text-transform: uppercase;">Definition ${i+1}</div>
-                    <input type="text" class="def-override-input" data-index="${i}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); font-family: inherit; font-size: 0.95rem;">
+                    <input type="text" class="def-override-input" data-index="${i}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); font-family: inherit; font-size: 0.95rem; color: var(--ink);">
                 </div>
             </div>`;
         }).join('');
@@ -818,6 +817,13 @@ document.addEventListener('click', (e) => {
 
 (window as any).setTheme = (theme: string) => {
     const root = document.documentElement;
+    const hexToRgba = (hex: string, alpha: number) => {
+        let r = parseInt(hex.slice(1, 3), 16),
+            g = parseInt(hex.slice(3, 5), 16),
+            b = parseInt(hex.slice(5, 7), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    };
+
     if (theme === 'warm-sepia') {
         root.style.setProperty('--bg', '#f2ece0');
         root.style.setProperty('--card-bg', '#f9f5ed');
@@ -827,6 +833,7 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--border', '#c7b7a7');
         root.style.setProperty('--ink', '#3e2723');
         root.style.setProperty('--label', '#8d6e63');
+        root.style.setProperty('--shadow', hexToRgba('#3e2723', 0.12));
     } else if (theme === 'cool-grey') {
         root.style.setProperty('--bg', '#eceff1');
         root.style.setProperty('--card-bg', '#f5f7f8');
@@ -836,15 +843,17 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--border', '#b0bec5');
         root.style.setProperty('--ink', '#263238');
         root.style.setProperty('--label', '#78909c');
+        root.style.setProperty('--shadow', hexToRgba('#263238', 0.1));
     } else if (theme === 'aged-paper') {
         root.style.setProperty('--bg', '#e7dfcc');
         root.style.setProperty('--card-bg', '#efe9db');
-        root.style.setProperty('--primary', '#4a3d33');
-        root.style.setProperty('--secondary', '#6b5c4d');
+        root.style.setProperty('--primary', '#3e342b');
+        root.style.setProperty('--secondary', '#5a4d41');
         root.style.setProperty('--accent', '#cfc4ac');
         root.style.setProperty('--border', '#bdb29a');
         root.style.setProperty('--ink', '#2c2520');
         root.style.setProperty('--label', '#8b7a66');
+        root.style.setProperty('--shadow', hexToRgba('#2c2520', 0.12));
     } else if (theme === 'dark-parchment') {
         root.style.setProperty('--bg', '#2c2724');
         root.style.setProperty('--card-bg', '#3d3632');
@@ -854,6 +863,7 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--border', '#5d544f');
         root.style.setProperty('--ink', '#f5f2f0');
         root.style.setProperty('--label', '#a1887f');
+        root.style.setProperty('--shadow', 'rgba(0,0,0,0.4)');
     } else {
         // Reset to default antique (approximate from CSS)
         root.style.removeProperty('--bg');
@@ -868,11 +878,26 @@ document.addEventListener('click', (e) => {
     localStorage.setItem('chinese-flashcards-theme', theme);
 };
 
+(window as any).cycleChineseFont = () => {
+    const root = document.documentElement;
+    const current = localStorage.getItem('chinese-flashcards-font') || 'default';
+    const next = current === 'default' ? 'noto' : 'default';
+
+    const fontValue = next === 'noto' ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
+    root.style.setProperty('--font-chinese', fontValue);
+    localStorage.setItem('chinese-flashcards-font', next);
+
+    const icon = document.getElementById('font-toggle-icon');
+    if (icon) icon.textContent = next === 'noto' ? '字' : 'A';
+};
+
 (window as any).toggleChineseFont = (useNoto: boolean) => {
     const root = document.documentElement;
     const fontValue = useNoto ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
     root.style.setProperty('--font-chinese', fontValue);
     localStorage.setItem('chinese-flashcards-font', useNoto ? 'noto' : 'default');
+    const icon = document.getElementById('font-toggle-icon');
+    if (icon) icon.textContent = useNoto ? '字' : 'A';
 };
 
 (window as any).setPrintSelection = (mode: 'new' | 'manual' | 'all') => {

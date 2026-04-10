@@ -23,7 +23,7 @@
   --border:    #d7ccc8; /* Soft clay border */
   --ink:       #432818; /* Dark brown ink */
   --label:     #99582a; /* Rust brown for labels */
-  --shadow:    rgba(67, 40, 24, 0.12);
+  --shadow:    rgba(67, 40, 24, 0.08);
   --bar-h:     68px;
   --radius:    8px;
   --font-head: 'Playfair Display', Georgia, serif;
@@ -42,7 +42,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .topbar {
   background: var(--primary); color: var(--card-bg); padding: 0 28px; min-height: 60px;
   display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
-  box-shadow: 0 2px 12px var(--shadow); z-index: 10;
+  box-shadow: 0 2px 6px var(--shadow); z-index: 10;
 }
 
 @media (max-width: 600px) {
@@ -148,12 +148,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 2px 4px 12px var(--shadow);
+    box-shadow: 1px 2px 8px var(--shadow);
     transition: all 0.2s;
     min-height: 160px;
     position: relative;
 }
-.collection-card:hover { transform: translateY(-4px); box-shadow: 4px 8px 20px var(--shadow); border-color: var(--secondary); }
+.collection-card:hover { transform: translateY(-3px); box-shadow: 2px 4px 12px var(--shadow); border-color: var(--secondary); }
 .collection-card:hover .collection-card-actions { opacity: 1; }
 .collection-card-actions {
     position: absolute; top: 10px; right: 10px;
@@ -167,8 +167,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     border: none; cursor: pointer; transition: background 0.2s;
 }
 .collection-action-btn:hover { background: var(--border); }
-.collection-action-btn.delete { background: #fbe9e7; color: #c62828; }
-.collection-action-btn.delete:hover { background: var(--secondary); color: white; }
+.collection-action-btn.delete { background: var(--accent); color: var(--secondary); }
+.collection-action-btn.delete:hover { background: var(--secondary); color: var(--card-bg); }
 .collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; }
 .collection-card.dashed:hover { background: rgba(0,0,0,0.02); }
 .collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--primary); text-align: center; }
@@ -226,7 +226,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .loading-overlay {
     position: absolute;
     inset: 0;
-    background: rgba(253, 250, 240, 0.7);
+    background: var(--card-bg);
+    opacity: 0.85;
     display: none;
     align-items: center;
     justify-content: center;
@@ -269,7 +270,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   background: var(--card-bg); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 24px;
   display: flex; flex-direction: column;
-  box-shadow: 2px 4px 16px var(--shadow); transition: all .2s;
+  transition: all .2s;
   font-family: var(--font-body);
   position: relative;
   width: 105mm; height: 148.5mm; /* A6: 1/4 A4 */
@@ -282,6 +283,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     aspect-ratio: 105 / 148.5;
     max-width: 340px;
     flex-shrink: 0;
+    box-shadow: 1px 2px 8px var(--shadow);
   }
   .ui-card-combined {
     display: flex;
@@ -338,7 +340,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     padding: 2.5rem;
     border-radius: 16px;
     border: 1px solid var(--border);
-    box-shadow: 0 4px 20px var(--shadow);
+    box-shadow: 0 2px 10px var(--shadow);
 }
 
 @media (max-width: 800px) {
@@ -383,7 +385,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .pinyin-value { font-size: 1.3rem; color: var(--primary); }
 .english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
-.card:hover { box-shadow: 4px 8px 28px rgba(30,60,10,.2); }
+.card:hover { box-shadow: 2px 4px 15px var(--shadow); }
 
 .card-header {
   display: flex; align-items: center; gap: 14px;
@@ -416,8 +418,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
   z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
 }
-.card-delete { top: -10px; right: -10px; background: #c62828; color: #fff; }
-.card-delete:hover { background: var(--secondary); }
+.card-delete { top: -10px; right: -10px; background: var(--secondary); color: #fff; opacity: 0.9; }
+.card-delete:hover { background: var(--primary); opacity: 1; }
 .card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
 .card-add:hover { background: var(--primary); }
 .card-edit-btn {
@@ -465,7 +467,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .dialog {
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
   padding: 0; max-width: 480px; width: 94%;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 30px var(--shadow);
   transform: translateY(20px) scale(.98); transition: transform .25s cubic-bezier(0.175, 0.885, 0.32, 1.1);
   overflow: hidden;
   color: var(--ink);
@@ -475,6 +477,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── FORM ──────────────────────────────────────── */
 .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 13px; }
 .form-row label { font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--label); }
+.reset-btn-label {
+    background: none; border: none; cursor: pointer; color: var(--label);
+    font-size: 1.6rem; padding: 0 5px; line-height: 1; transition: color 0.15s;
+}
+.reset-btn-label:hover { color: var(--secondary); }
 .form-row input, .form-row select, .form-row textarea {
   background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 8px 12px; font-family: var(--font-body); font-size: .9rem; color: var(--ink);
@@ -602,16 +609,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   </main>
 
   <!-- SETTINGS BUTTON -->
-  <button id="btn-settings-toggle" class="topbar-settings" style="position: fixed; bottom: 20px; right: 20px; z-index: 1001; background: var(--primary); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow);" onclick="window.toggleSettingsModal()">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="3"></circle>
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  <button id="btn-settings-toggle" class="topbar-settings" style="position: fixed; bottom: 20px; right: 20px; z-index: 1001; background: var(--primary); color: var(--card-bg); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow);" onclick="window.toggleSettingsModal()" title="Theme Colors">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
     </svg>
   </button>
 
   <!-- BOTTOM BAR -->
   <nav class="bottombar" id="bottombar" style="display:none">
     <div id="bottombar-default" style="display: flex; gap: 16px; align-items: center;">
+      <button id="btn-font-toggle" class="btn btn-outline" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
+        <span id="font-toggle-icon" style="font-size: 1.2rem; margin-right: 4px;">A</span> Font
+      </button>
       <button class="btn btn-outline" onclick="window.openAddModal()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
       </button>
@@ -806,12 +815,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           <option value="aged-paper">Aged Paper</option>
           <option value="dark-parchment">Dark Parchment</option>
         </select>
-      </div>
-      <div class="form-row" style="margin-top: 20px;">
-        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-          <input type="checkbox" id="font-chinese-toggle" onchange="window.toggleChineseFont(this.checked)" style="width: 18px; height: 18px;">
-          <span>Use Noto Sans Simplified Chinese</span>
-        </label>
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">

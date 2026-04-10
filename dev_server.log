@@ -34,3 +34,29 @@ Reloaded in 4ms: app.ts
 [x30] Reloaded in 4ms: app.ts
 [x31] Reloaded in 3ms: app.ts
 [x32] Reloaded in 1ms: index.html
+[x33] Reloaded in 85ms: app.ts
+[x34] Reloaded in 15ms: index.html
+[x35] Reloaded in 19ms: index.html
+[x36] Reloaded in 7ms: index.html
+[x37] Reloaded in 12ms: index.html
+[x38] Reloaded in 4ms: index.html
+[x39] Reloaded in 6ms: index.html
+[x40] Reloaded in 4ms: index.html
+[x41] Reloaded in 3ms: index.html
+[x42] Reloaded in 5ms: index.html
+[x43] Reloaded in 3ms: index.html
+[x44] Reloaded in 5ms: index.html
+[x45] Reloaded in 21ms: index.html
+[x46] Reloaded in 9ms: app.ts
+[x47] Reloaded in 2ms: index.html
+[x48] Reloaded in 3ms: index.html
+[x49] Reloaded in 3ms: index.html
+[x50] Reloaded in 8ms: app.ts
+[x51] Reloaded in 14ms: app.ts
+614 | document.getElementById('btn-delete-collection-from-modal')?.addEventListener('click',
+                                                                                           ^
+error: Unexpected end of file
+    at /app/app.ts:614:86
+Reloaded in 32ms: app.ts
+[x2] Reloaded in 3ms: index.html
+[x3] Reloaded in 2ms: index.html
