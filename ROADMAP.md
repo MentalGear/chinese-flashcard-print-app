@@ -1,7 +1,7 @@
 # Project Roadmap
 
 ## P0: Core Printing & UI
-- [x] Initial design (A6 flashcards)
+- [x] Initial design (A6 cards)
 - [x] Professional "Antique Paper" theme
 - [x] Responsive layout (desktop/mobile)
 - [x] Collection management (Multiple lists)
