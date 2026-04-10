@@ -1,0 +1,1059 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: verification/verify_refinements.spec.ts >> Verify More Definitions and Edit Modal UI
+- Location: verification/verify_refinements.spec.ts:3:1
+
+# Error details
+
+```
+Error: expect(locator).toHaveCount(expected) failed
+
+Locator:  locator('.dict-item').first().locator('.definition-item')
+Expected: 6
+Received: 1
+Timeout:  5000ms
+
+Call log:
+  - Expect "toHaveCount" with timeout 5000ms
+  - waiting for locator('.dict-item').first().locator('.definition-item')
+    9 × locator resolved to 1 element
+      - unexpected value "1"
+
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4] [cursor=pointer]: Chinese Flashcards
+      - generic [ref=e5]:
+        - generic [ref=e6]: Refinement Test
+        - generic [ref=e7]: 0 cards
+      - button "Back to Collections" [ref=e8] [cursor=pointer]
+    - main [ref=e9]:
+      - generic [ref=e10]:
+        - generic [ref=e11]:
+          - button "←" [ref=e12] [cursor=pointer]
+          - generic [ref=e13] [cursor=pointer]:
+            - generic [ref=e14]: Refinement Test
+            - generic [ref=e15]: ✎
+        - generic [ref=e18] [cursor=pointer]:
+          - generic [ref=e19]: ＋
+          - generic [ref=e20]: Add Card
+    - navigation [ref=e21]:
+      - button "A" [ref=e22] [cursor=pointer]:
+        - generic [ref=e23]: A
+      - generic [ref=e24]:
+        - button "＋ Add Card" [ref=e25] [cursor=pointer]:
+          - generic [ref=e26]: ＋
+          - text: Add Card
+        - button "Print" [ref=e28] [cursor=pointer]:
+          - img [ref=e29]
+          - text: Print
+      - button "Theme Colors" [ref=e34] [cursor=pointer]:
+        - img [ref=e35]
+  - generic [ref=e38]:
+    - banner [ref=e39]:
+      - generic [ref=e40]:
+        - heading "Add New Card" [level=2] [ref=e41]
+        - button "✕" [ref=e42] [cursor=pointer]
+      - generic [ref=e43]:
+        - combobox [ref=e44]:
+          - option "All HSK" [selected]
+          - option "HSK 1"
+          - option "2"
+          - option "3"
+          - option "4"
+          - option "5"
+          - option "6"
+        - textbox "Search dictionary..." [active] [ref=e45]: shui
+    - generic [ref=e47]: 97 Search Results found for "shui" in HSK all
+    - generic [ref=e50]:
+      - generic [ref=e51] [cursor=pointer]:
+        - generic [ref=e52]: 水
+        - generic [ref=e53]:
+          - generic [ref=e54]: Shuǐ
+          - list [ref=e56]:
+            - listitem [ref=e57]: — surname Shui
+        - generic [ref=e58]: HSK 1
+        - generic [ref=e59]: ＋
+      - generic [ref=e60] [cursor=pointer]:
+        - generic [ref=e61]: 说
+        - generic [ref=e62]:
+          - generic [ref=e63]: shuì
+          - list [ref=e65]:
+            - listitem [ref=e66]: — to persuade
+        - generic [ref=e67]: HSK 1
+        - generic [ref=e68]: ＋
+      - generic [ref=e69] [cursor=pointer]:
+        - generic [ref=e70]: 睡
+        - generic [ref=e71]:
+          - generic [ref=e72]: shuì
+          - list [ref=e74]:
+            - listitem [ref=e75]: — to sleep
+            - listitem [ref=e76]: — to lie down
+        - generic [ref=e77]: HSK 1
+        - generic [ref=e78]: ＋
+      - generic [ref=e79] [cursor=pointer]:
+        - generic [ref=e80]: 水
+        - generic [ref=e81]:
+          - generic [ref=e82]: shuǐ
+          - list [ref=e84]:
+            - listitem [ref=e85]: — water
+            - listitem [ref=e86]: — river
+            - listitem [ref=e87]: — liquid
+            - listitem [ref=e88]: — beverage
+            - listitem [ref=e89]: — additional charges or income
+            - listitem [ref=e90]: — ...
+        - generic [ref=e91]: HSK 1
+        - generic [ref=e92]: ＋
+      - generic [ref=e93] [cursor=pointer]:
+        - generic [ref=e94]: 税
+        - generic [ref=e95]:
+          - generic [ref=e96]: shuì
+          - list [ref=e98]:
+            - listitem [ref=e99]: — taxes
+            - listitem [ref=e100]: — duties
+        - generic [ref=e101]: HSK 5
+        - generic [ref=e102]: ＋
+      - generic [ref=e103] [cursor=pointer]:
+        - generic [ref=e104]: 上水
+        - generic [ref=e105]:
+          - generic [ref=e106]: Shàngshuǐ
+          - list [ref=e108]:
+            - listitem [ref=e109]: — Sheung Shui (area in Hong Kong)
+        - generic [ref=e110]: HSK 1
+        - generic [ref=e111]: ＋
+      - generic [ref=e112] [cursor=pointer]:
+        - generic [ref=e113]: 风水
+        - generic [ref=e114]:
+          - generic [ref=e115]: fēngshuǐ
+          - list [ref=e117]:
+            - listitem [ref=e118]: — feng shui
+            - listitem [ref=e119]: — geomancy
+        - generic [ref=e120]: HSK 3
+        - generic [ref=e121]: ＋
+      - generic [ref=e122] [cursor=pointer]:
+        - generic [ref=e123]: 水族
+        - generic [ref=e124]:
+          - generic [ref=e125]: Shuǐzú
+          - list [ref=e127]:
+            - listitem [ref=e128]: — Shui ethnic group of Guangxi
+        - generic [ref=e129]: HSK 4
+        - generic [ref=e130]: ＋
+      - generic [ref=e131] [cursor=pointer]:
+        - generic [ref=e132]: 水上
+        - generic [ref=e133]:
+          - generic [ref=e134]: Shuǐshàng
+          - list [ref=e136]:
+            - listitem [ref=e137]: — Shuishang township in Chiayi county 嘉義縣|嘉义县[Jiāyìxiàn], west Taiwan
+        - generic [ref=e138]: HSK 1
+        - generic [ref=e139]: ＋
+      - generic [ref=e140] [cursor=pointer]:
+        - generic [ref=e141]: 雨水
+        - generic [ref=e142]:
+          - generic [ref=e143]: Yǔshuǐ
+          - list [ref=e145]:
+            - listitem [ref=e146]: — Yushui or Rain Water, 2nd of the 24 solar terms 二十四節氣|二十四节气 19th February-5th March
+        - generic [ref=e147]: HSK 1
+        - generic [ref=e148]: ＋
+      - generic [ref=e149] [cursor=pointer]:
+        - generic [ref=e150]: 睡觉
+        - generic [ref=e151]:
+          - generic [ref=e152]: shuìjiào
+          - list [ref=e154]:
+            - listitem [ref=e155]: — to go to bed
+            - listitem [ref=e156]: — to sleep
+        - generic [ref=e157]: HSK 1
+        - generic [ref=e158]: ＋
+      - generic [ref=e159] [cursor=pointer]:
+        - generic [ref=e160]: 水果
+        - generic [ref=e161]:
+          - generic [ref=e162]: shuǐguǒ
+          - list [ref=e164]:
+            - listitem [ref=e165]: — fruit
+            - listitem [ref=e166]: — CL:個|个[gè]
+        - generic [ref=e167]: HSK 1
+        - generic [ref=e168]: ＋
+      - generic [ref=e169] [cursor=pointer]:
+        - generic [ref=e170]: 睡衣
+        - generic [ref=e171]:
+          - generic [ref=e172]: shuìyī
+          - list [ref=e174]:
+            - listitem [ref=e175]: — night clothes
+            - listitem [ref=e176]: — pajamas
+        - generic [ref=e177]: HSK 1
+        - generic [ref=e178]: ＋
+      - generic [ref=e179] [cursor=pointer]:
+        - generic [ref=e180]: 热水
+        - generic [ref=e181]:
+          - generic [ref=e182]: rèshuǐ
+          - list [ref=e184]:
+            - listitem [ref=e185]: — hot water
+        - generic [ref=e186]: HSK 1
+        - generic [ref=e187]: ＋
+      - generic [ref=e188] [cursor=pointer]:
+        - generic [ref=e189]: 水面
+        - generic [ref=e190]:
+          - generic [ref=e191]: shuǐmiàn
+          - list [ref=e193]:
+            - listitem [ref=e194]: — water surface
+        - generic [ref=e195]: HSK 1
+        - generic [ref=e196]: ＋
+      - generic [ref=e197] [cursor=pointer]:
+        - generic [ref=e198]: 水下
+        - generic [ref=e199]:
+          - generic [ref=e200]: shuǐxià
+          - list [ref=e202]:
+            - listitem [ref=e203]: — under the water
+            - listitem [ref=e204]: — submarine
+        - generic [ref=e205]: HSK 1
+        - generic [ref=e206]: ＋
+      - generic [ref=e207] [cursor=pointer]:
+        - generic [ref=e208]: 水上
+        - generic [ref=e209]:
+          - generic [ref=e210]: shuǐshàng
+          - list [ref=e212]:
+            - listitem [ref=e213]: — on water
+            - listitem [ref=e214]: — aquatic
+        - generic [ref=e215]: HSK 1
+        - generic [ref=e216]: ＋
+      - generic [ref=e217] [cursor=pointer]:
+        - generic [ref=e218]: 下水
+        - generic [ref=e219]:
+          - generic [ref=e220]: xiàshuǐ
+          - list [ref=e222]:
+            - listitem [ref=e223]: — downstream
+            - listitem [ref=e224]: — to go into the water
+            - listitem [ref=e225]: — to put into water
+            - listitem [ref=e226]: — to launch (a ship)
+            - listitem [ref=e227]: — fig. to fall into bad ways
+            - listitem [ref=e228]: — ...
+        - generic [ref=e229]: HSK 1
+        - generic [ref=e230]: ＋
+      - generic [ref=e231] [cursor=pointer]:
+        - generic [ref=e232]: 下水
+        - generic [ref=e233]:
+          - generic [ref=e234]: xiàshui
+          - list [ref=e236]:
+            - listitem [ref=e237]: — offal
+            - listitem [ref=e238]: — viscera
+            - listitem [ref=e239]: — tripe
+        - generic [ref=e240]: HSK 1
+        - generic [ref=e241]: ＋
+      - generic [ref=e242] [cursor=pointer]:
+        - generic [ref=e243]: 三水
+        - generic [ref=e244]:
+          - generic [ref=e245]: Sānshuǐ
+          - list [ref=e247]:
+            - listitem [ref=e248]: — Sanshui district of Foshan city 佛山市[Fóshānshì], Guangdong
+        - generic [ref=e249]: HSK 1
+        - generic [ref=e250]: ＋
+      - generic [ref=e251] [cursor=pointer]:
+        - generic [ref=e252]: 二水
+        - generic [ref=e253]:
+          - generic [ref=e254]: Ershuǐ
+          - list [ref=e256]:
+            - listitem [ref=e257]: — Erhshui township in Changhua county 彰化縣|彰化县[Zhānghuàxiàn], Taiwan
+        - generic [ref=e258]: HSK 1
+        - generic [ref=e259]: ＋
+      - generic [ref=e260] [cursor=pointer]:
+        - generic [ref=e261]: 商水
+        - generic [ref=e262]:
+          - generic [ref=e263]: Shāngshuǐ
+          - list [ref=e265]:
+            - listitem [ref=e266]: — Shangshui county in Zhoukou 周口[Zhōukǒu], Henan
+        - generic [ref=e267]: HSK 1
+        - generic [ref=e268]: ＋
+      - generic [ref=e269] [cursor=pointer]:
+        - generic [ref=e270]: 天水
+        - generic [ref=e271]:
+          - generic [ref=e272]: Tiānshuǐ
+          - list [ref=e274]:
+            - listitem [ref=e275]: — Tianshui prefecture level city in Gansu
+        - generic [ref=e276]: HSK 1
+        - generic [ref=e277]: ＋
+      - generic [ref=e278] [cursor=pointer]:
+        - generic [ref=e279]: 明水
+        - generic [ref=e280]:
+          - generic [ref=e281]: Míngshuǐ
+          - list [ref=e283]:
+            - listitem [ref=e284]: — Mingshui county in Suihua 綏化|绥化, Heilongjiang
+        - generic [ref=e285]: HSK 1
+        - generic [ref=e286]: ＋
+      - generic [ref=e287] [cursor=pointer]:
+        - generic [ref=e288]: 水里
+        - generic [ref=e289]:
+          - generic [ref=e290]: Shuǐlǐ
+          - list [ref=e292]:
+            - listitem [ref=e293]: — Shuili township in Nantou county 南投縣|南投县[Nántóuxiàn], central Taiwan
+        - generic [ref=e294]: HSK 1
+        - generic [ref=e295]: ＋
+      - generic [ref=e296] [cursor=pointer]:
+        - generic [ref=e297]: 汉水
+        - generic [ref=e298]:
+          - generic [ref=e299]: Hànshuǐ
+          - list [ref=e301]:
+            - listitem [ref=e302]: — Han River (Hanshui)
+        - generic [ref=e303]: HSK 1
+        - generic [ref=e304]: ＋
+      - generic [ref=e305] [cursor=pointer]:
+        - generic [ref=e306]: 习水
+        - generic [ref=e307]:
+          - generic [ref=e308]: Xíshuǐ
+          - list [ref=e310]:
+            - listitem [ref=e311]: — Xishui county in Zun'yi 遵義|遵义[Zūnyì], Guizhou
+        - generic [ref=e312]: HSK 1
+        - generic [ref=e313]: ＋
+      - generic [ref=e314] [cursor=pointer]:
+        - generic [ref=e315]: 冷水
+        - generic [ref=e316]:
+          - generic [ref=e317]: lěngshuǐ
+          - list [ref=e319]:
+            - listitem [ref=e320]: — cold water
+            - listitem [ref=e321]: — unboiled water
+            - listitem [ref=e322]: — fig. not yet ready (of plans)
+        - generic [ref=e323]: HSK 1
+        - generic [ref=e324]: ＋
+      - generic [ref=e325] [cursor=pointer]:
+        - generic [ref=e326]: 水分
+        - generic [ref=e327]:
+          - generic [ref=e328]: shuǐfèn
+          - list [ref=e330]:
+            - listitem [ref=e331]: — moisture content
+            - listitem [ref=e332]: — (fig.) overstatement
+            - listitem [ref=e333]: — padding
+        - generic [ref=e334]: HSK 1
+        - generic [ref=e335]: ＋
+      - generic [ref=e336] [cursor=pointer]:
+        - generic [ref=e337]: 说客
+        - generic [ref=e338]:
+          - generic [ref=e339]: shuìkè
+          - list [ref=e341]:
+            - listitem [ref=e342]: — (old) itinerant political adviser
+            - listitem [ref=e343]: — (fig.) lobbyist
+            - listitem [ref=e344]: — go-between
+            - listitem [ref=e345]: — mouthpiece
+            - listitem [ref=e346]: — also pr. [shuōkè]
+        - generic [ref=e347]: HSK 1
+        - generic [ref=e348]: ＋
+      - generic [ref=e349] [cursor=pointer]:
+        - generic [ref=e350]: 水星
+        - generic [ref=e351]:
+          - generic [ref=e352]: Shuǐxīng
+          - list [ref=e354]:
+            - listitem [ref=e355]: — Mercury (planet)
+        - generic [ref=e356]: HSK 1
+        - generic [ref=e357]: ＋
+      - generic [ref=e358] [cursor=pointer]:
+        - generic [ref=e359]: 睡椅
+        - generic [ref=e360]:
+          - generic [ref=e361]: shuìyǐ
+          - list [ref=e363]:
+            - listitem [ref=e364]: — couch
+        - generic [ref=e365]: HSK 1
+        - generic [ref=e366]: ＋
+      - generic [ref=e367] [cursor=pointer]:
+        - generic [ref=e368]: 白水
+        - generic [ref=e369]:
+          - generic [ref=e370]: Báishuǐ
+          - list [ref=e372]:
+            - listitem [ref=e373]: — Baishui county in Weinan 渭南[Wèinán], Shaanxi
+        - generic [ref=e374]: HSK 2
+        - generic [ref=e375]: ＋
+      - generic [ref=e376] [cursor=pointer]:
+        - generic [ref=e377]: 午睡
+        - generic [ref=e378]:
+          - generic [ref=e379]: wǔshuì
+          - list [ref=e381]:
+            - listitem [ref=e382]: — to take a nap
+            - listitem [ref=e383]: — siesta
+        - generic [ref=e384]: HSK 1
+        - generic [ref=e385]: ＋
+      - generic [ref=e386] [cursor=pointer]:
+        - generic [ref=e387]: 水电
+        - generic [ref=e388]:
+          - generic [ref=e389]: shuǐdiàn
+          - list [ref=e391]:
+            - listitem [ref=e392]: — hydroelectric power
+            - listitem [ref=e393]: — plumbing and electricity
+        - generic [ref=e394]: HSK 1
+        - generic [ref=e395]: ＋
+      - generic [ref=e396] [cursor=pointer]:
+        - generic [ref=e397]: 水能
+        - generic [ref=e398]:
+          - generic [ref=e399]: shuǐnéng
+          - list [ref=e401]:
+            - listitem [ref=e402]: — hydroelectric power
+        - generic [ref=e403]: HSK 1
+        - generic [ref=e404]: ＋
+      - generic [ref=e405] [cursor=pointer]:
+        - generic [ref=e406]: 茶水
+        - generic [ref=e407]:
+          - generic [ref=e408]: cháshuǐ
+          - list [ref=e410]:
+            - listitem [ref=e411]: — tea prepared in large quantity using inexpensive tea leaves
+        - generic [ref=e412]: HSK 1
+        - generic [ref=e413]: ＋
+      - generic [ref=e414] [cursor=pointer]:
+        - generic [ref=e415]: 大水
+        - generic [ref=e416]:
+          - generic [ref=e417]: dàshuǐ
+          - list [ref=e419]:
+            - listitem [ref=e420]: — flood
+        - generic [ref=e421]: HSK 1
+        - generic [ref=e422]: ＋
+      - generic [ref=e423] [cursor=pointer]:
+        - generic [ref=e424]: 睡着
+        - generic [ref=e425]:
+          - generic [ref=e426]: shuìzháo
+          - list [ref=e428]:
+            - listitem [ref=e429]: — to fall asleep
+        - generic [ref=e430]: HSK 2
+        - generic [ref=e431]: ＋
+      - generic [ref=e432] [cursor=pointer]:
+        - generic [ref=e433]: 水生
+        - generic [ref=e434]:
+          - generic [ref=e435]: shuǐshēng
+          - list [ref=e437]:
+            - listitem [ref=e438]: — aquatic (plant, animal)
+        - generic [ref=e439]: HSK 1
+        - generic [ref=e440]: ＋
+      - generic [ref=e441] [cursor=pointer]:
+        - generic [ref=e442]: 吃水
+        - generic [ref=e443]:
+          - generic [ref=e444]: chīshuǐ
+          - list [ref=e446]:
+            - listitem [ref=e447]: — drinking water
+            - listitem [ref=e448]: — to obtain water (for daily needs)
+            - listitem [ref=e449]: — to absorb water
+            - listitem [ref=e450]: — draft (of ship)
+        - generic [ref=e451]: HSK 1
+        - generic [ref=e452]: ＋
+      - generic [ref=e453] [cursor=pointer]:
+        - generic [ref=e454]: 水系
+        - generic [ref=e455]:
+          - generic [ref=e456]: shuǐxì
+          - list [ref=e458]:
+            - listitem [ref=e459]: — drainage system
+        - generic [ref=e460]: HSK 1
+        - generic [ref=e461]: ＋
+      - generic [ref=e462] [cursor=pointer]:
+        - generic [ref=e463]: 生水
+        - generic [ref=e464]:
+          - generic [ref=e465]: shēngshuǐ
+          - list [ref=e467]:
+            - listitem [ref=e468]: — unboiled water
+        - generic [ref=e469]: HSK 1
+        - generic [ref=e470]: ＋
+      - generic [ref=e471] [cursor=pointer]:
+        - generic [ref=e472]: 上水
+        - generic [ref=e473]:
+          - generic [ref=e474]: shàngshuǐ
+          - list [ref=e476]:
+            - listitem [ref=e477]: — upper reaches (of a river)
+            - listitem [ref=e478]: — to go upstream
+            - listitem [ref=e479]: — to add some water
+            - listitem [ref=e480]: — to water (a crop etc)
+        - generic [ref=e481]: HSK 1
+        - generic [ref=e482]: ＋
+      - generic [ref=e483] [cursor=pointer]:
+        - generic [ref=e484]: 水手
+        - generic [ref=e485]:
+          - generic [ref=e486]: shuǐshǒu
+          - list [ref=e488]:
+            - listitem [ref=e489]: — mariner
+            - listitem [ref=e490]: — sailor
+            - listitem [ref=e491]: — seaman
+        - generic [ref=e492]: HSK 2
+        - generic [ref=e493]: ＋
+      - generic [ref=e494] [cursor=pointer]:
+        - generic [ref=e495]: 汽水
+        - generic [ref=e496]:
+          - generic [ref=e497]: qìshuǐ
+          - list [ref=e499]:
+            - listitem [ref=e500]: — soda
+            - listitem [ref=e501]: — pop
+        - generic [ref=e502]: HSK 2
+        - generic [ref=e503]: ＋
+      - generic [ref=e504] [cursor=pointer]:
+        - generic [ref=e505]: 水准
+        - generic [ref=e506]:
+          - generic [ref=e507]: shuǐzhǔn
+          - list [ref=e509]:
+            - listitem [ref=e510]: — level (of achievement etc)
+            - listitem [ref=e511]: — standard
+            - listitem [ref=e512]: — level (surveying)
+        - generic [ref=e513]: HSK 2
+        - generic [ref=e514]: ＋
+      - generic [ref=e515] [cursor=pointer]:
+        - generic [ref=e516]: 水牛
+        - generic [ref=e517]:
+          - generic [ref=e518]: shuǐniú
+          - list [ref=e520]:
+            - listitem [ref=e521]: — water buffalo
+        - generic [ref=e522]: HSK 2
+        - generic [ref=e523]: ＋
+      - generic [ref=e524] [cursor=pointer]:
+        - generic [ref=e525]: 羊水
+        - generic [ref=e526]:
+          - generic [ref=e527]: yángshuǐ
+          - list [ref=e529]:
+            - listitem [ref=e530]: — amniotic fluid
+        - generic [ref=e531]: HSK 2
+        - generic [ref=e532]: ＋
+      - generic [ref=e533] [cursor=pointer]:
+        - generic [ref=e534]: 中水
+        - generic [ref=e535]:
+          - generic [ref=e536]: zhōngshuǐ
+          - list [ref=e538]:
+            - listitem [ref=e539]: — reclaimed water
+            - listitem [ref=e540]: — recycled water
+        - generic [ref=e541]: HSK 1
+        - generic [ref=e542]: ＋
+      - generic [ref=e543] [cursor=pointer]:
+        - generic [ref=e544]: 倒扁
+        - generic [ref=e545]:
+          - generic [ref=e546]: Dǎobiǎn
+          - list [ref=e548]:
+            - listitem [ref=e549]: — Taiwan political movement aimed at forcing the resignation of President Chen Shui-bian 陳水扁|陈水扁[ChénShuǐbiǎn] in 2006 over corruption allegations
+        - generic [ref=e550]: HSK 6
+        - generic [ref=e551]: ＋
+      - generic [ref=e552] [cursor=pointer]:
+        - generic [ref=e553]: 出水
+        - generic [ref=e554]:
+          - generic [ref=e555]: chūshuǐ
+          - list [ref=e557]:
+            - listitem [ref=e558]: — to discharge water
+            - listitem [ref=e559]: — to appear out of the water
+            - listitem [ref=e560]: — to break the surface
+        - generic [ref=e561]: HSK 1
+        - generic [ref=e562]: ＋
+      - generic [ref=e563] [cursor=pointer]:
+        - generic [ref=e564]: 地脉
+        - generic [ref=e565]:
+          - generic [ref=e566]: dìmài
+          - list [ref=e568]:
+            - listitem [ref=e569]: — geographical position according to the principles of feng shui 風水|风水[fēngshuǐ]
+            - listitem [ref=e570]: — ley lines
+        - generic [ref=e571]: HSK 6
+        - generic [ref=e572]: ＋
+      - generic [ref=e573] [cursor=pointer]:
+        - generic [ref=e574]: 好睡
+        - generic [ref=e575]:
+          - generic [ref=e576]: hǎoshuì
+          - list [ref=e578]:
+            - listitem [ref=e579]: — good night
+        - generic [ref=e580]: HSK 1
+        - generic [ref=e581]: ＋
+      - generic [ref=e582] [cursor=pointer]:
+        - generic [ref=e583]: 宅经
+        - generic [ref=e584]:
+          - generic [ref=e585]: Zháijīng
+          - list [ref=e587]:
+            - listitem [ref=e588]: — The Yellow Emperor's Classic on the Feng Shui of Dwellings
+        - generic [ref=e589]: HSK 6
+        - generic [ref=e590]: ＋
+      - generic [ref=e591] [cursor=pointer]:
+        - generic [ref=e592]: 小睡
+        - generic [ref=e593]:
+          - generic [ref=e594]: xiǎoshuì
+          - list [ref=e596]:
+            - listitem [ref=e597]: — to nap
+            - listitem [ref=e598]: — to doze
+        - generic [ref=e599]: HSK 1
+        - generic [ref=e600]: ＋
+      - generic [ref=e601] [cursor=pointer]:
+        - generic [ref=e602]: 想睡
+        - generic [ref=e603]:
+          - generic [ref=e604]: xiǎngshuì
+          - list [ref=e606]:
+            - listitem [ref=e607]: — drowsy
+            - listitem [ref=e608]: — sleepy
+        - generic [ref=e609]: HSK 1
+        - generic [ref=e610]: ＋
+      - generic [ref=e611] [cursor=pointer]:
+        - generic [ref=e612]: 打水
+        - generic [ref=e613]:
+          - generic [ref=e614]: dǎshuǐ
+          - list [ref=e616]:
+            - listitem [ref=e617]: — to draw water
+            - listitem [ref=e618]: — to splash water
+        - generic [ref=e619]: HSK 1
+        - generic [ref=e620]: ＋
+      - generic [ref=e621] [cursor=pointer]:
+        - generic [ref=e622]: 有水
+        - generic [ref=e623]:
+          - generic [ref=e624]: yǒushuǐ
+          - list [ref=e626]:
+            - listitem [ref=e627]: — supplied with water (of a house)
+        - generic [ref=e628]: HSK 1
+        - generic [ref=e629]: ＋
+      - generic [ref=e630] [cursor=pointer]:
+        - generic [ref=e631]: 水亮
+        - generic [ref=e632]:
+          - generic [ref=e633]: shuǐliàng
+          - list [ref=e635]:
+            - listitem [ref=e636]: — moist and glossy
+            - listitem [ref=e637]: — wet look (of lipstick)
+        - generic [ref=e638]: HSK 1
+        - generic [ref=e639]: ＋
+      - generic [ref=e640] [cursor=pointer]:
+        - generic [ref=e641]: 水客
+        - generic [ref=e642]:
+          - generic [ref=e643]: shuǐkè
+          - list [ref=e645]:
+            - listitem [ref=e646]: — smuggler, esp. of electronic goods from Macao or Hong Kong to Guangdong
+            - listitem [ref=e647]: — boatman
+            - listitem [ref=e648]: — fisherman
+            - listitem [ref=e649]: — itinerant trader
+        - generic [ref=e650]: HSK 1
+        - generic [ref=e651]: ＋
+      - generic [ref=e652] [cursor=pointer]:
+        - generic [ref=e653]: 水师
+        - generic [ref=e654]:
+          - generic [ref=e655]: shuǐshī
+          - list [ref=e657]:
+            - listitem [ref=e658]: — navy (in Qing times)
+        - generic [ref=e659]: HSK 1
+        - generic [ref=e660]: ＋
+      - generic [ref=e661] [cursor=pointer]:
+        - generic [ref=e662]: 水气
+        - generic [ref=e663]:
+          - generic [ref=e664]: shuǐqì
+          - list [ref=e666]:
+            - listitem [ref=e667]: — water vapor
+            - listitem [ref=e668]: — steam
+        - generic [ref=e669]: HSK 1
+        - generic [ref=e670]: ＋
+      - generic [ref=e671] [cursor=pointer]:
+        - generic [ref=e672]: 贯气
+        - generic [ref=e673]:
+          - generic [ref=e674]: guànqì
+          - list [ref=e676]:
+            - listitem [ref=e677]: — (feng shui) beneficial influence, esp. from one's ancestral graves
+            - listitem [ref=e678]: — to confer a beneficial influence
+        - generic [ref=e679]: HSK 6
+        - generic [ref=e680]: ＋
+      - generic [ref=e681] [cursor=pointer]:
+        - generic [ref=e682]: 阿扁
+        - generic [ref=e683]:
+          - generic [ref=e684]: Abiǎn
+          - list [ref=e686]:
+            - listitem [ref=e687]: — A-bian, nickname of Chen Shui-bian 陳水扁|陈水扁[ChénShuǐbiǎn]
+        - generic [ref=e688]: HSK 6
+        - generic [ref=e689]: ＋
+      - generic [ref=e690] [cursor=pointer]:
+        - generic [ref=e691]: 阴宅
+        - generic [ref=e692]:
+          - generic [ref=e693]: yīnzhái
+          - list [ref=e695]:
+            - listitem [ref=e696]: — tomb (feng shui term)
+        - generic [ref=e697]: HSK 6
+        - generic [ref=e698]: ＋
+      - generic [ref=e699] [cursor=pointer]:
+        - generic [ref=e700]: 风水先生
+        - generic [ref=e701]:
+          - generic [ref=e702]: fēngshuǐxiānsheng
+          - list [ref=e704]:
+            - listitem [ref=e705]: — feng shui master
+            - listitem [ref=e706]: — geomancer
+            - listitem [ref=e707]: — stock figure in folk tales, as a wise adviser or a charlatan
+        - generic [ref=e708]: HSK 3
+        - generic [ref=e709]: ＋
+      - generic [ref=e710] [cursor=pointer]:
+        - generic [ref=e711]: 黑水
+        - generic [ref=e712]:
+          - generic [ref=e713]: Hēishuǐ
+          - list [ref=e715]:
+            - listitem [ref=e716]: "— Heishui county (Tibetan: khro chu rdzong) in Ngawa Tibetan and Qiang autonomous prefecture 阿壩藏族羌族自治州|阿坝藏族羌族自治州[AbàZàngzúQiāngzúzìzhìzhōu], northwest Sichuan"
+        - generic [ref=e717]: HSK 2
+        - generic [ref=e718]: ＋
+      - generic [ref=e719] [cursor=pointer]:
+        - generic [ref=e720]: 点水
+        - generic [ref=e721]:
+          - generic [ref=e722]: diǎnshuǐ
+          - list [ref=e724]:
+            - listitem [ref=e725]: — to skim
+            - listitem [ref=e726]: — lightly touching the water (as the dragonfly in the idiom 蜻蜓點水|蜻蜓点水)
+            - listitem [ref=e727]: — skin-deep
+        - generic [ref=e728]: HSK 1
+        - generic [ref=e729]: ＋
+      - generic [ref=e730] [cursor=pointer]:
+        - generic [ref=e731]: 游说
+        - generic [ref=e732]:
+          - generic [ref=e733]: yóushuì
+          - list [ref=e735]:
+            - listitem [ref=e736]: — to lobby
+            - listitem [ref=e737]: — to campaign
+            - listitem [ref=e738]: — to promote (an idea, a product)
+            - listitem [ref=e739]: — (old) to visit various rulers and promote one's political ideas (in the Warring States period)
+        - generic [ref=e740]: HSK 2
+        - generic [ref=e741]: ＋
+      - generic [ref=e742] [cursor=pointer]:
+        - generic [ref=e743]: 药水
+        - generic [ref=e744]:
+          - generic [ref=e745]: Yàoshuǐ
+          - list [ref=e747]:
+            - listitem [ref=e748]: — Yaksu in North Korea, near the border with Liaoning and Jiling province
+        - generic [ref=e749]: HSK 2
+        - generic [ref=e750]: ＋
+      - generic [ref=e751] [cursor=pointer]:
+        - generic [ref=e752]: 药水
+        - generic [ref=e753]:
+          - generic [ref=e754]: yàoshuǐ
+          - list [ref=e756]:
+            - listitem [ref=e757]: — medicine in liquid form
+            - listitem [ref=e758]: — bottled medicine
+            - listitem [ref=e759]: — lotion
+        - generic [ref=e760]: HSK 2
+        - generic [ref=e761]: ＋
+      - generic [ref=e762] [cursor=pointer]:
+        - generic [ref=e763]: 水球
+        - generic [ref=e764]:
+          - generic [ref=e765]: shuǐqiú
+          - list [ref=e767]:
+            - listitem [ref=e768]: — water polo
+        - generic [ref=e769]: HSK 2
+        - generic [ref=e770]: ＋
+      - generic [ref=e771] [cursor=pointer]:
+        - generic [ref=e772]: 清水
+        - generic [ref=e773]:
+          - generic [ref=e774]: Qīngshuǐ
+          - list [ref=e776]:
+            - listitem [ref=e777]: — Qingshui (place name)
+            - listitem [ref=e778]: — Shimizu (Japanese surname and place name)
+        - generic [ref=e779]: HSK 3
+        - generic [ref=e780]: ＋
+      - generic [ref=e781] [cursor=pointer]:
+        - generic [ref=e782]: 跳水
+        - generic [ref=e783]:
+          - generic [ref=e784]: tiàoshuǐ
+          - list [ref=e786]:
+            - listitem [ref=e787]: — to dive (into water)
+            - listitem [ref=e788]: — (sports) diving
+            - listitem [ref=e789]: — to commit suicide by jumping into water
+            - listitem [ref=e790]: — (fig.) (of stock prices etc) to fall dramatically
+        - generic [ref=e791]: HSK 2
+        - generic [ref=e792]: ＋
+      - generic [ref=e793] [cursor=pointer]:
+        - generic [ref=e794]: 水边
+        - generic [ref=e795]:
+          - generic [ref=e796]: shuǐbiān
+          - list [ref=e798]:
+            - listitem [ref=e799]: — edge of the water
+            - listitem [ref=e800]: — waterside
+            - listitem [ref=e801]: — shore (of sea, lake or river)
+        - generic [ref=e802]: HSK 2
+        - generic [ref=e803]: ＋
+      - generic [ref=e804] [cursor=pointer]:
+        - generic [ref=e805]: 白水
+        - generic [ref=e806]:
+          - generic [ref=e807]: báishuǐ
+          - list [ref=e809]:
+            - listitem [ref=e810]: — plain water
+        - generic [ref=e811]: HSK 2
+        - generic [ref=e812]: ＋
+      - generic [ref=e813] [cursor=pointer]:
+        - generic [ref=e814]: 奶水
+        - generic [ref=e815]:
+          - generic [ref=e816]: nǎishuǐ
+          - list [ref=e818]:
+            - listitem [ref=e819]: — mother's milk
+        - generic [ref=e820]: HSK 2
+        - generic [ref=e821]: ＋
+      - generic [ref=e822] [cursor=pointer]:
+        - generic [ref=e823]: 水路
+        - generic [ref=e824]:
+          - generic [ref=e825]: shuǐlù
+          - list [ref=e827]:
+            - listitem [ref=e828]: — waterway
+        - generic [ref=e829]: HSK 2
+        - generic [ref=e830]: ＋
+      - generic [ref=e831] [cursor=pointer]:
+        - generic [ref=e832]: 水道
+        - generic [ref=e833]:
+          - generic [ref=e834]: shuǐdào
+          - list [ref=e836]:
+            - listitem [ref=e837]: — aqueduct
+            - listitem [ref=e838]: — sewer
+        - generic [ref=e839]: HSK 2
+        - generic [ref=e840]: ＋
+      - generic [ref=e841] [cursor=pointer]:
+        - generic [ref=e842]: 睡意
+        - generic [ref=e843]:
+          - generic [ref=e844]: shuìyì
+          - list [ref=e846]:
+            - listitem [ref=e847]: — sleepiness
+        - generic [ref=e848]: HSK 2
+        - generic [ref=e849]: ＋
+      - generic [ref=e850] [cursor=pointer]:
+        - generic [ref=e851]: 施明德
+        - generic [ref=e852]:
+          - generic [ref=e853]: ShīMíngdé
+          - list [ref=e855]:
+            - listitem [ref=e856]: — Shih Ming-te (1941-), Taiwanese politician, imprisoned 1962-1977 and 1980-1990 under the Guomindang, subsequently a leader of DPP 民進黨|民进党, since 2006 leader of protests against Chen Shui-Bian 陳水扁|陈水扁[ChénShuǐbiǎn]
+        - generic [ref=e857]: HSK 5
+        - generic [ref=e858]: ＋
+      - generic [ref=e859] [cursor=pointer]:
+        - generic [ref=e860]: 水平
+        - generic [ref=e861]:
+          - generic [ref=e862]: shuǐpíng
+          - list [ref=e864]:
+            - listitem [ref=e865]: — level (of achievement etc)
+            - listitem [ref=e866]: — standard
+            - listitem [ref=e867]: — horizontal
+        - generic [ref=e868]: HSK 3
+        - generic [ref=e869]: ＋
+      - generic [ref=e870] [cursor=pointer]:
+        - generic [ref=e871]: 水汽
+        - generic [ref=e872]:
+          - generic [ref=e873]: shuǐqì
+          - list [ref=e875]:
+            - listitem [ref=e876]: — water vapor
+            - listitem [ref=e877]: — steam
+            - listitem [ref=e878]: — moisture
+        - generic [ref=e879]: HSK 2
+        - generic [ref=e880]: ＋
+      - generic [ref=e881] [cursor=pointer]:
+        - generic [ref=e882]: 水体
+        - generic [ref=e883]:
+          - generic [ref=e884]: shuǐtǐ
+          - list [ref=e886]:
+            - listitem [ref=e887]: — body of water
+        - generic [ref=e888]: HSK 2
+        - generic [ref=e889]: ＋
+      - generic [ref=e890] [cursor=pointer]:
+        - generic [ref=e891]: 游水
+        - generic [ref=e892]:
+          - generic [ref=e893]: yóushuǐ
+          - list [ref=e895]:
+            - listitem [ref=e896]: — to swim
+        - generic [ref=e897]: HSK 2
+        - generic [ref=e898]: ＋
+      - generic [ref=e899] [cursor=pointer]:
+        - generic [ref=e900]: 水运
+        - generic [ref=e901]:
+          - generic [ref=e902]: shuǐyùn
+          - list [ref=e904]:
+            - listitem [ref=e905]: — waterborne transport
+        - generic [ref=e906]: HSK 2
+        - generic [ref=e907]: ＋
+      - generic [ref=e908] [cursor=pointer]:
+        - generic [ref=e909]: 香水
+        - generic [ref=e910]:
+          - generic [ref=e911]: xiāngshuǐ
+          - list [ref=e913]:
+            - listitem [ref=e914]: — perfume
+            - listitem [ref=e915]: — cologne
+        - generic [ref=e916]: HSK 3
+        - generic [ref=e917]: ＋
+      - generic [ref=e918] [cursor=pointer]:
+        - generic [ref=e919]: 水城
+        - generic [ref=e920]:
+          - generic [ref=e921]: Shuǐchéng
+          - list [ref=e923]:
+            - listitem [ref=e924]: — Shuicheng county in Liupanshui 六盤水|六盘水[Liùpánshuǐ], Guizhou
+        - generic [ref=e925]: HSK 3
+        - generic [ref=e926]: ＋
+      - generic [ref=e927] [cursor=pointer]:
+        - generic [ref=e928]: 口水
+        - generic [ref=e929]:
+          - generic [ref=e930]: kǒushuǐ
+          - list [ref=e932]:
+            - listitem [ref=e933]: — saliva
+        - generic [ref=e934]: HSK 3
+        - generic [ref=e935]: ＋
+      - generic [ref=e936] [cursor=pointer]:
+        - generic [ref=e937]: 外水
+        - generic [ref=e938]:
+          - generic [ref=e939]: wàishuǐ
+          - list [ref=e941]:
+            - listitem [ref=e942]: — extra income
+        - generic [ref=e943]: HSK 2
+        - generic [ref=e944]: ＋
+      - generic [ref=e945] [cursor=pointer]:
+        - generic [ref=e946]: 安平
+        - generic [ref=e947]:
+          - generic [ref=e948]: Anpíng
+          - list [ref=e950]:
+            - listitem [ref=e951]: — Anping county in Hengshui 衡水[Héngshuǐ], Hebei
+            - listitem [ref=e952]: — Anping district of Tainan City 臺南市|台南市[Táinánshì], Taiwan
+        - generic [ref=e953]: HSK 3
+        - generic [ref=e954]: ＋
+      - generic [ref=e955] [cursor=pointer]:
+        - generic [ref=e956]: 文水
+        - generic [ref=e957]:
+          - generic [ref=e958]: Wénshuǐ
+          - list [ref=e960]:
+            - listitem [ref=e961]: — Wenshui county in Lüliang 呂梁|吕梁[Lǚliáng], Shanxi 山西
+        - generic [ref=e962]: HSK 3
+        - generic [ref=e963]: ＋
+      - generic [ref=e964] [cursor=pointer]:
+        - generic [ref=e965]: 水表
+        - generic [ref=e966]:
+          - generic [ref=e967]: shuǐbiǎo
+          - list [ref=e969]:
+            - listitem [ref=e970]: — water meter
+            - listitem [ref=e971]: — indicator of water level
+        - generic [ref=e972]: HSK 2
+        - generic [ref=e973]: ＋
+      - generic [ref=e974] [cursor=pointer]:
+        - generic [ref=e975]: 水鸡
+        - generic [ref=e976]:
+          - generic [ref=e977]: shuǐjī
+          - list [ref=e979]:
+            - listitem [ref=e980]: — moorhen (genus Gallinula)
+            - listitem [ref=e981]: — gallinule
+            - listitem [ref=e982]: — frog
+        - generic [ref=e983]: HSK 2
+        - generic [ref=e984]: ＋
+      - generic [ref=e985] [cursor=pointer]:
+        - generic [ref=e986]: 睡房
+        - generic [ref=e987]:
+          - generic [ref=e988]: shuìfáng
+          - list [ref=e990]:
+            - listitem [ref=e991]: — bedroom
+        - generic [ref=e992]: HSK 2
+        - generic [ref=e993]: ＋
+      - generic [ref=e994] [cursor=pointer]:
+        - generic [ref=e995]: 走水
+        - generic [ref=e996]:
+          - generic [ref=e997]: zǒushuǐ
+          - list [ref=e999]:
+            - listitem [ref=e1000]: — to leak
+            - listitem [ref=e1001]: — to flow
+            - listitem [ref=e1002]: — to catch on fire
+        - generic [ref=e1003]: HSK 2
+        - generic [ref=e1004]: ＋
+    - contentinfo [ref=e1005]:
+      - button "Done" [ref=e1006] [cursor=pointer]
+  - generic:
+    - generic:
+      - banner:
+        - generic:
+          - heading "Edit Card" [level=2]
+          - button "✕"
+      - generic:
+        - generic:
+          - generic: Pinyin
+          - generic:
+            - textbox "Pinyin..."
+        - generic:
+          - generic: Personal Notes
+          - textbox "Add private notes..."
+        - generic:
+          - generic: Definitions
+      - contentinfo:
+        - button "Delete Card"
+        - button "Save Changes"
+  - generic:
+    - generic:
+      - heading "Remove Card?" [level=2]
+      - generic:
+        - paragraph: Are you sure you want to remove from this collection?
+      - generic:
+        - button "Cancel"
+        - button "Remove"
+  - generic:
+    - generic:
+      - banner:
+        - generic:
+          - heading "New Collection" [level=2]
+          - button "✕"
+      - generic:
+        - generic:
+          - generic: Collection Name
+          - textbox "My New Collection...": Refinement Test
+      - contentinfo:
+        - generic:
+          - button "Cancel"
+          - button "Save"
+  - generic:
+    - generic:
+      - heading "Delete Collection?" [level=2]
+      - paragraph:
+        - text: Are you sure you want to delete
+        - strong
+        - text: "? This cannot be undone."
+      - generic:
+        - button "Cancel"
+        - button "Delete"
+  - generic:
+    - generic:
+      - banner:
+        - generic:
+          - heading "Settings" [level=2]
+          - button "✕"
+      - generic:
+        - generic:
+          - generic: Color Theme
+          - combobox:
+            - option "Antique Paper (Default)" [selected]
+            - option "Warm Sepia"
+            - option "Cool Grey"
+            - option "Aged Paper"
+            - option "Dark Parchment"
+      - contentinfo:
+        - button "Close"
+```
+
+# Test source
+
+```ts
+  1  | import { test, expect } from '@playwright/test';
+  2  |
+  3  | test('Verify More Definitions and Edit Modal UI', async ({ page }) => {
+  4  |   await page.goto('http://localhost:3000');
+  5  |
+  6  |   // Create a collection
+  7  |   await page.click('.collection-card.dashed');
+  8  |   await page.fill('#col-name-input', 'Refinement Test');
+  9  |   await page.click('#btn-save-collection');
+  10 |
+  11 |   // Add a card with many definitions (e.g. "shui")
+  12 |   await page.click('.btn-primary:has-text("Add Card")');
+  13 |   await page.fill('#search-input-modal', 'shui');
+  14 |   await page.waitForSelector('.dict-item');
+  15 |
+  16 |   // Verify 5 definitions and ... in search results
+  17 |   const firstResult = page.locator('.dict-item').first();
+  18 |   const defItems = firstResult.locator('.definition-item');
+> 19 |   await expect(defItems).toHaveCount(6); // 5 defs + 1 "..."
+     |                          ^ Error: expect(locator).toHaveCount(expected) failed
+  20 |   await expect(defItems.last()).toHaveText('...');
+  21 |
+  22 |   await firstResult.click();
+  23 |   await page.click('button:has-text("Done")');
+  24 |
+  25 |   // Verify "..." on card in collection view
+  26 |   const cardDefItems = page.locator('.ui-card-combined .definition-item');
+  27 |   await expect(cardDefItems.last()).toHaveText('...');
+  28 |
+  29 |   // Verify Note font size (1.2rem)
+  30 |   // We need to add a note first
+  31 |   await page.click('.card-wrapper');
+  32 |   await page.fill('#edit-notes', 'This is a test note');
+  33 |
+  34 |   // Verify Reset icon in Edit Modal (back arrow)
+  35 |   await page.fill('#edit-pinyin', 'custom');
+  36 |   await expect(page.locator('#reset-pinyin')).toBeVisible();
+  37 |
+  38 |   await page.click('#btn-save-card-edit');
+  39 |
+  40 |   const noteValue = page.locator('.card-field:has-text("Note") .card-field-value');
+  41 |   const fontSize = await noteValue.evaluate(el => window.getComputedStyle(el).fontSize);
+  42 |   console.log('Note font size:', fontSize);
+  43 |
+  44 |   await page.screenshot({ path: 'v3_refinements.png', fullPage: true });
+  45 | });
+  46 |
+```

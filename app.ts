@@ -72,6 +72,23 @@ function esc(s: string) {
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g, "&#39;");
 }
 
+/**
+ * Shared UI Components for consistent styling
+ */
+function uiButton(label: string, onClick: string, type: 'primary' | 'secondary' = 'primary', extraStyle = '', extraClass = '', id = '') {
+    const baseClass = type === 'primary' ? 'btn-primary' : 'btn-secondary';
+    return `<button ${id ? `id="${id}"` : ''} class="btn ${baseClass} ${extraClass}" onclick="${onClick}" style="${extraStyle}">${label}</button>`;
+}
+
+function uiInput(value: string, placeholder: string, id = '', extraStyle = '', type = 'text', dataAttributes = '', extraClass = '') {
+    return `<input type="${type}" ${id ? `id="${id}"` : ''} class="ui-input ${extraClass}" value="${esc(value)}" placeholder="${esc(placeholder)}" style="${extraStyle}" ${dataAttributes}>`;
+}
+
+function uiSelect(options: {value: string, label: string}[], selectedValue: string, id = '', onchange = '', extraStyle = '') {
+    const optsHtml = options.map(o => `<option value="${o.value}" ${o.value === selectedValue ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+    return `<select ${id ? `id="${id}"` : ''} class="ui-input" onchange="${onchange}" style="${extraStyle}">${optsHtml}</select>`;
+}
+
 function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
     const actionButton = isDictionary
         ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}')" title="Add">＋</button>`
@@ -169,7 +186,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                     <div class="card-field-label">English</div>
                     <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow, true)}</div>
                 </div>
-                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 0.85rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ''}
+                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 1.2rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ''}
                 ${checkboxMode ? '' : actionButton}
                 ${checkboxMode ? '' : editButton}
             </div>
@@ -226,8 +243,15 @@ function renderDictionaryItems(filtered: any[]) {
     list.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
         const inCollection = stagedCards.some(x => x.simp === e.simp && x.pinyin === e.pinyin);
-        const defsToShow = e.definitions; // Show all definitions
-        const defsHtml = `<ul class="definition-list">${defsToShow.map((d: string) => `<li class="definition-item">${esc(d)}</li>`).join('')}</ul>`;
+
+        // Show up to 5 definitions
+        const defsToShow = e.definitions.slice(0, 5);
+        const hasMore = e.definitions.length > 5;
+        let defsHtml = `<ul class="definition-list">${defsToShow.map((d: string) => `<li class="definition-item">${esc(d)}</li>`).join('')}`;
+        if (hasMore) {
+            defsHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`;
+        }
+        defsHtml += `</ul>`;
 
         return `
         <div class="dict-item ${inCollection ? 'in-collection' : ''}" onclick="window.toggleCard('${esc(e.simp)}', this)">
@@ -699,8 +723,8 @@ let currentEditingCardIndex: number | null = null;
             <div style="display: flex; gap: 12px; align-items: center;">
                 <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
                 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; position: relative;">
-                    <input type="text" class="def-override-input" data-index="${i}" data-original="${esc(d)}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 10px 36px 10px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card-bg); font-family: inherit; font-size: 1rem; color: var(--ink); outline: none;">
-                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">↺</button>
+                    ${uiInput(override || d, d, '', 'width: 100%; padding-right: 36px;', 'text', `data-index="${i}" data-original="${esc(d)}"`, 'def-override-input')}
+                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">←</button>
                 </div>
             </div>`;
         }).join('');
@@ -738,7 +762,7 @@ document.getElementById('reset-pinyin')?.addEventListener('click', () => {
         const card = collections[currentCollection][currentEditingCardIndex];
         const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
         pinyinInput.value = card.pinyin;
-        document.getElementById('reset-pinyin')!.style.display = 'none';
+        (document.getElementById('reset-pinyin') as HTMLElement).style.display = 'none';
     }
 });
 
@@ -895,8 +919,8 @@ document.addEventListener('click', (e) => {
     } else if (theme === 'aged-paper') {
         root.style.setProperty('--bg', '#e7dfcc');
         root.style.setProperty('--card-bg', '#efe9db');
-        root.style.setProperty('--primary', '#8c7a6b');
-        root.style.setProperty('--secondary', '#a6907c');
+        root.style.setProperty('--primary', '#5d4b3e');
+        root.style.setProperty('--secondary', '#7a6755');
         root.style.setProperty('--accent', '#cfc4ac');
         root.style.setProperty('--border', '#bdb29a');
         root.style.setProperty('--ink', '#2c2520');

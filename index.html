@@ -506,7 +506,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     font-size: 1.6rem; padding: 0 5px; line-height: 1; transition: color 0.15s;
 }
 .reset-btn-label:hover { color: var(--secondary); }
-.form-row input, .form-row select, .form-row textarea {
+.form-row input, .form-row select, .form-row textarea, .ui-input {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -517,7 +517,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
-.form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus, .ui-input:focus {
   border-color: var(--secondary);
   box-shadow: 0 0 0 2px rgba(141, 110, 99, 0.2);
 }
@@ -723,7 +723,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <button class="modal-close" onclick="window.closeAddModal()">✕</button>
       </div>
       <div class="modal-search-row">
-        <select id="hsk-filter-modal" class="ui-input">
+        <select id="hsk-filter-modal" class="ui-input" style="padding: 10px 14px;">
           <option value="all">All HSK</option>
           <option value="1">HSK 1</option>
           <option value="2">2</option>
@@ -732,7 +732,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           <option value="5">5</option>
           <option value="6">6</option>
         </select>
-        <input type="text" id="search-input-modal" placeholder="Search dictionary..." class="ui-input" style="flex: 1;">
+        <input type="text" id="search-input-modal" placeholder="Search dictionary..." class="ui-input" style="flex: 1; padding: 10px 14px;">
       </div>
     </header>
     <div id="search-banner-container"></div>
@@ -761,14 +761,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       <div class="form-row">
         <label>Pinyin</label>
         <div style="position: relative;">
-          <input type="text" id="edit-pinyin" placeholder="Pinyin..." style="width: 100%; padding-right: 36px;">
-          <button id="reset-pinyin" class="reset-btn-label" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: none;" title="Reset to original">↺</button>
+          <input type="text" id="edit-pinyin" class="ui-input" placeholder="Pinyin..." style="width: 100%; padding: 10px 36px 10px 14px;">
+          <button id="reset-pinyin" class="reset-btn-label" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: none;" title="Reset to original">←</button>
         </div>
       </div>
 
       <div class="form-row">
         <label>Personal Notes</label>
-        <textarea id="edit-notes" placeholder="Add private notes..." style="min-height: 80px; resize: vertical;"></textarea>
+        <textarea id="edit-notes" class="ui-input" placeholder="Add private notes..." style="min-height: 80px; resize: vertical;"></textarea>
       </div>
 
       <div class="form-row" style="margin-top: 15px;">
@@ -811,7 +811,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
       <div class="form-row">
         <label>Collection Name</label>
-        <input type="text" id="col-name-input" placeholder="My New Collection...">
+        <input type="text" id="col-name-input" class="ui-input" placeholder="My New Collection..." style="width: 100%; padding: 10px 14px;">
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
