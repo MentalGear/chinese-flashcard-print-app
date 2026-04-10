@@ -279,11 +279,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 @media screen {
   .canvas .card {
     width: 100%;
+    min-height: calc(340px * (148.5 / 105)); /* Minimum height based on aspect ratio */
     height: auto;
-    aspect-ratio: 105 / 148.5;
     max-width: 340px;
     flex-shrink: 0;
     box-shadow: 1px 2px 8px var(--shadow);
+    display: flex;
+    flex-direction: column;
   }
   .ui-card-combined {
     display: flex;
@@ -727,11 +729,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </header>
     <div class="modal-body" style="padding: 25px;">
       <div class="form-row">
-        <label style="display: flex; align-items: center; justify-content: space-between;">
-          <span>Pinyin</span>
-          <button id="reset-pinyin" class="reset-btn-label" style="display: none;" title="Reset to original">↺</button>
-        </label>
-        <input type="text" id="edit-pinyin" placeholder="Pinyin...">
+        <label>Pinyin</label>
+        <div style="position: relative;">
+          <input type="text" id="edit-pinyin" placeholder="Pinyin..." style="width: 100%; padding-right: 36px;">
+          <button id="reset-pinyin" class="reset-btn-label" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: none;" title="Reset to original">↺</button>
+        </div>
       </div>
 
       <div class="form-row">
@@ -744,7 +746,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <div id="edit-definitions-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
       </div>
     </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
+      <button class="btn btn-primary" id="btn-delete-card-from-edit" style="background: var(--accent); color: var(--secondary);">Delete Card</button>
       <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
     </footer>
   </div>

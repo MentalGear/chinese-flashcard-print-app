@@ -74,10 +74,10 @@ function esc(s: string) {
 function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' | 'back' | 'both' = 'both') {
     const actionButton = isDictionary
         ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}')" title="Add">＋</button>`
-        : `<button class="card-action-btn card-delete" onclick="window.removeCard(${index})" title="Remove">✕</button>`;
+        : `<!-- <button class="card-action-btn card-delete" onclick="window.removeCard(${index})" title="Remove">✕</button> -->`;
 
     const editButton = (!isDictionary && (side === 'both' || side === 'front'))
-        ? `<button class="card-edit-btn" onclick="window.openEditModal(${index})" title="Edit">✎</button>`
+        ? `<!-- <button class="card-edit-btn" onclick="window.openEditModal(${index})" title="Edit">✎</button> -->`
         : '';
 
     const charCount = c.simp.length;
@@ -142,11 +142,11 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
         const checkboxMode = printSelectionMode; // Use local state
 
         return `
-        <div class="card-wrapper mode-both" data-index="${index}">
+        <div class="card-wrapper mode-both" data-index="${index}" onclick="${checkboxMode ? '' : `window.openEditModal(${index})`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection(${index})">
             </div>
-            <div class="card ui-card-combined">
+            <div class="card ui-card-combined" style="${checkboxMode ? '' : 'cursor: pointer;'}">
                 <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
@@ -745,6 +745,13 @@ document.getElementById('edit-pinyin')?.addEventListener('input', (e) => {
     currentEditingCardIndex = null;
 };
 
+document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', () => {
+    if (currentEditingCardIndex !== null && currentCollection) {
+        window.removeCard(currentEditingCardIndex);
+        window.closeEditModal();
+    }
+});
+
 document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
     if (currentEditingCardIndex !== null && currentCollection) {
         const card = collections[currentCollection][currentEditingCardIndex];
@@ -872,8 +879,8 @@ document.addEventListener('click', (e) => {
     } else if (theme === 'aged-paper') {
         root.style.setProperty('--bg', '#e7dfcc');
         root.style.setProperty('--card-bg', '#efe9db');
-        root.style.setProperty('--primary', '#6d5d50');
-        root.style.setProperty('--secondary', '#8b7a6c');
+        root.style.setProperty('--primary', '#8c7a6b');
+        root.style.setProperty('--secondary', '#a6907c');
         root.style.setProperty('--accent', '#cfc4ac');
         root.style.setProperty('--border', '#bdb29a');
         root.style.setProperty('--ink', '#2c2520');
