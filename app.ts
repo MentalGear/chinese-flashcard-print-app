@@ -319,6 +319,7 @@ function renderMyCards() {
     const count = document.getElementById('card-count');
     const nameLabel = document.getElementById('active-collection-name');
     const titleText = document.getElementById('collection-title-text');
+    const barStart = document.getElementById('bottombar-start');
     const barDefault = document.getElementById('bottombar-default');
     const barSelection = document.getElementById('bottombar-selection');
     const myCards = getMyCards();
@@ -327,6 +328,7 @@ function renderMyCards() {
     if (titleText) titleText.textContent = currentCollection;
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
 
+    if (barStart) barStart.style.display = currentView === 'start' ? 'flex' : 'none';
     if (barDefault) barDefault.style.display = (printSelectionMode || currentView !== 'collection') ? 'none' : 'flex';
     if (barSelection) barSelection.style.display = printSelectionMode ? 'flex' : 'none';
 
@@ -711,7 +713,7 @@ document.getElementById('btn-confirm-delete-col')?.addEventListener('click', () 
         }
         saveState();
         if (currentView === 'start') renderCollections();
-        else if (currentView === 'archive' as any) (window as any).renderArchivedCollections();
+        else if (currentView === 'archive') (window as any).renderArchivedCollections();
         window.closeDeleteCollectionModal();
         window.closeCollectionNameModal();
         document.getElementById('archived-collection-options-modal')?.classList.remove('open');
@@ -931,11 +933,17 @@ function showView(view: 'start' | 'collection' | 'archive') {
     document.getElementById('start-view')!.style.display = view === 'start' ? 'block' : 'none';
     document.getElementById('archive-view')!.style.display = view === 'archive' ? 'block' : 'none';
     document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
-    document.getElementById('topbar-collection-controls')!.style.display = view === 'collection' ? 'flex' : 'none';
     document.getElementById('btn-back-to-start')!.style.display = (view === 'collection' || view === 'archive') ? 'block' : 'none';
     document.getElementById('btn-archive-view')!.style.display = view === 'start' ? 'block' : 'none';
-    document.getElementById('btn-settings-toggle-top')!.style.display = view === 'start' ? 'block' : 'none';
     document.getElementById('bottombar')!.style.display = 'flex'; // Always show bottom bar
+
+    const barStart = document.getElementById('bottombar-start');
+    const barDefault = document.getElementById('bottombar-default');
+    const barSelection = document.getElementById('bottombar-selection');
+
+    if (barStart) barStart.style.display = view === 'start' ? 'flex' : 'none';
+    if (barDefault) barDefault.style.display = view === 'collection' ? 'flex' : 'none';
+    if (barSelection) barSelection.style.display = 'none';
 
     if (view === 'start') renderCollections();
     else if (view === 'archive') (window as any).renderArchivedCollections();
