@@ -1,6 +1,6 @@
-# Chinese Flashcards Printing App
+# Chinese Cards
 
-A web-based application for browsing HSK-leveled dictionary entries, selecting them for study, and printing them as professional-grade A6 flashcards on A4 paper.
+A web-based application for browsing HSK-leveled dictionary entries, selecting them for study, and printing them as professional-grade A6 cards on A4 paper.
 
 ## Features
 
@@ -8,9 +8,8 @@ A web-based application for browsing HSK-leveled dictionary entries, selecting t
 - **Mirrored Duplex Printing:** "Double-Sided" mode automatically mirrors the back-sheet layout for perfect front-to-back alignment on duplex printers.
 - **Antique Aesthetic:** A beautiful parchment-style UI with coffee-brown accents.
 - **Search & Filter:** Find words by HSK level or search by character, Pinyin, and English.
-- **Usage Examples:** Compounds and usage examples included on the back of each card.
 - **Visual Print Preview:** A dedicated preview mode to simulate physical sheets in-browser.
-- **Persistence:** Your selected flashcards are saved to `localStorage`.
+- **Persistence:** Your selected cards are saved to `localStorage`.
 
 ## Getting Started
 
