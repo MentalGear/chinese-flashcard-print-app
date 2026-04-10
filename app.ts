@@ -687,14 +687,39 @@ let currentEditingCardIndex: number | null = null;
             return `
             <div style="display: flex; gap: 12px; align-items: center;">
                 <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
-                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-                    <input type="text" class="def-override-input" data-index="${i}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); font-family: inherit; font-size: 0.95rem; color: var(--ink);">
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; position: relative;">
+                    <input type="text" class="def-override-input" data-index="${i}" data-original="${esc(d)}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 8px 36px 8px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); font-family: inherit; font-size: 0.95rem; color: var(--ink);">
+                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">↺</button>
                 </div>
             </div>`;
         }).join('');
     }
 
     document.getElementById('edit-card-modal')?.classList.add('open');
+
+    // Add listeners for definition resets
+    document.querySelectorAll('.def-reset-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const index = (btn as HTMLElement).dataset.index;
+            const input = document.querySelector(`.def-override-input[data-index="${index}"]`) as HTMLInputElement;
+            if (input) {
+                input.value = input.dataset.original || "";
+                (btn as HTMLElement).style.display = 'none';
+            }
+        });
+    });
+
+    document.querySelectorAll('.def-override-input').forEach(input => {
+        input.addEventListener('input', (e) => {
+            const val = (e.target as HTMLInputElement).value.trim();
+            const original = (e.target as HTMLInputElement).dataset.original;
+            const index = (e.target as HTMLInputElement).dataset.index;
+            const resetBtn = document.querySelector(`.def-reset-btn[data-index="${index}"]`) as HTMLElement;
+            if (resetBtn) {
+                resetBtn.style.display = (val && val !== original) ? 'flex' : 'none';
+            }
+        });
+    });
 };
 
 document.getElementById('reset-pinyin')?.addEventListener('click', () => {
@@ -847,13 +872,13 @@ document.addEventListener('click', (e) => {
     } else if (theme === 'aged-paper') {
         root.style.setProperty('--bg', '#e7dfcc');
         root.style.setProperty('--card-bg', '#efe9db');
-        root.style.setProperty('--primary', '#3e342b');
-        root.style.setProperty('--secondary', '#5a4d41');
+        root.style.setProperty('--primary', '#6d5d50');
+        root.style.setProperty('--secondary', '#8b7a6c');
         root.style.setProperty('--accent', '#cfc4ac');
         root.style.setProperty('--border', '#bdb29a');
         root.style.setProperty('--ink', '#2c2520');
         root.style.setProperty('--label', '#8b7a66');
-        root.style.setProperty('--shadow', hexToRgba('#2c2520', 0.12));
+        root.style.setProperty('--shadow', hexToRgba('#2c2520', 0.1));
     } else if (theme === 'dark-parchment') {
         root.style.setProperty('--bg', '#2c2724');
         root.style.setProperty('--card-bg', '#3d3632');
