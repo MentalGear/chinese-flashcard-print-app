@@ -98,10 +98,20 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
     const englishToShow = c.customEnglish || c.english;
     const hasNotes = !!c.notes;
 
-    const formatEnglish = (eng: string) => {
-        const parts = (eng || '').split('; ').filter(x => x.trim());
-        if (parts.length === 0) return '';
-        return `<ul class="definition-list">${parts.map(p => `<li class="definition-item">${esc(p)}</li>`).join('')}</ul>`;
+    const formatEnglish = (eng: string, isUI: boolean) => {
+        let cleanEng = eng || '';
+        const hasMore = cleanEng.endsWith(' (...)');
+        if (hasMore) {
+            cleanEng = cleanEng.substring(0, cleanEng.length - 6);
+        }
+        const parts = cleanEng.split('; ').filter(x => x.trim());
+        if (parts.length === 0 && !hasMore) return '';
+
+        let listHtml = parts.map(p => `<li class="definition-item">${esc(p)}</li>`).join('');
+        if (hasMore && isUI) {
+            listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`;
+        }
+        return `<ul class="definition-list">${listHtml}</ul>`;
     };
 
     const backContent = `
@@ -113,7 +123,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">English</div>
-                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow)}</div>
+                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow, side === 'both')}</div>
             </div>
             <div class="card-rule" ${side === 'both' ? 'style="display:none"' : ''}></div>
             <div class="card-sigs" ${side === 'both' ? 'style="display:none"' : ''}>
@@ -157,7 +167,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">English</div>
-                    <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow)}</div>
+                    <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow, true)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 0.85rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ''}
                 ${checkboxMode ? '' : actionButton}
@@ -689,7 +699,7 @@ let currentEditingCardIndex: number | null = null;
             <div style="display: flex; gap: 12px; align-items: center;">
                 <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
                 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; position: relative;">
-                    <input type="text" class="def-override-input" data-index="${i}" data-original="${esc(d)}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 8px 36px 8px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); font-family: inherit; font-size: 0.95rem; color: var(--ink);">
+                    <input type="text" class="def-override-input" data-index="${i}" data-original="${esc(d)}" value="${esc(override || d)}" placeholder="${esc(d)}" style="width: 100%; padding: 10px 36px 10px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--card-bg); font-family: inherit; font-size: 1rem; color: var(--ink); outline: none;">
                     <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">↺</button>
                 </div>
             </div>`;

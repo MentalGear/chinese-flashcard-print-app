@@ -1,0 +1,6 @@
+$ bun index.html
+Bun v1.2.14 dev server ready in 80.25 ms
+
+url: http://localhost:3000/
+Bundled page in 1412ms: index.html
+Reloaded in 4ms: app.ts
