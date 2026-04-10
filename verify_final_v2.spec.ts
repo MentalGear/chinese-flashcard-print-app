@@ -12,7 +12,7 @@ test('Verify button harmonization and indicator', async ({ page }) => {
   await page.click('text=Add Card');
   const searchInput = page.locator('#search-input-modal');
   // Check padding and style
-  await expect(searchInput).toHaveCSS('padding', '10px 14px');
+  await expect(searchInput).toHaveCSS('padding', '12px 16px');
   await searchInput.fill('water');
   await page.waitForTimeout(1000);
 

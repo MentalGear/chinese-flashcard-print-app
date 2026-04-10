@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#5d4037">
+<link rel="manifest" href="manifest.json">
 
 <title>Chinese Cards</title>
 
@@ -606,6 +608,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </div>
 
     <button id="btn-back-to-start" class="btn-top" onclick="window.showStartView()" style="display:none">Back to Collections</button>
+    <button id="btn-archive-view" class="btn-top" onclick="window.showArchiveView()" style="display:none; margin-left: auto;">Archive</button>
   </header>
 
   <!-- MAIN CANVAS -->
@@ -614,6 +617,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <section id="start-view" class="view-section">
       <h2 class="section-title">My Collections</h2>
       <div class="collections-grid" id="collections-grid"></div>
+    </section>
+
+    <!-- ARCHIVE VIEW: List of archived collections -->
+    <section id="archive-view" class="view-section" style="display:none">
+      <div class="collection-view-header">
+        <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
+        <h2 class="section-title" style="margin: 0; border: none;">Archived Collections</h2>
+      </div>
+      <div class="collections-grid" id="archived-collections-grid"></div>
     </section>
 
     <!-- COLLECTION VIEW: Items in specific collection -->
@@ -805,12 +817,28 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
-      <button class="btn btn-secondary" id="btn-delete-collection-from-modal" style="color: var(--secondary); display: none;">Delete Collection</button>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-secondary" id="btn-delete-collection-from-modal" style="color: var(--secondary); display: none;">Delete</button>
+        <button class="btn btn-secondary" id="btn-archive-collection-from-modal" style="display: none;">Archive</button>
+      </div>
       <div style="display: flex; gap: 10px; margin-left: auto;">
         <button class="btn btn-secondary" onclick="window.closeCollectionNameModal()">Cancel</button>
         <button class="btn btn-primary" id="btn-save-collection">Save</button>
       </div>
     </footer>
+  </div>
+</div>
+
+<!-- ARCHIVED COLLECTION OPTIONS MODAL -->
+<div class="overlay" id="archived-collection-options-modal">
+  <div class="dialog" style="text-align: center; padding: 30px;">
+    <h2 class="modal-title" style="margin-bottom: 20px;">Archived Collection</h2>
+    <p style="margin-bottom: 30px;"><strong id="archived-col-name-label"></strong></p>
+    <div style="display: flex; gap: 15px; justify-content: center;">
+      <button class="btn btn-secondary" onclick="window.closeArchivedOptionsModal()">Cancel</button>
+      <button class="btn btn-secondary" id="btn-restore-archived">Restore</button>
+      <button class="btn btn-primary" id="btn-delete-archived" style="background: var(--secondary);">Delete</button>
+    </div>
   </div>
 </div>
 
@@ -857,5 +885,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 <div id="print-area"></div>
 
 <script src="app.ts" type="module"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => {
+        console.log('ServiceWorker registration failed: ', err);
+      });
+    });
+  }
+</script>
 </body>
 </html>

@@ -54,6 +54,7 @@ function search(term: string, entries: any[], limit = 100) {
 
 // Minimal state
 let collections: Record<string, any[]> = {};
+let archivedCollections: Record<string, any[]> = {};
 let currentCollection = '';
 let currentFilterHsk: number | 'all' = 'all';
 let searchTerm = '';
@@ -105,7 +106,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
     const frontContent = `
         <div class="flashcard-front">
-            <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
+            ${(side === 'front' || side === 'back') ? '' : `<div class="hsk-badge">HSK ${c.hsk || '?'}</div>`}
             <div class="big-char" style="font-size: ${fontSize}">${esc(c.simp)}</div>
         </div>
     `;
@@ -144,7 +145,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
             </div>
             <div class="card-rule" ${side === 'both' ? 'style="display:none"' : ''}></div>
             <div class="card-sigs" ${side === 'both' ? 'style="display:none"' : ''}>
-                <div class="card-sig">
+                <div class="card-sig" style="${(side === 'front' || side === 'back') ? 'display:none' : ''}">
                     <div class="card-sig-label">Practice</div>
                     <div class="card-sig-line"></div>
                 </div>
@@ -398,6 +399,7 @@ function init() {
         try {
             const parsed = JSON.parse(saved);
             if (parsed.collections) collections = parsed.collections;
+            if (parsed.archivedCollections) archivedCollections = parsed.archivedCollections;
         } catch(e) {}
     } else {
         const old = localStorage.getItem('chinese-flashcards');
@@ -425,6 +427,8 @@ function init() {
             if (event.state.view === 'collection') {
                 currentCollection = event.state.name;
                 showView('collection');
+            } else if (event.state.view === 'archive') {
+                showView('archive');
             } else {
                 showView('start');
             }
@@ -433,6 +437,8 @@ function init() {
             if (h.startsWith('#collection=')) {
                 currentCollection = decodeURIComponent(h.substring(12));
                 showView('collection');
+            } else if (h === '#archive') {
+                showView('archive');
             } else {
                 showView('start');
             }
@@ -445,6 +451,7 @@ function init() {
 function saveState() {
     localStorage.setItem('chinese-flashcards-v2', JSON.stringify({
         collections,
+        archivedCollections,
         currentCollection
     }));
 }
@@ -550,16 +557,18 @@ document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
     }
 });
 
-let collectionToRename: string | null = null;
+let selectedCollectionName: string | null = null;
 let isRenameMode = false;
 
 (window as any).newCollection = () => {
-    collectionToRename = null;
+    selectedCollectionName = null;
     isRenameMode = false;
     const title = document.getElementById('col-modal-title');
     if (title) title.textContent = "New Collection";
     const deleteBtn = document.getElementById('btn-delete-collection-from-modal');
+    const archiveBtn = document.getElementById('btn-archive-collection-from-modal');
     if (deleteBtn) deleteBtn.style.display = 'none';
+    if (archiveBtn) archiveBtn.style.display = 'none';
     (document.getElementById('col-name-input') as HTMLInputElement).value = "";
     document.getElementById('collection-name-modal')?.classList.add('open');
     history.pushState({modal: 'collection'}, '', '#new-collection');
@@ -567,12 +576,14 @@ let isRenameMode = false;
 };
 
 (window as any).renameCollection = (oldName: string) => {
-    collectionToRename = oldName;
+    selectedCollectionName = oldName;
     isRenameMode = true;
     const title = document.getElementById('col-modal-title');
     if (title) title.textContent = "Rename Collection";
     const deleteBtn = document.getElementById('btn-delete-collection-from-modal');
+    const archiveBtn = document.getElementById('btn-archive-collection-from-modal');
     if (deleteBtn) deleteBtn.style.display = 'block';
+    if (archiveBtn) archiveBtn.style.display = 'block';
     (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
     document.getElementById('collection-name-modal')?.classList.add('open');
     history.pushState({modal: 'collection', rename: oldName}, '', `#rename-collection-${encodeURIComponent(oldName)}`);
@@ -594,15 +605,15 @@ document.getElementById('btn-save-collection')?.addEventListener('click', () => 
     const name = input.value.trim();
     if (!name) return;
 
-    if (isRenameMode && collectionToRename) {
-        if (name !== collectionToRename) {
+    if (isRenameMode && selectedCollectionName) {
+        if (name !== selectedCollectionName) {
             if (collections[name]) {
                 alert("A collection with that name already exists.");
                 return;
             }
-            collections[name] = collections[collectionToRename];
-            delete collections[collectionToRename];
-            if (currentCollection === collectionToRename) currentCollection = name;
+            collections[name] = collections[selectedCollectionName];
+            delete collections[selectedCollectionName];
+            if (currentCollection === selectedCollectionName) currentCollection = name;
             saveState();
             renderCollections();
             if (currentView === 'collection') renderMyCards();
@@ -619,10 +630,48 @@ document.getElementById('btn-save-collection')?.addEventListener('click', () => 
     window.closeCollectionNameModal();
 });
 
-let collectionToDelete: string | null = null;
+let collectionNamePendingDelete: string | null = null;
+
+(window as any).archiveCollection = (name: string) => {
+    if (collections[name]) {
+        archivedCollections[name] = collections[name];
+        delete collections[name];
+        if (currentCollection === name) currentCollection = "";
+        saveState();
+        (window as any).showStartView();
+    }
+};
+
+(window as any).restoreCollection = (name: string) => {
+    if (archivedCollections[name]) {
+        collections[name] = archivedCollections[name];
+        delete archivedCollections[name];
+        saveState();
+        (window as any).showArchiveView();
+    }
+};
+
+(window as any).openArchivedCollectionOptions = (name: string) => {
+    selectedCollectionName = name;
+    const label = document.getElementById('archived-col-name-label');
+    if (label) label.textContent = name;
+    document.getElementById('archived-collection-options-modal')?.classList.add('open');
+};
+
+(window as any).closeArchivedOptionsModal = () => {
+    document.getElementById('archived-collection-options-modal')?.classList.remove('open');
+    selectedCollectionName = null;
+};
+
+(window as any).deleteArchivedCollection = (name: string) => {
+    collectionNamePendingDelete = name;
+    const label = document.getElementById('delete-col-name');
+    if (label) label.textContent = name;
+    document.getElementById('delete-collection-modal')?.classList.add('open');
+};
 
 (window as any).deleteCollection = (name: string) => {
-    collectionToDelete = name;
+    collectionNamePendingDelete = name;
     const label = document.getElementById('delete-col-name');
     if (label) label.textContent = name;
     document.getElementById('delete-collection-modal')?.classList.add('open');
@@ -633,22 +682,49 @@ let collectionToDelete: string | null = null;
 };
 
 document.getElementById('btn-confirm-delete-col')?.addEventListener('click', () => {
-    if (collectionToDelete) {
-        delete collections[collectionToDelete];
-        if (currentCollection === collectionToDelete) {
+    if (collectionNamePendingDelete) {
+        if (collections[collectionNamePendingDelete]) {
+            delete collections[collectionNamePendingDelete];
+        } else if (archivedCollections[collectionNamePendingDelete]) {
+            delete archivedCollections[collectionNamePendingDelete];
+        }
+
+        if (currentCollection === collectionNamePendingDelete) {
             currentCollection = "";
             window.showStartView();
         }
         saveState();
-        renderCollections();
+        if (currentView === 'start') renderCollections();
+        else if (currentView === 'archive' as any) (window as any).renderArchivedCollections();
         window.closeDeleteCollectionModal();
         window.closeCollectionNameModal();
+        document.getElementById('archived-collection-options-modal')?.classList.remove('open');
     }
 });
 
 document.getElementById('btn-delete-collection-from-modal')?.addEventListener('click', () => {
-    if (collectionToRename) {
-        window.deleteCollection(collectionToRename);
+    if (selectedCollectionName) {
+        window.deleteCollection(selectedCollectionName);
+    }
+});
+
+document.getElementById('btn-archive-collection-from-modal')?.addEventListener('click', () => {
+    if (selectedCollectionName) {
+        (window as any).archiveCollection(selectedCollectionName);
+        window.closeCollectionNameModal();
+    }
+});
+
+document.getElementById('btn-restore-archived')?.addEventListener('click', () => {
+    if (selectedCollectionName) {
+        (window as any).restoreCollection(selectedCollectionName);
+        (window as any).closeArchivedOptionsModal();
+    }
+});
+
+document.getElementById('btn-delete-archived')?.addEventListener('click', () => {
+    if (selectedCollectionName) {
+        (window as any).deleteArchivedCollection(selectedCollectionName);
     }
 });
 
@@ -829,22 +905,49 @@ document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
     }
 });
 
-function showView(view: 'start' | 'collection') {
-    currentView = view;
-    if (view === 'start') {
+function showView(view: 'start' | 'collection' | 'archive') {
+    currentView = view as any;
+    if (view === 'start' || view === 'archive') {
         currentCollection = '';
         printSelectionMode = false;
         selectedIndicesForPrint.clear();
     }
     document.getElementById('start-view')!.style.display = view === 'start' ? 'block' : 'none';
+    document.getElementById('archive-view')!.style.display = view === 'archive' ? 'block' : 'none';
     document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
     document.getElementById('topbar-collection-controls')!.style.display = view === 'collection' ? 'flex' : 'none';
-    document.getElementById('btn-back-to-start')!.style.display = view === 'collection' ? 'block' : 'none';
+    document.getElementById('btn-back-to-start')!.style.display = (view === 'collection' || view === 'archive') ? 'block' : 'none';
+    document.getElementById('btn-archive-view')!.style.display = view === 'start' ? 'block' : 'none';
     document.getElementById('bottombar')!.style.display = view === 'collection' ? 'flex' : 'none';
 
     if (view === 'start') renderCollections();
+    else if (view === 'archive') (window as any).renderArchivedCollections();
     else renderMyCards();
 }
+
+(window as any).showArchiveView = () => {
+    history.pushState({view: 'archive'}, '', '#archive');
+    showView('archive');
+};
+
+(window as any).renderArchivedCollections = () => {
+    const grid = document.getElementById('archived-collections-grid');
+    if (!grid) return;
+
+    const keys = Object.keys(archivedCollections).sort();
+    let html = keys.map(k => `
+        <div class="collection-card" onclick="window.openArchivedCollectionOptions('${esc(k)}')">
+            <div class="collection-card-title">${esc(k)}</div>
+            <div class="collection-card-count">${archivedCollections[k].length} cards</div>
+        </div>
+    `).join('');
+
+    if (keys.length === 0) {
+        html = `<div style="grid-column: 1/-1; text-align: center; padding: 60px; color: var(--label);">No archived collections</div>`;
+    }
+
+    grid.innerHTML = html;
+};
 
 (window as any).togglePrintDropdown = () => {
     document.getElementById('print-dropdown')?.classList.toggle('show');
