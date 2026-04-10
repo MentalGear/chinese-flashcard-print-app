@@ -58,7 +58,7 @@ let archivedCollections: Record<string, any[]> = {};
 let currentCollection = '';
 let currentFilterHsk: number | 'all' = 'all';
 let searchTerm = '';
-let currentView: 'start' | 'collection' = 'start';
+let currentView: 'start' | 'collection' | 'archive' = 'start';
 let stagedCards: any[] = [];
 let printSelectionMode = false;
 let selectedIndicesForPrint: Set<number> = new Set();
@@ -105,9 +105,9 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
     if (charCount > 4) fontSize = "3.5rem";
 
     const frontContent = `
-        <div class="flashcard-front">
-            ${(side === 'front' || side === 'back') ? '' : `<div class="hsk-badge">HSK ${c.hsk || '?'}</div>`}
-            <div class="big-char" style="font-size: ${fontSize}">${esc(c.simp)}</div>
+        <div class="flashcard-front" style="${side === 'front' ? 'display:flex; align-items:center; justify-content:center; height:100%; flex: 1;' : ''}">
+            ${(side === 'both' || side === 'front') ? `<div class="hsk-badge">HSK ${c.hsk || '?'}</div>` : ''}
+            <div class="big-char" style="font-size: ${fontSize}; margin: 0; line-height: 1;">${esc(c.simp)}</div>
         </div>
     `;
 
@@ -134,6 +134,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
     const backContent = `
         <div class="flashcard-back">
+            ${(side === 'both') ? `<div class="hsk-badge">HSK ${c.hsk || '?'}</div>` : ''}
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
                 <div class="card-field-value pinyin-value" style="font-size: 1.6rem">${esc(pinyinToShow)}</div>
@@ -160,10 +161,21 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
     if (side === 'front' || side === 'back') {
         const content = side === 'front' ? frontContent : backContent;
+        // In print mode, hide Hanzi on back and hide HSK on front
+        let finalContent = content;
+        if (side === 'front') {
+            finalContent = `
+                <div class="flashcard-front" style="display:flex; align-items:center; justify-content:center; height:100%; flex: 1;">
+                    <div class="big-char" style="font-size: ${fontSize}; margin: 0; line-height: 1;">${esc(c.simp)}</div>
+                </div>
+            `;
+        } else if (side === 'back') {
+            finalContent = backContent; // backContent already has no Hanzi and no HSK badge (re-verify below)
+        }
+
         return `
         <div class="card-wrapper mode-${side}">
-            <div class="card">${content}</div>
-            ${isDictionary ? actionButton : (side === 'front' ? actionButton + editButton : '')}
+            <div class="card" style="padding: 24px; box-sizing: border-box;">${finalContent}</div>
         </div>`;
     } else {
         // UI Single Card Combined View
@@ -315,7 +327,7 @@ function renderMyCards() {
     if (titleText) titleText.textContent = currentCollection;
     if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
 
-    if (barDefault) barDefault.style.display = printSelectionMode ? 'none' : 'flex';
+    if (barDefault) barDefault.style.display = (printSelectionMode || currentView !== 'collection') ? 'none' : 'flex';
     if (barSelection) barSelection.style.display = printSelectionMode ? 'flex' : 'none';
 
     updatePrintArea();
@@ -582,8 +594,12 @@ let isRenameMode = false;
     if (title) title.textContent = "Rename Collection";
     const deleteBtn = document.getElementById('btn-delete-collection-from-modal');
     const archiveBtn = document.getElementById('btn-archive-collection-from-modal');
-    if (deleteBtn) deleteBtn.style.display = 'block';
+
+    // In edit mode for active collections, only show Archive, not Delete.
+    // Delete is reserved for the Archive view options.
+    if (deleteBtn) deleteBtn.style.display = 'none';
     if (archiveBtn) archiveBtn.style.display = 'block';
+
     (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
     document.getElementById('collection-name-modal')?.classList.add('open');
     history.pushState({modal: 'collection', rename: oldName}, '', `#rename-collection-${encodeURIComponent(oldName)}`);
@@ -906,7 +922,7 @@ document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
 });
 
 function showView(view: 'start' | 'collection' | 'archive') {
-    currentView = view as any;
+    currentView = view;
     if (view === 'start' || view === 'archive') {
         currentCollection = '';
         printSelectionMode = false;
@@ -918,7 +934,8 @@ function showView(view: 'start' | 'collection' | 'archive') {
     document.getElementById('topbar-collection-controls')!.style.display = view === 'collection' ? 'flex' : 'none';
     document.getElementById('btn-back-to-start')!.style.display = (view === 'collection' || view === 'archive') ? 'block' : 'none';
     document.getElementById('btn-archive-view')!.style.display = view === 'start' ? 'block' : 'none';
-    document.getElementById('bottombar')!.style.display = view === 'collection' ? 'flex' : 'none';
+    document.getElementById('btn-settings-toggle-top')!.style.display = view === 'start' ? 'block' : 'none';
+    document.getElementById('bottombar')!.style.display = 'flex'; // Always show bottom bar
 
     if (view === 'start') renderCollections();
     else if (view === 'archive') (window as any).renderArchivedCollections();

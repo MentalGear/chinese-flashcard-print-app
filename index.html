@@ -58,19 +58,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   border-left: 1px solid var(--secondary); padding-left: 14px;
 }
 .topbar-count { margin-left: auto; font-size: .8rem; color: var(--accent); letter-spacing: .04em; }
-.topbar-settings {
-  background: none; border: none; cursor: pointer; color: var(--accent);
-  display: flex; align-items: center; padding: 4px; border-radius: 4px;
-  transition: color .15s;
-}
-.topbar-settings:hover { color: var(--card-bg); }
 
-.btn-top {
-  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px;
-  color: white; cursor: pointer; font-family: var(--font-body); font-size: 0.75rem; font-weight: 600;
-  margin-left: 6px; padding: 3px 10px; transition: all 0.15s;
-}
-.btn-top:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.4); }
 
 .canvas { flex: 1; overflow-y: auto; padding: 32px 24px calc(var(--bar-h) + 24px); }
 
@@ -535,8 +523,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .bottombar { border-bottom: none; border-top: 1px solid var(--border); }
   .topbar-logo { color: var(--label); }
   .topbar-sub { border-left-color: var(--border); color: var(--secondary); }
-  .topbar-count, .topbar-settings { color: var(--secondary); }
-  .topbar-settings:hover { color: var(--ink); }
+  .topbar-count { color: var(--secondary); }
 
   .btn-primary { background: var(--secondary); color: var(--bg); }
   .btn-primary:hover { filter: brightness(1.15); }
@@ -566,14 +553,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
   .print-sheet {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    grid-template-rows: 1fr 1fr !important;
+    grid-template-columns: 105mm 105mm !important;
+    grid-template-rows: 148.5mm 148.5mm !important;
     width: 210mm !important;
     height: 296mm !important;
     page-break-after: always !important;
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
+    overflow: hidden !important;
   }
   .print-card-outer {
     width: 105mm !important;
@@ -588,10 +576,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .print-card-outer .card {
     border: none !important;
     box-shadow: none !important;
-    width: 105mm !important;
-    height: 148.5mm !important;
+    width: 100% !important;
+    height: 100% !important;
     background: transparent !important;
     padding: 24px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
 }
 </style>
@@ -607,8 +598,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       <span class="topbar-count" id="card-count" style="margin-left:auto">0 cards</span>
     </div>
 
-    <button id="btn-back-to-start" class="btn-top" onclick="window.showStartView()" style="display:none">Back to Collections</button>
-    <button id="btn-archive-view" class="btn-top" onclick="window.showArchiveView()" style="display:none; margin-left: auto;">Archive</button>
+    <button id="btn-back-to-start" class="btn-icon-filled" onclick="window.showStartView()" style="display:none; margin-left: 10px;" title="Back to Collections">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+    </button>
+    <button id="btn-archive-view" class="btn-icon-filled" onclick="window.showArchiveView()" style="display:none; margin-left: auto;" title="Archived Collections">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>
+    </button>
+    <button id="btn-settings-toggle-top" class="btn-icon-filled" style="display: none; margin-left: 10px;" onclick="window.toggleSettingsModal()" title="Theme Colors">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+      </svg>
+    </button>
   </header>
 
   <!-- MAIN CANVAS -->
@@ -642,7 +642,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   </main>
 
   <!-- BOTTOM BAR -->
-  <nav class="bottombar" id="bottombar" style="display:none">
+  <nav class="bottombar" id="bottombar">
     <!-- Font Toggle (Left corner) -->
     <button id="btn-font-toggle" class="btn-icon-filled" style="position: absolute; left: 24px;" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
       <span id="font-toggle-icon" style="font-size: 1.4rem;">A</span>
