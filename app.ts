@@ -61,6 +61,7 @@ let currentView: 'start' | 'collection' = 'start';
 let stagedCards: any[] = [];
 let printSelectionMode = false;
 let selectedIndicesForPrint: Set<number> = new Set();
+let includeNotesInPrint = false;
 
 function getMyCards() {
     return currentCollection ? (collections[currentCollection] || []) : [];
@@ -120,7 +121,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                     <div class="card-sig-label">Practice</div>
                     <div class="card-sig-line"></div>
                 </div>
-                <div class="card-sig">
+                <div class="card-sig" style="${includeNotesInPrint ? '' : 'display:none'}">
                     <div class="card-sig-label">Notes</div>
                     <div class="card-sig-value" style="font-size: 0.85rem; font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || '')}</div>
                     <div class="card-sig-line"></div>
@@ -680,7 +681,7 @@ let currentEditingCardIndex: number | null = null;
     const list = document.getElementById('edit-definitions-list');
     if (list && entry) {
         list.innerHTML = entry.definitions.map((d: string, i: number) => {
-            const checked = card.selectedDefs ? card.selectedDefs.includes(i) : (i === 0);
+            const checked = card.selectedDefs ? card.selectedDefs.includes(i) : true;
             const override = card.definitionOverrides ? (card.definitionOverrides[i] || "") : "";
             const placeholder = d;
 
@@ -834,6 +835,11 @@ document.addEventListener('click', (e) => {
     } else {
         selectedIndicesForPrint.add(idx);
     }
+    updatePrintArea();
+};
+
+(window as any).togglePrintNotes = (val: boolean) => {
+    includeNotesInPrint = val;
     updatePrintArea();
 };
 

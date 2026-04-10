@@ -153,7 +153,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     min-height: 160px;
     position: relative;
 }
-.collection-card:hover { transform: translateY(-3px); box-shadow: 2px 4px 12px var(--shadow); border-color: var(--secondary); }
+.collection-card:hover { transform: translateY(-2px); box-shadow: 2px 4px 12px var(--shadow); border-color: var(--secondary); }
 .collection-card:hover .collection-card-actions { opacity: 1; }
 .collection-card-actions {
     position: absolute; top: 10px; right: 10px;
@@ -387,7 +387,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .pinyin-value { font-size: 1.3rem; color: var(--primary); }
 .english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
-.card:hover { box-shadow: 2px 4px 15px var(--shadow); }
+.card:hover { transform: translateY(-2px); box-shadow: 2px 4px 15px var(--shadow); }
 
 .card-header {
   display: flex; align-items: center; gap: 14px;
@@ -642,11 +642,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           <div class="dropdown-item" onclick="window.setPrintSelection('new')">only new cards</div>
           <div class="dropdown-item" onclick="window.setPrintSelection('manual')">manually select</div>
           <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
+        <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
+                <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
+                Add Personal Note
+            </label>
+        </div>
         </div>
       </div>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
-        <button class="btn btn-primary" style="background: var(--accent); color: var(--primary);" onclick="window.cancelPrintSelection()">Cancel</button>
+        <button class="btn btn-primary" style="background: var(--secondary); color: var(--card-bg);" onclick="window.cancelPrintSelection()">Cancel</button>
         <button class="btn btn-primary" onclick="window.confirmPrintSelection()">Confirm Selection</button>
     </div>
 
@@ -763,8 +769,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       <div style="font-size: 1.2rem; font-style: italic; color: var(--secondary);" id="delete-card-english"></div>
     </div>
     <div style="display: flex; gap: 15px; justify-content: center;">
-      <button class="btn btn-outline" onclick="window.closeDeleteModal()">Cancel</button>
-      <button class="btn btn-primary" id="btn-confirm-delete" style="background: var(--secondary); color: white;">Remove</button>
+      <button class="btn btn-primary" style="background: var(--secondary); color: var(--card-bg);" onclick="window.closeDeleteModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-delete" style="background: var(--primary); color: white;">Remove</button>
     </div>
   </div>
 </div>
@@ -787,7 +793,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
       <button class="btn btn-primary" id="btn-delete-collection-from-modal" style="background: var(--secondary); color: white; display: none;">Delete Collection</button>
       <div style="display: flex; gap: 10px; margin-left: auto;">
-        <button class="btn btn-outline" onclick="window.closeCollectionNameModal()">Cancel</button>
+        <button class="btn btn-primary" style="background: var(--secondary); color: var(--card-bg);" onclick="window.closeCollectionNameModal()">Cancel</button>
         <button class="btn btn-primary" id="btn-save-collection">Save</button>
       </div>
     </footer>
@@ -800,8 +806,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <h2 class="modal-title" style="margin-bottom: 20px;">Delete Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to delete <strong id="delete-col-name"></strong>? This cannot be undone.</p>
     <div style="display: flex; gap: 15px; justify-content: center;">
-      <button class="btn btn-outline" onclick="window.closeDeleteCollectionModal()">Cancel</button>
-      <button class="btn btn-primary" id="btn-confirm-delete-col" style="background: var(--secondary); color: white;">Delete</button>
+      <button class="btn btn-primary" style="background: var(--secondary); color: var(--card-bg);" onclick="window.closeDeleteCollectionModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-delete-col" style="background: var(--primary); color: white;">Delete</button>
     </div>
   </div>
 </div>
