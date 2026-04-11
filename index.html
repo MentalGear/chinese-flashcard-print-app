@@ -487,6 +487,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     transition: all 0.2s; box-shadow: 0 2px 4px var(--shadow);
 }
 .btn-icon-filled:hover { filter: brightness(1.2); transform: translateY(-1px); box-shadow: 0 4px 8px var(--shadow); }
+.btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
 
 .btn-subtle-icon {
   background: none; border: none; cursor: pointer; color: var(--accent);
@@ -655,9 +656,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   <!-- BOTTOM BAR -->
   <nav class="bottombar" id="bottombar">
     <!-- Font Toggle (Left corner) -->
-    <button id="btn-font-toggle" class="btn-icon-filled" style="position: absolute; left: 24px;" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
-      <span id="font-toggle-icon" style="font-size: 1.4rem;">A</span>
-    </button>
+    <div id="btn-font-toggle-container" style="position: absolute; left: 24px;">
+      <button id="btn-font-toggle" class="btn-icon-filled" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
+        <span id="font-toggle-icon" style="font-size: 1.4rem;">A</span>
+      </button>
+    </div>
 
     <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
       <button class="btn btn-primary" onclick="window.newCollection()">
@@ -700,11 +703,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </div>
 
     <!-- Theme Selection (Right corner) -->
-    <button id="btn-settings-toggle" class="btn-icon-filled" style="position: absolute; right: 24px;" onclick="window.toggleSettingsModal()" title="Theme Colors">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
-      </svg>
-    </button>
+    <div id="btn-settings-toggle-container" style="position: absolute; right: 24px;">
+      <button id="btn-settings-toggle" class="btn-icon-filled" onclick="window.toggleSettingsModal()" title="Theme Colors">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+        </svg>
+      </button>
+    </div>
   </nav>
 
   <style>
@@ -788,11 +793,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       <div class="form-row">
         <label>Personal Notes</label>
         <textarea id="edit-notes" class="ui-input" placeholder="Add private notes..." style="min-height: 80px; resize: vertical;"></textarea>
-      </div>
-
-      <div class="form-row" style="flex-direction: row; align-items: center; gap: 10px; margin-top: 10px;">
-        <input type="checkbox" id="edit-hide-card" style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
-        <label for="edit-hide-card" style="cursor: pointer; margin-bottom: 0;">Hide this card</label>
       </div>
 
       <div class="form-row" style="margin-top: 15px;">

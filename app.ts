@@ -53,8 +53,13 @@ function search(term: string, entries: any[], limit = 100) {
 }
 
 // Minimal state
-let collections: Record<string, any[]> = {};
-let archivedCollections: Record<string, any[]> = {};
+interface Collection {
+    cards: any[];
+    lastModified: number;
+}
+
+let collections: Record<string, Collection> = {};
+let archivedCollections: Record<string, Collection> = {};
 let currentCollection = '';
 let currentFilterHsk: number | 'all' = 'all';
 let searchTerm = '';
@@ -66,8 +71,15 @@ let includeNotesInPrint = false;
 let showHiddenCards = false;
 
 function getMyCards() {
-    return currentCollection ? (collections[currentCollection] || []) : [];
+    return currentCollection ? (collections[currentCollection]?.cards || []) : [];
 }
+
+// Icons
+const ICON_EYE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+const ICON_EYE_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+const ICON_TRASH = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
+const ICON_EDIT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+const ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`;
 
 // Helpers
 function esc(s: string) {
@@ -80,6 +92,10 @@ function esc(s: string) {
 function uiButton(label: string, onClick: string, type: 'primary' | 'secondary' = 'primary', extraStyle = '', extraClass = '', id = '') {
     const baseClass = type === 'primary' ? 'btn-primary' : 'btn-secondary';
     return `<button ${id ? `id="${id}"` : ''} class="btn ${baseClass} ${extraClass}" onclick="${onClick}" style="${extraStyle}">${label}</button>`;
+}
+
+function uiIconButton(icon: string, onClick: string, title = '', extraClass = '', id = '', style = '') {
+    return `<button ${id ? `id="${id}"` : ''} class="btn-icon-filled ${extraClass}" onclick="${onClick}" title="${esc(title)}" style="${style}">${icon}</button>`;
 }
 
 function uiInput(value: string, placeholder: string, id = '', extraStyle = '', type = 'text', dataAttributes = '', extraClass = '') {
@@ -179,7 +195,8 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection(${index})">
             </div>
-            <div class="card ui-card-combined" style="${checkboxMode ? '' : 'cursor: pointer;'}">
+            ${(isHidden && showHiddenCards) ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ''}
+            <div class="card ui-card-combined" style="${checkboxMode ? '' : 'cursor: pointer;'} ${isHidden ? 'opacity: 0.5;' : ''}">
                 <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
@@ -192,7 +209,6 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                     <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow, true)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 1.2rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ''}
-                ${isHidden ? `<div class="hidden-indicator">Hidden</div>` : ''}
                 ${checkboxMode ? '' : actionButton}
                 ${checkboxMode ? '' : editButton}
             </div>
@@ -276,11 +292,17 @@ function renderCollections() {
     const grid = document.getElementById('collections-grid');
     if (!grid) return;
 
-    const keys = Object.keys(collections).sort();
+    const keys = Object.keys(collections).sort((a, b) => {
+        const timeA = collections[a].lastModified || 0;
+        const timeB = collections[b].lastModified || 0;
+        if (timeA !== timeB) return timeB - timeA;
+        return a.localeCompare(b);
+    });
+
     let html = keys.map(k => `
         <div class="collection-card" onclick="window.openCollection('${esc(k)}')">
             <div class="collection-card-title">${esc(k)}</div>
-            <div class="collection-card-count">${collections[k].length} cards</div>
+            <div class="collection-card-count">${collections[k].cards.length} cards</div>
         </div>
     `).join('');
 
@@ -295,28 +317,31 @@ function renderCollections() {
 
 function renderMyCards() {
     const grid = document.getElementById('my-cards-grid');
-    const count = document.getElementById('card-count');
-    const nameLabel = document.getElementById('active-collection-name');
-    const titleText = document.getElementById('collection-title-text');
     const barStart = document.getElementById('bottombar-start');
     const barDefault = document.getElementById('bottombar-default');
     const barSelection = document.getElementById('bottombar-selection');
-    const toggleHiddenBtn = document.getElementById('btn-toggle-hidden');
+    const header = document.querySelector('#collection-view .collection-view-header');
 
-    const myCards = getMyCards();
+    const myCards = [...getMyCards()].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     const visibleCardsCount = myCards.filter(c => !c.hidden).length;
     const hiddenCardsCount = myCards.length - visibleCardsCount;
 
-    if (nameLabel) nameLabel.textContent = currentCollection;
-    if (titleText) titleText.textContent = currentCollection;
-    if (count) count.textContent = `${visibleCardsCount} card${visibleCardsCount !== 1 ? 's' : ''}`;
+    if (header) {
+        const countText = showHiddenCards
+            ? `${myCards.length} total card${myCards.length !== 1 ? 's' : ''}`
+            : `${visibleCardsCount} card${visibleCardsCount !== 1 ? 's' : ''}`;
 
-    if (toggleHiddenBtn) {
-        toggleHiddenBtn.style.display = hiddenCardsCount > 0 ? 'flex' : 'none';
-        toggleHiddenBtn.innerHTML = showHiddenCards
-            ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`
-            : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
-        toggleHiddenBtn.title = showHiddenCards ? "Hide hidden cards" : "Show hidden cards";
+        header.innerHTML = `
+            <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
+            <div class="collection-title-clickable" onclick="window.editCurrentCollection()">
+                <span id="collection-title-text">${esc(currentCollection)}</span>
+                ${uiIconButton(ICON_EDIT, 'window.editCurrentCollection()', 'Edit Collection', 'edit-icon-small', '', 'width: 28px; height: 28px;')}
+            </div>
+            <div style="margin-left: auto; display: flex; align-items: center; gap: 15px;">
+                <div id="card-count" style="font-size: 0.9rem; color: var(--label); font-weight: 600;">${countText}</div>
+                ${hiddenCardsCount > 0 ? uiIconButton(ICON_EYE_OFF, 'window.toggleShowHidden()', showHiddenCards ? 'Hide hidden cards' : 'Show hidden cards', showHiddenCards ? 'toggle-active' : '', 'btn-toggle-hidden', 'width: 38px; height: 38px;') : ''}
+            </div>
+        `;
     }
 
     if (barStart) barStart.style.display = currentView === 'start' ? 'flex' : 'none';
@@ -404,12 +429,28 @@ function init() {
     if (saved) {
         try {
             const parsed = JSON.parse(saved);
-            if (parsed.collections) collections = parsed.collections;
-            if (parsed.archivedCollections) archivedCollections = parsed.archivedCollections;
+            if (parsed.collections) {
+                for (const k in parsed.collections) {
+                    if (Array.isArray(parsed.collections[k])) {
+                        collections[k] = { cards: parsed.collections[k], lastModified: 0 };
+                    } else {
+                        collections[k] = parsed.collections[k];
+                    }
+                }
+            }
+            if (parsed.archivedCollections) {
+                for (const k in parsed.archivedCollections) {
+                    if (Array.isArray(parsed.archivedCollections[k])) {
+                        archivedCollections[k] = { cards: parsed.archivedCollections[k], lastModified: 0 };
+                    } else {
+                        archivedCollections[k] = parsed.archivedCollections[k];
+                    }
+                }
+            }
         } catch(e) {}
     } else {
         const old = localStorage.getItem('chinese-flashcards');
-        if (old) { try { collections['Default'] = JSON.parse(old); } catch(e) {} }
+        if (old) { try { collections['Default'] = { cards: JSON.parse(old), lastModified: Date.now() }; } catch(e) {} }
     }
 
     const hash = window.location.hash;
@@ -452,6 +493,24 @@ function init() {
     });
 
     setupEventListeners();
+    updateToggles();
+}
+
+function updateToggles() {
+    const bottomBar = document.getElementById('bottombar');
+    if (bottomBar) {
+        const currentFont = localStorage.getItem('chinese-flashcards-font') || 'default';
+        const label = currentFont === 'noto' ? '字' : 'A';
+        const fontToggleContainer = document.getElementById('btn-font-toggle-container');
+        if (fontToggleContainer) {
+            fontToggleContainer.innerHTML = uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, 'window.cycleChineseFont()', 'Toggle Chinese Font', '', 'btn-font-toggle');
+        }
+
+        const settingsToggleContainer = document.getElementById('btn-settings-toggle-container');
+        if (settingsToggleContainer) {
+            settingsToggleContainer.innerHTML = uiIconButton(ICON_PALETTE, 'window.toggleSettingsModal()', 'Theme Colors', '', 'btn-settings-toggle');
+        }
+    }
 }
 
 function saveState() {
@@ -512,7 +571,8 @@ function setupEventListeners() {
                 simp: e.simp,
                 pinyin: e.pinyin,
                 english: english,
-                hsk: stats?.hskLevel
+                hsk: stats?.hskLevel,
+                addedAt: Date.now()
             });
 
             if (el) {
@@ -552,6 +612,7 @@ document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
     if (cardToDeleteIndex !== null) {
         const myCards = getMyCards();
         myCards.splice(cardToDeleteIndex, 1);
+        if (currentCollection) collections[currentCollection].lastModified = Date.now();
         saveState();
         renderMyCards();
         window.closeDeleteModal();
@@ -589,7 +650,10 @@ let isRenameMode = false;
 
     if (deleteBtn) deleteBtn.style.display = 'none';
     if (archiveBtn) archiveBtn.style.display = 'block';
-    if (duplicateBtn) duplicateBtn.style.display = 'block';
+    if (duplicateBtn) {
+        duplicateBtn.style.display = 'block';
+        duplicateBtn.onclick = () => (window as any).duplicateCollection(oldName);
+    }
 
     (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
     document.getElementById('collection-name-modal')?.classList.add('open');
@@ -604,8 +668,9 @@ let isRenameMode = false;
         newName = name + " (Copy " + (++i) + ")";
     }
     collections[newName] = JSON.parse(JSON.stringify(collections[name]));
+    collections[newName].lastModified = Date.now();
     saveState();
-    renderCollections();
+    (window as any).showStartView();
     window.closeCollectionNameModal();
 };
 
@@ -631,6 +696,7 @@ document.getElementById('btn-save-collection')?.addEventListener('click', () => 
                 return;
             }
             collections[name] = collections[selectedCollectionName];
+            collections[name].lastModified = Date.now();
             delete collections[selectedCollectionName];
             if (currentCollection === selectedCollectionName) currentCollection = name;
             saveState();
@@ -639,7 +705,7 @@ document.getElementById('btn-save-collection')?.addEventListener('click', () => 
         }
     } else {
         if (!collections[name]) {
-            collections[name] = [];
+            collections[name] = { cards: [], lastModified: Date.now() };
             saveState();
             window.openCollection(name);
         } else {
@@ -654,6 +720,7 @@ let collectionNamePendingDelete: string | null = null;
 (window as any).archiveCollection = (name: string) => {
     if (collections[name]) {
         archivedCollections[name] = collections[name];
+        archivedCollections[name].lastModified = Date.now();
         delete collections[name];
         if (currentCollection === name) currentCollection = "";
         saveState();
@@ -664,6 +731,7 @@ let collectionNamePendingDelete: string | null = null;
 (window as any).restoreCollection = (name: string) => {
     if (archivedCollections[name]) {
         collections[name] = archivedCollections[name];
+        collections[name].lastModified = Date.now();
         delete archivedCollections[name];
         saveState();
         (window as any).showArchiveView();
@@ -792,7 +860,8 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
 
 (window as any).commitAddModal = () => {
     if (currentCollection) {
-        collections[currentCollection] = stagedCards;
+        collections[currentCollection].cards = stagedCards;
+        collections[currentCollection].lastModified = Date.now();
         saveState();
         renderMyCards();
     }
@@ -820,11 +889,21 @@ let currentEditingCardIndex: number | null = null;
     const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
     const notesInput = document.getElementById('edit-notes') as HTMLTextAreaElement;
     const resetPinyin = document.getElementById('reset-pinyin');
-    const hideCheckbox = document.getElementById('edit-hide-card') as HTMLInputElement;
+    const footer = document.querySelector('#edit-card-modal .modal-footer');
 
     pinyinInput.value = card.customPinyin || card.pinyin || '';
     notesInput.value = card.notes || '';
-    if (hideCheckbox) hideCheckbox.checked = !!card.hidden;
+
+    if (footer) {
+        footer.innerHTML = `
+            <div style="display: flex; gap: 10px; align-items: center;">
+                ${uiButton(`${ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`, `window.toggleCardHiddenInModal()`, 'secondary', '', 'btn-hide-toggle-modal')}
+                ${uiIconButton(ICON_TRASH, `window.removeCard(${idx}); window.closeEditModal();`, 'Delete Card', 'btn-delete-icon-modal')}
+            </div>
+            <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
+        `;
+        document.getElementById('btn-save-card-edit')?.addEventListener('click', (window as any).saveCardEdit);
+    }
 
     if (resetPinyin) resetPinyin.style.display = card.customPinyin ? 'block' : 'none';
 
@@ -873,7 +952,7 @@ let currentEditingCardIndex: number | null = null;
 
 document.getElementById('reset-pinyin')?.addEventListener('click', () => {
     if (currentEditingCardIndex !== null && currentCollection) {
-        const card = collections[currentCollection][currentEditingCardIndex];
+        const card = collections[currentCollection].cards[currentEditingCardIndex];
         const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
         pinyinInput.value = card.pinyin;
         (document.getElementById('reset-pinyin') as HTMLElement).style.display = 'none';
@@ -882,7 +961,7 @@ document.getElementById('reset-pinyin')?.addEventListener('click', () => {
 
 document.getElementById('edit-pinyin')?.addEventListener('input', (e) => {
     if (currentEditingCardIndex !== null && currentCollection) {
-        const card = collections[currentCollection][currentEditingCardIndex];
+        const card = collections[currentCollection].cards[currentEditingCardIndex];
         const val = (e.target as HTMLInputElement).value.trim();
         const resetBtn = document.getElementById('reset-pinyin');
         if (resetBtn) resetBtn.style.display = (val && val !== card.pinyin) ? 'block' : 'none';
@@ -901,15 +980,25 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
     }
 });
 
-document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
+(window as any).toggleCardHiddenInModal = () => {
     if (currentEditingCardIndex !== null && currentCollection) {
-        const card = collections[currentCollection][currentEditingCardIndex];
+        const card = collections[currentCollection].cards[currentEditingCardIndex];
+        card.hidden = !card.hidden;
+        const btn = document.querySelector('.btn-hide-toggle-modal');
+        if (btn) {
+            btn.innerHTML = `${ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`;
+        }
+    }
+};
+
+(window as any).saveCardEdit = () => {
+    if (currentEditingCardIndex !== null && currentCollection) {
+        const card = collections[currentCollection].cards[currentEditingCardIndex];
         const entry = entries.find(x => x.simp === card.simp && x.pinyin === card.pinyin);
 
         const newPinyin = (document.getElementById('edit-pinyin') as HTMLInputElement).value.trim();
         card.customPinyin = (newPinyin === card.pinyin) ? "" : newPinyin;
         card.notes = (document.getElementById('edit-notes') as HTMLTextAreaElement).value.trim();
-        card.hidden = (document.getElementById('edit-hide-card') as HTMLInputElement).checked;
 
         const checkboxes = document.querySelectorAll('.def-checkbox:checked') as NodeListOf<HTMLInputElement>;
         card.selectedDefs = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
@@ -935,11 +1024,12 @@ document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
             }
         }
 
+        collections[currentCollection].lastModified = Date.now();
         saveState();
         renderMyCards();
         window.closeEditModal();
     }
-});
+};
 
 function showView(view: 'start' | 'collection' | 'archive') {
     currentView = view;
@@ -966,6 +1056,7 @@ function showView(view: 'start' | 'collection' | 'archive') {
     if (view === 'start') renderCollections();
     else if (view === 'archive') (window as any).renderArchivedCollections();
     else renderMyCards();
+    updateToggles();
 }
 
 (window as any).showArchiveView = () => {
@@ -982,11 +1073,16 @@ function showView(view: 'start' | 'collection' | 'archive') {
     const grid = document.getElementById('archived-collections-grid');
     if (!grid) return;
 
-    const keys = Object.keys(archivedCollections).sort();
+    const keys = Object.keys(archivedCollections).sort((a, b) => {
+        const timeA = archivedCollections[a].lastModified || 0;
+        const timeB = archivedCollections[b].lastModified || 0;
+        if (timeA !== timeB) return timeB - timeA;
+        return a.localeCompare(b);
+    });
     let html = keys.map(k => `
         <div class="collection-card" onclick="window.openArchivedCollectionOptions('${esc(k)}')">
             <div class="collection-card-title">${esc(k)}</div>
-            <div class="collection-card-count">${archivedCollections[k].length} cards</div>
+            <div class="collection-card-count">${archivedCollections[k].cards.length} cards</div>
         </div>
     `).join('');
 
@@ -1108,9 +1204,7 @@ document.addEventListener('click', (e) => {
     const fontValue = next === 'noto' ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
     root.style.setProperty('--font-chinese', fontValue);
     localStorage.setItem('chinese-flashcards-font', next);
-
-    const icon = document.getElementById('font-toggle-icon');
-    if (icon) icon.textContent = next === 'noto' ? '字' : 'A';
+    updateToggles();
 };
 
 (window as any).toggleChineseFont = (useNoto: boolean) => {
@@ -1118,8 +1212,7 @@ document.addEventListener('click', (e) => {
     const fontValue = useNoto ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
     root.style.setProperty('--font-chinese', fontValue);
     localStorage.setItem('chinese-flashcards-font', useNoto ? 'noto' : 'default');
-    const icon = document.getElementById('font-toggle-icon');
-    if (icon) icon.textContent = useNoto ? '字' : 'A';
+    updateToggles();
 };
 
 (window as any).setPrintSelection = (mode: 'new' | 'manual' | 'all') => {
