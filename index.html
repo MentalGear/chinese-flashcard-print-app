@@ -181,12 +181,29 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .collection-card.dashed:hover { background: rgba(0,0,0,0.02); }
 .collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--primary); text-align: center; }
 .collection-card-count { font-size: 0.9rem; color: var(--label); margin-top: 8px; }
+.card-archived-banner {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--secondary);
+    color: var(--card-bg);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 4px 0;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    opacity: 0.8;
+}
 
 /* MODAL STYLES */
 .modal-large { width: 80vw; height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
 .modal-medium { max-width: 550px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
 .modal-header { padding: 0; border-bottom: 1px solid var(--border); background: var(--card-bg); display: flex; flex-direction: column; }
-.modal-header-row { display: flex; align-items: center; justify-content: space-between; padding: 15px 25px; }
+.modal-header-row { display: flex; align-items: center; justify-content: space-between; padding: 15px 25px; gap: 10px; }
+.modal-header-row.edit-header { display: grid; grid-template-columns: 1fr auto 1fr; }
+.modal-title-centered { text-align: center; white-space: nowrap; }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: 700; }
 .modal-search-row { display: flex; gap: 12px; padding: 10px 25px 20px; align-items: stretch; }
 .modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 16px; height: 50px; }
@@ -711,18 +728,19 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fly-in {
-  from { transform: translateX(50px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: scale(1.05); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 @keyframes fly-out {
-  from { transform: translateX(0); opacity: 1; }
-  to { transform: translateX(50px); opacity: 0; }
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.05); opacity: 0; }
 }
 
 /* Item Transitions */
 .card-wrapper { transition: opacity 0.3s ease, transform 0.3s ease; }
 .card-deleting { transform: scale(0.8); opacity: 0; }
 .card-hiding { opacity: 0; }
+.card-unhiding { transform: scale(1.2); opacity: 0; }
 
 @keyframes cardPopIn {
   from { transform: scale(0.8); opacity: 0; }
@@ -921,13 +939,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 <div class="overlay" id="edit-card-modal">
   <div class="dialog modal-medium">
     <header class="modal-header">
-      <div class="modal-header-row">
-          <h2 class="modal-title" id="edit-card-modal-title">Edit Card</h2>
-        <button class="modal-close" onclick="window.closeEditModal()">✕</button>
+      <div class="modal-header-row edit-header">
+        <div id="edit-modal-hanzi-title" style="font-size: 1.3rem; font-weight: 700; color: var(--primary); font-family: var(--font-head);"></div>
+        <h2 class="modal-title modal-title-centered" id="edit-card-modal-title">Edit Card</h2>
+        <div style="display: flex; justify-content: flex-end;">
+          <button class="modal-close" onclick="window.closeEditModal()">✕</button>
+        </div>
       </div>
     </header>
     <div class="modal-body" style="padding: 25px;">
-      <div id="edit-modal-hanzi-symbol" style="font-size: 2.5rem; text-align: center; color: var(--primary); margin-bottom: 20px; font-family: var(--font-head);"></div>
       <div class="form-row">
         <label>Pinyin</label>
         <div style="position: relative;">

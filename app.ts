@@ -309,8 +309,7 @@ function renderCollectionGrid(containerId: string, map: Record<string, Collectio
     let html = keys.map(k => {
         const total = map[k].cards.length;
         const hidden = map[k].cards.filter(c => c.hidden).length;
-        const visible = total - hidden;
-        let countStr = hidden > 0 ? `${visible} cards (${hidden} hidden)` : `${total} cards`;
+        let countStr = hidden > 0 ? `${total} cards (${hidden} hidden)` : `${total} cards`;
 
         if (isArchive) {
             countStr = `${total} archived Cards`;
@@ -324,6 +323,7 @@ function renderCollectionGrid(containerId: string, map: Record<string, Collectio
             <div class="collection-card" onclick="${onClick}">
                 <div class="collection-card-title">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
+                ${isArchive ? `<div class="card-archived-banner">archived</div>` : ''}
             </div>
         `;
     }).join('');
@@ -353,18 +353,22 @@ function renderMyCards() {
     const header = document.querySelector('#collection-view .collection-view-header');
 
     const rawCards = [...getMyCards()].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-    const visibleCardsCount = rawCards.filter(c => !c.hidden).length;
-    const hiddenCardsCount = rawCards.length - visibleCardsCount;
+    const totalCardsCount = rawCards.length;
+    const hiddenCardsCount = rawCards.filter(c => c.hidden).length;
 
     let myCards = rawCards;
     if (showHiddenCards) {
         myCards = rawCards.filter(c => c.hidden);
+        if (myCards.length === 0 && rawCards.length > 0) {
+            showHiddenCards = false;
+            myCards = rawCards;
+        }
     }
 
     if (header) {
         let countText = hiddenCardsCount > 0
-            ? `${visibleCardsCount} cards (${hiddenCardsCount} hidden)`
-            : `${visibleCardsCount} cards`;
+            ? `${totalCardsCount} cards (${hiddenCardsCount} hidden)`
+            : `${totalCardsCount} cards`;
 
         if (showHiddenCards) {
             countText = "Show Active Cards";
@@ -953,20 +957,26 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
     if (currentCollection) {
         const oldCards = collections[currentCollection].cards;
         const oldIds = new Set(oldCards.map(c => c.id));
-        const newLength = stagedCards.length;
-        const oldLength = oldCards.length;
+
+        const addedCards = stagedCards.filter(c => !oldIds.has(c.id));
+        const isModified = stagedCards.length !== oldCards.length || addedCards.length > 0 || stagedCards.some((c, i) => oldCards[i] && c.id !== oldCards[i].id);
+
+        if (!isModified) {
+            window.closeAddModal();
+            return;
+        }
 
         collections[currentCollection].cards = stagedCards;
         collections[currentCollection].lastModified = Date.now();
         saveState();
         renderMyCards();
 
-        if (newLength > oldLength) {
+        if (addedCards.length > 0) {
             const canvas = document.getElementById('main-canvas');
             if (canvas) {
                 canvas.scrollTo({ top: 0, behavior: 'smooth' });
                 // Find newly added card IDs
-                const addedIds = stagedCards.filter(c => !oldIds.has(c.id)).map(c => c.id);
+                const addedIds = addedCards.map(c => c.id);
                 // Wait for scroll (roughly) then pop in
                 setTimeout(() => {
                     addedIds.forEach(id => {
@@ -1002,8 +1012,8 @@ let currentEditingCardId: string | null = null;
     const titleEl = document.getElementById('edit-card-modal-title');
     if (titleEl) titleEl.textContent = `Edit Card`;
 
-    const symbolEl = document.getElementById('edit-modal-hanzi-symbol');
-    if (symbolEl) symbolEl.textContent = card.simp;
+    const hanziTitleEl = document.getElementById('edit-modal-hanzi-title');
+    if (hanziTitleEl) hanziTitleEl.textContent = card.simp;
 
     const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
     const notesInput = document.getElementById('edit-notes') as HTMLTextAreaElement;
@@ -1151,11 +1161,22 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             document.getElementById('shared-confirm-modal')?.classList.add('open');
         } else {
             // Unhide directly
-            card.hidden = false;
-            const btn = document.querySelector('.btn-hide-toggle-modal');
-            if (btn) btn.innerHTML = `${ICON_EYE_OFF} Hide Card`;
-            saveState();
-            renderMyCards();
+            window.closeEditModal();
+            const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
+            if (el) {
+                setTimeout(() => {
+                    el.classList.add('card-unhiding');
+                    setTimeout(() => {
+                        card.hidden = false;
+                        saveState();
+                        renderMyCards();
+                    }, 300);
+                }, 200);
+            } else {
+                card.hidden = false;
+                saveState();
+                renderMyCards();
+            }
         }
     }
 };
