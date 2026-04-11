@@ -299,12 +299,18 @@ function renderCollections() {
         return a.localeCompare(b);
     });
 
-    let html = keys.map(k => `
-        <div class="collection-card" onclick="window.openCollection('${esc(k)}')">
-            <div class="collection-card-title">${esc(k)}</div>
-            <div class="collection-card-count">${collections[k].cards.length} cards</div>
-        </div>
-    `).join('');
+    let html = keys.map(k => {
+        const total = collections[k].cards.length;
+        const hidden = collections[k].cards.filter(c => c.hidden).length;
+        const visible = total - hidden;
+        const countStr = hidden > 0 ? `${visible} cards, ${hidden} hidden` : `${total} cards`;
+        return `
+            <div class="collection-card" onclick="window.openCollection('${esc(k)}')">
+                <div class="collection-card-title">${esc(k)}</div>
+                <div class="collection-card-count">${countStr}</div>
+            </div>
+        `;
+    }).join('');
 
     html += `
         <div class="collection-card dashed" onclick="window.newCollection()">
@@ -335,7 +341,7 @@ function renderMyCards() {
             <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
             <div class="collection-title-clickable" onclick="window.editCurrentCollection()">
                 <span id="collection-title-text">${esc(currentCollection)}</span>
-                ${uiIconButton(ICON_EDIT, 'window.editCurrentCollection()', 'Edit Collection', 'edit-icon-small', '', 'width: 28px; height: 28px;')}
+                ${uiIconButton(ICON_EDIT, 'window.editCurrentCollection()', 'Edit Collection', 'edit-icon-small')}
             </div>
             <div style="margin-left: auto; display: flex; align-items: center; gap: 15px;">
                 <div id="card-count" style="font-size: 0.9rem; color: var(--label); font-weight: 600;">${countText}</div>
@@ -504,6 +510,7 @@ function updateToggles() {
         const fontToggleContainer = document.getElementById('btn-font-toggle-container');
         if (fontToggleContainer) {
             fontToggleContainer.innerHTML = uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, 'window.cycleChineseFont()', 'Toggle Chinese Font', '', 'btn-font-toggle');
+            fontToggleContainer.style.display = currentView === 'collection' ? 'block' : 'none';
         }
 
         const settingsToggleContainer = document.getElementById('btn-settings-toggle-container');
@@ -671,7 +678,7 @@ let isRenameMode = false;
     collections[newName].lastModified = Date.now();
     saveState();
     (window as any).showStartView();
-    window.closeCollectionNameModal();
+    (window as any).renameCollection(newName);
 };
 
 (window as any).editCurrentCollection = () => {
@@ -897,7 +904,7 @@ let currentEditingCardIndex: number | null = null;
     if (footer) {
         footer.innerHTML = `
             <div style="display: flex; gap: 10px; align-items: center;">
-                ${uiButton(`${ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`, `window.toggleCardHiddenInModal()`, 'secondary', '', 'btn-hide-toggle-modal')}
+                ${uiButton(`${card.hidden ? ICON_EYE : ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`, `window.toggleCardHiddenInModal()`, 'secondary', '', 'btn-hide-toggle-modal')}
                 ${uiIconButton(ICON_TRASH, `window.removeCard(${idx}); window.closeEditModal();`, 'Delete Card', 'btn-delete-icon-modal')}
             </div>
             <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
@@ -986,7 +993,7 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
         card.hidden = !card.hidden;
         const btn = document.querySelector('.btn-hide-toggle-modal');
         if (btn) {
-            btn.innerHTML = `${ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`;
+            btn.innerHTML = `${card.hidden ? ICON_EYE : ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`;
         }
     }
 };

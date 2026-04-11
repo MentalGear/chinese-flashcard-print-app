@@ -42,9 +42,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
-  background: var(--primary); color: var(--card-bg); padding: 0 28px; min-height: 60px;
+  background: color-mix(in srgb, var(--primary) 85%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: var(--card-bg); padding: 0 28px; min-height: 60px;
   display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
-  box-shadow: 0 2px 6px var(--shadow); z-index: 10;
+  box-shadow: 0 2px 6px var(--shadow); z-index: 110;
+  position: sticky; top: 0;
 }
 
 @media (max-width: 600px) {
@@ -77,8 +80,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     border-bottom: 2px solid var(--border);
     padding: 10px 0;
     position: sticky;
-    top: 0;
-    background: var(--bg);
+    top: 60px; /* Below topbar */
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     z-index: 105;
 }
 .btn-back-icon {
@@ -113,15 +117,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 .edit-icon-small {
     font-size: 1.2rem;
-    background: var(--accent);
+    background: transparent;
     color: var(--primary);
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 4px var(--shadow);
+    box-shadow: none;
 }
 
 .cards-grid {
@@ -164,7 +168,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     opacity: 0; transition: opacity 0.2s;
 }
 .collection-action-btn {
-    width: 32px; height: 32px; border-radius: 50%;
+    width: 40px; height: 40px; border-radius: var(--radius);
     background: var(--accent); color: var(--primary);
     display: flex; align-items: center; justify-content: center;
     border: none; cursor: pointer; transition: background 0.2s;
@@ -436,7 +440,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* ── CARD ACTION BUTTONS ───────────────────────── */
 .card-action-btn {
-  position: absolute; width: 28px; height: 28px; border: none; border-radius: 50%;
+  position: absolute; width: 40px; height: 40px; border: none; border-radius: var(--radius);
   cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
   z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
@@ -446,7 +450,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
 .card-add:hover { background: var(--primary); }
 .card-edit-btn {
-  position: absolute; top: -10px; left: -10px; width: 34px; height: 34px; border: none; border-radius: 50%;
+  position: absolute; top: -10px; left: -10px; width: 40px; height: 40px; border: none; border-radius: var(--radius);
   cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
   z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
@@ -463,7 +467,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── BOTTOM BAR ────────────────────────────────── */
 .bottombar {
   position: fixed; bottom: 0; left: 0; right: 0; height: var(--bar-h);
-  background: var(--primary); display: flex; align-items: center;
+  background: color-mix(in srgb, var(--primary) 85%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  display: flex; align-items: center;
   justify-content: center; gap: 16px; padding: 0 24px;
   box-shadow: 0 -2px 16px var(--shadow); z-index: 100;
 }
@@ -481,7 +487,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
 .btn-icon-filled {
-    width: 44px; height: 44px; border-radius: 50%; border: none;
+    width: 40px; height: 40px; border-radius: var(--radius); border: none;
     background: var(--border); color: var(--primary); cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     transition: all 0.2s; box-shadow: 0 2px 4px var(--shadow);
@@ -566,9 +572,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 @media print {
-  * { box-sizing: border-box !important; }
+  * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .card-action-btn, .card-edit-btn { display: none !important; }
   @page { size: A4 portrait; margin: 0; }
+  body { background: white !important; }
   body > * { display: none !important; }
   #print-area { display: block !important; background: white !important; padding: 0 !important; }
 
@@ -577,7 +584,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     grid-template-columns: 105mm 105mm !important;
     grid-template-rows: 148.5mm 148.5mm !important;
     width: 210mm !important;
-    height: 296mm !important;
+    height: 297mm !important;
     page-break-after: always !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -589,10 +596,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     height: 148.5mm !important;
     box-sizing: border-box !important;
     border: 0.1mm dashed #ccc !important;
-    background: #fffdef !important;
+    background: white !important;
     overflow: hidden !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
   .print-card-outer .card {
     border: none !important;
@@ -604,6 +609,26 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
+  }
+  .print-front .card {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .print-front .big-char {
+    font-size: 10rem !important;
+    color: #5d4b3e !important; /* Aged Paper primary color */
+    margin: 0 !important;
+    line-height: 1 !important;
+  }
+  .print-back .card {
+    color: #5d4b3e !important;
+  }
+  .print-back .card-field-value {
+    color: #5d4b3e !important;
+  }
+  .print-back .card-sig-line, .print-back .card-rule {
+    background: #bdb29a !important; /* Aged Paper border color */
   }
 }
 </style>
