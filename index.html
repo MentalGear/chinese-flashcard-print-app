@@ -48,6 +48,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
   box-shadow: 0 2px 6px var(--shadow); z-index: 110;
   position: sticky; top: 0;
+  view-transition-name: top-bar;
 }
 
 @media (max-width: 600px) {
@@ -472,6 +473,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   display: flex; align-items: center;
   justify-content: center; gap: 16px; padding: 0 24px;
   box-shadow: 0 -2px 16px var(--shadow); z-index: 100;
+  view-transition-name: bottom-bar;
 }
 .btn {
   display: inline-flex; align-items: center; gap: 8px; padding: 0 28px; height: 40px;
@@ -671,39 +673,62 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 /* ── VIEW TRANSITIONS ──────────────────────────── */
-::view-transition-old(root) {
-  animation: 0.3s ease-out both fade-out, 0.3s ease-out both scale-down;
-}
-::view-transition-new(root) {
-  animation: 0.4s ease-out both fade-in, 0.4s ease-out both scale-up;
+::view-transition-group(top-bar),
+::view-transition-group(bottom-bar) {
+  animation-duration: 0.35s;
 }
 
-/* Specific: Collection Enter (Scale from above) */
-.transition-collection-enter::view-transition-new(root) {
-  animation: 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both drop-in;
+::view-transition-old(root), ::view-transition-new(root) {
+  animation: none;
 }
 
-/* Specific: Lateral Fade (Active <-> Archive) */
-.transition-lateral::view-transition-old(root) {
-  animation: 0.15s ease-out both fade-out;
+::view-transition-old(start-view), ::view-transition-new(start-view),
+::view-transition-old(collection-view), ::view-transition-new(collection-view),
+::view-transition-old(archive-view), ::view-transition-new(archive-view) {
+  animation-duration: 0.35s;
+  animation-fill-mode: both;
 }
-.transition-lateral::view-transition-new(root) {
-  animation: 0.15s ease-in both fade-in;
+
+/* Default: Fade */
+::view-transition-old(start-view), ::view-transition-old(collection-view), ::view-transition-old(archive-view) {
+  animation-name: fade-out;
+}
+::view-transition-new(start-view), ::view-transition-new(collection-view), ::view-transition-new(archive-view) {
+  animation-name: fade-in;
+}
+
+/* Specific: Collection Enter (Fly in from right) */
+.transition-collection-enter::view-transition-new(collection-view) {
+  animation-name: fly-in;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Specific: Collection Exit (Fly out to right) */
+.transition-collection-exit::view-transition-old(collection-view) {
+  animation-name: fly-out;
 }
 
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes scale-down { from { transform: scale(1); } to { transform: scale(0.98); } }
-@keyframes scale-up { from { transform: scale(1.02); } to { transform: scale(1); } }
-@keyframes drop-in {
-  from { transform: translateY(-30px) scale(1.05); opacity: 0; }
-  to { transform: translateY(0) scale(1); opacity: 1; }
+@keyframes fly-in {
+  from { transform: translateX(50px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes fly-out {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(50px); opacity: 0; }
 }
 
 /* Item Transitions */
 .card-wrapper { transition: opacity 0.3s ease, transform 0.3s ease; }
 .card-deleting { transform: scale(0.8); opacity: 0; }
 .card-hiding { opacity: 0; }
+
+@keyframes cardPopIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
 </style>
 </head>
 <body>
@@ -723,19 +748,40 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   <!-- MAIN CANVAS -->
   <main class="canvas" id="main-canvas">
     <!-- START VIEW: List of collections -->
-    <section id="start-view" class="view-section">
+    <section id="start-view" class="view-section" style="view-transition-name: start-view;">
       <h2 class="section-title">My Collections</h2>
       <div class="collections-grid" id="collections-grid"></div>
     </section>
 
     <!-- ARCHIVE VIEW: List of archived collections -->
-    <section id="archive-view" class="view-section" style="display:none">
+    <section id="archive-view" class="view-section" style="display:none; position: relative; min-height: 400px; view-transition-name: archive-view;">
       <h2 class="section-title">Archived Collections</h2>
       <div class="collections-grid" id="archived-collections-grid"></div>
+      <div class="archive-banner">ARCHIVED</div>
     </section>
 
+    <style>
+      .archive-banner {
+        position: fixed;
+        bottom: calc(var(--bar-h) + 20px);
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--secondary);
+        color: var(--card-bg);
+        padding: 5px 20px;
+        border-radius: 20px;
+        font-family: var(--font-head);
+        font-weight: 700;
+        font-size: 0.8rem;
+        letter-spacing: 0.2em;
+        opacity: 0.6;
+        pointer-events: none;
+        z-index: 90;
+      }
+    </style>
+
     <!-- COLLECTION VIEW: Items in specific collection -->
-    <section id="collection-view" class="view-section" style="display:none">
+    <section id="collection-view" class="view-section" style="display:none; view-transition-name: collection-view;">
       <div class="collection-view-header">
         <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
         <div class="collection-title-clickable" onclick="window.editCurrentCollection()">
@@ -881,6 +927,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       </div>
     </header>
     <div class="modal-body" style="padding: 25px;">
+      <div id="edit-modal-hanzi-symbol" style="font-size: 2.5rem; text-align: center; color: var(--primary); margin-bottom: 20px; font-family: var(--font-head);"></div>
       <div class="form-row">
         <label>Pinyin</label>
         <div style="position: relative;">
@@ -889,14 +936,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         </div>
       </div>
 
-      <div class="form-row">
-        <label>Personal Notes</label>
-        <textarea id="edit-notes" class="ui-input" placeholder="Add private notes..." style="min-height: 80px; resize: vertical;"></textarea>
-      </div>
-
       <div class="form-row" style="margin-top: 15px;">
         <label style="margin-bottom: 10px; display: block;">Definitions</label>
         <div id="edit-definitions-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+      </div>
+
+      <div class="form-row" style="margin-top: 25px;">
+        <label>Personal Notes</label>
+        <textarea id="edit-notes" class="ui-input" placeholder="Add private notes..." style="min-height: 80px; resize: vertical;"></textarea>
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">

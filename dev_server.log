@@ -1,16 +1,16 @@
 $ bun index.html
-Bun v1.2.14 dev server ready in 35.34 ms
+Bun v1.2.14 dev server ready in 47.32 ms
 
 url: http://localhost:3000/
-Bundled page in 1105ms: index.html
+Bundled page in 1306ms: index.html
 ============================================================
 Bun v1.2.14 (6a363a38) Linux x64 (baseline)
 Linux Kernel v6.8.0 | glibc v2.39
 CPU: sse42 popcnt avx avx2
 Args: "bun" "index.html"
 Features: Bun.stdin(2) http_server jsc dev_server tsconfig
-Elapsed: 375336ms | User: 861ms | Sys: 1376ms
-RSS: 0.94GB | Peak: 0.20GB | Commit: 0.94GB | Faults: 0
+Elapsed: 84143ms | User: 897ms | Sys: 1700ms
+RSS: 0.89GB | Peak: 0.19GB | Commit: 0.89GB | Faults: 0
 
 panic(main thread): cached asset not found
 oh no: Bun has crashed. This indicates a bug in Bun, not your code.

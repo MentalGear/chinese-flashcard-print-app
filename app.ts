@@ -198,8 +198,8 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection('${cardId}')">
             </div>
-            ${(isHidden && showHiddenCards) ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ''}
             <div class="card ui-card-combined" onclick="${checkboxMode ? '' : `window.openEditModal('${cardId}')`}" style="${checkboxMode ? '' : 'cursor: pointer;'} ${isHidden ? 'opacity: 0.5;' : ''}">
+                ${(isHidden && showHiddenCards) ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ''}
                 <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
@@ -673,15 +673,18 @@ let sharedConfirmAction: (() => void) | null = null;
             const cards = collections[currentCollection].cards;
             const idx = cards.findIndex(c => c.id === cardId);
             if (idx !== -1) {
+                window.closeEditModal();
                 const el = document.querySelector(`.card-wrapper[data-id="${cardId}"]`);
                 if (el) {
-                    el.classList.add('card-deleting');
                     setTimeout(() => {
-                        cards.splice(idx, 1);
-                        collections[currentCollection].lastModified = Date.now();
-                        saveState();
-                        renderMyCards();
-                    }, 300);
+                        el.classList.add('card-deleting');
+                        setTimeout(() => {
+                            cards.splice(idx, 1);
+                            collections[currentCollection].lastModified = Date.now();
+                            saveState();
+                            renderMyCards();
+                        }, 300);
+                    }, 200);
                 } else {
                     cards.splice(idx, 1);
                     collections[currentCollection].lastModified = Date.now();
@@ -948,8 +951,10 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
 
 (window as any).commitAddModal = () => {
     if (currentCollection) {
-        const oldLength = collections[currentCollection].cards.length;
+        const oldCards = collections[currentCollection].cards;
+        const oldIds = new Set(oldCards.map(c => c.id));
         const newLength = stagedCards.length;
+        const oldLength = oldCards.length;
 
         collections[currentCollection].cards = stagedCards;
         collections[currentCollection].lastModified = Date.now();
@@ -958,7 +963,18 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
 
         if (newLength > oldLength) {
             const canvas = document.getElementById('main-canvas');
-            if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
+            if (canvas) {
+                canvas.scrollTo({ top: 0, behavior: 'smooth' });
+                // Find newly added card IDs
+                const addedIds = stagedCards.filter(c => !oldIds.has(c.id)).map(c => c.id);
+                // Wait for scroll (roughly) then pop in
+                setTimeout(() => {
+                    addedIds.forEach(id => {
+                        const el = document.querySelector(`.card-wrapper[data-id="${id}"]`);
+                        if (el) el.classList.add('card-pop-in');
+                    });
+                }, 400);
+            }
         }
     }
     window.closeAddModal();
@@ -984,7 +1000,10 @@ let currentEditingCardId: string | null = null;
     const entry = entries.find(x => x.simp === card.simp && x.pinyin === card.pinyin);
 
     const titleEl = document.getElementById('edit-card-modal-title');
-    if (titleEl) titleEl.textContent = `[${card.simp}] Edit Card`;
+    if (titleEl) titleEl.textContent = `Edit Card`;
+
+    const symbolEl = document.getElementById('edit-modal-hanzi-symbol');
+    if (symbolEl) symbolEl.textContent = card.simp;
 
     const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
     const notesInput = document.getElementById('edit-notes') as HTMLTextAreaElement;
@@ -1107,16 +1126,19 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             if (confirmBtn) confirmBtn.textContent = "Hide Card";
 
             sharedConfirmAction = () => {
+                window.closeEditModal();
                 const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
                 if (el) {
-                    el.classList.add('card-hiding');
                     setTimeout(() => {
-                        card.hidden = true;
-                        const btn = document.querySelector('.btn-hide-toggle-modal');
-                        if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
-                        saveState();
-                        renderMyCards();
-                    }, 300);
+                        el.classList.add('card-hiding');
+                        setTimeout(() => {
+                            card.hidden = true;
+                            const btn = document.querySelector('.btn-hide-toggle-modal');
+                            if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
+                            saveState();
+                            renderMyCards();
+                        }, 300);
+                    }, 200);
                 } else {
                     card.hidden = true;
                     const btn = document.querySelector('.btn-hide-toggle-modal');
@@ -1224,6 +1246,8 @@ function showView(view: 'start' | 'collection' | 'archive') {
         // Add class for specific transitions
         if (oldView === 'start' && view === 'collection') {
             document.documentElement.classList.add('transition-collection-enter');
+        } else if (oldView === 'collection' && view === 'start') {
+            document.documentElement.classList.add('transition-collection-exit');
         } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
             document.documentElement.classList.add('transition-lateral');
         }
@@ -1232,7 +1256,7 @@ function showView(view: 'start' | 'collection' | 'archive') {
     if ((document as any).startViewTransition) {
         const transition = (document as any).startViewTransition(update);
         transition.finished.finally(() => {
-            document.documentElement.classList.remove('transition-collection-enter', 'transition-lateral');
+            document.documentElement.classList.remove('transition-collection-enter', 'transition-collection-exit', 'transition-lateral');
         });
     } else {
         update();
