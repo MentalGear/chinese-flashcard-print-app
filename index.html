@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#5d4037">
+<link rel="manifest" href="manifest.json">
 
 <title>Chinese Cards</title>
 
@@ -40,9 +42,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
-  background: var(--primary); color: var(--card-bg); padding: 0 28px; min-height: 60px;
+  background: color-mix(in srgb, var(--primary) 85%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: var(--card-bg); padding: 0 28px; min-height: 60px;
   display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
-  box-shadow: 0 2px 6px var(--shadow); z-index: 10;
+  box-shadow: 0 2px 6px var(--shadow); z-index: 110;
+  position: sticky; top: 0;
 }
 
 @media (max-width: 600px) {
@@ -56,21 +61,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   border-left: 1px solid var(--secondary); padding-left: 14px;
 }
 .topbar-count { margin-left: auto; font-size: .8rem; color: var(--accent); letter-spacing: .04em; }
-.topbar-settings {
-  background: none; border: none; cursor: pointer; color: var(--accent);
-  display: flex; align-items: center; padding: 4px; border-radius: 4px;
-  transition: color .15s;
-}
-.topbar-settings:hover { color: var(--card-bg); }
 
-.btn-top {
-  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px;
-  color: white; cursor: pointer; font-family: var(--font-body); font-size: 0.75rem; font-weight: 600;
-  margin-left: 6px; padding: 3px 10px; transition: all 0.15s;
-}
-.btn-top:hover { background: rgba(255,255,255,0.2); border-color: rgba(255,255,255,0.4); }
 
-.canvas { flex: 1; overflow-y: auto; padding: 32px 24px calc(var(--bar-h) + 24px); }
+.canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + 24px); }
+.view-section { padding-top: 32px; }
 
 .section-title {
   max-width: 1100px; margin: 0 auto 20px; font-family: var(--font-head); font-size: 1.5rem; color: var(--primary);
@@ -80,10 +74,16 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     display: flex;
     align-items: center;
     gap: 15px;
+    width: 100%;
     max-width: 1100px;
     margin: 0 auto 20px;
     border-bottom: 2px solid var(--border);
-    padding-bottom: 8px;
+    padding: 10px 0;
+    position: sticky;
+    top: 60px; /* Below topbar */
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    z-index: 105;
 }
 .btn-back-icon {
     background: none;
@@ -107,18 +107,25 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+#collection-title-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .edit-icon-small {
     font-size: 1.2rem;
-    background: var(--accent);
+    background: transparent;
     color: var(--primary);
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 4px var(--shadow);
+    box-shadow: none;
 }
 
 .cards-grid {
@@ -161,7 +168,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     opacity: 0; transition: opacity 0.2s;
 }
 .collection-action-btn {
-    width: 32px; height: 32px; border-radius: 50%;
+    width: 40px; height: 40px; border-radius: var(--radius);
     background: var(--accent); color: var(--primary);
     display: flex; align-items: center; justify-content: center;
     border: none; cursor: pointer; transition: background 0.2s;
@@ -433,7 +440,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* ── CARD ACTION BUTTONS ───────────────────────── */
 .card-action-btn {
-  position: absolute; width: 28px; height: 28px; border: none; border-radius: 50%;
+  position: absolute; width: 40px; height: 40px; border: none; border-radius: var(--radius);
   cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
   z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
@@ -443,7 +450,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
 .card-add:hover { background: var(--primary); }
 .card-edit-btn {
-  position: absolute; top: -10px; left: -10px; width: 34px; height: 34px; border: none; border-radius: 50%;
+  position: absolute; top: -10px; left: -10px; width: 40px; height: 40px; border: none; border-radius: var(--radius);
   cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
   z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
@@ -460,7 +467,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── BOTTOM BAR ────────────────────────────────── */
 .bottombar {
   position: fixed; bottom: 0; left: 0; right: 0; height: var(--bar-h);
-  background: var(--primary); display: flex; align-items: center;
+  background: color-mix(in srgb, var(--primary) 85%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  display: flex; align-items: center;
   justify-content: center; gap: 16px; padding: 0 24px;
   box-shadow: 0 -2px 16px var(--shadow); z-index: 100;
 }
@@ -478,12 +487,20 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
 .btn-icon-filled {
-    width: 44px; height: 44px; border-radius: 50%; border: none;
+    width: 40px; height: 40px; border-radius: var(--radius); border: none;
     background: var(--border); color: var(--primary); cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     transition: all 0.2s; box-shadow: 0 2px 4px var(--shadow);
 }
 .btn-icon-filled:hover { filter: brightness(1.2); transform: translateY(-1px); box-shadow: 0 4px 8px var(--shadow); }
+.btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
+
+.btn-subtle-icon {
+  background: none; border: none; cursor: pointer; color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px; border-radius: 4px; transition: color .15s, background .15s;
+}
+.btn-subtle-icon:hover { color: var(--card-bg); background: rgba(255,255,255,0.1); }
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
 .overlay {
@@ -533,8 +550,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .bottombar { border-bottom: none; border-top: 1px solid var(--border); }
   .topbar-logo { color: var(--label); }
   .topbar-sub { border-left-color: var(--border); color: var(--secondary); }
-  .topbar-count, .topbar-settings { color: var(--secondary); }
-  .topbar-settings:hover { color: var(--ink); }
+  .topbar-count { color: var(--secondary); }
 
   .btn-primary { background: var(--secondary); color: var(--bg); }
   .btn-primary:hover { filter: brightness(1.15); }
@@ -556,40 +572,63 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 @media print {
-  * { box-sizing: border-box !important; }
+  * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .card-action-btn, .card-edit-btn { display: none !important; }
   @page { size: A4 portrait; margin: 0; }
+  body { background: white !important; }
   body > * { display: none !important; }
   #print-area { display: block !important; background: white !important; padding: 0 !important; }
 
   .print-sheet {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    grid-template-rows: 1fr 1fr !important;
+    grid-template-columns: 105mm 105mm !important;
+    grid-template-rows: 148.5mm 148.5mm !important;
     width: 210mm !important;
-    height: 296mm !important;
+    height: 297mm !important;
     page-break-after: always !important;
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
+    overflow: hidden !important;
   }
   .print-card-outer {
     width: 105mm !important;
     height: 148.5mm !important;
     box-sizing: border-box !important;
     border: 0.1mm dashed #ccc !important;
-    background: #fffdef !important;
+    background: white !important;
     overflow: hidden !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
   .print-card-outer .card {
     border: none !important;
     box-shadow: none !important;
-    width: 105mm !important;
-    height: 148.5mm !important;
+    width: 100% !important;
+    height: 100% !important;
     background: transparent !important;
     padding: 24px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .print-front .card {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .print-front .big-char {
+    font-size: 10rem !important;
+    color: #5d4b3e !important; /* Aged Paper primary color */
+    margin: 0 !important;
+    line-height: 1 !important;
+  }
+  .print-back .card {
+    color: #5d4b3e !important;
+  }
+  .print-back .card-field-value {
+    color: #5d4b3e !important;
+  }
+  .print-back .card-sig-line, .print-back .card-rule {
+    background: #bdb29a !important; /* Aged Paper border color */
   }
 }
 </style>
@@ -598,14 +637,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 <div class="app">
   <!-- TOP BAR -->
   <header class="topbar">
-    <span class="topbar-logo" onclick="window.showStartView()" style="cursor:pointer">Chinese Cards</span>
-
-    <div id="topbar-collection-controls" style="display:none; align-items:center; gap:15px; flex:1">
-      <span class="topbar-sub" id="active-collection-name" style="font-weight:700"></span>
-      <span class="topbar-count" id="card-count" style="margin-left:auto">0 cards</span>
+    <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="window.showStartView()">
+      <span class="topbar-logo">Chinese Cards</span>
+      <button id="btn-back-to-start" class="btn-subtle-icon" title="Back to Collections" style="display:none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+      </button>
     </div>
 
-    <button id="btn-back-to-start" class="btn-top" onclick="window.showStartView()" style="display:none">Back to Collections</button>
+    <button id="btn-archive-view" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none; margin-left: auto; height: 32px; padding: 0 15px; font-size: 0.85rem;">Archive</button>
   </header>
 
   <!-- MAIN CANVAS -->
@@ -616,27 +655,45 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       <div class="collections-grid" id="collections-grid"></div>
     </section>
 
+    <!-- ARCHIVE VIEW: List of archived collections -->
+    <section id="archive-view" class="view-section" style="display:none">
+      <div class="collection-view-header">
+        <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
+        <h2 class="section-title" style="margin: 0; border: none;">Archived Collections</h2>
+      </div>
+      <div class="collections-grid" id="archived-collections-grid"></div>
+    </section>
+
     <!-- COLLECTION VIEW: Items in specific collection -->
     <section id="collection-view" class="view-section" style="display:none">
       <div class="collection-view-header">
         <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
         <div class="collection-title-clickable" onclick="window.editCurrentCollection()">
           <span id="collection-title-text">Collection</span>
-          <span class="edit-icon-small">✎</span>
+          <span class="edit-icon-small" style="flex-shrink: 0;">✎</span>
         </div>
+        <button id="btn-toggle-hidden" class="btn-icon-filled" onclick="window.toggleShowHidden()" style="display:none; width: 38px; height: 38px; flex-shrink: 0;"></button>
       </div>
       <div class="cards-grid" id="my-cards-grid"></div>
     </section>
   </main>
 
   <!-- BOTTOM BAR -->
-  <nav class="bottombar" id="bottombar" style="display:none">
+  <nav class="bottombar" id="bottombar">
     <!-- Font Toggle (Left corner) -->
-    <button id="btn-font-toggle" class="btn-icon-filled" style="position: absolute; left: 24px;" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
-      <span id="font-toggle-icon" style="font-size: 1.4rem;">A</span>
-    </button>
+    <div id="btn-font-toggle-container" style="position: absolute; left: 24px;">
+      <button id="btn-font-toggle" class="btn-icon-filled" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
+        <span id="font-toggle-icon" style="font-size: 1.4rem;">A</span>
+      </button>
+    </div>
 
-    <div id="bottombar-default" style="display: flex; gap: 16px; align-items: center;">
+    <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
+      <button class="btn btn-primary" onclick="window.newCollection()">
+        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Collection
+      </button>
+    </div>
+
+    <div id="bottombar-default" style="display: none; gap: 16px; align-items: center;">
       <button class="btn btn-primary" onclick="window.openAddModal()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
       </button>
@@ -671,11 +728,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </div>
 
     <!-- Theme Selection (Right corner) -->
-    <button id="btn-settings-toggle" class="btn-icon-filled" style="position: absolute; right: 24px;" onclick="window.toggleSettingsModal()" title="Theme Colors">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
-      </svg>
-    </button>
+    <div id="btn-settings-toggle-container" style="position: absolute; right: 24px;">
+      <button id="btn-settings-toggle" class="btn-icon-filled" onclick="window.toggleSettingsModal()" title="Theme Colors">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+        </svg>
+      </button>
+    </div>
   </nav>
 
   <style>
@@ -804,13 +863,42 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <input type="text" id="col-name-input" class="ui-input" placeholder="My New Collection...">
       </div>
     </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
-      <button class="btn btn-secondary" id="btn-delete-collection-from-modal" style="color: var(--secondary); display: none;">Delete Collection</button>
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" id="btn-delete-collection-from-modal" style="color: var(--secondary); display: none;">Delete</button>
+        <button class="btn btn-secondary" id="btn-archive-collection-from-modal" style="display: none;">Archive</button>
+        <button class="btn btn-secondary" id="btn-duplicate-collection-from-modal" style="display: none;">Duplicate</button>
+      </div>
       <div style="display: flex; gap: 10px; margin-left: auto;">
         <button class="btn btn-secondary" onclick="window.closeCollectionNameModal()">Cancel</button>
         <button class="btn btn-primary" id="btn-save-collection">Save</button>
       </div>
     </footer>
+  </div>
+</div>
+
+<!-- ARCHIVED COLLECTION OPTIONS MODAL -->
+<div class="overlay" id="archived-collection-options-modal">
+  <div class="dialog" style="text-align: center; padding: 30px;">
+    <h2 class="modal-title" style="margin-bottom: 20px;">Archived Collection</h2>
+    <p style="margin-bottom: 30px;"><strong id="archived-col-name-label"></strong></p>
+    <div style="display: flex; gap: 15px; justify-content: center;">
+      <button class="btn btn-secondary" onclick="window.closeArchivedOptionsModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-restore-archived">Restore</button>
+      <button class="btn btn-secondary" id="btn-delete-archived" style="color: var(--secondary);">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ARCHIVE COLLECTION CONFIRM MODAL -->
+<div class="overlay" id="archive-collection-modal">
+  <div class="dialog" style="text-align: center; padding: 30px;">
+    <h2 class="modal-title" style="margin-bottom: 20px;">Archive Collection?</h2>
+    <p style="margin-bottom: 30px;">Are you sure you want to archive <strong id="archive-col-name"></strong>?</p>
+    <div style="display: flex; gap: 15px; justify-content: center;">
+      <button class="btn btn-secondary" onclick="window.closeArchiveConfirmModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-archive">Archive</button>
+    </div>
   </div>
 </div>
 
@@ -857,5 +945,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 <div id="print-area"></div>
 
 <script src="app.ts" type="module"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => {
+        console.log('ServiceWorker registration failed: ', err);
+      });
+    });
+  }
+</script>
 </body>
 </html>
