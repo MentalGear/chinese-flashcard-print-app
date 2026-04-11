@@ -56,6 +56,7 @@ function search(term: string, entries: any[], limit = 100) {
 interface Collection {
     cards: any[];
     lastModified: number;
+    createdAt?: number;
 }
 
 let collections: Record<string, Collection> = {};
@@ -69,6 +70,7 @@ let printSelectionMode = false;
 let selectedIndicesForPrint: Set<string> = new Set();
 let includeNotesInPrint = false;
 let showHiddenCards = false;
+let showCutLines = false;
 
 function getMyCards() {
     return currentCollection ? (collections[currentCollection]?.cards || []) : [];
@@ -152,7 +154,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
     };
 
     const backContent = `
-        <div class="flashcard-back">
+        <div class="flashcard-back" data-hsk="${c.hsk || '?'}">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
                 <div class="card-field-value pinyin-value" style="font-size: 1.6rem">${esc(pinyinToShow)}</div>
@@ -183,7 +185,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
         return `
         <div class="card-wrapper mode-${side}">
-            <div class="card" style="padding: 24px; box-sizing: border-box;">${finalContent}</div>
+            <div class="card" style="padding: 24px; box-sizing: border-box;" ${side === 'back' ? `data-hsk="${c.hsk || '?'}"` : ''}>${finalContent}</div>
         </div>`;
     } else {
         // UI Single Card Combined View
@@ -248,7 +250,9 @@ function renderDictionary() {
         if (loading) loading.classList.remove('show');
         list.innerHTML = `
             <div style="padding: 60px 20px; text-align: center; color: var(--label); opacity: 0.8;">
-                <div style="font-size: 3.5rem; margin-bottom: 15px;">🔍</div>
+                <div style="font-size: 3.5rem; margin-bottom: 15px;">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+                </div>
                 <div style="font-family: var(--font-head); font-size: 1.2rem; font-weight: 600; margin-bottom: 8px;">Find Characters</div>
                 <p style="font-size: 0.9rem;">Type in the search box above to find HSK characters and add them to your collection.</p>
             </div>
@@ -296,8 +300,8 @@ function renderCollectionGrid(containerId: string, map: Record<string, Collectio
     if (!grid) return;
 
     const keys = Object.keys(map).sort((a, b) => {
-        const timeA = map[a].lastModified || 0;
-        const timeB = map[b].lastModified || 0;
+        const timeA = map[a].createdAt || 0;
+        const timeB = map[b].createdAt || 0;
         if (timeA !== timeB) return timeB - timeA;
         return a.localeCompare(b);
     });
@@ -306,7 +310,12 @@ function renderCollectionGrid(containerId: string, map: Record<string, Collectio
         const total = map[k].cards.length;
         const hidden = map[k].cards.filter(c => c.hidden).length;
         const visible = total - hidden;
-        const countStr = hidden > 0 ? `${visible} cards (${hidden} hidden)` : `${total} cards`;
+        let countStr = hidden > 0 ? `${visible} cards (${hidden} hidden)` : `${total} cards`;
+
+        if (isArchive) {
+            countStr = `${total} archived Cards`;
+        }
+
         const onClick = isArchive
             ? `window.openArchivedCollectionOptions('${esc(k)}')`
             : `window.openCollection('${esc(k)}')`;
@@ -343,14 +352,23 @@ function renderMyCards() {
     const barSelection = document.getElementById('bottombar-selection');
     const header = document.querySelector('#collection-view .collection-view-header');
 
-    const myCards = [...getMyCards()].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
-    const visibleCardsCount = myCards.filter(c => !c.hidden).length;
-    const hiddenCardsCount = myCards.length - visibleCardsCount;
+    const rawCards = [...getMyCards()].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+    const visibleCardsCount = rawCards.filter(c => !c.hidden).length;
+    const hiddenCardsCount = rawCards.length - visibleCardsCount;
+
+    let myCards = rawCards;
+    if (showHiddenCards) {
+        myCards = rawCards.filter(c => c.hidden);
+    }
 
     if (header) {
-        const countText = hiddenCardsCount > 0
+        let countText = hiddenCardsCount > 0
             ? `${visibleCardsCount} cards (${hiddenCardsCount} hidden)`
             : `${visibleCardsCount} cards`;
+
+        if (showHiddenCards) {
+            countText = "Show Active Cards";
+        }
 
         header.innerHTML = `
             <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
@@ -381,12 +399,12 @@ function renderMyCards() {
         </div>
     `;
 
-    if (myCards.length === 0) {
+    if (myCards.length === 0 && !showHiddenCards) {
         grid.innerHTML = addBoxHtml;
         return;
     }
 
-    grid.innerHTML = myCards.map((c, idx) => cardHtml(c, false, idx)).join('') + addBoxHtml;
+    grid.innerHTML = myCards.map((c, idx) => cardHtml(c, false, idx)).join('') + (showHiddenCards ? '' : addBoxHtml);
 }
 
 function updatePrintArea() {
@@ -411,7 +429,7 @@ function updatePrintArea() {
         const startIdx = s * 4;
 
         // Front sheet
-        html += '<div class="print-sheet print-front">';
+        html += `<div class="print-sheet print-front ${showCutLines ? 'show-cut-lines' : ''}">`;
         for (let j = 0; j < 4; j++) {
             const c = padded[startIdx + j];
             html += c ? `<div class="print-card-outer">${cardHtml(c, false, startIdx + j, 'front')}</div>` : `<div class="print-card-outer empty" style="visibility:hidden"></div>`;
@@ -419,7 +437,7 @@ function updatePrintArea() {
         html += '</div>';
 
         // Back sheet (mirrored)
-        html += '<div class="print-sheet print-back">';
+        html += `<div class="print-sheet print-back ${showCutLines ? 'show-cut-lines' : ''}">`;
         // Mirroring: 0 <-> 1, 2 <-> 3
         const mirroredOffsets = [1, 0, 3, 2];
         for (const offset of mirroredOffsets) {
@@ -520,6 +538,10 @@ function init() {
     let changed = false;
     [collections, archivedCollections].forEach(map => {
         Object.values(map).forEach(col => {
+            if (!col.createdAt) {
+                col.createdAt = col.lastModified || Date.now();
+                changed = true;
+            }
             col.cards.forEach(card => {
                 if (!card.id) {
                     card.id = crypto.randomUUID();
@@ -651,10 +673,21 @@ let sharedConfirmAction: (() => void) | null = null;
             const cards = collections[currentCollection].cards;
             const idx = cards.findIndex(c => c.id === cardId);
             if (idx !== -1) {
-                cards.splice(idx, 1);
-                collections[currentCollection].lastModified = Date.now();
-                saveState();
-                renderMyCards();
+                const el = document.querySelector(`.card-wrapper[data-id="${cardId}"]`);
+                if (el) {
+                    el.classList.add('card-deleting');
+                    setTimeout(() => {
+                        cards.splice(idx, 1);
+                        collections[currentCollection].lastModified = Date.now();
+                        saveState();
+                        renderMyCards();
+                    }, 300);
+                } else {
+                    cards.splice(idx, 1);
+                    collections[currentCollection].lastModified = Date.now();
+                    saveState();
+                    renderMyCards();
+                }
             }
         }
     };
@@ -760,7 +793,7 @@ document.getElementById('btn-save-collection')?.addEventListener('click', () => 
         }
     } else {
         if (!collections[name]) {
-            collections[name] = { cards: [], lastModified: Date.now() };
+            collections[name] = { cards: [], lastModified: Date.now(), createdAt: Date.now() };
             saveState();
             window.openCollection(name);
         } else {
@@ -1074,11 +1107,23 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             if (confirmBtn) confirmBtn.textContent = "Hide Card";
 
             sharedConfirmAction = () => {
-                card.hidden = true;
-                const btn = document.querySelector('.btn-hide-toggle-modal');
-                if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
-                saveState();
-                renderMyCards();
+                const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
+                if (el) {
+                    el.classList.add('card-hiding');
+                    setTimeout(() => {
+                        card.hidden = true;
+                        const btn = document.querySelector('.btn-hide-toggle-modal');
+                        if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
+                        saveState();
+                        renderMyCards();
+                    }, 300);
+                } else {
+                    card.hidden = true;
+                    const btn = document.querySelector('.btn-hide-toggle-modal');
+                    if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
+                    saveState();
+                    renderMyCards();
+                }
             };
 
             document.getElementById('shared-confirm-modal')?.classList.add('open');
@@ -1135,6 +1180,7 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
 };
 
 function showView(view: 'start' | 'collection' | 'archive') {
+    const oldView = currentView;
     const update = () => {
         currentView = view;
         if (view === 'start' || view === 'archive') {
@@ -1174,10 +1220,20 @@ function showView(view: 'start' | 'collection' | 'archive') {
         else if (view === 'archive') (window as any).renderArchivedCollections();
         else renderMyCards();
         updateToggles();
+
+        // Add class for specific transitions
+        if (oldView === 'start' && view === 'collection') {
+            document.documentElement.classList.add('transition-collection-enter');
+        } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
+            document.documentElement.classList.add('transition-lateral');
+        }
     };
 
     if ((document as any).startViewTransition) {
-        (document as any).startViewTransition(update);
+        const transition = (document as any).startViewTransition(update);
+        transition.finished.finally(() => {
+            document.documentElement.classList.remove('transition-collection-enter', 'transition-lateral');
+        });
     } else {
         update();
     }
@@ -1225,6 +1281,11 @@ document.addEventListener('click', (e) => {
 
 (window as any).togglePrintNotes = (val: boolean) => {
     includeNotesInPrint = val;
+    updatePrintArea();
+};
+
+(window as any).toggleCutLines = (val: boolean) => {
+    showCutLines = val;
     updatePrintArea();
 };
 

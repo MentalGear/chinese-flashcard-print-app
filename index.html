@@ -514,11 +514,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
   padding: 0; max-width: 480px; width: 94%;
   box-shadow: 0 10px 30px var(--shadow);
-  transform: translateY(20px) scale(.98); transition: transform .25s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  transform: translateY(0px) scale(.95); transition: transform 0.2s ease;
   overflow: hidden;
   color: var(--ink);
 }
-.overlay.open .dialog { transform: translateY(0) scale(1); }
+.overlay.open .dialog { transform: scale(1); }
 
 /* ── FORM ──────────────────────────────────────── */
 .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
@@ -544,7 +544,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   }
 
   .topbar, .bottombar {
-    background: #110d0c; color: var(--ink);
+    background: color-mix(in srgb, var(--primary) 85%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: var(--ink);
     border-bottom: 1px solid var(--border);
   }
   .bottombar { border-bottom: none; border-top: 1px solid var(--border); }
@@ -614,6 +616,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+    align-content: center !important;
   }
   .print-front .big-char {
     --calculated-size: calc(105mm * 0.8 / var(--char-count));
@@ -625,12 +628,45 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   }
   .print-back .card {
     color: #5d4b3e !important;
+    position: relative !important;
+  }
+  .print-back .card::after {
+    content: "HSK " attr(data-hsk);
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #8b7a66 !important; /* Aged Paper label color */
   }
   .print-back .card-field-value {
     color: #5d4b3e !important;
   }
   .print-back .card-sig-line, .print-back .card-rule {
     background: #bdb29a !important; /* Aged Paper border color */
+  }
+
+  /* Cut Lines */
+  .show-cut-lines {
+    position: relative;
+  }
+  .show-cut-lines::before {
+    content: "";
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    height: 1px;
+    border-top: 1px dashed #ccc !important;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .show-cut-lines::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; left: 50%;
+    width: 1px;
+    border-left: 1px dashed #ccc !important;
+    z-index: 100;
+    pointer-events: none;
   }
 }
 
@@ -642,10 +678,32 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   animation: 0.4s ease-out both fade-in, 0.4s ease-out both scale-up;
 }
 
+/* Specific: Collection Enter (Scale from above) */
+.transition-collection-enter::view-transition-new(root) {
+  animation: 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both drop-in;
+}
+
+/* Specific: Lateral Fade (Active <-> Archive) */
+.transition-lateral::view-transition-old(root) {
+  animation: 0.15s ease-out both fade-out;
+}
+.transition-lateral::view-transition-new(root) {
+  animation: 0.15s ease-in both fade-in;
+}
+
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes scale-down { from { transform: scale(1); } to { transform: scale(0.98); } }
 @keyframes scale-up { from { transform: scale(1.02); } to { transform: scale(1); } }
+@keyframes drop-in {
+  from { transform: translateY(-30px) scale(1.05); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* Item Transitions */
+.card-wrapper { transition: opacity 0.3s ease, transform 0.3s ease; }
+.card-deleting { transform: scale(0.8); opacity: 0; }
+.card-hiding { opacity: 0; }
 </style>
 </head>
 <body>
@@ -725,12 +783,16 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           <div class="dropdown-item" onclick="window.setPrintSelection('new')">only new cards</div>
           <div class="dropdown-item" onclick="window.setPrintSelection('manual')">manually select</div>
           <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
-        <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px;">
-            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
-                <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
-                Add Personal Note
-            </label>
-        </div>
+          <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
+                  <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
+                  Add Personal Note
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
+                  <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--secondary);">
+                  Show Cut Lines
+              </label>
+          </div>
         </div>
       </div>
     </div>
