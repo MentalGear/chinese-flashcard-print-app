@@ -765,8 +765,17 @@ let isRenameMode = false;
     collections[newName] = JSON.parse(JSON.stringify(collections[name]));
     collections[newName].lastModified = Date.now();
     saveState();
+
+    // Switch to start view first
     (window as any).showStartView();
-    (window as any).renameCollection(newName);
+
+    // Close the rename modal of the ORIGINAL collection if it's open
+    window.closeCollectionNameModal();
+
+    // Wait for transition/state to settle before opening the rename modal for the COPY
+    setTimeout(() => {
+        (window as any).renameCollection(newName);
+    }, 400); // Slightly longer delay for stability
 };
 
 (window as any).editCurrentCollection = () => {
@@ -1289,10 +1298,20 @@ function showView(view: 'start' | 'collection' | 'archive') {
     };
 
     if ((document as any).startViewTransition) {
-        const transition = (document as any).startViewTransition(update);
-        transition.finished.catch(() => {}).finally(() => {
-            document.documentElement.classList.remove('transition-collection-enter', 'transition-collection-exit', 'transition-lateral');
-        });
+        try {
+            const transition = (document as any).startViewTransition(update);
+            // Catch all promises to prevent unhandled AbortError rejections
+            if (transition.ready) transition.ready.catch(() => {});
+            if (transition.updateCallbackDone) transition.updateCallbackDone.catch(() => {});
+            if (transition.finished) {
+                transition.finished.catch(() => {}).finally(() => {
+                    document.documentElement.classList.remove('transition-collection-enter', 'transition-collection-exit', 'transition-lateral');
+                });
+            }
+        } catch (e) {
+            // Fallback if startViewTransition itself throws
+            update();
+        }
     } else {
         update();
     }
