@@ -1,4 +1,8 @@
-Bun v1.2.14 dev server ready in 20.54 ms
+
+> dev
+> bun index.html
+
+Bun v1.2.14 dev server ready in 12.23 ms
 
 url: http://localhost:3000/
-Bundled page in 1975ms: index.html
+Bundled page in 436ms: index.html

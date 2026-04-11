@@ -194,7 +194,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
         const isHidden = !!c.hidden;
         return `
-        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-id="${cardId}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}">
+        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-id="${cardId}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}; view-transition-name: card-${cardId}">
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection('${cardId}')">
             </div>
@@ -347,7 +347,6 @@ function renderCollections() {
 
 function renderMyCards() {
     const grid = document.getElementById('my-cards-grid');
-    const barStart = document.getElementById('bottombar-start');
     const barDefault = document.getElementById('bottombar-default');
     const barSelection = document.getElementById('bottombar-selection');
     const header = document.querySelector('#collection-view .collection-view-header');
@@ -387,8 +386,7 @@ function renderMyCards() {
         `;
     }
 
-    if (barStart) barStart.style.display = currentView === 'start' ? 'flex' : 'none';
-    if (barDefault) barDefault.style.display = (printSelectionMode || currentView !== 'collection') ? 'none' : 'flex';
+    if (barDefault) barDefault.style.display = printSelectionMode ? 'none' : 'flex';
     if (barSelection) barSelection.style.display = printSelectionMode ? 'flex' : 'none';
 
     updatePrintArea();
@@ -558,21 +556,17 @@ function init() {
 }
 
 function updateToggles() {
-    const bottomBar = document.getElementById('bottombar');
-    if (bottomBar) {
-        const currentFont = localStorage.getItem('chinese-flashcards-font') || 'default';
-        const label = currentFont === 'noto' ? '字' : 'A';
-        const fontToggleContainer = document.getElementById('btn-font-toggle-container');
-        if (fontToggleContainer) {
-            fontToggleContainer.innerHTML = uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, 'window.cycleChineseFont()', 'Toggle Chinese Font', '', 'btn-font-toggle');
-            fontToggleContainer.style.display = currentView === 'collection' ? 'block' : 'none';
-        }
+    const currentFont = localStorage.getItem('chinese-flashcards-font') || 'default';
+    const label = currentFont === 'noto' ? '字' : 'A';
 
-        const settingsToggleContainer = document.getElementById('btn-settings-toggle-container');
-        if (settingsToggleContainer) {
-            settingsToggleContainer.innerHTML = uiIconButton(ICON_PALETTE, 'window.toggleSettingsModal()', 'Theme Colors', '', 'btn-settings-toggle');
-        }
-    }
+    document.querySelectorAll('.btn-font-toggle-container').forEach(container => {
+        (container as HTMLElement).innerHTML = uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, 'window.cycleChineseFont()', 'Toggle Chinese Font', '', 'btn-font-toggle');
+        (container as HTMLElement).style.display = currentView === 'collection' ? 'block' : 'none';
+    });
+
+    document.querySelectorAll('.btn-settings-toggle-container').forEach(container => {
+        (container as HTMLElement).innerHTML = uiIconButton(ICON_PALETTE, 'window.toggleSettingsModal()', 'Theme Colors', 'btn-settings-toggle');
+    });
 }
 
 function saveState() {
@@ -679,21 +673,29 @@ let sharedConfirmAction: (() => void) | null = null;
             if (idx !== -1) {
                 window.closeEditModal();
                 const el = document.querySelector(`.card-wrapper[data-id="${cardId}"]`);
+
+                const executeRemoval = () => {
+                    const update = () => {
+                        cards.splice(idx, 1);
+                        collections[currentCollection].lastModified = Date.now();
+                        saveState();
+                        renderMyCards();
+                    };
+
+                    if ((document as any).startViewTransition) {
+                        (document as any).startViewTransition(update);
+                    } else {
+                        update();
+                    }
+                };
+
                 if (el) {
                     setTimeout(() => {
                         el.classList.add('card-deleting');
-                        setTimeout(() => {
-                            cards.splice(idx, 1);
-                            collections[currentCollection].lastModified = Date.now();
-                            saveState();
-                            renderMyCards();
-                        }, 300);
+                        setTimeout(executeRemoval, 500);
                     }, 200);
                 } else {
-                    cards.splice(idx, 1);
-                    collections[currentCollection].lastModified = Date.now();
-                    saveState();
-                    renderMyCards();
+                    executeRemoval();
                 }
             }
         }
@@ -945,9 +947,12 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
 
 (window as any).openCollection = (name: string, el: HTMLElement) => {
     if (el) {
-        el.classList.add('animate-pop');
+        el.style.transition = 'all 0.2s ease-out';
+        el.style.transform = 'scale(1.015)';
+        el.style.opacity = '0.5';
         setTimeout(() => {
-            el.classList.remove('animate-pop');
+            el.style.transform = '';
+            el.style.opacity = '';
             currentCollection = name;
             printSelectionMode = false;
             selectedIndicesForPrint.clear();
@@ -993,7 +998,7 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
         renderMyCards();
 
         if (addedCards.length > 0) {
-            const canvas = document.getElementById('main-canvas');
+            const canvas = document.getElementById('collection-canvas');
             if (canvas) {
                 canvas.scrollTo({ top: 0, behavior: 'smooth' });
                 // Find newly added card IDs
@@ -1159,23 +1164,30 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             sharedConfirmAction = () => {
                 window.closeEditModal();
                 const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
+
+                const executeHide = () => {
+                    const update = () => {
+                        card.hidden = true;
+                        const btn = document.querySelector('.btn-hide-toggle-modal');
+                        if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
+                        saveState();
+                        renderMyCards();
+                    };
+
+                    if ((document as any).startViewTransition) {
+                        (document as any).startViewTransition(update);
+                    } else {
+                        update();
+                    }
+                };
+
                 if (el) {
                     setTimeout(() => {
                         el.classList.add('card-hiding');
-                        setTimeout(() => {
-                            card.hidden = true;
-                            const btn = document.querySelector('.btn-hide-toggle-modal');
-                            if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
-                            saveState();
-                            renderMyCards();
-                        }, 300);
+                        setTimeout(executeHide, 500);
                     }, 200);
                 } else {
-                    card.hidden = true;
-                    const btn = document.querySelector('.btn-hide-toggle-modal');
-                    if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
-                    saveState();
-                    renderMyCards();
+                    executeHide();
                 }
             };
 
@@ -1184,19 +1196,28 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             // Unhide directly
             window.closeEditModal();
             const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
+
+            const executeUnhide = () => {
+                const update = () => {
+                    card.hidden = false;
+                    saveState();
+                    renderMyCards();
+                };
+
+                if ((document as any).startViewTransition) {
+                    (document as any).startViewTransition(update);
+                } else {
+                    update();
+                }
+            };
+
             if (el) {
                 setTimeout(() => {
                     el.classList.add('card-unhiding');
-                    setTimeout(() => {
-                        card.hidden = false;
-                        saveState();
-                        renderMyCards();
-                    }, 300);
+                    setTimeout(executeUnhide, 500);
                 }, 200);
             } else {
-                card.hidden = false;
-                saveState();
-                renderMyCards();
+                executeUnhide();
             }
         }
     }
@@ -1252,45 +1273,40 @@ function showView(view: 'start' | 'collection' | 'archive') {
             printSelectionMode = false;
             selectedIndicesForPrint.clear();
         }
+
+        const isMain = (view === 'start' || view === 'archive');
+        const mainScreen = document.getElementById('main-screen');
+        const collectionScreen = document.getElementById('collection-screen');
+        if (mainScreen) mainScreen.style.display = isMain ? 'flex' : 'none';
+        if (collectionScreen) collectionScreen.style.display = view === 'collection' ? 'flex' : 'none';
+
         document.getElementById('start-view')!.style.display = view === 'start' ? 'block' : 'none';
         document.getElementById('archive-view')!.style.display = view === 'archive' ? 'block' : 'none';
         document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
 
-        const topbarNavBtn = document.getElementById('btn-topbar-nav') as HTMLButtonElement;
+        const topbarNavBtn = document.getElementById('btn-topbar-nav-main') as HTMLButtonElement;
         if (topbarNavBtn) {
             if (view === 'start') {
-                topbarNavBtn.style.display = 'block';
                 topbarNavBtn.textContent = 'Archive';
                 topbarNavBtn.onclick = () => (window as any).showArchiveView();
-            } else {
-                topbarNavBtn.style.display = 'block';
+            } else if (view === 'archive') {
                 topbarNavBtn.textContent = 'Collections';
                 topbarNavBtn.onclick = () => (window as any).showStartView();
             }
         }
 
-        document.getElementById('bottombar')!.style.display = 'flex';
-
-        const barStart = document.getElementById('bottombar-start');
-        const barDefault = document.getElementById('bottombar-default');
-        const barSelection = document.getElementById('bottombar-selection');
-
-        if (barStart) barStart.style.display = view === 'start' ? 'flex' : 'none';
-        if (barDefault) barDefault.style.display = view === 'collection' ? 'flex' : 'none';
-        if (barSelection) barSelection.style.display = 'none';
-
         if (view === 'start') renderCollections();
         else if (view === 'archive') (window as any).renderArchivedCollections();
         else {
             renderMyCards();
-            document.getElementById('main-canvas')?.scrollTo(0, 0);
+            document.getElementById('collection-canvas')?.scrollTo(0, 0);
         }
         updateToggles();
 
         // Add class for specific transitions
-        if (oldView === 'start' && view === 'collection') {
+        if ((oldView === 'start' || oldView === 'archive') && view === 'collection') {
             document.documentElement.classList.add('transition-collection-enter');
-        } else if (oldView === 'collection' && view === 'start') {
+        } else if (oldView === 'collection' && (view === 'start' || view === 'archive')) {
             document.documentElement.classList.add('transition-collection-exit');
         } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
             document.documentElement.classList.add('transition-lateral');
@@ -1336,7 +1352,7 @@ function showView(view: 'start' | 'collection' | 'archive') {
 };
 
 document.addEventListener('click', (e) => {
-    const btn = document.getElementById('btn-print-main');
+    const btn = document.querySelector('.btn-print-main');
     const dropdown = document.getElementById('print-dropdown');
     if (btn && dropdown && !btn.contains(e.target as Node) && !dropdown.contains(e.target as Node)) {
         dropdown.classList.remove('show');
@@ -1407,15 +1423,15 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--label', '#78909c');
         root.style.setProperty('--shadow', hexToRgba('#263238', 0.1));
     } else if (theme === 'aged-paper') {
-        root.style.setProperty('--bg', '#e7dfcc');
-        root.style.setProperty('--card-bg', '#efe9db');
-        root.style.setProperty('--primary', '#5d4b3e');
-        root.style.setProperty('--secondary', '#7a6755');
-        root.style.setProperty('--accent', '#cfc4ac');
-        root.style.setProperty('--border', '#bdb29a');
-        root.style.setProperty('--ink', '#2c2520');
-        root.style.setProperty('--label', '#8b7a66');
-        root.style.setProperty('--shadow', hexToRgba('#2c2520', 0.1));
+        root.style.setProperty('--bg', '#d9ceb2');
+        root.style.setProperty('--card-bg', '#e3dac9');
+        root.style.setProperty('--primary', '#403020');
+        root.style.setProperty('--secondary', '#5d4b3e');
+        root.style.setProperty('--accent', '#c5b8a0');
+        root.style.setProperty('--border', '#b5a68d');
+        root.style.setProperty('--ink', '#1a140e');
+        root.style.setProperty('--label', '#705b46');
+        root.style.setProperty('--shadow', hexToRgba('#1a140e', 0.15));
     } else if (theme === 'dark-parchment') {
         root.style.setProperty('--bg', '#2c2724');
         root.style.setProperty('--card-bg', '#3d3632');
