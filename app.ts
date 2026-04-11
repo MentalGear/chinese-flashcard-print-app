@@ -763,6 +763,7 @@ let isRenameMode = false;
     }
     collections[newName] = JSON.parse(JSON.stringify(collections[name]));
     collections[newName].lastModified = Date.now();
+    collections[newName].createdAt = Date.now();
     saveState();
 
     // Switch to start view first
