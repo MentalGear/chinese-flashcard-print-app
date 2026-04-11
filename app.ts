@@ -747,7 +747,6 @@ let isRenameMode = false;
     if (archiveBtn) archiveBtn.style.display = 'block';
     if (duplicateBtn) {
         duplicateBtn.style.display = 'block';
-        duplicateBtn.onclick = () => (window as any).duplicateCollection(oldName);
     }
 
     (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
