@@ -598,9 +598,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     border: none !important;
     background: white !important;
     overflow: hidden !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
   }
   .print-card-outer .card {
     border: none !important;
@@ -636,6 +633,19 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     background: #bdb29a !important; /* Aged Paper border color */
   }
 }
+
+/* ── VIEW TRANSITIONS ──────────────────────────── */
+::view-transition-old(root) {
+  animation: 0.3s ease-out both fade-out, 0.3s ease-out both scale-down;
+}
+::view-transition-new(root) {
+  animation: 0.4s ease-out both fade-in, 0.4s ease-out both scale-up;
+}
+
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scale-down { from { transform: scale(1); } to { transform: scale(0.98); } }
+@keyframes scale-up { from { transform: scale(1.02); } to { transform: scale(1); } }
 </style>
 </head>
 <body>
@@ -649,7 +659,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       </button>
     </div>
 
-    <button id="btn-archive-view" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none; margin-left: auto; height: 32px; padding: 0 15px; font-size: 0.85rem;">Archive</button>
+    <button id="btn-topbar-nav" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none; margin-left: auto; height: 32px; padding: 0 15px; font-size: 0.85rem;">Archive</button>
   </header>
 
   <!-- MAIN CANVAS -->
@@ -662,10 +672,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
     <!-- ARCHIVE VIEW: List of archived collections -->
     <section id="archive-view" class="view-section" style="display:none">
-      <div class="collection-view-header">
-        <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
-        <h2 class="section-title" style="margin: 0; border: none;">Archived Collections</h2>
-      </div>
+      <h2 class="section-title">Archived Collections</h2>
       <div class="collections-grid" id="archived-collections-grid"></div>
     </section>
 
@@ -797,7 +804,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
-      <button class="btn btn-primary" onclick="window.commitAddModal()">Done</button>
+      <button class="btn btn-primary" onclick="window.commitAddModal()">Save</button>
     </footer>
   </div>
 </div>
@@ -837,18 +844,19 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   </div>
 </div>
 
-<!-- DELETE CARD CONFIRM MODAL -->
-<div class="overlay" id="delete-confirm-modal">
+<!-- SHARED CONFIRM MODAL (Delete / Hide) -->
+<div class="overlay" id="shared-confirm-modal">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Remove Card?</h2>
+    <h2 class="modal-title" id="confirm-modal-title" style="margin-bottom: 20px;">Confirm Action</h2>
     <div style="margin-bottom: 30px;">
-      <p>Are you sure you want to remove from this collection?</p>
-      <div style="font-size: 2.5rem; margin-top: 15px; color: var(--primary); font-family: var(--font-head);" id="delete-card-hanzi"></div>
-      <div style="font-size: 1.2rem; font-style: italic; color: var(--secondary);" id="delete-card-english"></div>
+      <p id="confirm-modal-desc"></p>
+      <div style="font-size: 2.5rem; margin-top: 15px; color: var(--primary); font-family: var(--font-head);" id="confirm-card-hanzi"></div>
+      <div style="font-size: 1.2rem; font-style: italic; color: var(--secondary);" id="confirm-card-english"></div>
+      <p id="confirm-modal-hint" style="font-size: 0.85rem; color: var(--label); margin-top: 20px; display: none;"></p>
     </div>
     <div style="display: flex; gap: 15px; justify-content: center;">
-      <button class="btn btn-secondary" onclick="window.closeDeleteModal()">Cancel</button>
-      <button class="btn btn-primary" id="btn-confirm-delete">Remove</button>
+      <button class="btn btn-secondary" onclick="window.closeConfirmModal()">Cancel</button>
+      <button class="btn btn-primary" id="btn-confirm-shared">Confirm</button>
     </div>
   </div>
 </div>

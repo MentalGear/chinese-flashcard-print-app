@@ -192,12 +192,12 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
         const isHidden = !!c.hidden;
         return `
-        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-id="${cardId}" onclick="${checkboxMode ? '' : `window.openEditModal('${cardId}')`}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}">
+        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-id="${cardId}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}">
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection('${cardId}')">
             </div>
             ${(isHidden && showHiddenCards) ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ''}
-            <div class="card ui-card-combined" style="${checkboxMode ? '' : 'cursor: pointer;'} ${isHidden ? 'opacity: 0.5;' : ''}">
+            <div class="card ui-card-combined" onclick="${checkboxMode ? '' : `window.openEditModal('${cardId}')`}" style="${checkboxMode ? '' : 'cursor: pointer;'} ${isHidden ? 'opacity: 0.5;' : ''}">
                 <div class="hsk-badge">HSK ${c.hsk || '?'}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
@@ -265,7 +265,8 @@ function renderDictionaryItems(filtered: any[]) {
 
     list.innerHTML = filtered.map(e => {
         const stats = getStatistics(e);
-        const inCollection = stagedCards.some(x => x.simp === e.simp && x.pinyin === e.pinyin);
+        const alreadyInCollection = getMyCards().some(x => x.simp === e.simp && x.pinyin === e.pinyin);
+        const inStaged = stagedCards.some(x => x.simp === e.simp && x.pinyin === e.pinyin);
 
         // Show up to 5 definitions
         const defsToShow = e.definitions.slice(0, 5);
@@ -277,15 +278,15 @@ function renderDictionaryItems(filtered: any[]) {
         defsHtml += `</ul>`;
 
         return `
-        <div class="dict-item ${inCollection ? 'in-collection' : ''}" onclick="window.toggleCard('${esc(e.simp)}', this)">
+        <div class="dict-item ${inStaged ? 'in-collection' : ''}" onclick="window.toggleCard('${esc(e.simp)}', this)">
             <div class="dict-item-char">${esc(e.simp)}</div>
             <div class="dict-item-details">
-                <div class="dict-item-already" style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary); font-weight: 700; margin-bottom: 2px; display: ${inCollection ? 'block' : 'none'};">Already in collection</div>
+                <div class="dict-item-already" style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary); font-weight: 700; margin-bottom: 2px; display: ${alreadyInCollection ? 'block' : 'none'};">Already in collection</div>
                 <div class="dict-item-pinyin">${esc(e.pinyin)}</div>
                 <div class="dict-item-english">${defsHtml}</div>
             </div>
             <div class="dict-item-hsk">HSK ${stats?.hskLevel || '?'}</div>
-            <div class="dict-item-add">${inCollection ? '－' : '＋'}</div>
+            <div class="dict-item-add">${inStaged ? '－' : '＋'}</div>
         </div>`;
     }).join('');
 }
@@ -359,7 +360,7 @@ function renderMyCards() {
             </div>
             <div style="margin-left: auto; display: flex; align-items: center; gap: 15px;">
                 <div id="card-count" style="font-size: 0.9rem; color: var(--label); font-weight: 600;">${countText}</div>
-                ${hiddenCardsCount > 0 ? uiIconButton(ICON_EYE_OFF, 'window.toggleShowHidden()', showHiddenCards ? 'Hide hidden cards' : 'Show hidden cards', showHiddenCards ? 'toggle-active' : '', 'btn-toggle-hidden', 'width: 38px; height: 38px;') : ''}
+                ${hiddenCardsCount > 0 ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, 'window.toggleShowHidden()', showHiddenCards ? 'Hide hidden cards' : 'Show hidden cards', showHiddenCards ? 'toggle-active' : '', 'btn-toggle-hidden', 'width: 38px; height: 38px;') : ''}
             </div>
         `;
     }
@@ -593,8 +594,6 @@ function setupEventListeners() {
             el.classList.remove('in-collection');
             const addIcon = el.querySelector('.dict-item-add');
             if (addIcon) addIcon.textContent = '＋';
-            const alreadyLabel = el.querySelector('.dict-item-already') as HTMLElement;
-            if (alreadyLabel) alreadyLabel.style.display = 'none';
         }
     } else {
         const e = clickedEntry;
@@ -619,8 +618,6 @@ function setupEventListeners() {
                 setTimeout(() => el.classList.remove('animate-pop'), 300);
                 const addIcon = el.querySelector('.dict-item-add');
                 if (addIcon) addIcon.textContent = '－';
-                const alreadyLabel = el.querySelector('.dict-item-already') as HTMLElement;
-                if (alreadyLabel) alreadyLabel.style.display = 'block';
             }
         }
     }
@@ -628,40 +625,52 @@ function setupEventListeners() {
 
 (window as any).addCard = (simp: string) => (window as any).toggleCard(simp);
 
-let cardToDeleteId: string | null = null;
+let sharedConfirmAction: (() => void) | null = null;
 
 (window as any).removeCard = (cardId: string) => {
     const myCards = getMyCards();
     const card = myCards.find(c => c.id === cardId);
     if (!card) return;
-    cardToDeleteId = cardId;
 
-    const modal = document.getElementById('delete-confirm-modal');
-    const hanziLabel = document.getElementById('delete-card-hanzi');
-    const englishLabel = document.getElementById('delete-card-english');
-    if (hanziLabel) hanziLabel.textContent = card.simp;
-    if (englishLabel) englishLabel.textContent = card.customEnglish || card.english;
-    modal?.classList.add('open');
-};
+    const titleEl = document.getElementById('confirm-modal-title');
+    const descEl = document.getElementById('confirm-modal-desc');
+    const hanziEl = document.getElementById('confirm-card-hanzi');
+    const englishEl = document.getElementById('confirm-card-english');
+    const hintEl = document.getElementById('confirm-modal-hint');
+    const confirmBtn = document.getElementById('btn-confirm-shared');
 
-(window as any).closeDeleteModal = () => {
-    document.getElementById('delete-confirm-modal')?.classList.remove('open');
-    cardToDeleteId = null;
-};
+    if (titleEl) titleEl.textContent = "Remove Card?";
+    if (descEl) descEl.textContent = "Are you sure you want to remove from this collection?";
+    if (hanziEl) hanziEl.textContent = card.simp;
+    if (englishEl) englishEl.textContent = card.customEnglish || card.english;
+    if (hintEl) hintEl.style.display = 'none';
+    if (confirmBtn) confirmBtn.textContent = "Remove";
 
-document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
-    if (cardToDeleteId !== null) {
+    sharedConfirmAction = () => {
         if (currentCollection && collections[currentCollection]) {
-            const myCards = collections[currentCollection].cards;
-            const idx = myCards.findIndex(c => c.id === cardToDeleteId);
+            const cards = collections[currentCollection].cards;
+            const idx = cards.findIndex(c => c.id === cardId);
             if (idx !== -1) {
-                myCards.splice(idx, 1);
+                cards.splice(idx, 1);
                 collections[currentCollection].lastModified = Date.now();
                 saveState();
                 renderMyCards();
             }
         }
-        window.closeDeleteModal();
+    };
+
+    document.getElementById('shared-confirm-modal')?.classList.add('open');
+};
+
+(window as any).closeConfirmModal = () => {
+    document.getElementById('shared-confirm-modal')?.classList.remove('open');
+    sharedConfirmAction = null;
+};
+
+document.getElementById('btn-confirm-shared')?.addEventListener('click', () => {
+    if (sharedConfirmAction) {
+        sharedConfirmAction();
+        window.closeConfirmModal();
     }
 });
 
@@ -915,7 +924,8 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
         renderMyCards();
 
         if (newLength > oldLength) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            const canvas = document.getElementById('main-canvas');
+            if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
         }
     }
     window.closeAddModal();
@@ -1043,10 +1053,42 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
     if (currentEditingCardId !== null && currentCollection) {
         const card = collections[currentCollection].cards.find(c => c.id === currentEditingCardId);
         if (!card) return;
-        card.hidden = !card.hidden;
-        const btn = document.querySelector('.btn-hide-toggle-modal');
-        if (btn) {
-            btn.innerHTML = `${card.hidden ? ICON_EYE : ICON_EYE_OFF} ${card.hidden ? 'Show' : 'Hide'} Card`;
+
+        if (!card.hidden) {
+            // Confirm hiding
+            const titleEl = document.getElementById('confirm-modal-title');
+            const descEl = document.getElementById('confirm-modal-desc');
+            const hanziEl = document.getElementById('confirm-card-hanzi');
+            const englishEl = document.getElementById('confirm-card-english');
+            const hintEl = document.getElementById('confirm-modal-hint');
+            const confirmBtn = document.getElementById('btn-confirm-shared');
+
+            if (titleEl) titleEl.textContent = "Hide Card?";
+            if (descEl) descEl.textContent = "Are you sure you want to hide this card?";
+            if (hanziEl) hanziEl.textContent = card.simp;
+            if (englishEl) englishEl.textContent = card.customEnglish || card.english;
+            if (hintEl) {
+                hintEl.textContent = "You can view hidden cards later by clicking the Eye icon in the top right of the collection view.";
+                hintEl.style.display = 'block';
+            }
+            if (confirmBtn) confirmBtn.textContent = "Hide Card";
+
+            sharedConfirmAction = () => {
+                card.hidden = true;
+                const btn = document.querySelector('.btn-hide-toggle-modal');
+                if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
+                saveState();
+                renderMyCards();
+            };
+
+            document.getElementById('shared-confirm-modal')?.classList.add('open');
+        } else {
+            // Unhide directly
+            card.hidden = false;
+            const btn = document.querySelector('.btn-hide-toggle-modal');
+            if (btn) btn.innerHTML = `${ICON_EYE_OFF} Hide Card`;
+            saveState();
+            renderMyCards();
         }
     }
 };
@@ -1104,7 +1146,20 @@ function showView(view: 'start' | 'collection' | 'archive') {
         document.getElementById('archive-view')!.style.display = view === 'archive' ? 'block' : 'none';
         document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
         document.getElementById('btn-back-to-start')!.style.display = (view === 'collection' || view === 'archive') ? 'block' : 'none';
-        document.getElementById('btn-archive-view')!.style.display = view === 'start' ? 'block' : 'none';
+
+        const topbarNavBtn = document.getElementById('btn-topbar-nav') as HTMLButtonElement;
+        if (topbarNavBtn) {
+            if (view === 'start') {
+                topbarNavBtn.style.display = 'block';
+                topbarNavBtn.textContent = 'Archive';
+                topbarNavBtn.onclick = () => (window as any).showArchiveView();
+            } else {
+                topbarNavBtn.style.display = 'block';
+                topbarNavBtn.textContent = 'Collections';
+                topbarNavBtn.onclick = () => (window as any).showStartView();
+            }
+        }
+
         document.getElementById('bottombar')!.style.display = 'flex';
 
         const barStart = document.getElementById('bottombar-start');

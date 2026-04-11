@@ -1,6 +1,5 @@
-Bun v1.2.14 dev server ready in 148.94 ms
+Bun v1.2.14 dev server ready in 31.22 ms
 
 url: http://localhost:3000/
-Bundled page in 1117ms: index.html
-Reloaded in 5ms: app.ts
-[x2] Reloaded in 6ms: app.ts
+Bundled page in 1230ms: index.html
+Reloaded in 4ms: app.ts
