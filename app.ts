@@ -317,7 +317,7 @@ function renderCollectionGrid(containerId: string, map: Record<string, Collectio
 
         const onClick = isArchive
             ? `window.openArchivedCollectionOptions('${esc(k)}')`
-            : `window.openCollection('${esc(k)}')`;
+            : `window.openCollection('${esc(k)}', this)`;
 
         return `
             <div class="collection-card" onclick="${onClick}">
@@ -934,12 +934,24 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
     showView('start');
 };
 
-(window as any).openCollection = (name: string) => {
-    currentCollection = name;
-    printSelectionMode = false;
-    selectedIndicesForPrint.clear();
-    history.pushState({view: 'collection', name: name}, '', `#collection=${encodeURIComponent(name)}`);
-    showView('collection');
+(window as any).openCollection = (name: string, el: HTMLElement) => {
+    if (el) {
+        el.classList.add('animate-pop');
+        setTimeout(() => {
+            el.classList.remove('animate-pop');
+            currentCollection = name;
+            printSelectionMode = false;
+            selectedIndicesForPrint.clear();
+            history.pushState({view: 'collection', name: name}, '', `#collection=${encodeURIComponent(name)}`);
+            showView('collection');
+        }, 150);
+    } else {
+        currentCollection = name;
+        printSelectionMode = false;
+        selectedIndicesForPrint.clear();
+        history.pushState({view: 'collection', name: name}, '', `#collection=${encodeURIComponent(name)}`);
+        showView('collection');
+    }
 };
 
 (window as any).openAddModal = () => {
@@ -1234,7 +1246,6 @@ function showView(view: 'start' | 'collection' | 'archive') {
         document.getElementById('start-view')!.style.display = view === 'start' ? 'block' : 'none';
         document.getElementById('archive-view')!.style.display = view === 'archive' ? 'block' : 'none';
         document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
-        document.getElementById('btn-back-to-start')!.style.display = (view === 'collection' || view === 'archive') ? 'block' : 'none';
 
         const topbarNavBtn = document.getElementById('btn-topbar-nav') as HTMLButtonElement;
         if (topbarNavBtn) {
@@ -1261,7 +1272,10 @@ function showView(view: 'start' | 'collection' | 'archive') {
 
         if (view === 'start') renderCollections();
         else if (view === 'archive') (window as any).renderArchivedCollections();
-        else renderMyCards();
+        else {
+            renderMyCards();
+            document.getElementById('main-canvas')?.scrollTo(0, 0);
+        }
         updateToggles();
 
         // Add class for specific transitions
@@ -1276,7 +1290,7 @@ function showView(view: 'start' | 'collection' | 'archive') {
 
     if ((document as any).startViewTransition) {
         const transition = (document as any).startViewTransition(update);
-        transition.finished.finally(() => {
+        transition.finished.catch(() => {}).finally(() => {
             document.documentElement.classList.remove('transition-collection-enter', 'transition-collection-exit', 'transition-lateral');
         });
     } else {
