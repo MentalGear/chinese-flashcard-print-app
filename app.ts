@@ -63,6 +63,7 @@ let stagedCards: any[] = [];
 let printSelectionMode = false;
 let selectedIndicesForPrint: Set<number> = new Set();
 let includeNotesInPrint = false;
+let showHiddenCards = false;
 
 function getMyCards() {
     return currentCollection ? (collections[currentCollection] || []) : [];
@@ -106,7 +107,6 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
     const frontContent = `
         <div class="flashcard-front" style="${side === 'front' ? 'display:flex; align-items:center; justify-content:center; height:100%; flex: 1;' : ''}">
-            ${(side === 'both' || side === 'front') ? `<div class="hsk-badge">HSK ${c.hsk || '?'}</div>` : ''}
             <div class="big-char" style="font-size: ${fontSize}; margin: 0; line-height: 1;">${esc(c.simp)}</div>
         </div>
     `;
@@ -115,6 +115,8 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
     const pinyinToShow = c.customPinyin || c.pinyin;
     const englishToShow = c.customEnglish || c.english;
     const hasNotes = !!c.notes;
+
+    const isPrint = (side === 'front' || side === 'back');
 
     const formatEnglish = (eng: string, isUI: boolean) => {
         let cleanEng = eng || '';
@@ -134,7 +136,6 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
     const backContent = `
         <div class="flashcard-back">
-            ${(side === 'both') ? `<div class="hsk-badge">HSK ${c.hsk || '?'}</div>` : ''}
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
                 <div class="card-field-value pinyin-value" style="font-size: 1.6rem">${esc(pinyinToShow)}</div>
@@ -142,15 +143,11 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">English</div>
-                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow, side === 'both')}</div>
+                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow, !isPrint)}</div>
             </div>
             <div class="card-rule" ${side === 'both' ? 'style="display:none"' : ''}></div>
             <div class="card-sigs" ${side === 'both' ? 'style="display:none"' : ''}>
-                <div class="card-sig" style="${(side === 'front' || side === 'back') ? 'display:none' : ''}">
-                    <div class="card-sig-label">Practice</div>
-                    <div class="card-sig-line"></div>
-                </div>
-                <div class="card-sig" style="${includeNotesInPrint ? '' : 'display:none'}">
+                <div class="card-sig" style="${(isPrint && includeNotesInPrint && c.notes) ? '' : 'display:none'}">
                     <div class="card-sig-label">Notes</div>
                     <div class="card-sig-value" style="font-size: 0.85rem; font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || '')}</div>
                     <div class="card-sig-line"></div>
@@ -159,18 +156,12 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
         </div>
     `;
 
-    if (side === 'front' || side === 'back') {
-        const content = side === 'front' ? frontContent : backContent;
-        // In print mode, hide Hanzi on back and hide HSK on front
-        let finalContent = content;
+    if (isPrint) {
+        let finalContent = '';
         if (side === 'front') {
-            finalContent = `
-                <div class="flashcard-front" style="display:flex; align-items:center; justify-content:center; height:100%; flex: 1;">
-                    <div class="big-char" style="font-size: ${fontSize}; margin: 0; line-height: 1;">${esc(c.simp)}</div>
-                </div>
-            `;
-        } else if (side === 'back') {
-            finalContent = backContent; // backContent already has no Hanzi and no HSK badge (re-verify below)
+            finalContent = frontContent;
+        } else {
+            finalContent = backContent;
         }
 
         return `
@@ -180,10 +171,11 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
     } else {
         // UI Single Card Combined View
         const isSelected = (window as any).isCardSelectedForPrint && (window as any).isCardSelectedForPrint(index);
-        const checkboxMode = printSelectionMode; // Use local state
+        const checkboxMode = printSelectionMode;
 
+        const isHidden = !!c.hidden;
         return `
-        <div class="card-wrapper mode-both" data-index="${index}" onclick="${checkboxMode ? '' : `window.openEditModal(${index})`}">
+        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-index="${index}" onclick="${checkboxMode ? '' : `window.openEditModal(${index})`}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}">
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection(${index})">
             </div>
@@ -200,6 +192,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                     <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow, true)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 1.2rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ''}
+                ${isHidden ? `<div class="hidden-indicator">Hidden</div>` : ''}
                 ${checkboxMode ? '' : actionButton}
                 ${checkboxMode ? '' : editButton}
             </div>
@@ -279,20 +272,6 @@ function renderDictionaryItems(filtered: any[]) {
     }).join('');
 }
 
-function hydrateTopWords(c: any) {
-    if (c.topWords && c.topWords.length > 0 && !c.topWords[0].gloss) {
-        c.topWords = c.topWords.map((tw: any) => {
-            const entry = entries.find(x => x.simp === tw.word);
-            return {
-                word: tw.word,
-                gloss: entry?.definitions[0] || ''
-            };
-        }).filter((tw: any) => tw.word !== c.simp);
-        return true;
-    }
-    return false;
-}
-
 function renderCollections() {
     const grid = document.getElementById('collections-grid');
     if (!grid) return;
@@ -322,11 +301,23 @@ function renderMyCards() {
     const barStart = document.getElementById('bottombar-start');
     const barDefault = document.getElementById('bottombar-default');
     const barSelection = document.getElementById('bottombar-selection');
+    const toggleHiddenBtn = document.getElementById('btn-toggle-hidden');
+
     const myCards = getMyCards();
+    const visibleCardsCount = myCards.filter(c => !c.hidden).length;
+    const hiddenCardsCount = myCards.length - visibleCardsCount;
 
     if (nameLabel) nameLabel.textContent = currentCollection;
     if (titleText) titleText.textContent = currentCollection;
-    if (count) count.textContent = `${myCards.length} card${myCards.length !== 1 ? 's' : ''}`;
+    if (count) count.textContent = `${visibleCardsCount} card${visibleCardsCount !== 1 ? 's' : ''}`;
+
+    if (toggleHiddenBtn) {
+        toggleHiddenBtn.style.display = hiddenCardsCount > 0 ? 'flex' : 'none';
+        toggleHiddenBtn.innerHTML = showHiddenCards
+            ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`
+            : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+        toggleHiddenBtn.title = showHiddenCards ? "Hide hidden cards" : "Show hidden cards";
+    }
 
     if (barStart) barStart.style.display = currentView === 'start' ? 'flex' : 'none';
     if (barDefault) barDefault.style.display = (printSelectionMode || currentView !== 'collection') ? 'none' : 'flex';
@@ -356,7 +347,8 @@ function updatePrintArea() {
     const printArea = document.getElementById('print-area');
     if (!printArea) return;
     const myCards = getMyCards();
-    const cardsToPrint = myCards.filter((_, idx) => {
+    const cardsToPrint = myCards.filter((c, idx) => {
+        if (c.hidden) return false;
         if (!printSelectionMode) return true;
         return selectedIndicesForPrint.has(idx);
     });
@@ -492,8 +484,6 @@ function setupEventListeners() {
 }
 
 (window as any).toggleCard = (simp: string, el?: HTMLElement) => {
-    // We use a combined key of simp + pinyin because '水' has two entries (surname vs water)
-    // Find the entry that matches what was clicked
     let clickedEntry: any;
     if (el) {
         const pinyin = el.querySelector('.dict-item-pinyin')?.textContent;
@@ -504,7 +494,6 @@ function setupEventListeners() {
     const idx = stagedCards.findIndex(x => x.simp === clickedEntry.simp && x.pinyin === clickedEntry.pinyin);
 
     if (idx !== -1) {
-        // Remove
         stagedCards.splice(idx, 1);
         if (el) {
             el.classList.remove('in-collection');
@@ -512,11 +501,9 @@ function setupEventListeners() {
             if (addIcon) addIcon.textContent = '＋';
         }
     } else {
-        // Add
         const e = clickedEntry;
         if (e) {
             const stats = getStatistics(e);
-            // Default English should be all definitions joined (up to 5 or all if less)
             const defsToShow = e.definitions.slice(0, 5);
             let english = defsToShow.join('; ');
             if (e.definitions.length > 5) english += ' (...)';
@@ -581,8 +568,10 @@ let isRenameMode = false;
     if (title) title.textContent = "New Collection";
     const deleteBtn = document.getElementById('btn-delete-collection-from-modal');
     const archiveBtn = document.getElementById('btn-archive-collection-from-modal');
+    const duplicateBtn = document.getElementById('btn-duplicate-collection-from-modal');
     if (deleteBtn) deleteBtn.style.display = 'none';
     if (archiveBtn) archiveBtn.style.display = 'none';
+    if (duplicateBtn) duplicateBtn.style.display = 'none';
     (document.getElementById('col-name-input') as HTMLInputElement).value = "";
     document.getElementById('collection-name-modal')?.classList.add('open');
     history.pushState({modal: 'collection'}, '', '#new-collection');
@@ -596,16 +585,28 @@ let isRenameMode = false;
     if (title) title.textContent = "Rename Collection";
     const deleteBtn = document.getElementById('btn-delete-collection-from-modal');
     const archiveBtn = document.getElementById('btn-archive-collection-from-modal');
+    const duplicateBtn = document.getElementById('btn-duplicate-collection-from-modal');
 
-    // In edit mode for active collections, only show Archive, not Delete.
-    // Delete is reserved for the Archive view options.
     if (deleteBtn) deleteBtn.style.display = 'none';
     if (archiveBtn) archiveBtn.style.display = 'block';
+    if (duplicateBtn) duplicateBtn.style.display = 'block';
 
     (document.getElementById('col-name-input') as HTMLInputElement).value = oldName;
     document.getElementById('collection-name-modal')?.classList.add('open');
     history.pushState({modal: 'collection', rename: oldName}, '', `#rename-collection-${encodeURIComponent(oldName)}`);
     setTimeout(() => document.getElementById('col-name-input')?.focus(), 50);
+};
+
+(window as any).duplicateCollection = (name: string) => {
+    let newName = name + " (Copy)";
+    let i = 1;
+    while (collections[newName]) {
+        newName = name + " (Copy " + (++i) + ")";
+    }
+    collections[newName] = JSON.parse(JSON.stringify(collections[name]));
+    saveState();
+    renderCollections();
+    window.closeCollectionNameModal();
 };
 
 (window as any).editCurrentCollection = () => {
@@ -709,7 +710,7 @@ document.getElementById('btn-confirm-delete-col')?.addEventListener('click', () 
 
         if (currentCollection === collectionNamePendingDelete) {
             currentCollection = "";
-            window.showStartView();
+            (window as any).showStartView();
         }
         saveState();
         if (currentView === 'start') renderCollections();
@@ -726,9 +727,28 @@ document.getElementById('btn-delete-collection-from-modal')?.addEventListener('c
     }
 });
 
+document.getElementById('btn-duplicate-collection-from-modal')?.addEventListener('click', () => {
+    if (selectedCollectionName) {
+        (window as any).duplicateCollection(selectedCollectionName);
+    }
+});
+
+(window as any).closeArchiveConfirmModal = () => {
+    document.getElementById('archive-collection-modal')?.classList.remove('open');
+};
+
 document.getElementById('btn-archive-collection-from-modal')?.addEventListener('click', () => {
     if (selectedCollectionName) {
+        const label = document.getElementById('archive-col-name');
+        if (label) label.textContent = selectedCollectionName;
+        document.getElementById('archive-collection-modal')?.classList.add('open');
+    }
+});
+
+document.getElementById('btn-confirm-archive')?.addEventListener('click', () => {
+    if (selectedCollectionName) {
         (window as any).archiveCollection(selectedCollectionName);
+        (window as any).closeArchiveConfirmModal();
         window.closeCollectionNameModal();
     }
 });
@@ -800,9 +820,11 @@ let currentEditingCardIndex: number | null = null;
     const pinyinInput = document.getElementById('edit-pinyin') as HTMLInputElement;
     const notesInput = document.getElementById('edit-notes') as HTMLTextAreaElement;
     const resetPinyin = document.getElementById('reset-pinyin');
+    const hideCheckbox = document.getElementById('edit-hide-card') as HTMLInputElement;
 
     pinyinInput.value = card.customPinyin || card.pinyin || '';
     notesInput.value = card.notes || '';
+    if (hideCheckbox) hideCheckbox.checked = !!card.hidden;
 
     if (resetPinyin) resetPinyin.style.display = card.customPinyin ? 'block' : 'none';
 
@@ -811,7 +833,6 @@ let currentEditingCardIndex: number | null = null;
         list.innerHTML = entry.definitions.map((d: string, i: number) => {
             const checked = card.selectedDefs ? card.selectedDefs.includes(i) : true;
             const override = card.definitionOverrides ? (card.definitionOverrides[i] || "") : "";
-            const placeholder = d;
 
             return `
             <div style="display: flex; gap: 12px; align-items: center;">
@@ -826,7 +847,6 @@ let currentEditingCardIndex: number | null = null;
 
     document.getElementById('edit-card-modal')?.classList.add('open');
 
-    // Add listeners for definition resets
     document.querySelectorAll('.def-reset-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const index = (btn as HTMLElement).dataset.index;
@@ -889,6 +909,7 @@ document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
         const newPinyin = (document.getElementById('edit-pinyin') as HTMLInputElement).value.trim();
         card.customPinyin = (newPinyin === card.pinyin) ? "" : newPinyin;
         card.notes = (document.getElementById('edit-notes') as HTMLTextAreaElement).value.trim();
+        card.hidden = (document.getElementById('edit-hide-card') as HTMLInputElement).checked;
 
         const checkboxes = document.querySelectorAll('.def-checkbox:checked') as NodeListOf<HTMLInputElement>;
         card.selectedDefs = Array.from(checkboxes).map(cb => parseInt(cb.value, 10));
@@ -903,12 +924,9 @@ document.getElementById('btn-save-card-edit')?.addEventListener('click', () => {
             }
         });
 
-        // Reconstruct English display string based on selections and overrides
         if (entry) {
             card.english = card.selectedDefs.map(i => card.definitionOverrides[i] || entry.definitions[i]).join('; ');
             if (entry.definitions.length > card.selectedDefs.length) {
-                // Actually, if they manually selected all, we don't need (...)
-                // But the logic before was a bit vague. Let's only add (...) if not all are selected.
                 let allSelected = true;
                 for (let i=0; i<entry.definitions.length; i++) {
                     if (!card.selectedDefs.includes(i)) { allSelected = false; break; }
@@ -935,7 +953,7 @@ function showView(view: 'start' | 'collection' | 'archive') {
     document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
     document.getElementById('btn-back-to-start')!.style.display = (view === 'collection' || view === 'archive') ? 'block' : 'none';
     document.getElementById('btn-archive-view')!.style.display = view === 'start' ? 'block' : 'none';
-    document.getElementById('bottombar')!.style.display = 'flex'; // Always show bottom bar
+    document.getElementById('bottombar')!.style.display = 'flex';
 
     const barStart = document.getElementById('bottombar-start');
     const barDefault = document.getElementById('bottombar-default');
@@ -953,6 +971,11 @@ function showView(view: 'start' | 'collection' | 'archive') {
 (window as any).showArchiveView = () => {
     history.pushState({view: 'archive'}, '', '#archive');
     showView('archive');
+};
+
+(window as any).toggleShowHidden = () => {
+    showHiddenCards = !showHiddenCards;
+    renderMyCards();
 };
 
 (window as any).renderArchivedCollections = () => {
@@ -1065,7 +1088,6 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--label', '#a1887f');
         root.style.setProperty('--shadow', 'rgba(0,0,0,0.4)');
     } else {
-        // Reset to default antique (approximate from CSS)
         root.style.removeProperty('--bg');
         root.style.removeProperty('--card-bg');
         root.style.removeProperty('--primary');
@@ -1131,13 +1153,11 @@ document.addEventListener('click', (e) => {
 };
 
 (window as any).confirmPrintSelection = () => {
-    // Check if anything is selected
     if (selectedIndicesForPrint.size === 0) {
         alert("Please select at least one card to print.");
         return;
     }
     window.print();
-    // Keep mode open or close it? Let's close it after printing.
     printSelectionMode = false;
     selectedIndicesForPrint.clear();
     renderMyCards();
