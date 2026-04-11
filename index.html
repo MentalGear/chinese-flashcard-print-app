@@ -595,9 +595,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     width: 105mm !important;
     height: 148.5mm !important;
     box-sizing: border-box !important;
-    border: 0.1mm dashed #ccc !important;
+    border: none !important;
     background: white !important;
     overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
   .print-card-outer .card {
     border: none !important;
@@ -616,10 +619,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     justify-content: center !important;
   }
   .print-front .big-char {
-    font-size: 10rem !important;
+    --calculated-size: calc(105mm * 0.8 / var(--char-count));
+    font-size: min(10rem, var(--calculated-size)) !important;
     color: #5d4b3e !important; /* Aged Paper primary color */
     margin: 0 !important;
     line-height: 1 !important;
+    white-space: nowrap !important;
   }
   .print-back .card {
     color: #5d4b3e !important;
@@ -802,7 +807,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   <div class="dialog modal-medium">
     <header class="modal-header">
       <div class="modal-header-row">
-        <h2 class="modal-title">Edit Card</h2>
+          <h2 class="modal-title" id="edit-card-modal-title">Edit Card</h2>
         <button class="modal-close" onclick="window.closeEditModal()">✕</button>
       </div>
     </header>
