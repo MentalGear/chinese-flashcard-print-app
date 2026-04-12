@@ -313,9 +313,9 @@ function renderDictionary() {
         if (banner) banner.innerHTML = ""
         if (loading) loading.classList.remove("show")
         list.innerHTML = `
-            <div style="padding: 60px 20px; text-align: center; color: var(--label); opacity: 0.8;">
-                <div style="font-family: var(--font-head); font-size: 1.2rem; font-weight: 800; margin-bottom: 8px;">Type to Search</div>
-                <p style="font-size: 0.9rem;">Find HSK characters to add them to your collection.</p>
+            <div style="padding: 40px 20px; text-align: center; color: var(--label); opacity: 0.8;">
+                <div style="font-family: var(--font-head); font-size: 2rem; font-weight: 800; margin-bottom: 10px;">Type to Search</div>
+                <p style="font-size: 1.1rem;">Find HSK characters to add them to your collection.</p>
             </div>
         `
         return
@@ -457,7 +457,7 @@ function renderMyCards() {
 
         header.innerHTML = `
             <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
-            <div class="collection-title-clickable" onclick="window.editCurrentCollection()">
+            <div class="collection-title-clickable section-title" onclick="window.editCurrentCollection()">
                 <span id="collection-title-text">${esc(currentCollection)}</span>
                 ${uiIconButton(ICON_EDIT, "window.editCurrentCollection()", "Edit Collection", "edit-icon-small")}
             </div>
@@ -1151,9 +1151,9 @@ document
 }
 ;(window as any).openCollection = (name: string, el: HTMLElement) => {
     if (el) {
-        el.style.transition = "all 0.2s ease-out"
-        el.style.transform = "scale(1.015)"
-        el.style.opacity = "0.5"
+        // el.style.transition = "all 0.3s ease"
+        // el.style.transform = "scale(1.1)"
+        // el.style.opacity = "0"
         setTimeout(() => {
             el.style.transform = ""
             el.style.opacity = ""
@@ -1166,7 +1166,7 @@ document
                 `#collection=${encodeURIComponent(name)}`,
             )
             showView("collection")
-        }, 150)
+        }, 50)
     } else {
         currentCollection = name
         printSelectionMode = false
@@ -1794,7 +1794,8 @@ document.addEventListener("click", (e) => {
         printSelectionMode = true
         selectedIndicesForPrint.clear()
         if (mode === "manual") {
-            myCards.forEach((c) => selectedIndicesForPrint.add(c.id))
+            // select none default
+            // myCards.forEach((c) => selectedIndicesForPrint.add(c.id))
         } else if (mode === "new") {
             const start = Math.max(0, myCards.length - 4)
             for (let i = start; i < myCards.length; i++) {

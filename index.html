@@ -43,7 +43,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .topbar {
   background: color-mix(in srgb, var(--primary) 85%, transparent);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  /* backdrop-filter: blur(12px); */
   color: var(--card-bg); padding: 0 28px; min-height: 60px;
   display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
   box-shadow: 0 2px 6px var(--shadow); z-index: 210;
@@ -68,9 +68,37 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* .view-section { padding-top: 32px; } */
 
 .section-title {
-  max-width: 1100px; margin: 0 auto 20px; font-family: var(--font-head); font-size: 1.5rem; color: var(--primary);
-  border-bottom: 2px solid var(--border); padding-bottom: 8px;
+  max-width: 1100px; margin: 0 auto 20px;
+  font-family: var(--font-head);
+  font-size: 2.5rem;
+  color: var(--primary);
+  border-bottom: 2px solid var(--border);
+  font-weight: 800;
+  padding: 10px 0;
+  z-index: 100;
 }
+
+.collection-title-clickable {
+    /* font-family: var(--font-head); */
+    /* font-size: 2.5rem; */
+    color: var(--primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+}
+
+#collection-title-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .collection-view-header {
     display: flex;
     align-items: center;
@@ -83,8 +111,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     position: sticky;
     top: 0px;
     background: color-mix(in srgb, var(--bg) 85%, transparent);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    z-index: 105;
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    view-transition-name: collection-view-header;
+
 }
 .btn-back-icon {
     background: none;
@@ -100,25 +130,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     transition: transform 0.2s;
 }
 .btn-back-icon:hover { transform: translateX(-4px); }
-.collection-title-clickable {
-    font-family: var(--font-head);
-    font-size: 2.5rem;
-    color: var(--primary);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: 1;
-    min-width: 0;
-}
-#collection-title-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
+
+
 .edit-icon-small {
     font-size: 1.2rem;
-    background: transparent;
+    background: transparent !important;
     color: var(--primary);
     width: 40px;
     height: 40px;
@@ -126,7 +142,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: none;
+    box-shadow: none !important;
 }
 
 .cards-grid {
@@ -158,13 +174,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     cursor: pointer;
     box-shadow: 1px 2px 8px var(--shadow);
     transition: all 0.2s;
-    min-height: 160px;
+    min-height: 150px;
     min-width: 180px;
     overflow: hidden;
     position: relative;
 }
-.collection-card:hover { transform: translateY(-2px); box-shadow: 2px 4px 12px var(--shadow); border-color: var(--secondary); }
+.collection-card:hover { transform: translateY(-2px); box-shadow: 2px 4px 12px var(--shadow); }
 .collection-card:hover .collection-card-actions { opacity: 1; }
+.collection-card:active { background: var(--accent); }
 .collection-card-actions {
     position: absolute; top: 10px; right: 10px;
     display: flex; gap: 8px;
@@ -460,7 +477,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-field-value { font-size: 0.9rem; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .card-field-value.large { font-size: 1.2rem; }
 
-.card-rule { height: 1px; background: var(--accent); margin: 8px 0 10px; }
+.card-rule { height: 1px; background: var(--accent); opacity: 0.5; margin: 20px 0px; }
 
 .card-sigs { display: flex; gap: 12px; margin-top: auto; padding-top: 14px; }
 .card-sig { flex: 1; }
@@ -499,7 +516,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bottombar {
   position: fixed; bottom: 0; left: 0; right: 0; height: var(--bar-h);
   background: color-mix(in srgb, var(--primary) 85%, transparent);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(4px);
   display: flex; align-items: center;
   justify-content: center; gap: 16px; padding: 0 24px;
   box-shadow: 0 -2px 16px var(--shadow); z-index: 200;
@@ -526,6 +543,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     background: var(--accent);
     flex-shrink: 0;
 }
+.btn-icon-secondary {
+    background: var(--primary) !important;
+    color: var(--accent) !important;
+}
+
 .btn-icon-filled:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 .btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
 
@@ -641,7 +663,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     display: flex !important;
     flex-direction: column !important;
   }
-  .print-front .card {
+  .print-front .print-card-outer {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -707,12 +729,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 ::view-transition-group(root) {
   animation-duration: 0.3s;
 }
-
-::view-transition-group(top-bar),
-::view-transition-group(bottom-bar) {
-  z-index: 1000;
-}
-
 ::view-transition-old(root) {
   animation: 0.3s ease both fade-out;
 }
@@ -720,30 +736,30 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   animation: 0.3s ease both fade-in;
 }
 
+
+::view-transition-group(top-bar),
+::view-transition-group(bottom-bar),
+::view-transition-group(collection-view-header){
+  z-index: 100;
+}
+
+
 /* Collection Specific Fly-in (Scale from below 1) */
-.transition-collection-enter::view-transition-new(collection-view) {
+/* .transition-collection-enter::view-transition-new(collection-view) {
   animation: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both scale-up-in;
 }
 
 .transition-collection-exit::view-transition-old(collection-view) {
   animation: 0.3s ease both fade-out;
-}
-
-/* Specific: Lateral Transition (Fade) */
-.transition-lateral::view-transition-old(start-view),
-.transition-lateral::view-transition-old(archive-view),
-.transition-lateral::view-transition-new(start-view),
-.transition-lateral::view-transition-new(archive-view) {
-  animation: 0.3s ease both fade-in;
-}
+} */
 
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
-@keyframes scale-up-in {
+/* @keyframes scale-up-in {
   from { transform: scale(0.95); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
-}
+} */
 
 /* Item Transitions */
 .card-wrapper { transition: opacity 0.5s ease, transform 0.5s ease; }
@@ -772,7 +788,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   <!-- MAIN CANVAS -->
   <main class="canvas" id="main-canvas">
     <!-- START VIEW: List of collections -->
-    <section id="start-view" class="view-section" style="view-transition-name: start-view;">
+    <section id="start-view" class="view-section" style="">
       <h2 class="section-title">My Collections</h2>
       <div class="collections-grid" id="collections-grid"></div>
     </section>
@@ -781,7 +797,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <section id="archive-view" class="view-section" style="display:none; position: relative; min-height: 400px; view-transition-name: archive-view;">
       <h2 class="section-title">Archived Collections</h2>
       <div class="collections-grid" id="archived-collections-grid"></div>
-      <div class="archive-banner">ARCHIVED</div>
     </section>
 
     <style>
@@ -800,18 +815,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         letter-spacing: 0.2em;
         opacity: 0.6;
         pointer-events: none;
-        z-index: 90;
+        /* z-index: 90; */
       }
     </style>
 
     <!-- COLLECTION VIEW: Items in specific collection -->
-    <section id="collection-view" class="view-section" style="display:none; view-transition-name: collection-view;">
+    <section id="collection-view" class="view-section" style="display:none;">
       <div class="collection-view-header">
-        <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
-        <div class="collection-title-clickable" onclick="window.editCurrentCollection()">
+        <!-- <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
+        <div class="collection-title-clickable section-title" onclick="window.editCurrentCollection()">
           <span id="collection-title-text">Collection</span>
           <span class="edit-icon-small" style="flex-shrink: 0;">✎</span>
-        </div>
+        </div> -->
         <button id="btn-toggle-hidden" class="btn-icon-filled" onclick="window.toggleShowHidden()" style="display:none; width: 38px; height: 38px; flex-shrink: 0;"></button>
       </div>
       <div class="cards-grid" id="my-cards-grid"></div>
@@ -822,24 +837,24 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   <nav class="bottombar" id="bottombar">
     <!-- Font Toggle (Left corner) -->
     <div id="btn-font-toggle-container" style="position: absolute; left: 24px;">
-      <button id="btn-font-toggle" class="btn-icon-filled" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
+      <button id="btn-font-toggle" class="btn-icon-filled btn-icon-secondary" onclick="window.cycleChineseFont()" title="Toggle Chinese Font">
         <span id="font-toggle-icon" style="font-size: 1.4rem;">A</span>
       </button>
     </div>
 
     <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
-      <button class="btn btn-primary" onclick="window.newCollection()">
+      <button class="btn btn-secondary" onclick="window.newCollection()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Collection
       </button>
     </div>
 
     <div id="bottombar-default" style="display: none; gap: 16px; align-items: center;">
-      <button class="btn btn-primary" onclick="window.openAddModal()">
+      <button class="btn btn-secondary" onclick="window.openAddModal()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
       </button>
 
       <div style="position: relative;">
-        <button class="btn btn-primary" id="btn-print-main" onclick="window.togglePrintDropdown()">
+        <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
             <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
             <path d="M5 6V3h6v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -850,8 +865,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         </button>
         <div id="print-dropdown" class="dropdown-menu">
           <div class="dropdown-header">Print Selection ...</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('new')">only new cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">manually select</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">select manually</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('new')">select new cards</div>
           <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
           <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
@@ -867,13 +882,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       </div>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
-        <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-primary" onclick="window.confirmPrintSelection()">Print Selection</button>
+        <button class="btn btn-primary" onclick="window.cancelPrintSelection()">Cancel</button>
+        <button class="btn btn-secondary" onclick="window.confirmPrintSelection()">Print Selection</button>
     </div>
 
     <!-- Theme Selection (Right corner) -->
     <div id="btn-settings-toggle-container" style="position: absolute; right: 24px;">
-      <button id="btn-settings-toggle" class="btn-icon-filled" onclick="window.toggleSettingsModal()" title="Theme Colors">
+      <button id="btn-settings-toggle" class="btn-icon-filled btn-icon-secondary" onclick="window.toggleSettingsModal()" title="Theme Colors">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
         </svg>
@@ -935,7 +950,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <div id="dictionary-list"></div>
       </div>
     </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
+    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end; gap: 10px;">
+      <!-- <button class="btn btn-secondary" onclick="document.querySelector('#search-input-modal').focus(); document.querySelector('#search-input-modal').value=''; document.getElementById('dictionary-list').innerHTML='';  document.getElementById('search-banner-container').innerHTML=''; ">Add More</button> -->
       <button class="btn btn-primary" onclick="window.commitAddModal()">Save</button>
     </footer>
   </div>
@@ -1032,7 +1048,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     <p style="margin-bottom: 30px;"><strong id="archived-col-name-label"></strong></p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeArchivedOptionsModal()">Cancel</button>
-      <button class="btn btn-primary" id="btn-restore-archived">Restore</button>
+      <button class="btn btn-secondary" id="btn-restore-archived">Restore</button>
       <button class="btn btn-secondary" id="btn-delete-archived" style="color: var(--secondary);">Delete</button>
     </div>
   </div>
