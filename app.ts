@@ -85,6 +85,8 @@ let stagedCards: any[] = []
 let printSelectionMode = false
 let selectedIndicesForPrint: Set<string> = new Set()
 let includeNotesInPrint = false
+const PRINT_SESSION_KEY = "chinese-flashcards-print-session"
+const PRINT_SESSION_TTL = 30 * 60 * 1000 // 30 minutes
 let showHiddenCards = false
 let showCutLines = false
 let pdfDownloadMode = false
@@ -1741,6 +1743,7 @@ document.addEventListener("click", (e) => {
     } else {
         selectedIndicesForPrint.add(cardId)
     }
+    updatePrintSession()
     updatePrintArea()
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
@@ -1878,6 +1881,7 @@ async function downloadPdf(): Promise<void> {
         if (loadingEl) loadingEl.style.display = "none"
     }
 
+    clearPrintSession()
     printSelectionMode = false
     selectedIndicesForPrint.clear()
     renderMyCards()
@@ -1889,6 +1893,40 @@ async function downloadPdf(): Promise<void> {
     localStorage.setItem("chinese-flashcards-print-mode", mode)
     document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print")
     document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf")
+}
+
+function startPrintSession() {
+    localStorage.setItem(
+        PRINT_SESSION_KEY,
+        JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt: Date.now() })
+    )
+}
+
+function updatePrintSession() {
+    const raw = localStorage.getItem(PRINT_SESSION_KEY)
+    if (!raw) return
+    try {
+        const { startedAt } = JSON.parse(raw)
+        localStorage.setItem(
+            PRINT_SESSION_KEY,
+            JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt })
+        )
+    } catch {}
+}
+
+function loadPrintSession(): string[] | null {
+    const raw = localStorage.getItem(PRINT_SESSION_KEY)
+    if (!raw) return null
+    try {
+        const { selectedCardIds, startedAt } = JSON.parse(raw)
+        if (Date.now() - startedAt < PRINT_SESSION_TTL) return selectedCardIds as string[]
+    } catch {}
+    localStorage.removeItem(PRINT_SESSION_KEY)
+    return null
+}
+
+function clearPrintSession() {
+    localStorage.removeItem(PRINT_SESSION_KEY)
 }
 
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
@@ -1910,12 +1948,17 @@ async function downloadPdf(): Promise<void> {
     } else {
         printSelectionMode = true
         selectedIndicesForPrint.clear()
-        if (mode === "new") {
+        const savedSession = loadPrintSession()
+        if (savedSession) {
+            const validIds = new Set(myCards.map((c: any) => c.id))
+            savedSession.filter((id) => validIds.has(id)).forEach((id) => selectedIndicesForPrint.add(id))
+        } else if (mode === "new") {
             const start = Math.max(0, myCards.length - 4)
             for (let i = start; i < myCards.length; i++) {
                 selectedIndicesForPrint.add(myCards[i].id)
             }
         }
+        startPrintSession()
         const confirmBtn = document.getElementById("btn-confirm-print")
         if (confirmBtn) {
             confirmBtn.textContent = pdfDownloadMode ? "Download PDF" : "Print Selection"
@@ -1924,6 +1967,7 @@ async function downloadPdf(): Promise<void> {
     }
 }
 ;(window as any).cancelPrintSelection = () => {
+    clearPrintSession()
     printSelectionMode = false
     selectedIndicesForPrint.clear()
     renderMyCards()
@@ -1937,6 +1981,7 @@ async function downloadPdf(): Promise<void> {
         downloadPdf()
     } else {
         window.print()
+        clearPrintSession()
         printSelectionMode = false
         selectedIndicesForPrint.clear()
         renderMyCards()
