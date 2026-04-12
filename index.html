@@ -868,10 +868,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           Print
         </button>
         <div id="print-dropdown" class="dropdown-menu">
-          <div class="dropdown-header">Print Selection ...</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">select manually</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('new')">select new cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
+          <!-- Print section: hidden on iOS -->
+          <div class="dropdown-header print-only-item">Print ...</div>
+          <div class="dropdown-item print-only-item" onclick="window.setPrintSelection('manual')">select manually</div>
+          <div class="dropdown-item print-only-item" onclick="window.setPrintSelection('new')">select new cards</div>
+          <div class="dropdown-item print-only-item" onclick="window.setPrintSelection('all')">all cards</div>
+          <!-- PDF section: always shown -->
+          <div class="print-only-item" style="border-top: 1px solid var(--border); margin-top: 5px;"></div>
+          <div class="dropdown-header">Download PDF ...</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('manual', true)">select manually</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('new', true)">select new cards</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('all', true)">all cards</div>
           <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
                   <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
@@ -887,7 +894,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-primary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-secondary" onclick="window.confirmPrintSelection()">Print Selection</button>
+        <button class="btn btn-secondary" id="btn-confirm-print" onclick="window.confirmPrintSelection()">Print Selection</button>
     </div>
 
     <!-- Theme Selection (Right corner) -->
@@ -911,6 +918,26 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
     .dropdown-item { padding: 10px 15px; cursor: pointer; color: var(--ink); transition: background 0.15s; }
     .dropdown-item:hover { background: var(--accent); }
+
+    /* On iOS, hide print-only elements (print section in dropdown) */
+    body.is-ios .print-only-item { display: none !important; }
+
+    /* PDF loading overlay */
+    #pdf-loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9999;
+      align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    }
+    #pdf-loading-overlay p { color: #fff; font-size: 1rem; margin: 0; }
+    .pdf-spinner {
+      width: 44px; height: 44px;
+      border: 4px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: pdf-spin 0.75s linear infinite;
+    }
+    @keyframes pdf-spin { to { transform: rotate(360deg); } }
 
     .print-checkbox-wrapper {
       position: absolute; top: 10px; left: 10px; z-index: 10;
@@ -1109,6 +1136,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 <!-- PRINT AREA -->
 <div id="print-area"></div>
+
+<!-- PDF generation loading overlay -->
+<div id="pdf-loading-overlay" style="display:none;">
+  <div class="pdf-spinner"></div>
+  <p>Generating PDF…</p>
+</div>
 
 <script src="app.ts" type="module"></script>
 <script>
