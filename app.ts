@@ -1015,7 +1015,7 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
                         const el = document.querySelector(`.card-wrapper[data-id="${id}"]`);
                         if (el) el.classList.add('card-pop-in');
                     });
-                }, 400);
+                }, 500);
             }
         } else if (isModified) {
              const canvas = document.getElementById('main-canvas');
@@ -1435,16 +1435,6 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--ink', '#3e2723');
         root.style.setProperty('--label', '#8d6e63');
         root.style.setProperty('--shadow', hexToRgba('#3e2723', 0.12));
-    } else if (theme === 'cool-grey') {
-        root.style.setProperty('--bg', '#eceff1');
-        root.style.setProperty('--card-bg', '#f5f7f8');
-        root.style.setProperty('--primary', '#37474f');
-        root.style.setProperty('--secondary', '#546e7a');
-        root.style.setProperty('--accent', '#cfd8dc');
-        root.style.setProperty('--border', '#b0bec5');
-        root.style.setProperty('--ink', '#263238');
-        root.style.setProperty('--label', '#78909c');
-        root.style.setProperty('--shadow', hexToRgba('#263238', 0.1));
     } else if (theme === 'aged-paper') {
         root.style.setProperty('--bg', '#e7dfcc');
         root.style.setProperty('--card-bg', '#efe9db');

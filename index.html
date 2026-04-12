@@ -76,12 +76,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     align-items: center;
     gap: 15px;
     width: 100%;
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto 20px;
     border-bottom: 2px solid var(--border);
     padding: 10px 0;
     position: sticky;
-    top: 60px; /* Below topbar */
+    top: 0px;
     background: color-mix(in srgb, var(--bg) 85%, transparent);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     z-index: 105;
@@ -250,6 +250,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   100% { transform: scale(1); }
 }
 .animate-pop { animation: cardPop 0.2s ease-out; }
+
+@keyframes bounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.4); }
+}
+.animate-bounce { animation: bounce 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 
 .definition-list {
     display: flex;
@@ -1059,7 +1065,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <select id="theme-select" class="ui-input" onchange="window.setTheme(this.value)">
           <option value="antique">Antique Paper (Default)</option>
           <option value="warm-sepia">Warm Sepia</option>
-          <option value="cool-grey">Cool Grey</option>
           <option value="aged-paper">Aged Paper</option>
           <option value="dark-parchment">Dark Parchment</option>
         </select>
@@ -1081,9 +1086,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     if (overlay && e.target === overlay) {
       const closeBtn = overlay.querySelector('.modal-close');
       if (closeBtn) {
-        closeBtn.classList.remove('animate-pop');
+        closeBtn.classList.remove('animate-bounce');
         void closeBtn.offsetWidth; // trigger reflow
-        closeBtn.classList.add('animate-pop');
+        closeBtn.classList.add('animate-bounce');
       }
     }
   });
