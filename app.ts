@@ -354,7 +354,7 @@ function renderDictionaryItems(filtered: any[]) {
 
             return `
         <div class="dict-item ${inStaged ? "in-collection" : ""}" onclick="window.toggleCard('${esc(e.simp)}', this)">
-            <div class="dict-item-char">${esc(e.simp)}</div>
+            <div class="dict-item-char" style="--char-count: ${e.simp.length}">${esc(e.simp)}</div>
             <div class="dict-item-details">
                 <div class="dict-item-already" style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary); font-weight: 700; margin-bottom: 2px; display: ${alreadyInCollection ? "block" : "none"};">Already in collection</div>
                 <div class="dict-item-pinyin">${esc(e.pinyin)}</div>
