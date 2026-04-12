@@ -940,10 +940,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     /* On iOS, hide the mode toggle (PDF is the only option) */
     body.is-ios .print-only-item { display: none !important; }
 
-    /* Dropdown backdrop */
+    /* Dropdown backdrop — z-index must be below bottombar (200) so the
+       dropdown (inside bottombar's stacking context) remains visible,
+       but above page content. Match modal overlay appearance. */
     #print-dropdown-backdrop {
       display: none; position: fixed; inset: 0;
-      background: rgba(0,0,0,0.25); z-index: 999;
+      background: rgba(40, 30, 25, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 150;
     }
     #print-dropdown-backdrop.show { display: block; }
 
