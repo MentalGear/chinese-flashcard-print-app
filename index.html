@@ -666,9 +666,8 @@ html.pdf-rendering .print-front .print-card-outer {
 html.pdf-rendering .print-back .card {
   align-content: initial !important; color: #5d4b3e !important; position: relative !important;
 }
-html.pdf-rendering .print-back .card::after {
-  content: "HSK " attr(data-hsk); position: absolute;
-  top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: #8b7a66 !important;
+html.pdf-rendering .print-hsk-badge {
+  position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: #8b7a66 !important;
 }
 html.pdf-rendering .print-front .big-char {
   --calculated-size: calc(105mm * 0.8 / var(--char-count));
@@ -750,8 +749,7 @@ html.pdf-rendering .cut-line-v {
     color: #5d4b3e !important;
     position: relative !important;
   }
-  .print-back .card::after {
-    content: "HSK " attr(data-hsk);
+  .print-hsk-badge {
     position: absolute;
     top: 24px;
     right: 24px;

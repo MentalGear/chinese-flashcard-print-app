@@ -251,7 +251,7 @@ function cardHtml(
 
         return `
         <div class="card-wrapper mode-${side}">
-            <div class="card" style="padding: 24px; box-sizing: border-box;" ${side === "back" ? `data-hsk="${c.hsk || "?"}"` : ""}>${finalContent}</div>
+            <div class="card" style="padding: 24px; box-sizing: border-box;">${side === "back" ? `<div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>` : ""}${finalContent}</div>
         </div>`
     } else {
         // UI Single Card Combined View
