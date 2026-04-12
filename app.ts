@@ -675,9 +675,16 @@ function init() {
     // iOS: swap print button label and hide print-only dropdown items
     if (isIOS()) {
         document.body.classList.add("is-ios")
+        pdfDownloadMode = true
         const printBtn = document.getElementById("btn-print-main")
         if (printBtn) {
             printBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v8M5 6l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg> Download PDF`
+        }
+    } else {
+        // Restore saved Print / PDF preference on desktop
+        const savedMode = localStorage.getItem("chinese-flashcards-print-mode")
+        if (savedMode === "pdf") {
+            ;(window as any).setDropdownMode("pdf")
         }
     }
 }
@@ -1685,7 +1692,15 @@ function showView(view: "start" | "collection" | "archive") {
     renderCollectionGrid("archived-collections-grid", archivedCollections, true)
 }
 ;(window as any).togglePrintDropdown = () => {
-    document.getElementById("print-dropdown")?.classList.toggle("show")
+    const dropdown = document.getElementById("print-dropdown")
+    const backdrop = document.getElementById("print-dropdown-backdrop")
+    const open = dropdown?.classList.toggle("show")
+    backdrop?.classList.toggle("show", !!open)
+}
+
+function closePrintDropdown() {
+    document.getElementById("print-dropdown")?.classList.remove("show")
+    document.getElementById("print-dropdown-backdrop")?.classList.remove("show")
 }
 
 document.addEventListener("click", (e) => {
@@ -1697,7 +1712,7 @@ document.addEventListener("click", (e) => {
         !btn.contains(e.target as Node) &&
         !dropdown.contains(e.target as Node)
     ) {
-        dropdown.classList.remove("show")
+        closePrintDropdown()
     }
 })
 ;(window as any).isCardSelectedForPrint = (cardId: string) => {
@@ -1950,13 +1965,14 @@ async function downloadPdf(): Promise<void> {
 
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
+    localStorage.setItem("chinese-flashcards-print-mode", mode)
     document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print")
     document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf")
 }
 
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
     const myCards = getMyCards()
-    document.getElementById("print-dropdown")?.classList.remove("show")
+    closePrintDropdown()
 
     // iOS always uses PDF regardless of toggle
     if (isIOS()) pdfDownloadMode = true

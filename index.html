@@ -916,24 +916,34 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     .dropdown-item { padding: 10px 15px; cursor: pointer; color: var(--ink); transition: background 0.15s; }
     .dropdown-item:hover { background: var(--accent); }
 
-    /* Print/PDF mode toggle row */
+    /* Print/PDF mode toggle row — segmented control, no gap */
     .dropdown-mode-row {
-      display: flex; gap: 4px; padding: 8px 10px;
+      display: flex; padding: 8px 10px;
       border-bottom: 1px solid var(--border);
     }
     .dropdown-mode-btn {
       flex: 1; padding: 5px 8px;
-      border: 1px solid var(--border); border-radius: 5px;
+      border: 1px solid var(--border); border-radius: 0;
       cursor: pointer; font-size: 0.8rem; font-family: inherit;
       background: transparent; color: var(--ink);
       transition: background 0.15s, color 0.15s;
     }
+    .dropdown-mode-btn:first-child { border-radius: 5px 0 0 5px; }
+    .dropdown-mode-btn:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
     .dropdown-mode-btn.active {
       background: var(--secondary); color: #fff; border-color: var(--secondary);
+      position: relative; z-index: 1;
     }
 
     /* On iOS, hide the mode toggle (PDF is the only option) */
     body.is-ios .print-only-item { display: none !important; }
+
+    /* Dropdown backdrop */
+    #print-dropdown-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.25); z-index: 999;
+    }
+    #print-dropdown-backdrop.show { display: block; }
 
     /* PDF loading overlay */
     #pdf-loading-overlay {
@@ -1146,6 +1156,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </footer>
   </div>
 </div>
+
+<!-- Backdrop shown while print dropdown is open -->
+<div id="print-dropdown-backdrop"></div>
 
 <!-- PRINT AREA -->
 <div id="print-area"></div>
