@@ -677,6 +677,18 @@ function init() {
     if (changed) saveState()
 
     // iOS: swap print button label and hide print-only dropdown items
+    // Restore print option toggles
+    if (localStorage.getItem("chinese-flashcards-print-notes") === "1") {
+        includeNotesInPrint = true
+        const el = document.getElementById("print-notes-toggle") as HTMLInputElement | null
+        if (el) el.checked = true
+    }
+    if (localStorage.getItem("chinese-flashcards-cut-lines") === "1") {
+        showCutLines = true
+        const el = document.getElementById("print-cut-lines-toggle") as HTMLInputElement | null
+        if (el) el.checked = true
+    }
+
     if (isIOS()) {
         document.body.classList.add("is-ios")
         pdfDownloadMode = true
@@ -1733,10 +1745,12 @@ document.addEventListener("click", (e) => {
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
     includeNotesInPrint = val
+    localStorage.setItem("chinese-flashcards-print-notes", val ? "1" : "0")
     updatePrintArea()
 }
 ;(window as any).toggleCutLines = (val: boolean) => {
     showCutLines = val
+    localStorage.setItem("chinese-flashcards-cut-lines", val ? "1" : "0")
     updatePrintArea()
 }
 ;(window as any).toggleSettingsModal = () => {
