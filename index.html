@@ -868,17 +868,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           Print
         </button>
         <div id="print-dropdown" class="dropdown-menu">
-          <!-- Print section: hidden on iOS -->
-          <div class="dropdown-header print-only-item">Print ...</div>
-          <div class="dropdown-item print-only-item" onclick="window.setPrintSelection('manual')">select manually</div>
-          <div class="dropdown-item print-only-item" onclick="window.setPrintSelection('new')">select new cards</div>
-          <div class="dropdown-item print-only-item" onclick="window.setPrintSelection('all')">all cards</div>
-          <!-- PDF section: always shown -->
-          <div class="print-only-item" style="border-top: 1px solid var(--border); margin-top: 5px;"></div>
-          <div class="dropdown-header">Download PDF ...</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('manual', true)">select manually</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('new', true)">select new cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('all', true)">all cards</div>
+          <!-- Print / PDF toggle — hidden on iOS (PDF always used there) -->
+          <div class="print-only-item dropdown-mode-row">
+            <button class="dropdown-mode-btn active" id="mode-btn-print" onclick="window.setDropdownMode('print')">Print</button>
+            <button class="dropdown-mode-btn" id="mode-btn-pdf" onclick="window.setDropdownMode('pdf')">PDF</button>
+          </div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">select manually</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('new')">select new cards</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
           <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
                   <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
@@ -919,7 +916,23 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     .dropdown-item { padding: 10px 15px; cursor: pointer; color: var(--ink); transition: background 0.15s; }
     .dropdown-item:hover { background: var(--accent); }
 
-    /* On iOS, hide print-only elements (print section in dropdown) */
+    /* Print/PDF mode toggle row */
+    .dropdown-mode-row {
+      display: flex; gap: 4px; padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dropdown-mode-btn {
+      flex: 1; padding: 5px 8px;
+      border: 1px solid var(--border); border-radius: 5px;
+      cursor: pointer; font-size: 0.8rem; font-family: inherit;
+      background: transparent; color: var(--ink);
+      transition: background 0.15s, color 0.15s;
+    }
+    .dropdown-mode-btn.active {
+      background: var(--secondary); color: #fff; border-color: var(--secondary);
+    }
+
+    /* On iOS, hide the mode toggle (PDF is the only option) */
     body.is-ios .print-only-item { display: none !important; }
 
     /* PDF loading overlay */

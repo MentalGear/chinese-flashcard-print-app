@@ -1868,25 +1868,8 @@ const PRINT_CSS_FOR_CAPTURE = `
   background: #bdb29a !important;
 }
 .show-cut-lines { position: relative !important; }
-.show-cut-lines::before {
-  content: "" !important;
-  position: absolute !important;
-  top: 50% !important; left: 0 !important; right: 0 !important;
-  height: 1px !important;
-  border-top: 1px dashed #ccc !important;
-  z-index: 100 !important;
-  pointer-events: none !important;
-}
-.show-cut-lines::after {
-  content: "" !important;
-  position: absolute !important;
-  top: 0 !important; bottom: 0 !important; left: 50% !important;
-  width: 1px !important;
-  border-left: 1px dashed #ccc !important;
-  z-index: 100 !important;
-  pointer-events: none !important;
-}
 `
+// Cut lines are injected as real DOM nodes inside onclone (pseudo-elements are unreliable in html2canvas)
 
 async function downloadPdf(): Promise<void> {
     updatePrintArea()
@@ -1928,6 +1911,16 @@ async function downloadPdf(): Promise<void> {
                     const style = clonedDoc.createElement("style")
                     style.textContent = PRINT_CSS_FOR_CAPTURE
                     clonedDoc.head.appendChild(style)
+                    // html2canvas doesn't reliably render ::before/::after,
+                    // so materialise cut lines as real DOM nodes
+                    clonedDoc.querySelectorAll<HTMLElement>(".show-cut-lines").forEach((el) => {
+                        const h = clonedDoc.createElement("div")
+                        h.style.cssText = "position:absolute;top:50%;left:0;right:0;height:0;border-top:1px dashed #ccc;z-index:100;pointer-events:none;"
+                        el.appendChild(h)
+                        const v = clonedDoc.createElement("div")
+                        v.style.cssText = "position:absolute;top:0;bottom:0;left:50%;width:0;border-left:1px dashed #ccc;z-index:100;pointer-events:none;"
+                        el.appendChild(v)
+                    })
                 },
             })
             if (i > 0) pdf.addPage()
@@ -1950,17 +1943,23 @@ async function downloadPdf(): Promise<void> {
     }
 
     printSelectionMode = false
-    pdfDownloadMode = false
     selectedIndicesForPrint.clear()
     renderMyCards()
 }
 ;(window as any).downloadPdf = downloadPdf
 
-;(window as any).setPrintSelection = (mode: "new" | "manual" | "all", pdf = false) => {
+;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
+    pdfDownloadMode = mode === "pdf"
+    document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print")
+    document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf")
+}
+
+;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
     const myCards = getMyCards()
     document.getElementById("print-dropdown")?.classList.remove("show")
 
-    pdfDownloadMode = pdf || isIOS()
+    // iOS always uses PDF regardless of toggle
+    if (isIOS()) pdfDownloadMode = true
 
     if (mode === "all") {
         printSelectionMode = false
@@ -1974,9 +1973,7 @@ async function downloadPdf(): Promise<void> {
     } else {
         printSelectionMode = true
         selectedIndicesForPrint.clear()
-        if (mode === "manual") {
-            // select none default
-        } else if (mode === "new") {
+        if (mode === "new") {
             const start = Math.max(0, myCards.length - 4)
             for (let i = start; i < myCards.length; i++) {
                 selectedIndicesForPrint.add(myCards[i].id)
@@ -1991,7 +1988,6 @@ async function downloadPdf(): Promise<void> {
 }
 ;(window as any).cancelPrintSelection = () => {
     printSelectionMode = false
-    pdfDownloadMode = false
     selectedIndicesForPrint.clear()
     renderMyCards()
 }
