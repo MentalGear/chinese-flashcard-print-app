@@ -87,9 +87,14 @@ let selectedIndicesForPrint: Set<string> = new Set()
 let includeNotesInPrint = false
 let showHiddenCards = false
 let showCutLines = false
+let pdfDownloadMode = false
 
 function getMyCards() {
     return currentCollection ? collections[currentCollection]?.cards || [] : []
+}
+
+function isIOS(): boolean {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
 }
 
 // Icons
@@ -666,6 +671,22 @@ function init() {
         })
     })
     if (changed) saveState()
+
+    // iOS: swap print button label and hide print-only dropdown items
+    if (isIOS()) {
+        document.body.classList.add("is-ios")
+        pdfDownloadMode = true
+        const printBtn = document.getElementById("btn-print-main")
+        if (printBtn) {
+            printBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v8M5 6l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg> Download PDF`
+        }
+    } else {
+        // Restore saved Print / PDF preference on desktop
+        const savedMode = localStorage.getItem("chinese-flashcards-print-mode")
+        if (savedMode === "pdf") {
+            ;(window as any).setDropdownMode("pdf")
+        }
+    }
 }
 
 function updateToggles() {
@@ -1671,7 +1692,15 @@ function showView(view: "start" | "collection" | "archive") {
     renderCollectionGrid("archived-collections-grid", archivedCollections, true)
 }
 ;(window as any).togglePrintDropdown = () => {
-    document.getElementById("print-dropdown")?.classList.toggle("show")
+    const dropdown = document.getElementById("print-dropdown")
+    const backdrop = document.getElementById("print-dropdown-backdrop")
+    const open = dropdown?.classList.toggle("show")
+    backdrop?.classList.toggle("show", !!open)
+}
+
+function closePrintDropdown() {
+    document.getElementById("print-dropdown")?.classList.remove("show")
+    document.getElementById("print-dropdown-backdrop")?.classList.remove("show")
 }
 
 document.addEventListener("click", (e) => {
@@ -1683,7 +1712,7 @@ document.addEventListener("click", (e) => {
         !btn.contains(e.target as Node) &&
         !dropdown.contains(e.target as Node)
     ) {
-        dropdown.classList.remove("show")
+        closePrintDropdown()
     }
 })
 ;(window as any).isCardSelectedForPrint = (cardId: string) => {
@@ -1782,26 +1811,193 @@ document.addEventListener("click", (e) => {
     )
     updateToggles()
 }
+// CSS injected into html2canvas clone to replicate @media print styles on screen
+const PRINT_CSS_FOR_CAPTURE = `
+* { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+.card-action-btn, .card-edit-btn { display: none !important; }
+#print-area { display: block !important; background: white !important; padding: 0 !important; }
+.print-sheet {
+  display: grid !important;
+  grid-template-columns: 105mm 105mm !important;
+  grid-template-rows: 148.5mm 148.5mm !important;
+  width: 210mm !important;
+  height: 297mm !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: white !important;
+  overflow: hidden !important;
+}
+.print-card-outer {
+  width: 105mm !important;
+  height: 148.5mm !important;
+  box-sizing: border-box !important;
+  border: none !important;
+  background: white !important;
+  overflow: hidden !important;
+}
+.print-card-outer .card {
+  border: none !important;
+  box-shadow: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
+  padding: 24px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.print-front .print-card-outer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-content: center !important;
+}
+.print-back .card {
+  align-content: initial !important;
+  color: #5d4b3e !important;
+  position: relative !important;
+}
+.print-back .card::after {
+  content: "HSK " attr(data-hsk);
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #8b7a66 !important;
+}
+.print-front .big-char {
+  --calculated-size: calc(105mm * 0.8 / var(--char-count));
+  font-size: min(10rem, var(--calculated-size)) !important;
+  color: #5d4b3e !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  margin-bottom: 20px !important;
+}
+.print-back .card-field-value {
+  color: #5d4b3e !important;
+  font-size: 2.2rem !important;
+}
+.print-back .card-sig-line, .print-back .card-rule {
+  background: #bdb29a !important;
+}
+.show-cut-lines { position: relative !important; }
+`
+// Cut lines are injected as real DOM nodes inside onclone (pseudo-elements are unreliable in html2canvas)
+
+async function downloadPdf(): Promise<void> {
+    updatePrintArea()
+    const printArea = document.getElementById("print-area")
+    if (!printArea) return
+
+    const sheets = Array.from(printArea.querySelectorAll<HTMLElement>(".print-sheet"))
+    if (sheets.length === 0) {
+        alert("No cards to export.")
+        return
+    }
+
+    const loadingEl = document.getElementById("pdf-loading-overlay")
+    if (loadingEl) loadingEl.style.display = "flex"
+
+    try {
+        await document.fonts.ready
+
+        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+            import("html2canvas"),
+            import("jspdf"),
+        ])
+
+        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+
+        for (let i = 0; i < sheets.length; i++) {
+            const sheet = sheets[i]
+            const canvas = await html2canvas(sheet, {
+                useCORS: true,
+                scale: 2,
+                backgroundColor: "#ffffff",
+                logging: false,
+                onclone: (clonedDoc: Document) => {
+                    const pa = clonedDoc.getElementById("print-area")
+                    if (pa) {
+                        pa.style.display = "block"
+                        pa.style.background = "white"
+                    }
+                    const style = clonedDoc.createElement("style")
+                    style.textContent = PRINT_CSS_FOR_CAPTURE
+                    clonedDoc.head.appendChild(style)
+                    // html2canvas doesn't reliably render ::before/::after,
+                    // so materialise cut lines as real DOM nodes
+                    clonedDoc.querySelectorAll<HTMLElement>(".show-cut-lines").forEach((el) => {
+                        const h = clonedDoc.createElement("div")
+                        h.style.cssText = "position:absolute;top:50%;left:0;right:0;height:0;border-top:1px dashed #ccc;z-index:100;pointer-events:none;"
+                        el.appendChild(h)
+                        const v = clonedDoc.createElement("div")
+                        v.style.cssText = "position:absolute;top:0;bottom:0;left:50%;width:0;border-left:1px dashed #ccc;z-index:100;pointer-events:none;"
+                        el.appendChild(v)
+                    })
+                },
+            })
+            if (i > 0) pdf.addPage()
+            const imgData = canvas.toDataURL("image/jpeg", 0.92)
+            pdf.addImage(imgData, "JPEG", 0, 0, 210, 297)
+        }
+
+        if (isIOS()) {
+            const url = pdf.output("bloburl") as unknown as string
+            window.open(url, "_blank")
+        } else {
+            const name = currentCollection || "flashcards"
+            pdf.save(`${name}-flashcards.pdf`)
+        }
+    } catch (err) {
+        console.error("PDF generation failed:", err)
+        alert("PDF generation failed. Please try again.")
+    } finally {
+        if (loadingEl) loadingEl.style.display = "none"
+    }
+
+    printSelectionMode = false
+    selectedIndicesForPrint.clear()
+    renderMyCards()
+}
+;(window as any).downloadPdf = downloadPdf
+
+;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
+    pdfDownloadMode = mode === "pdf"
+    localStorage.setItem("chinese-flashcards-print-mode", mode)
+    document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print")
+    document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf")
+}
+
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
     const myCards = getMyCards()
-    document.getElementById("print-dropdown")?.classList.remove("show")
+    closePrintDropdown()
+
+    // iOS always uses PDF regardless of toggle
+    if (isIOS()) pdfDownloadMode = true
 
     if (mode === "all") {
         printSelectionMode = false
         selectedIndicesForPrint.clear()
-        renderMyCards()
-        window.print()
+        if (pdfDownloadMode) {
+            downloadPdf()
+        } else {
+            renderMyCards()
+            window.print()
+        }
     } else {
         printSelectionMode = true
         selectedIndicesForPrint.clear()
-        if (mode === "manual") {
-            // select none default
-            // myCards.forEach((c) => selectedIndicesForPrint.add(c.id))
-        } else if (mode === "new") {
+        if (mode === "new") {
             const start = Math.max(0, myCards.length - 4)
             for (let i = start; i < myCards.length; i++) {
                 selectedIndicesForPrint.add(myCards[i].id)
             }
+        }
+        const confirmBtn = document.getElementById("btn-confirm-print")
+        if (confirmBtn) {
+            confirmBtn.textContent = pdfDownloadMode ? "Download PDF" : "Print Selection"
         }
         renderMyCards()
     }
@@ -1816,10 +2012,14 @@ document.addEventListener("click", (e) => {
         alert("Please select at least one card to print.")
         return
     }
-    window.print()
-    printSelectionMode = false
-    selectedIndicesForPrint.clear()
-    renderMyCards()
+    if (pdfDownloadMode) {
+        downloadPdf()
+    } else {
+        window.print()
+        printSelectionMode = false
+        selectedIndicesForPrint.clear()
+        renderMyCards()
+    }
 }
 
 document.addEventListener("DOMContentLoaded", init)

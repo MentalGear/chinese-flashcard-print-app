@@ -868,11 +868,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
           Print
         </button>
         <div id="print-dropdown" class="dropdown-menu">
-          <div class="dropdown-header">Print Selection ...</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">select manually</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('new')">select new cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
-          <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
+          <!-- Print / PDF toggle — hidden on iOS (PDF always used there) -->
+          <div class="print-only-item dropdown-mode-row">
+            <button class="dropdown-mode-btn active" id="mode-btn-print" onclick="window.setDropdownMode('print')">Print</button>
+            <button class="dropdown-mode-btn" id="mode-btn-pdf" onclick="window.setDropdownMode('pdf')">PDF</button>
+          </div>
+          
+          <div style="border-bottom: 1px solid var(--border); margin-bottom: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
                   <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
                   Add Personal Note
@@ -882,12 +884,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
                   Show Cut Lines
               </label>
           </div>
+
+          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">manually select cards</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('new')">only select new cards</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
+          
+
         </div>
       </div>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-primary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-secondary" onclick="window.confirmPrintSelection()">Print Selection</button>
+        <button class="btn btn-secondary" id="btn-confirm-print" onclick="window.confirmPrintSelection()">Print Selection</button>
     </div>
 
     <!-- Theme Selection (Right corner) -->
@@ -911,6 +919,58 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
     .dropdown-item { padding: 10px 15px; cursor: pointer; color: var(--ink); transition: background 0.15s; }
     .dropdown-item:hover { background: var(--accent); }
+
+    /* Print/PDF mode toggle row — segmented control, no gap */
+    .dropdown-mode-row {
+      display: flex; padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dropdown-mode-btn {
+      flex: 1; padding: 5px 8px;
+      border: 1px solid var(--border); border-radius: 0;
+      cursor: pointer; font-size: 0.8rem; font-family: inherit;
+      background: transparent; color: var(--ink);
+      transition: background 0.15s, color 0.15s;
+    }
+    .dropdown-mode-btn:first-child { border-radius: 5px 0 0 5px; }
+    .dropdown-mode-btn:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
+    .dropdown-mode-btn.active {
+      background: var(--secondary); color: #fff; border-color: var(--secondary);
+      position: relative; z-index: 1;
+    }
+
+    /* On iOS, hide the mode toggle (PDF is the only option) */
+    body.is-ios .print-only-item { display: none !important; }
+
+    /* Dropdown backdrop — z-index must be below bottombar (200) so the
+       dropdown (inside bottombar's stacking context) remains visible,
+       but above page content. Match modal overlay appearance. */
+    #print-dropdown-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(40, 30, 25, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 150;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease-out;
+    }
+    #print-dropdown-backdrop.show { opacity: 1; pointer-events: all; }
+
+    /* PDF loading overlay */
+    #pdf-loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9999;
+      align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    }
+    #pdf-loading-overlay p { color: #fff; font-size: 1rem; margin: 0; }
+    .pdf-spinner {
+      width: 44px; height: 44px;
+      border: 4px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: pdf-spin 0.75s linear infinite;
+    }
+    @keyframes pdf-spin { to { transform: rotate(360deg); } }
 
     .print-checkbox-wrapper {
       position: absolute; top: 10px; left: 10px; z-index: 10;
@@ -1107,8 +1167,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   </div>
 </div>
 
+<!-- Backdrop shown while print dropdown is open -->
+<div id="print-dropdown-backdrop"></div>
+
 <!-- PRINT AREA -->
 <div id="print-area"></div>
+
+<!-- PDF generation loading overlay -->
+<div id="pdf-loading-overlay" style="display:none;">
+  <div class="pdf-spinner"></div>
+  <p>Generating PDF…</p>
+</div>
 
 <script src="app.ts" type="module"></script>
 <script>
