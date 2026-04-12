@@ -524,11 +524,15 @@ function updatePrintArea() {
     while (padded.length < numSheets * 4) padded.push(null)
 
     let html = ""
+    // Real DOM nodes for cut lines — pseudo-elements on display:grid are unreliable in SVG foreignObject
+    const cutLines = showCutLines
+        ? '<div class="cut-line-h"></div><div class="cut-line-v"></div>'
+        : ""
     for (let s = 0; s < numSheets; s++) {
         const startIdx = s * 4
 
         // Front sheet
-        html += `<div class="print-sheet print-front ${showCutLines ? "show-cut-lines" : ""}">`
+        html += `<div class="print-sheet print-front ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         for (let j = 0; j < 4; j++) {
             const c = padded[startIdx + j]
             html += c
@@ -538,7 +542,7 @@ function updatePrintArea() {
         html += "</div>"
 
         // Back sheet (mirrored)
-        html += `<div class="print-sheet print-back ${showCutLines ? "show-cut-lines" : ""}">`
+        html += `<div class="print-sheet print-back ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         // Mirroring: 0 <-> 1, 2 <-> 3
         const mirroredOffsets = [1, 0, 3, 2]
         for (const offset of mirroredOffsets) {
