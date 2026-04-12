@@ -3,7 +3,7 @@ node_modules
 
 # output
 out
-dist
+# dist - sync as icons are in there
 *.tgz
 
 # code coverage

@@ -229,7 +229,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: 700; }
 .modal-search-row { display: flex; gap: 12px; padding: 10px 25px 20px; align-items: stretch; }
-.modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 16px; height: 50px; }
+.modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 18px; height: 50px; font-weight: bold; color: var(--ink); }
 
 .ui-input {
   background: var(--accent); 
@@ -327,10 +327,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     font-weight: 600;
     border-bottom: 1px solid var(--border);
 }
-.dict-item-char { font-size: 2rem; color: var(--primary); width: 60px; font-family: var(--font-head); }
-.dict-item-details { flex: 1; }
-.dict-item-pinyin { font-weight: 600; color: var(--secondary); font-size: 1.1rem; }
-.dict-item-english { font-size: 0.95rem; color: var(--ink); font-style: italic; }
+.dict-item-char { font-size: 2.2rem; color: var(--primary); width: 80px; font-family: var(--font-head); align-self: baseline; letter-spacing: 7px; text-align: right; }
+.dict-item-details { flex: 1; padding-left: 10px }
+.dict-item-pinyin { font-weight: 800; color: var(--secondary); font-size: 1.5rem; }
+.dict-item-english { font-size: 1.1rem; color: var(--ink); font-style: italic; }
 .dict-item-hsk { background: var(--accent); color: var(--label); padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin: 0 15px; }
 .dict-item-add { font-size: 1.5rem; color: var(--secondary); opacity: 0.5; }
 .dict-item:hover .dict-item-add { opacity: 1; }
@@ -568,7 +568,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .dialog {
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
-  padding: 0; max-width: 480px; width: 94%;
+  padding: 0; max-width: 590px; width: 94%;
   box-shadow: 0 10px 30px var(--shadow);
   transform: translateY(0px) scale(.95); transition: transform 0.2s ease;
   overflow: hidden;
@@ -731,10 +731,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   animation-duration: 0.3s;
 }
 ::view-transition-old(root) {
-  animation: 0.3s ease both fade-out;
+  animation: 0.3s linear both fade-out;
 }
 ::view-transition-new(root) {
-  animation: 0.3s ease both fade-in;
+  animation: 0.3s linear both fade-in;
 }
 
 
