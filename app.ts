@@ -85,6 +85,8 @@ let stagedCards: any[] = []
 let printSelectionMode = false
 let selectedIndicesForPrint: Set<string> = new Set()
 let includeNotesInPrint = false
+const PRINT_SESSION_KEY = "chinese-flashcards-print-session"
+const PRINT_SESSION_TTL = 30 * 60 * 1000 // 30 minutes
 let showHiddenCards = false
 let showCutLines = false
 let pdfDownloadMode = false
@@ -1741,6 +1743,7 @@ document.addEventListener("click", (e) => {
     } else {
         selectedIndicesForPrint.add(cardId)
     }
+    updatePrintSession()
     updatePrintArea()
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
@@ -1870,17 +1873,18 @@ async function downloadPdf(): Promise<void> {
 
         const url = pdf.output("bloburl") as unknown as string
         window.open(url, "_blank")
+        stampPrintedCards()
+        clearPrintSession()
+        printSelectionMode = false
+        selectedIndicesForPrint.clear()
     } catch (err) {
         console.error("PDF generation failed:", err)
         alert("PDF generation failed. Please try again.")
     } finally {
         document.documentElement.classList.remove("pdf-rendering")
         if (loadingEl) loadingEl.style.display = "none"
+        renderMyCards()
     }
-
-    printSelectionMode = false
-    selectedIndicesForPrint.clear()
-    renderMyCards()
 }
 ;(window as any).downloadPdf = downloadPdf
 
@@ -1889,6 +1893,61 @@ async function downloadPdf(): Promise<void> {
     localStorage.setItem("chinese-flashcards-print-mode", mode)
     document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print")
     document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf")
+}
+
+function startPrintSession() {
+    const existing = localStorage.getItem(PRINT_SESSION_KEY)
+    let startedAt = Date.now()
+    if (existing) {
+        try {
+            const parsed = JSON.parse(existing)
+            if (Date.now() - parsed.startedAt < PRINT_SESSION_TTL) startedAt = parsed.startedAt
+        } catch {}
+    }
+    localStorage.setItem(
+        PRINT_SESSION_KEY,
+        JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt })
+    )
+}
+
+function updatePrintSession() {
+    const raw = localStorage.getItem(PRINT_SESSION_KEY)
+    if (!raw) return
+    try {
+        const { startedAt } = JSON.parse(raw)
+        localStorage.setItem(
+            PRINT_SESSION_KEY,
+            JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt })
+        )
+    } catch {}
+}
+
+function loadPrintSession(): string[] | null {
+    const raw = localStorage.getItem(PRINT_SESSION_KEY)
+    if (!raw) return null
+    try {
+        const { selectedCardIds, startedAt } = JSON.parse(raw)
+        if (Date.now() - startedAt < PRINT_SESSION_TTL) return selectedCardIds as string[]
+    } catch {}
+    localStorage.removeItem(PRINT_SESSION_KEY)
+    return null
+}
+
+function clearPrintSession() {
+    localStorage.removeItem(PRINT_SESSION_KEY)
+}
+
+function stampPrintedCards() {
+    const now = Date.now()
+    const cards = getMyCards()
+    let changed = false
+    cards.forEach((card) => {
+        if (selectedIndicesForPrint.has(card.id)) {
+            card.lastPrintedAt = now
+            changed = true
+        }
+    })
+    if (changed) saveState()
 }
 
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
@@ -1900,22 +1959,31 @@ async function downloadPdf(): Promise<void> {
 
     if (mode === "all") {
         printSelectionMode = false
-        selectedIndicesForPrint.clear()
+        myCards.forEach((c: any) => selectedIndicesForPrint.add(c.id))
         if (pdfDownloadMode) {
             downloadPdf()
         } else {
             renderMyCards()
             window.print()
+            stampPrintedCards()
+            selectedIndicesForPrint.clear()
         }
     } else {
         printSelectionMode = true
         selectedIndicesForPrint.clear()
-        if (mode === "new") {
-            const start = Math.max(0, myCards.length - 4)
-            for (let i = start; i < myCards.length; i++) {
-                selectedIndicesForPrint.add(myCards[i].id)
-            }
+        const savedSession = loadPrintSession()
+        if (savedSession) {
+            const validIds = new Set(myCards.map((c: any) => c.id))
+            savedSession.filter((id) => validIds.has(id)).forEach((id) => selectedIndicesForPrint.add(id))
+        } else if (mode === "new") {
+            const cutoff = Date.now() - PRINT_SESSION_TTL
+            myCards.forEach((c: any) => {
+                if (!c.lastPrintedAt || c.lastPrintedAt >= cutoff) {
+                    selectedIndicesForPrint.add(c.id)
+                }
+            })
         }
+        startPrintSession()
         const confirmBtn = document.getElementById("btn-confirm-print")
         if (confirmBtn) {
             confirmBtn.textContent = pdfDownloadMode ? "Download PDF" : "Print Selection"
@@ -1924,6 +1992,7 @@ async function downloadPdf(): Promise<void> {
     }
 }
 ;(window as any).cancelPrintSelection = () => {
+    clearPrintSession()
     printSelectionMode = false
     selectedIndicesForPrint.clear()
     renderMyCards()
@@ -1937,6 +2006,8 @@ async function downloadPdf(): Promise<void> {
         downloadPdf()
     } else {
         window.print()
+        stampPrintedCards()
+        clearPrintSession()
         printSelectionMode = false
         selectedIndicesForPrint.clear()
         renderMyCards()
