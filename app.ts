@@ -1959,12 +1959,14 @@ function stampPrintedCards() {
 
     if (mode === "all") {
         printSelectionMode = false
-        selectedIndicesForPrint.clear()
+        myCards.forEach((c: any) => selectedIndicesForPrint.add(c.id))
         if (pdfDownloadMode) {
             downloadPdf()
         } else {
             renderMyCards()
             window.print()
+            stampPrintedCards()
+            selectedIndicesForPrint.clear()
         }
     } else {
         printSelectionMode = true
