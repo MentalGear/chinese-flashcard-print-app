@@ -251,7 +251,7 @@ function cardHtml(
 
         return `
         <div class="card-wrapper mode-${side}">
-            <div class="card" style="padding: 24px; box-sizing: border-box;" ${side === "back" ? `data-hsk="${c.hsk || "?"}"` : ""}>${finalContent}</div>
+            <div class="card" style="padding: 24px; box-sizing: border-box;">${side === "back" ? `<div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>` : ""}${finalContent}</div>
         </div>`
     } else {
         // UI Single Card Combined View
@@ -524,11 +524,15 @@ function updatePrintArea() {
     while (padded.length < numSheets * 4) padded.push(null)
 
     let html = ""
+    // Real DOM nodes for cut lines — pseudo-elements on display:grid are unreliable in SVG foreignObject
+    const cutLines = showCutLines
+        ? '<div class="cut-line-h"></div><div class="cut-line-v"></div>'
+        : ""
     for (let s = 0; s < numSheets; s++) {
         const startIdx = s * 4
 
         // Front sheet
-        html += `<div class="print-sheet print-front ${showCutLines ? "show-cut-lines" : ""}">`
+        html += `<div class="print-sheet print-front ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         for (let j = 0; j < 4; j++) {
             const c = padded[startIdx + j]
             html += c
@@ -538,7 +542,7 @@ function updatePrintArea() {
         html += "</div>"
 
         // Back sheet (mirrored)
-        html += `<div class="print-sheet print-back ${showCutLines ? "show-cut-lines" : ""}">`
+        html += `<div class="print-sheet print-back ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         // Mirroring: 0 <-> 1, 2 <-> 3
         const mirroredOffsets = [1, 0, 3, 2]
         for (const offset of mirroredOffsets) {
@@ -673,6 +677,18 @@ function init() {
     if (changed) saveState()
 
     // iOS: swap print button label and hide print-only dropdown items
+    // Restore print option toggles
+    if (localStorage.getItem("chinese-flashcards-print-notes") === "1") {
+        includeNotesInPrint = true
+        const el = document.getElementById("print-notes-toggle") as HTMLInputElement | null
+        if (el) el.checked = true
+    }
+    if (localStorage.getItem("chinese-flashcards-cut-lines") === "1") {
+        showCutLines = true
+        const el = document.getElementById("print-cut-lines-toggle") as HTMLInputElement | null
+        if (el) el.checked = true
+    }
+
     if (isIOS()) {
         document.body.classList.add("is-ios")
         pdfDownloadMode = true
@@ -1729,10 +1745,12 @@ document.addEventListener("click", (e) => {
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
     includeNotesInPrint = val
+    localStorage.setItem("chinese-flashcards-print-notes", val ? "1" : "0")
     updatePrintArea()
 }
 ;(window as any).toggleCutLines = (val: boolean) => {
     showCutLines = val
+    localStorage.setItem("chinese-flashcards-cut-lines", val ? "1" : "0")
     updatePrintArea()
 }
 ;(window as any).toggleSettingsModal = () => {
@@ -1811,81 +1829,6 @@ document.addEventListener("click", (e) => {
     )
     updateToggles()
 }
-// CSS injected into html2canvas clone to replicate @media print styles on screen
-const PRINT_CSS_FOR_CAPTURE = `
-* { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-.card-action-btn, .card-edit-btn { display: none !important; }
-#print-area { display: block !important; background: white !important; padding: 0 !important; }
-.print-sheet {
-  display: grid !important;
-  grid-template-columns: 105mm 105mm !important;
-  grid-template-rows: 148.5mm 148.5mm !important;
-  width: 210mm !important;
-  height: 297mm !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  background: white !important;
-  overflow: hidden !important;
-}
-.print-card-outer {
-  width: 105mm !important;
-  height: 148.5mm !important;
-  box-sizing: border-box !important;
-  border: none !important;
-  background: white !important;
-  overflow: hidden !important;
-}
-.print-card-outer .card {
-  border: none !important;
-  box-shadow: none !important;
-  width: 100% !important;
-  height: 100% !important;
-  background: transparent !important;
-  padding: 24px !important;
-  box-sizing: border-box !important;
-  display: flex !important;
-  flex-direction: column !important;
-}
-.print-front .print-card-outer {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  align-content: center !important;
-}
-.print-back .card {
-  align-content: initial !important;
-  color: #5d4b3e !important;
-  position: relative !important;
-}
-.print-back .card::after {
-  content: "HSK " attr(data-hsk);
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #8b7a66 !important;
-}
-.print-front .big-char {
-  --calculated-size: calc(105mm * 0.8 / var(--char-count));
-  font-size: min(10rem, var(--calculated-size)) !important;
-  color: #5d4b3e !important;
-  margin: 0 !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
-  margin-bottom: 20px !important;
-}
-.print-back .card-field-value {
-  color: #5d4b3e !important;
-  font-size: 2.2rem !important;
-}
-.print-back .card-sig-line, .print-back .card-rule {
-  background: #bdb29a !important;
-}
-.show-cut-lines { position: relative !important; }
-`
-// Cut lines are injected as real DOM nodes inside onclone (pseudo-elements are unreliable in html2canvas)
-
 async function downloadPdf(): Promise<void> {
     updatePrintArea()
     const printArea = document.getElementById("print-area")
@@ -1903,57 +1846,35 @@ async function downloadPdf(): Promise<void> {
     try {
         await document.fonts.ready
 
-        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-            import("html2canvas"),
+        // Apply print layout as real computed styles for Snapdom to read
+        document.documentElement.classList.add("pdf-rendering")
+        // Two rAF ticks so the browser recalculates layout before capture
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+
+        const [{ snapdom }, { jsPDF }] = await Promise.all([
+            import("@zumer/snapdom"),
             import("jspdf"),
         ])
 
         const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
 
         for (let i = 0; i < sheets.length; i++) {
-            const sheet = sheets[i]
-            const canvas = await html2canvas(sheet, {
-                useCORS: true,
+            const canvas = await snapdom.toCanvas(sheets[i], {
                 scale: 2,
                 backgroundColor: "#ffffff",
-                logging: false,
-                onclone: (clonedDoc: Document) => {
-                    const pa = clonedDoc.getElementById("print-area")
-                    if (pa) {
-                        pa.style.display = "block"
-                        pa.style.background = "white"
-                    }
-                    const style = clonedDoc.createElement("style")
-                    style.textContent = PRINT_CSS_FOR_CAPTURE
-                    clonedDoc.head.appendChild(style)
-                    // html2canvas doesn't reliably render ::before/::after,
-                    // so materialise cut lines as real DOM nodes
-                    clonedDoc.querySelectorAll<HTMLElement>(".show-cut-lines").forEach((el) => {
-                        const h = clonedDoc.createElement("div")
-                        h.style.cssText = "position:absolute;top:50%;left:0;right:0;height:0;border-top:1px dashed #ccc;z-index:100;pointer-events:none;"
-                        el.appendChild(h)
-                        const v = clonedDoc.createElement("div")
-                        v.style.cssText = "position:absolute;top:0;bottom:0;left:50%;width:0;border-left:1px dashed #ccc;z-index:100;pointer-events:none;"
-                        el.appendChild(v)
-                    })
-                },
+                embedFonts: true,
             })
             if (i > 0) pdf.addPage()
-            const imgData = canvas.toDataURL("image/jpeg", 0.92)
-            pdf.addImage(imgData, "JPEG", 0, 0, 210, 297)
+            pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297)
         }
 
-        if (isIOS()) {
-            const url = pdf.output("bloburl") as unknown as string
-            window.open(url, "_blank")
-        } else {
-            const name = currentCollection || "flashcards"
-            pdf.save(`${name}-flashcards.pdf`)
-        }
+        const url = pdf.output("bloburl") as unknown as string
+        window.open(url, "_blank")
     } catch (err) {
         console.error("PDF generation failed:", err)
         alert("PDF generation failed. Please try again.")
     } finally {
+        document.documentElement.classList.remove("pdf-rendering")
         if (loadingEl) loadingEl.style.display = "none"
     }
 
