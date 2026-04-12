@@ -15,17 +15,17 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 /* use beige colorset */
-
+/* aged-paper default */
 :root {
-  --bg:        #f5f2e8; /* Antique paper beige */
-  --card-bg:   #fdfaf0; /* Parchment cream */
-  --primary:   #5d4037; /* Coffee brown */
-  --secondary: #8d6e63; /* Muted brown */
-  --accent:    #e0e0d1; /* Paper grey */
-  --border:    #d7ccc8; /* Soft clay border */
-  --ink:       #432818; /* Dark brown ink */
-  --label:     #99582a; /* Rust brown for labels */
-  --shadow:    rgba(67, 40, 24, 0.08);
+  --bg:        #e7dfcc; 
+  --card-bg:   #efe9db;
+  --primary:   #5d4b3e; 
+  --secondary: #7a6755; 
+  --accent:    #cfc4ac;
+  --border:    #bdb29a; 
+  --ink:       #2c2520;
+  --label:     #8b7a66;
+  --shadow:    rgba(44, 37, 32,0.08);
   --bar-h:     68px;
   --radius:    8px;
   --font-head: 'Playfair Display', Georgia, serif;
@@ -65,7 +65,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 
 .canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + 24px); }
-.view-section { padding-top: 32px; }
+/* .view-section { padding-top: 32px; } */
 
 .section-title {
   max-width: 1100px; margin: 0 auto 20px; font-family: var(--font-head); font-size: 1.5rem; color: var(--primary);
@@ -215,7 +215,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 16px; height: 50px; }
 
 .ui-input {
-  background: var(--card-bg);
+  background: var(--accent); 
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 10px 14px;
@@ -228,10 +228,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   width: 100%;
   box-sizing: border-box;
 }
-.ui-input:focus {
+/* .ui-input:focus {
   border-color: var(--secondary);
   box-shadow: 0 0 0 2px rgba(141, 110, 99, 0.2);
-}
+} */
+
+.ui-input:focus { outline: 2px solid var(--label); box-shadow: 0 0 0 2px rgba(212, 195, 179, 0.1); }
+
 .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); padding: 5px; line-height: 1; }
 .modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
 
@@ -348,7 +351,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     padding: 30px !important;
   }
   .big-char-ui {
-    font-family: var(--font-head);
     color: var(--primary);
     text-align: center;
     margin-bottom: 10px;
@@ -433,7 +435,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     align-items: center;
     justify-content: center;
     color: var(--primary);
-    font-family: var(--font-head);
     line-height: 1;
     white-space: nowrap;
     overflow: hidden;
@@ -486,7 +487,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
   background: var(--accent); color: var(--primary);
 }
-.card-edit-btn:hover { background: var(--border); }
+/* .card-edit-btn:hover { background: var(--border); } */
 
 /* ── EMPTY STATE ───────────────────────────────── */
 .empty-state { text-align: center; padding: 80px 20px; color: var(--label); width: 100%; }
@@ -505,25 +506,27 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   view-transition-name: bottom-bar;
 }
 .btn {
-  display: inline-flex; align-items: center; gap: 8px; padding: 0 28px; height: 40px;
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: 40px;
   border: none; border-radius: var(--radius); font-family: var(--font-body);
   font-size: .9rem; font-weight: 600; cursor: pointer; letter-spacing: .04em;
   transition: filter .15s, transform .1s;
 }
 .btn:active { transform: scale(.97); }
 .btn-primary { background: var(--primary); color: var(--card-bg); box-shadow: 0 2px 4px var(--shadow); transition: all 0.2s; }
-.btn-primary:hover { filter: brightness(1.2); transform: translateY(-1px); box-shadow: 0 4px 8px var(--shadow); }
+.btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
-.btn-secondary { background: var(--border); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; }
+.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; }
 .btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
 .btn-icon-filled {
     width: 40px; height: 40px; border-radius: var(--radius); border: none;
-    background: var(--border); color: var(--primary); cursor: pointer;
+    color: var(--primary); cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     transition: all 0.2s; box-shadow: 0 2px 4px var(--shadow);
+    background: var(--accent);
+    flex-shrink: 0;
 }
-.btn-icon-filled:hover { filter: brightness(1.2); transform: translateY(-1px); box-shadow: 0 4px 8px var(--shadow); }
+.btn-icon-filled:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 .btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
 
 .btn-subtle-icon {
@@ -562,7 +565,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* ── DARK MODE ─────────────────────────────────── */
 @media (prefers-color-scheme: dark) {
-  :root {
+  /* :root {
     --bg:        #12100e;
     --card-bg:   #1c1816;
     --primary:   #d4c3b3;
@@ -586,11 +589,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .topbar-count { color: var(--label); }
 
   .btn-primary { background: var(--primary); color: var(--bg); }
-  .btn-primary:hover { filter: brightness(1.1); }
-  .btn-secondary { background: var(--accent); color: var(--primary); }
-
-  .ui-input { background: var(--accent); color: var(--ink); border-color: var(--border); }
-  .ui-input:focus { border-color: var(--secondary); box-shadow: 0 0 0 2px rgba(212, 195, 179, 0.1); }
+  .btn-secondary { background: var(--accent); color: var(--primary); } */
 
   .overlay { background: rgba(0,0,0,0.8); }
   .dialog { background: var(--card-bg); border-color: var(--border); }
@@ -869,7 +868,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-primary" onclick="window.confirmPrintSelection()">Confirm Selection</button>
+        <button class="btn btn-primary" onclick="window.confirmPrintSelection()">Print Selection</button>
     </div>
 
     <!-- Theme Selection (Right corner) -->
@@ -920,13 +919,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
         <select id="hsk-filter-modal" class="ui-input" style="width: auto;">
           <option value="all">All HSK</option>
           <option value="1">HSK 1</option>
-          <option value="2">2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5">5</option>
-          <option value="6">6</option>
+          <option value="2">HSK 2</option>
+          <option value="3">HSK 3</option>
+          <option value="4">HSK 4</option>
+          <option value="5">HSK 5</option>
+          <option value="6">HSK 6</option>
         </select>
-        <input type="text" id="search-input-modal" placeholder="Search dictionary..." class="ui-input" style="flex: 1;">
+        <input type="text" id="search-input-modal" placeholder="Search by English or Pinyin ..." class="ui-input" style="flex: 1;">
       </div>
     </header>
     <div id="search-banner-container"></div>
@@ -1076,10 +1075,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
       <div class="form-row">
         <label>Color Theme</label>
         <select id="theme-select" class="ui-input" onchange="window.setTheme(this.value)">
-          <option value="antique">Antique Paper (Default)</option>
-          <option value="warm-sepia">Warm Sepia</option>
           <option value="aged-paper">Aged Paper</option>
-          <option value="dark-parchment">Dark Parchment</option>
+          <option value="antique">Antique Paper</option>
+          <option value="warm-sepia">Warm Sepia</option>
         </select>
       </div>
     </div>
