@@ -1873,6 +1873,7 @@ async function downloadPdf(): Promise<void> {
 
         const url = pdf.output("bloburl") as unknown as string
         window.open(url, "_blank")
+        stampPrintedCards()
         clearPrintSession()
         printSelectionMode = false
         selectedIndicesForPrint.clear()
@@ -1936,6 +1937,19 @@ function clearPrintSession() {
     localStorage.removeItem(PRINT_SESSION_KEY)
 }
 
+function stampPrintedCards() {
+    const now = Date.now()
+    const cards = getMyCards()
+    let changed = false
+    cards.forEach((card) => {
+        if (selectedIndicesForPrint.has(card.id)) {
+            card.lastPrintedAt = now
+            changed = true
+        }
+    })
+    if (changed) saveState()
+}
+
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
     const myCards = getMyCards()
     closePrintDropdown()
@@ -1960,10 +1974,12 @@ function clearPrintSession() {
             const validIds = new Set(myCards.map((c: any) => c.id))
             savedSession.filter((id) => validIds.has(id)).forEach((id) => selectedIndicesForPrint.add(id))
         } else if (mode === "new") {
-            const start = Math.max(0, myCards.length - 4)
-            for (let i = start; i < myCards.length; i++) {
-                selectedIndicesForPrint.add(myCards[i].id)
-            }
+            const cutoff = Date.now() - PRINT_SESSION_TTL
+            myCards.forEach((c: any) => {
+                if (!c.lastPrintedAt || c.lastPrintedAt >= cutoff) {
+                    selectedIndicesForPrint.add(c.id)
+                }
+            })
         }
         startPrintSession()
         const confirmBtn = document.getElementById("btn-confirm-print")
@@ -1988,6 +2004,7 @@ function clearPrintSession() {
         downloadPdf()
     } else {
         window.print()
+        stampPrintedCards()
         clearPrintSession()
         printSelectionMode = false
         selectedIndicesForPrint.clear()
