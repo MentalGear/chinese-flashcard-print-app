@@ -8,6 +8,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(ASSETS);
@@ -25,19 +26,23 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Stale-while-revalidate strategy
 self.addEventListener('fetch', (event) => {
-  // Stale-while-revalidate for local assets
+  if (event.request.method !== 'GET') return;
+
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        caches.open(CACHE_NAME).then((cache) => {
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.match(event.request).then((cachedResponse) => {
+        const fetchedResponse = fetch(event.request).then((networkResponse) => {
           cache.put(event.request, networkResponse.clone());
+          return networkResponse;
+        }).catch(() => {
+            // If network fails and no cache, we just fail
+            return cachedResponse;
         });
-        return networkResponse;
+
+        return cachedResponse || fetchedResponse;
       });
-      return cachedResponse || fetchPromise;
-    }).catch(() => {
-        // Fallback or just let it fail
     })
   );
 });

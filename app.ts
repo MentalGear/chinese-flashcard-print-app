@@ -157,7 +157,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
         <div class="flashcard-back" data-hsk="${c.hsk || '?'}">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
-                <div class="card-field-value pinyin-value" style="font-size: 1.6rem">${esc(pinyinToShow)}</div>
+                <div class="card-field-value pinyin-value" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
             </div>
             <div class="card-rule"></div>
             <div class="card-field">
@@ -205,7 +205,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
-                    <div class="card-field-value" style="font-size: 1.4rem; color: var(--primary)">${esc(pinyinToShow)}</div>
+                    <div class="card-field-value" style="font-size: 2rem; color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">English</div>
@@ -347,6 +347,7 @@ function renderCollections() {
 
 function renderMyCards() {
     const grid = document.getElementById('my-cards-grid');
+    const barStart = document.getElementById('bottombar-start');
     const barDefault = document.getElementById('bottombar-default');
     const barSelection = document.getElementById('bottombar-selection');
     const header = document.querySelector('#collection-view .collection-view-header');
@@ -386,7 +387,8 @@ function renderMyCards() {
         `;
     }
 
-    if (barDefault) barDefault.style.display = printSelectionMode ? 'none' : 'flex';
+    if (barStart) barStart.style.display = currentView === 'start' ? 'flex' : 'none';
+    if (barDefault) barDefault.style.display = (printSelectionMode || currentView !== 'collection') ? 'none' : 'flex';
     if (barSelection) barSelection.style.display = printSelectionMode ? 'flex' : 'none';
 
     updatePrintArea();
@@ -556,17 +558,21 @@ function init() {
 }
 
 function updateToggles() {
-    const currentFont = localStorage.getItem('chinese-flashcards-font') || 'default';
-    const label = currentFont === 'noto' ? '字' : 'A';
+    const bottomBar = document.getElementById('bottombar');
+    if (bottomBar) {
+        const currentFont = localStorage.getItem('chinese-flashcards-font') || 'default';
+        const label = currentFont === 'noto' ? '字' : 'A';
+        const fontToggleContainer = document.getElementById('btn-font-toggle-container');
+        if (fontToggleContainer) {
+            fontToggleContainer.innerHTML = uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, 'window.cycleChineseFont()', 'Toggle Chinese Font', '', 'btn-font-toggle');
+            fontToggleContainer.style.display = currentView === 'collection' ? 'block' : 'none';
+        }
 
-    document.querySelectorAll('.btn-font-toggle-container').forEach(container => {
-        (container as HTMLElement).innerHTML = uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, 'window.cycleChineseFont()', 'Toggle Chinese Font', '', 'btn-font-toggle');
-        (container as HTMLElement).style.display = currentView === 'collection' ? 'block' : 'none';
-    });
-
-    document.querySelectorAll('.btn-settings-toggle-container').forEach(container => {
-        (container as HTMLElement).innerHTML = uiIconButton(ICON_PALETTE, 'window.toggleSettingsModal()', 'Theme Colors', 'btn-settings-toggle');
-    });
+        const settingsToggleContainer = document.getElementById('btn-settings-toggle-container');
+        if (settingsToggleContainer) {
+            settingsToggleContainer.innerHTML = uiIconButton(ICON_PALETTE, 'window.toggleSettingsModal()', 'Theme Colors', '', 'btn-settings-toggle');
+        }
+    }
 }
 
 function saveState() {
@@ -998,7 +1004,7 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
         renderMyCards();
 
         if (addedCards.length > 0) {
-            const canvas = document.getElementById('collection-canvas');
+            const canvas = document.getElementById('main-canvas');
             if (canvas) {
                 canvas.scrollTo({ top: 0, behavior: 'smooth' });
                 // Find newly added card IDs
@@ -1011,6 +1017,9 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
                     });
                 }, 400);
             }
+        } else if (isModified) {
+             const canvas = document.getElementById('main-canvas');
+             if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
         }
     }
     window.closeAddModal();
@@ -1073,7 +1082,7 @@ let currentEditingCardId: string | null = null;
                 <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
                 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; position: relative;">
                     ${uiInput(override || d, d, '', 'width: 100%; padding-right: 36px;', 'text', `data-index="${i}" data-original="${esc(d)}"`, 'def-override-input')}
-                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">←</button>
+                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">↺</button>
                 </div>
             </div>`;
         }).join('');
@@ -1266,6 +1275,16 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
 
 function showView(view: 'start' | 'collection' | 'archive') {
     const oldView = currentView;
+
+    // Add class for specific transitions BEFORE starting the transition
+    if (oldView === 'start' && view === 'collection') {
+        document.documentElement.classList.add('transition-collection-enter');
+    } else if (oldView === 'collection' && view === 'start') {
+        document.documentElement.classList.add('transition-collection-exit');
+    } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
+        document.documentElement.classList.add('transition-lateral');
+    }
+
     const update = () => {
         currentView = view;
         if (view === 'start' || view === 'archive') {
@@ -1273,44 +1292,40 @@ function showView(view: 'start' | 'collection' | 'archive') {
             printSelectionMode = false;
             selectedIndicesForPrint.clear();
         }
-
-        const isMain = (view === 'start' || view === 'archive');
-        const mainScreen = document.getElementById('main-screen');
-        const collectionScreen = document.getElementById('collection-screen');
-        if (mainScreen) mainScreen.style.display = isMain ? 'flex' : 'none';
-        if (collectionScreen) collectionScreen.style.display = view === 'collection' ? 'flex' : 'none';
-
         document.getElementById('start-view')!.style.display = view === 'start' ? 'block' : 'none';
         document.getElementById('archive-view')!.style.display = view === 'archive' ? 'block' : 'none';
         document.getElementById('collection-view')!.style.display = view === 'collection' ? 'block' : 'none';
 
-        const topbarNavBtn = document.getElementById('btn-topbar-nav-main') as HTMLButtonElement;
+        const topbarNavBtn = document.getElementById('btn-topbar-nav') as HTMLButtonElement;
         if (topbarNavBtn) {
             if (view === 'start') {
+                topbarNavBtn.style.display = 'block';
                 topbarNavBtn.textContent = 'Archive';
                 topbarNavBtn.onclick = () => (window as any).showArchiveView();
-            } else if (view === 'archive') {
+            } else {
+                topbarNavBtn.style.display = 'block';
                 topbarNavBtn.textContent = 'Collections';
                 topbarNavBtn.onclick = () => (window as any).showStartView();
             }
         }
 
+        document.getElementById('bottombar')!.style.display = 'flex';
+
+        const barStart = document.getElementById('bottombar-start');
+        const barDefault = document.getElementById('bottombar-default');
+        const barSelection = document.getElementById('bottombar-selection');
+
+        if (barStart) barStart.style.display = view === 'start' ? 'flex' : 'none';
+        if (barDefault) barDefault.style.display = view === 'collection' ? 'flex' : 'none';
+        if (barSelection) barSelection.style.display = 'none';
+
         if (view === 'start') renderCollections();
         else if (view === 'archive') (window as any).renderArchivedCollections();
         else {
             renderMyCards();
-            document.getElementById('collection-canvas')?.scrollTo(0, 0);
+            document.getElementById('main-canvas')?.scrollTo(0, 0);
         }
         updateToggles();
-
-        // Add class for specific transitions
-        if ((oldView === 'start' || oldView === 'archive') && view === 'collection') {
-            document.documentElement.classList.add('transition-collection-enter');
-        } else if (oldView === 'collection' && (view === 'start' || view === 'archive')) {
-            document.documentElement.classList.add('transition-collection-exit');
-        } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
-            document.documentElement.classList.add('transition-lateral');
-        }
     };
 
     if ((document as any).startViewTransition) {
@@ -1339,8 +1354,16 @@ function showView(view: 'start' | 'collection' | 'archive') {
 };
 
 (window as any).toggleShowHidden = () => {
-    showHiddenCards = !showHiddenCards;
-    renderMyCards();
+    const update = () => {
+        showHiddenCards = !showHiddenCards;
+        renderMyCards();
+    };
+
+    if ((document as any).startViewTransition) {
+        (document as any).startViewTransition(update);
+    } else {
+        update();
+    }
 };
 
 (window as any).renderArchivedCollections = () => {
@@ -1352,7 +1375,7 @@ function showView(view: 'start' | 'collection' | 'archive') {
 };
 
 document.addEventListener('click', (e) => {
-    const btn = document.querySelector('.btn-print-main');
+    const btn = document.getElementById('btn-print-main');
     const dropdown = document.getElementById('print-dropdown');
     if (btn && dropdown && !btn.contains(e.target as Node) && !dropdown.contains(e.target as Node)) {
         dropdown.classList.remove('show');
@@ -1423,15 +1446,15 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--label', '#78909c');
         root.style.setProperty('--shadow', hexToRgba('#263238', 0.1));
     } else if (theme === 'aged-paper') {
-        root.style.setProperty('--bg', '#d9ceb2');
-        root.style.setProperty('--card-bg', '#e3dac9');
-        root.style.setProperty('--primary', '#403020');
-        root.style.setProperty('--secondary', '#5d4b3e');
-        root.style.setProperty('--accent', '#c5b8a0');
-        root.style.setProperty('--border', '#b5a68d');
-        root.style.setProperty('--ink', '#1a140e');
-        root.style.setProperty('--label', '#705b46');
-        root.style.setProperty('--shadow', hexToRgba('#1a140e', 0.15));
+        root.style.setProperty('--bg', '#e7dfcc');
+        root.style.setProperty('--card-bg', '#efe9db');
+        root.style.setProperty('--primary', '#5d4b3e');
+        root.style.setProperty('--secondary', '#7a6755');
+        root.style.setProperty('--accent', '#cfc4ac');
+        root.style.setProperty('--border', '#bdb29a');
+        root.style.setProperty('--ink', '#2c2520');
+        root.style.setProperty('--label', '#8b7a66');
+        root.style.setProperty('--shadow', hexToRgba('#2c2520', 0.1));
     } else if (theme === 'dark-parchment') {
         root.style.setProperty('--bg', '#2c2724');
         root.style.setProperty('--card-bg', '#3d3632');
