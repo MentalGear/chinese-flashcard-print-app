@@ -1873,18 +1873,17 @@ async function downloadPdf(): Promise<void> {
 
         const url = pdf.output("bloburl") as unknown as string
         window.open(url, "_blank")
+        clearPrintSession()
+        printSelectionMode = false
+        selectedIndicesForPrint.clear()
     } catch (err) {
         console.error("PDF generation failed:", err)
         alert("PDF generation failed. Please try again.")
     } finally {
         document.documentElement.classList.remove("pdf-rendering")
         if (loadingEl) loadingEl.style.display = "none"
+        renderMyCards()
     }
-
-    clearPrintSession()
-    printSelectionMode = false
-    selectedIndicesForPrint.clear()
-    renderMyCards()
 }
 ;(window as any).downloadPdf = downloadPdf
 
@@ -1896,9 +1895,17 @@ async function downloadPdf(): Promise<void> {
 }
 
 function startPrintSession() {
+    const existing = localStorage.getItem(PRINT_SESSION_KEY)
+    let startedAt = Date.now()
+    if (existing) {
+        try {
+            const parsed = JSON.parse(existing)
+            if (Date.now() - parsed.startedAt < PRINT_SESSION_TTL) startedAt = parsed.startedAt
+        } catch {}
+    }
     localStorage.setItem(
         PRINT_SESSION_KEY,
-        JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt: Date.now() })
+        JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt })
     )
 }
 
