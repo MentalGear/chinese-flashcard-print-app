@@ -764,26 +764,46 @@ let isRenameMode = false;
 };
 
 (window as any).duplicateCollection = (name: string) => {
-    let newName = name + " (Copy)";
-    let i = 1;
-    while (collections[newName]) {
-        newName = name + " (Copy " + (++i) + ")";
-    }
-    collections[newName] = JSON.parse(JSON.stringify(collections[name]));
-    collections[newName].lastModified = Date.now();
-    collections[newName].createdAt = Date.now();
-    saveState();
+    const titleEl = document.getElementById('confirm-modal-title');
+    const descEl = document.getElementById('confirm-modal-desc');
+    const hanziEl = document.getElementById('confirm-card-hanzi');
+    const englishEl = document.getElementById('confirm-card-english');
+    const hintEl = document.getElementById('confirm-modal-hint');
+    const confirmBtn = document.getElementById('btn-confirm-shared');
 
-    // Switch to start view first
-    (window as any).showStartView();
+    if (titleEl) titleEl.textContent = "Duplicate Collection?";
+    if (descEl) descEl.textContent = `Create a copy of "${name}"?`;
+    if (hanziEl) hanziEl.textContent = "";
+    if (englishEl) englishEl.textContent = "";
+    if (hintEl) hintEl.style.display = 'none';
+    if (confirmBtn) confirmBtn.textContent = "Duplicate";
 
-    // Close the rename modal of the ORIGINAL collection if it's open
+    sharedConfirmAction = () => {
+        let newName = name + " (Copy)";
+        let i = 1;
+        while (collections[newName]) {
+            newName = name + " (Copy " + (++i) + ")";
+        }
+        collections[newName] = JSON.parse(JSON.stringify(collections[name]));
+        collections[newName].lastModified = Date.now();
+        collections[newName].createdAt = Date.now();
+        saveState();
+
+        // Close the rename modal of the ORIGINAL collection if it's open
+        window.closeCollectionNameModal();
+
+        // Switch to start view first
+        (window as any).showStartView();
+
+        // Wait for transition/state to settle before opening the rename modal for the COPY
+        setTimeout(() => {
+            (window as any).renameCollection(newName);
+        }, 400);
+    };
+
+    // Close original modal to prevent intercepting pointer events during confirmation
     window.closeCollectionNameModal();
-
-    // Wait for transition/state to settle before opening the rename modal for the COPY
-    setTimeout(() => {
-        (window as any).renameCollection(newName);
-    }, 400); // Slightly longer delay for stability
+    document.getElementById('shared-confirm-modal')?.classList.add('open');
 };
 
 (window as any).editCurrentCollection = () => {
@@ -998,28 +1018,42 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
             return;
         }
 
-        collections[currentCollection].cards = stagedCards;
-        collections[currentCollection].lastModified = Date.now();
-        saveState();
-        renderMyCards();
+        const update = () => {
+            collections[currentCollection].cards = stagedCards;
+            collections[currentCollection].lastModified = Date.now();
+            saveState();
+            renderMyCards();
 
-        if (addedCards.length > 0) {
-            const canvas = document.getElementById('main-canvas');
-            if (canvas) {
-                canvas.scrollTo({ top: 0, behavior: 'smooth' });
-                // Find newly added card IDs
+            if (addedCards.length > 0) {
                 const addedIds = addedCards.map(c => c.id);
-                // Wait for scroll (roughly) then pop in
-                setTimeout(() => {
-                    addedIds.forEach(id => {
-                        const el = document.querySelector(`.card-wrapper[data-id="${id}"]`);
-                        if (el) el.classList.add('card-pop-in');
-                    });
-                }, 500);
+                addedIds.forEach(id => {
+                    const el = document.querySelector(`.card-wrapper[data-id="${id}"]`);
+                    if (el) el.style.opacity = '0';
+                });
+
+                const canvas = document.getElementById('main-canvas');
+                if (canvas) {
+                    canvas.scrollTo({ top: 0, behavior: 'smooth' });
+                    setTimeout(() => {
+                        addedIds.forEach(id => {
+                            const el = document.querySelector(`.card-wrapper[data-id="${id}"]`) as HTMLElement;
+                            if (el) {
+                                el.style.opacity = '1';
+                                el.classList.add('card-pop-in');
+                            }
+                        });
+                    }, 500);
+                }
+            } else if (isModified) {
+                const canvas = document.getElementById('main-canvas');
+                if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
             }
-        } else if (isModified) {
-             const canvas = document.getElementById('main-canvas');
-             if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        if ((document as any).startViewTransition) {
+            (document as any).startViewTransition(update);
+        } else {
+            update();
         }
     }
     window.closeAddModal();

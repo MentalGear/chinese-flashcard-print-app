@@ -46,7 +46,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   color: var(--card-bg); padding: 0 28px; min-height: 60px;
   display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
-  box-shadow: 0 2px 6px var(--shadow); z-index: 110;
+  box-shadow: 0 2px 6px var(--shadow); z-index: 210;
   position: sticky; top: 0;
   view-transition-name: top-bar;
 }
@@ -501,7 +501,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   display: flex; align-items: center;
   justify-content: center; gap: 16px; padding: 0 24px;
-  box-shadow: 0 -2px 16px var(--shadow); z-index: 100;
+  box-shadow: 0 -2px 16px var(--shadow); z-index: 200;
   view-transition-name: bottom-bar;
 }
 .btn {
@@ -537,7 +537,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .overlay {
   position: fixed; inset: 0; background: rgba(40, 30, 25, 0.65);
   backdrop-filter: blur(4px); display: flex; align-items: center;
-  justify-content: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity .25s ease-out;
+  justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity .25s ease-out;
 }
 .overlay.open { opacity: 1; pointer-events: all; }
 
@@ -709,6 +709,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   animation-duration: 0.3s;
 }
 
+::view-transition-group(top-bar),
+::view-transition-group(bottom-bar) {
+  z-index: 1000;
+}
+
 ::view-transition-old(root) {
   animation: 0.3s ease both fade-out;
 }
@@ -723,6 +728,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .transition-collection-exit::view-transition-old(collection-view) {
   animation: 0.3s ease both fade-out;
+}
+
+/* Specific: Lateral Transition (Fade) */
+.transition-lateral::view-transition-old(start-view),
+.transition-lateral::view-transition-old(archive-view),
+.transition-lateral::view-transition-new(start-view),
+.transition-lateral::view-transition-new(archive-view) {
+  animation: 0.3s ease both fade-in;
 }
 
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
