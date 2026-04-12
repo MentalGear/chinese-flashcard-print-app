@@ -1,21 +1,20 @@
 {
-  "name": "chinese-flashcard-print-app",
-  "type": "module",
-  "private": true,
-  "scripts": {
-    "dev": "bun index.html",
-    "build": "bun build app.ts --minify --outfile dist/app.js",
-    "build:static": "bun build index.html --outdir dist/static && cp manifest.json dist/static/ && cp -r app-icons dist/static/"
-  },
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
-  "dependencies": {
-    "@playwright/browser-chromium": "^1.59.1",
-    "@playwright/test": "^1.59.1",
-    "chinese-lexicon": "^1.0.43"
-  }
+    "name": "chinese-flashcard-print-app",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "bun index.html",
+        "build:static": "bun build index.html --outdir dist/static && cp manifest.json dist/static/ && cp -r app-icons dist/static/"
+    },
+    "devDependencies": {
+        "@types/bun": "latest"
+    },
+    "peerDependencies": {
+        "typescript": "^5"
+    },
+    "dependencies": {
+        "@playwright/browser-chromium": "^1.59.1",
+        "@playwright/test": "^1.59.1",
+        "chinese-lexicon": "^1.0.43"
+    }
 }
