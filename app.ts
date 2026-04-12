@@ -1146,6 +1146,7 @@ document
         }
     })
 ;(window as any).showStartView = () => {
+    showHiddenCards = false
     history.pushState({ view: "start" }, "", "#start")
     showView("start")
 }
