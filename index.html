@@ -944,12 +944,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
        dropdown (inside bottombar's stacking context) remains visible,
        but above page content. Match modal overlay appearance. */
     #print-dropdown-backdrop {
-      display: none; position: fixed; inset: 0;
+      position: fixed; inset: 0;
       background: rgba(40, 30, 25, 0.65);
       backdrop-filter: blur(4px);
       z-index: 150;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease-out;
     }
-    #print-dropdown-backdrop.show { display: block; }
+    #print-dropdown-backdrop.show { opacity: 1; pointer-events: all; }
 
     /* PDF loading overlay */
     #pdf-loading-overlay {
