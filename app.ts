@@ -1854,13 +1854,8 @@ async function downloadPdf(): Promise<void> {
             pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297)
         }
 
-        if (isIOS()) {
-            const url = pdf.output("bloburl") as unknown as string
-            window.open(url, "_blank")
-        } else {
-            const name = currentCollection || "flashcards"
-            pdf.save(`${name}-flashcards.pdf`)
-        }
+        const url = pdf.output("bloburl") as unknown as string
+        window.open(url, "_blank")
     } catch (err) {
         console.error("PDF generation failed:", err)
         alert("PDF generation failed. Please try again.")
