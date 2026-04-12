@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun index.html",
     "build": "bun build app.ts --minify --outfile dist/app.js",
-    "build:static": "bun build index.html --outdir dist/static"
+    "build:static": "bun build index.html --outdir dist/static && cp manifest.json dist/static/ && cp -r app-icons dist/static/"
   },
   "devDependencies": {
     "@types/bun": "latest"
