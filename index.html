@@ -874,11 +874,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
             <button class="dropdown-mode-btn" id="mode-btn-pdf" onclick="window.setDropdownMode('pdf')">PDF</button>
           </div>
           
-          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">manually select cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('new')">only select new cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
-          
-          <div style="border-top: 1px solid var(--border); margin-top: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="border-bottom: 1px solid var(--border); margin-bottom: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
                   <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
                   Add Personal Note
@@ -888,6 +884,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
                   Show Cut Lines
               </label>
           </div>
+
+          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">manually select cards</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('new')">only select new cards</div>
+          <div class="dropdown-item" onclick="window.setPrintSelection('all')">all cards</div>
+          
+
         </div>
       </div>
     </div>
