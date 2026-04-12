@@ -157,7 +157,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
         <div class="flashcard-back" data-hsk="${c.hsk || '?'}">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
-                <div class="card-field-value pinyin-value" style="font-size: 1.6rem">${esc(pinyinToShow)}</div>
+                <div class="card-field-value pinyin-value" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
             </div>
             <div class="card-rule"></div>
             <div class="card-field">
@@ -194,7 +194,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
 
         const isHidden = !!c.hidden;
         return `
-        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-id="${cardId}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}">
+        <div class="card-wrapper mode-both ${isHidden ? 'card-hidden' : ''}" data-id="${cardId}" style="${(isHidden && !showHiddenCards) ? 'display:none' : ''}; view-transition-name: card-${cardId}">
             <div class="print-checkbox-wrapper ${checkboxMode ? 'show' : ''}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? 'checked' : ''} onchange="window.togglePrintSelection('${cardId}')">
             </div>
@@ -205,7 +205,7 @@ function cardHtml(c: any, isDictionary: boolean, index?: number, side: 'front' |
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
-                    <div class="card-field-value" style="font-size: 1.4rem; color: var(--primary)">${esc(pinyinToShow)}</div>
+                    <div class="card-field-value" style="font-size: 2rem; color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">English</div>
@@ -679,21 +679,29 @@ let sharedConfirmAction: (() => void) | null = null;
             if (idx !== -1) {
                 window.closeEditModal();
                 const el = document.querySelector(`.card-wrapper[data-id="${cardId}"]`);
+
+                const executeRemoval = () => {
+                    const update = () => {
+                        cards.splice(idx, 1);
+                        collections[currentCollection].lastModified = Date.now();
+                        saveState();
+                        renderMyCards();
+                    };
+
+                    if ((document as any).startViewTransition) {
+                        (document as any).startViewTransition(update);
+                    } else {
+                        update();
+                    }
+                };
+
                 if (el) {
                     setTimeout(() => {
                         el.classList.add('card-deleting');
-                        setTimeout(() => {
-                            cards.splice(idx, 1);
-                            collections[currentCollection].lastModified = Date.now();
-                            saveState();
-                            renderMyCards();
-                        }, 300);
+                        setTimeout(executeRemoval, 500);
                     }, 200);
                 } else {
-                    cards.splice(idx, 1);
-                    collections[currentCollection].lastModified = Date.now();
-                    saveState();
-                    renderMyCards();
+                    executeRemoval();
                 }
             }
         }
@@ -756,26 +764,46 @@ let isRenameMode = false;
 };
 
 (window as any).duplicateCollection = (name: string) => {
-    let newName = name + " (Copy)";
-    let i = 1;
-    while (collections[newName]) {
-        newName = name + " (Copy " + (++i) + ")";
-    }
-    collections[newName] = JSON.parse(JSON.stringify(collections[name]));
-    collections[newName].lastModified = Date.now();
-    collections[newName].createdAt = Date.now();
-    saveState();
+    const titleEl = document.getElementById('confirm-modal-title');
+    const descEl = document.getElementById('confirm-modal-desc');
+    const hanziEl = document.getElementById('confirm-card-hanzi');
+    const englishEl = document.getElementById('confirm-card-english');
+    const hintEl = document.getElementById('confirm-modal-hint');
+    const confirmBtn = document.getElementById('btn-confirm-shared');
 
-    // Switch to start view first
-    (window as any).showStartView();
+    if (titleEl) titleEl.textContent = "Duplicate Collection?";
+    if (descEl) descEl.textContent = `Create a copy of "${name}"?`;
+    if (hanziEl) hanziEl.textContent = "";
+    if (englishEl) englishEl.textContent = "";
+    if (hintEl) hintEl.style.display = 'none';
+    if (confirmBtn) confirmBtn.textContent = "Duplicate";
 
-    // Close the rename modal of the ORIGINAL collection if it's open
+    sharedConfirmAction = () => {
+        let newName = name + " (Copy)";
+        let i = 1;
+        while (collections[newName]) {
+            newName = name + " (Copy " + (++i) + ")";
+        }
+        collections[newName] = JSON.parse(JSON.stringify(collections[name]));
+        collections[newName].lastModified = Date.now();
+        collections[newName].createdAt = Date.now();
+        saveState();
+
+        // Close the rename modal of the ORIGINAL collection if it's open
+        window.closeCollectionNameModal();
+
+        // Switch to start view first
+        (window as any).showStartView();
+
+        // Wait for transition/state to settle before opening the rename modal for the COPY
+        setTimeout(() => {
+            (window as any).renameCollection(newName);
+        }, 400);
+    };
+
+    // Close original modal to prevent intercepting pointer events during confirmation
     window.closeCollectionNameModal();
-
-    // Wait for transition/state to settle before opening the rename modal for the COPY
-    setTimeout(() => {
-        (window as any).renameCollection(newName);
-    }, 400); // Slightly longer delay for stability
+    document.getElementById('shared-confirm-modal')?.classList.add('open');
 };
 
 (window as any).editCurrentCollection = () => {
@@ -945,9 +973,12 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
 
 (window as any).openCollection = (name: string, el: HTMLElement) => {
     if (el) {
-        el.classList.add('animate-pop');
+        el.style.transition = 'all 0.2s ease-out';
+        el.style.transform = 'scale(1.015)';
+        el.style.opacity = '0.5';
         setTimeout(() => {
-            el.classList.remove('animate-pop');
+            el.style.transform = '';
+            el.style.opacity = '';
             currentCollection = name;
             printSelectionMode = false;
             selectedIndicesForPrint.clear();
@@ -987,25 +1018,42 @@ document.getElementById('btn-delete-archived')?.addEventListener('click', () => 
             return;
         }
 
-        collections[currentCollection].cards = stagedCards;
-        collections[currentCollection].lastModified = Date.now();
-        saveState();
-        renderMyCards();
+        const update = () => {
+            collections[currentCollection].cards = stagedCards;
+            collections[currentCollection].lastModified = Date.now();
+            saveState();
+            renderMyCards();
 
-        if (addedCards.length > 0) {
-            const canvas = document.getElementById('main-canvas');
-            if (canvas) {
-                canvas.scrollTo({ top: 0, behavior: 'smooth' });
-                // Find newly added card IDs
+            if (addedCards.length > 0) {
                 const addedIds = addedCards.map(c => c.id);
-                // Wait for scroll (roughly) then pop in
-                setTimeout(() => {
-                    addedIds.forEach(id => {
-                        const el = document.querySelector(`.card-wrapper[data-id="${id}"]`);
-                        if (el) el.classList.add('card-pop-in');
-                    });
-                }, 400);
+                addedIds.forEach(id => {
+                    const el = document.querySelector(`.card-wrapper[data-id="${id}"]`);
+                    if (el) el.style.opacity = '0';
+                });
+
+                const canvas = document.getElementById('main-canvas');
+                if (canvas) {
+                    canvas.scrollTo({ top: 0, behavior: 'smooth' });
+                    setTimeout(() => {
+                        addedIds.forEach(id => {
+                            const el = document.querySelector(`.card-wrapper[data-id="${id}"]`) as HTMLElement;
+                            if (el) {
+                                el.style.opacity = '1';
+                                el.classList.add('card-pop-in');
+                            }
+                        });
+                    }, 500);
+                }
+            } else if (isModified) {
+                const canvas = document.getElementById('main-canvas');
+                if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
             }
+        };
+
+        if ((document as any).startViewTransition) {
+            (document as any).startViewTransition(update);
+        } else {
+            update();
         }
     }
     window.closeAddModal();
@@ -1068,7 +1116,7 @@ let currentEditingCardId: string | null = null;
                 <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? 'checked' : ''} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
                 <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; position: relative;">
                     ${uiInput(override || d, d, '', 'width: 100%; padding-right: 36px;', 'text', `data-index="${i}" data-original="${esc(d)}"`, 'def-override-input')}
-                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">←</button>
+                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? 'flex' : 'none'};" title="Reset to original">↺</button>
                 </div>
             </div>`;
         }).join('');
@@ -1159,23 +1207,30 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             sharedConfirmAction = () => {
                 window.closeEditModal();
                 const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
+
+                const executeHide = () => {
+                    const update = () => {
+                        card.hidden = true;
+                        const btn = document.querySelector('.btn-hide-toggle-modal');
+                        if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
+                        saveState();
+                        renderMyCards();
+                    };
+
+                    if ((document as any).startViewTransition) {
+                        (document as any).startViewTransition(update);
+                    } else {
+                        update();
+                    }
+                };
+
                 if (el) {
                     setTimeout(() => {
                         el.classList.add('card-hiding');
-                        setTimeout(() => {
-                            card.hidden = true;
-                            const btn = document.querySelector('.btn-hide-toggle-modal');
-                            if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
-                            saveState();
-                            renderMyCards();
-                        }, 300);
+                        setTimeout(executeHide, 500);
                     }, 200);
                 } else {
-                    card.hidden = true;
-                    const btn = document.querySelector('.btn-hide-toggle-modal');
-                    if (btn) btn.innerHTML = `${ICON_EYE} Show Card`;
-                    saveState();
-                    renderMyCards();
+                    executeHide();
                 }
             };
 
@@ -1184,19 +1239,28 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
             // Unhide directly
             window.closeEditModal();
             const el = document.querySelector(`.card-wrapper[data-id="${card.id}"]`);
+
+            const executeUnhide = () => {
+                const update = () => {
+                    card.hidden = false;
+                    saveState();
+                    renderMyCards();
+                };
+
+                if ((document as any).startViewTransition) {
+                    (document as any).startViewTransition(update);
+                } else {
+                    update();
+                }
+            };
+
             if (el) {
                 setTimeout(() => {
                     el.classList.add('card-unhiding');
-                    setTimeout(() => {
-                        card.hidden = false;
-                        saveState();
-                        renderMyCards();
-                    }, 300);
+                    setTimeout(executeUnhide, 500);
                 }, 200);
             } else {
-                card.hidden = false;
-                saveState();
-                renderMyCards();
+                executeUnhide();
             }
         }
     }
@@ -1245,6 +1309,16 @@ document.getElementById('btn-delete-card-from-edit')?.addEventListener('click', 
 
 function showView(view: 'start' | 'collection' | 'archive') {
     const oldView = currentView;
+
+    // Add class for specific transitions BEFORE starting the transition
+    if (oldView === 'start' && view === 'collection') {
+        document.documentElement.classList.add('transition-collection-enter');
+    } else if (oldView === 'collection' && view === 'start') {
+        document.documentElement.classList.add('transition-collection-exit');
+    } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
+        document.documentElement.classList.add('transition-lateral');
+    }
+
     const update = () => {
         currentView = view;
         if (view === 'start' || view === 'archive') {
@@ -1286,15 +1360,6 @@ function showView(view: 'start' | 'collection' | 'archive') {
             document.getElementById('main-canvas')?.scrollTo(0, 0);
         }
         updateToggles();
-
-        // Add class for specific transitions
-        if (oldView === 'start' && view === 'collection') {
-            document.documentElement.classList.add('transition-collection-enter');
-        } else if (oldView === 'collection' && view === 'start') {
-            document.documentElement.classList.add('transition-collection-exit');
-        } else if ((oldView === 'start' && view === 'archive') || (oldView === 'archive' && view === 'start')) {
-            document.documentElement.classList.add('transition-lateral');
-        }
     };
 
     if ((document as any).startViewTransition) {
@@ -1323,8 +1388,16 @@ function showView(view: 'start' | 'collection' | 'archive') {
 };
 
 (window as any).toggleShowHidden = () => {
-    showHiddenCards = !showHiddenCards;
-    renderMyCards();
+    const update = () => {
+        showHiddenCards = !showHiddenCards;
+        renderMyCards();
+    };
+
+    if ((document as any).startViewTransition) {
+        (document as any).startViewTransition(update);
+    } else {
+        update();
+    }
 };
 
 (window as any).renderArchivedCollections = () => {
@@ -1396,16 +1469,6 @@ document.addEventListener('click', (e) => {
         root.style.setProperty('--ink', '#3e2723');
         root.style.setProperty('--label', '#8d6e63');
         root.style.setProperty('--shadow', hexToRgba('#3e2723', 0.12));
-    } else if (theme === 'cool-grey') {
-        root.style.setProperty('--bg', '#eceff1');
-        root.style.setProperty('--card-bg', '#f5f7f8');
-        root.style.setProperty('--primary', '#37474f');
-        root.style.setProperty('--secondary', '#546e7a');
-        root.style.setProperty('--accent', '#cfd8dc');
-        root.style.setProperty('--border', '#b0bec5');
-        root.style.setProperty('--ink', '#263238');
-        root.style.setProperty('--label', '#78909c');
-        root.style.setProperty('--shadow', hexToRgba('#263238', 0.1));
     } else if (theme === 'aged-paper') {
         root.style.setProperty('--bg', '#e7dfcc');
         root.style.setProperty('--card-bg', '#efe9db');
