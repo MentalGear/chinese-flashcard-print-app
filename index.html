@@ -816,11 +816,10 @@ html.pdf-rendering .cut-line-v {
 /* Item Transitions */
 .card-wrapper { transition: opacity 0.5s ease, transform 0.5s ease; }
 @keyframes cardDelete {
-  0%   { transform: translateX(0) scale(1) rotate(0deg); opacity: 1; }
-  15%  { transform: translateX(-8px) scale(1.02) rotate(-0.5deg); opacity: 1; }
-  100% { transform: translateX(90px) scale(0.88) rotate(5deg); opacity: 0; }
+  0%   { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(40px) scale(0.95); opacity: 0; }
 }
-.card-deleting { animation: cardDelete 0.45s cubic-bezier(0.4, 0, 0.8, 0.4) both; }
+.card-deleting { animation: cardDelete 0.4s ease-in both; }
 .card-hiding { opacity: 0; transform: scale(0.92) translateY(-8px); }
 .card-unhiding { transform: scale(1.1); opacity: 0; }
 
