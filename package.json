@@ -16,7 +16,6 @@
         "@playwright/browser-chromium": "^1.59.1",
         "@playwright/test": "^1.59.1",
         "@zumer/snapdom": "^2.8.0",
-        "@zumer/snapdom-plugins": "^1.0.2",
         "chinese-lexicon": "^1.0.43",
         "jspdf": "^4.2.1"
     }

@@ -8,7 +8,6 @@
         "@playwright/browser-chromium": "^1.59.1",
         "@playwright/test": "^1.59.1",
         "@zumer/snapdom": "^2.8.0",
-        "@zumer/snapdom-plugins": "^1.0.2",
         "chinese-lexicon": "^1.0.43",
         "jspdf": "^4.2.1",
       },
@@ -38,8 +37,6 @@
     "@types/trusted-types": ["@types/trusted-types@2.0.7", "", {}, "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw=="],
 
     "@zumer/snapdom": ["@zumer/snapdom@2.8.0", "", {}, "sha512-NhztgFDNfOkFt8Ox9PIJ1IwggyMui5UDazysOgZD7FSGL0G7H8U+J3ft0iecxAS8daj5aC62i3blaTk7s2GcpA=="],
-
-    "@zumer/snapdom-plugins": ["@zumer/snapdom-plugins@1.0.2", "", { "peerDependencies": { "@zumer/snapdom": ">=2.7.0" } }, "sha512-y2LJpi1ztEbRKc6yByZR1q6LSOTk8eGXn3GKJlhPPBBYGCdc0D+krdHQtYsNHrUg+U+XHYJS8TIiv7mdn78hEA=="],
 
     "base64-arraybuffer": ["base64-arraybuffer@1.0.2", "", {}, "sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ=="],
 
