@@ -83,6 +83,7 @@ let searchTerm = ""
 let currentView: "start" | "collection" | "archive" = "start"
 let stagedCards: any[] = []
 let printSelectionMode = false
+let collectionListView = false
 let selectedIndicesForPrint: Set<string> = new Set()
 let includeNotesInPrint = false
 const PRINT_SESSION_KEY = "chinese-flashcards-print-session"
@@ -170,6 +171,17 @@ function uiSelect(
     return `<select ${id ? `id="${id}"` : ""} class="ui-input" onchange="${onchange}" style="${extraStyle}">${optsHtml}</select>`
 }
 
+function formatEnglish(eng: string, isUI: boolean): string {
+    let cleanEng = eng || ""
+    const hasMore = cleanEng.endsWith(" (...)")
+    if (hasMore) cleanEng = cleanEng.substring(0, cleanEng.length - 6)
+    const parts = cleanEng.split("; ").filter((x) => x.trim())
+    if (parts.length === 0 && !hasMore) return ""
+    let listHtml = parts.map((p) => `<li class="definition-item">${esc(p)}</li>`).join("")
+    if (hasMore && isUI) listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
+    return `<ul class="definition-list">${listHtml}</ul>`
+}
+
 function cardHtml(
     c: any,
     isDictionary: boolean,
@@ -202,24 +214,6 @@ function cardHtml(
     const hasNotes = !!c.notes
 
     const isPrint = side === "front" || side === "back"
-
-    const formatEnglish = (eng: string, isUI: boolean) => {
-        let cleanEng = eng || ""
-        const hasMore = cleanEng.endsWith(" (...)")
-        if (hasMore) {
-            cleanEng = cleanEng.substring(0, cleanEng.length - 6)
-        }
-        const parts = cleanEng.split("; ").filter((x) => x.trim())
-        if (parts.length === 0 && !hasMore) return ""
-
-        let listHtml = parts
-            .map((p) => `<li class="definition-item">${esc(p)}</li>`)
-            .join("")
-        if (hasMore && isUI) {
-            listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
-        }
-        return `<ul class="definition-list">${listHtml}</ul>`
-    }
 
     const backContent = `
         <div class="flashcard-back" data-hsk="${c.hsk || "?"}">
@@ -428,6 +422,42 @@ function renderCollections() {
     renderCollectionGrid("collections-grid", collections, false)
 }
 
+function cardListHtml(c: any): string {
+    const cardId = c.id || ""
+    const pinyinToShow = c.customPinyin || c.pinyin
+    const englishToShow = c.customEnglish || c.english
+    const charCount = c.simp.length
+    const isHidden = !!c.hidden
+    const isSelected =
+        (window as any).isCardSelectedForPrint &&
+        (window as any).isCardSelectedForPrint(cardId)
+    const checkboxMode = printSelectionMode
+    return `
+    <div class="dict-item collection-list-item${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
+         data-id="${cardId}"
+         style="${isHidden && !showHiddenCards ? "display:none;" : ""}${isHidden ? " opacity: 0.5;" : ""}"
+         onclick="${checkboxMode ? "" : `window.openEditModal('${cardId}')`}">
+        <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
+            <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onchange="window.togglePrintSelection('${cardId}')">
+        </div>
+        <div class="dict-item-char" style="--char-count: ${charCount}">${esc(c.simp)}</div>
+        <div class="dict-item-details">
+            <div class="dict-item-pinyin">${esc(pinyinToShow)}</div>
+            <div class="dict-item-english">${formatEnglish(englishToShow, true)}</div>
+            ${c.notes ? `<div style="font-size: 0.8rem; color: var(--label); margin-top: 2px; font-style: italic;">${esc(c.notes)}</div>` : ""}
+        </div>
+        <div class="dict-item-hsk">HSK ${c.hsk || "?"}</div>
+    </div>`
+}
+
+;(window as any).setCollectionView = (mode: "card" | "list") => {
+    collectionListView = mode === "list"
+    localStorage.setItem("chinese-flashcards-list-view", collectionListView ? "1" : "0")
+    document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView)
+    document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView)
+    renderMyCards()
+}
+
 function renderMyCards() {
     const grid = document.getElementById("my-cards-grid")
     const barStart = document.getElementById("bottombar-start")
@@ -496,13 +526,22 @@ function renderMyCards() {
     `
 
     if (myCards.length === 0 && !showHiddenCards) {
-        grid.innerHTML = addBoxHtml
+        if (collectionListView) {
+            grid.innerHTML = `<div class="dictionary-list-view collection-list-view"><div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div></div>`
+        } else {
+            grid.innerHTML = addBoxHtml
+        }
         return
     }
 
-    grid.innerHTML =
-        myCards.map((c, idx) => cardHtml(c, false, idx)).join("") +
-        (showHiddenCards ? "" : addBoxHtml)
+    if (collectionListView) {
+        const addListItem = `<div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div>`
+        grid.innerHTML = `<div class="dictionary-list-view collection-list-view">${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : addListItem}</div>`
+    } else {
+        grid.innerHTML =
+            myCards.map((c, idx) => cardHtml(c, false, idx)).join("") +
+            (showHiddenCards ? "" : addBoxHtml)
+    }
 }
 
 function updatePrintArea() {
@@ -657,6 +696,7 @@ function init() {
         }
     })
 
+    collectionListView = localStorage.getItem("chinese-flashcards-list-view") === "1"
     setupEventListeners()
     updateToggles()
 
@@ -710,35 +750,26 @@ function init() {
 function updateToggles() {
     const bottomBar = document.getElementById("bottombar")
     if (bottomBar) {
-        const currentFont =
-            localStorage.getItem("chinese-flashcards-font") || "default"
-        const label = currentFont === "noto" ? "字" : "A"
-        const fontToggleContainer = document.getElementById(
-            "btn-font-toggle-container",
-        )
-        if (fontToggleContainer) {
-            fontToggleContainer.innerHTML = uiIconButton(
-                `<span style="font-size: 1.4rem;">${label}</span>`,
-                "window.cycleChineseFont()",
-                "Toggle Chinese Font",
-                "",
-                "btn-font-toggle",
-            )
-            fontToggleContainer.style.display =
+        // View toggle (left corner) — visible only in collection view
+        const viewToggleContainer = document.getElementById("view-toggle-container")
+        if (viewToggleContainer) {
+            viewToggleContainer.style.display =
                 currentView === "collection" ? "block" : "none"
+            document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView)
+            document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView)
         }
 
-        const settingsToggleContainer = document.getElementById(
-            "btn-settings-toggle-container",
-        )
+        // Right corner: font toggle (collection view only) + settings
+        const currentFont = localStorage.getItem("chinese-flashcards-font") || "default"
+        const label = currentFont === "noto" ? "字" : "A"
+        const settingsToggleContainer = document.getElementById("btn-settings-toggle-container")
         if (settingsToggleContainer) {
-            settingsToggleContainer.innerHTML = uiIconButton(
-                ICON_PALETTE,
-                "window.toggleSettingsModal()",
-                "Theme Colors",
-                "",
-                "btn-settings-toggle",
-            )
+            const fontHtml = currentView === "collection"
+                ? uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, "window.cycleChineseFont()", "Toggle Chinese Font", "", "btn-font-toggle")
+                : ""
+            settingsToggleContainer.innerHTML =
+                fontHtml +
+                uiIconButton(ICON_PALETTE, "window.toggleSettingsModal()", "Theme Colors", "", "btn-settings-toggle")
         }
     }
 }
