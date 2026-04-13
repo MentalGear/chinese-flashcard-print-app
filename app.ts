@@ -171,6 +171,17 @@ function uiSelect(
     return `<select ${id ? `id="${id}"` : ""} class="ui-input" onchange="${onchange}" style="${extraStyle}">${optsHtml}</select>`
 }
 
+function formatEnglish(eng: string, isUI: boolean): string {
+    let cleanEng = eng || ""
+    const hasMore = cleanEng.endsWith(" (...)")
+    if (hasMore) cleanEng = cleanEng.substring(0, cleanEng.length - 6)
+    const parts = cleanEng.split("; ").filter((x) => x.trim())
+    if (parts.length === 0 && !hasMore) return ""
+    let listHtml = parts.map((p) => `<li class="definition-item">${esc(p)}</li>`).join("")
+    if (hasMore && isUI) listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
+    return `<ul class="definition-list">${listHtml}</ul>`
+}
+
 function cardHtml(
     c: any,
     isDictionary: boolean,
@@ -203,24 +214,6 @@ function cardHtml(
     const hasNotes = !!c.notes
 
     const isPrint = side === "front" || side === "back"
-
-    const formatEnglish = (eng: string, isUI: boolean) => {
-        let cleanEng = eng || ""
-        const hasMore = cleanEng.endsWith(" (...)")
-        if (hasMore) {
-            cleanEng = cleanEng.substring(0, cleanEng.length - 6)
-        }
-        const parts = cleanEng.split("; ").filter((x) => x.trim())
-        if (parts.length === 0 && !hasMore) return ""
-
-        let listHtml = parts
-            .map((p) => `<li class="definition-item">${esc(p)}</li>`)
-            .join("")
-        if (hasMore && isUI) {
-            listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
-        }
-        return `<ul class="definition-list">${listHtml}</ul>`
-    }
 
     const backContent = `
         <div class="flashcard-back" data-hsk="${c.hsk || "?"}">
@@ -439,8 +432,6 @@ function cardListHtml(c: any): string {
         (window as any).isCardSelectedForPrint &&
         (window as any).isCardSelectedForPrint(cardId)
     const checkboxMode = printSelectionMode
-    const firstDef = (englishToShow || "").split(";")[0].trim()
-
     return `
     <div class="dict-item collection-list-item${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
          data-id="${cardId}"
@@ -452,7 +443,7 @@ function cardListHtml(c: any): string {
         <div class="dict-item-char" style="--char-count: ${charCount}">${esc(c.simp)}</div>
         <div class="dict-item-details">
             <div class="dict-item-pinyin">${esc(pinyinToShow)}</div>
-            <div class="dict-item-english">${esc(firstDef)}</div>
+            <div class="dict-item-english">${formatEnglish(englishToShow, true)}</div>
             ${c.notes ? `<div style="font-size: 0.8rem; color: var(--label); margin-top: 2px; font-style: italic;">${esc(c.notes)}</div>` : ""}
         </div>
         <div class="dict-item-hsk">HSK ${c.hsk || "?"}</div>
@@ -536,7 +527,7 @@ function renderMyCards() {
 
     if (myCards.length === 0 && !showHiddenCards) {
         if (collectionListView) {
-            grid.innerHTML = `<div class="dictionary-list-view"><div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div></div>`
+            grid.innerHTML = `<div class="dictionary-list-view collection-list-view"><div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div></div>`
         } else {
             grid.innerHTML = addBoxHtml
         }
@@ -545,7 +536,7 @@ function renderMyCards() {
 
     if (collectionListView) {
         const addListItem = `<div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div>`
-        grid.innerHTML = `<div class="dictionary-list-view">${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : addListItem}</div>`
+        grid.innerHTML = `<div class="dictionary-list-view collection-list-view">${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : addListItem}</div>`
     } else {
         grid.innerHTML =
             myCards.map((c, idx) => cardHtml(c, false, idx)).join("") +
