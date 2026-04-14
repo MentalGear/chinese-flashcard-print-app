@@ -1926,9 +1926,24 @@ function showPdfReadyModal(url: string): void {
     pdfReadyBlobUrl = url
     const modal = document.getElementById("pdf-ready-modal")
     if (!modal) return
+    const ios = isIOS()
     const iosNote = document.getElementById("pdf-ready-ios-note")
-    if (iosNote) iosNote.style.display = isIOS() ? "block" : "none"
+    if (iosNote) iosNote.style.display = ios ? "block" : "none"
+    const shareBtn = document.getElementById("pdf-ready-share-btn")
+    if (shareBtn) shareBtn.style.display = ios ? "block" : "none"
     modal.classList.add("open")
+}
+
+;(window as any).sharePdfFromModal = async () => {
+    if (!pdfReadyBlobUrl) return
+    try {
+        const response = await fetch(pdfReadyBlobUrl)
+        const blob = await response.blob()
+        const file = new File([blob], "flashcards.pdf", { type: "application/pdf" })
+        await navigator.share({ files: [file], title: "Chinese Flashcards" })
+    } catch (err) {
+        if ((err as Error).name !== "AbortError") console.error(err)
+    }
 }
 
 ;(window as any).closePdfReadyModal = () => {
