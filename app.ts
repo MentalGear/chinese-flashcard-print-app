@@ -246,7 +246,7 @@ function cardHtml(
     if (isPrint && side === "back" && printSize === "a8") {
         const englishRaw = (c.customEnglish || c.english || "").replace(/ \(\.\.\.\)$/, "")
         const defs = englishRaw.split("; ").filter((x: string) => x.trim())
-        const defsHtml = defs.map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`).join('<hr class="a8-def-sep">')
+        const defsHtml = defs.map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`).join('<span class="a8-def-bullet"> • </span>')
         const showNotes = includeNotesInPrint && !!c.notes
 
         return `
