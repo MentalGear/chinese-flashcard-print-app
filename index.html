@@ -45,15 +45,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .topbar {
   color: var(--card-bg); padding: 0 28px; min-height: 60px;
-  display: flex; align-items: center; gap: 20px; flex-wrap: wrap; flex-shrink: 0;
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
   box-shadow: 0 2px 6px var(--shadow); z-index: 210;
   position: sticky; top: 0;
   view-transition-name: top-bar;
 }
 
 @media (max-width: 600px) {
-  .topbar { padding: 15px; flex-direction: column; height: auto; align-items: stretch; gap: 10px; }
-  .topbar-sub { border-left: none !important; padding-left: 0 !important; }
+  .topbar { padding: 0 12px; gap: 8px; min-height: 52px; }
 }
 .topbar-logo { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--card-bg); }
 .topbar-sub {
@@ -760,15 +759,53 @@ html.pdf-rendering .a8-def-fade {
   pointer-events: none !important;
 }
 html.pdf-rendering .a8-notes {
-  flex-shrink: 0 !important; padding-top: 2px !important;
+  flex-shrink: 0 !important; padding-top: 3px !important;
 }
 html.pdf-rendering .a8-notes-rule {
-  height: 1px !important; background: #bdb29a !important; margin: 2px 0 3px 0 !important;
+  border: none !important; border-top: 1px solid #bdb29a !important;
+  margin: 3px 0 4px 0 !important; height: 0 !important;
 }
 html.pdf-rendering .a8-notes-value {
   font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
   line-height: 1.3 !important; overflow: hidden !important;
   display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important;
+}
+html.pdf-rendering .a8-def-sep {
+  border: none !important; border-top: 1px solid #bdb29a !important;
+  margin: 4px 0 !important; opacity: 0.5 !important;
+}
+html.pdf-rendering .a8-def-item {
+  display: block !important; font-size: 0.65rem !important; color: #5d4b3e !important; line-height: 1.4 !important;
+}
+/* A6 landscape orientation */
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer {
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+  position: absolute !important;
+  width: 148.5mm !important; height: 105mm !important;
+  top: 21.75mm !important; left: -21.75mm !important;
+  transform: rotate(90deg) !important; transform-origin: center center !important;
+}
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+  width: 100% !important; height: 100% !important;
+}
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-front .big-char {
+  --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
+  font-size: min(10rem, var(--calculated-size)) !important;
+}
+/* A8 landscape orientation — front rotated, back already landscape */
+html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer {
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+  position: absolute !important;
+  width: 74.25mm !important; height: 52.5mm !important;
+  top: 10.875mm !important; left: -10.875mm !important;
+  transform: rotate(90deg) !important; transform-origin: center center !important;
+}
+html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+  width: 100% !important; height: 100% !important; padding: 8px !important;
 }
 
 @media print {
@@ -932,15 +969,53 @@ html.pdf-rendering .a8-notes-value {
     pointer-events: none !important;
   }
   .a8-notes {
-    flex-shrink: 0 !important; padding-top: 2px !important;
+    flex-shrink: 0 !important; padding-top: 3px !important;
   }
   .a8-notes-rule {
-    height: 1px !important; background: #bdb29a !important; margin: 2px 0 3px 0 !important;
+    border: none !important; border-top: 1px solid #bdb29a !important;
+    margin: 3px 0 4px 0 !important; height: 0 !important;
   }
   .a8-notes-value {
     font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
     line-height: 1.3 !important; overflow: hidden !important;
     display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important;
+  }
+  .a8-def-sep {
+    border: none !important; border-top: 1px solid #bdb29a !important;
+    margin: 4px 0 !important; opacity: 0.5 !important;
+  }
+  .a8-def-item {
+    display: block !important; font-size: 0.65rem !important; color: #5d4b3e !important; line-height: 1.4 !important;
+  }
+  /* A6 landscape orientation */
+  .landscape-orientation:not(.a8-layout) .print-card-outer {
+    overflow: hidden !important; position: relative !important;
+  }
+  .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+    position: absolute !important;
+    width: 148.5mm !important; height: 105mm !important;
+    top: 21.75mm !important; left: -21.75mm !important;
+    transform: rotate(90deg) !important; transform-origin: center center !important;
+  }
+  .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+    width: 100% !important; height: 100% !important;
+  }
+  .landscape-orientation:not(.a8-layout) .print-front .big-char {
+    --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
+    font-size: min(10rem, var(--calculated-size)) !important;
+  }
+  /* A8 landscape orientation — rotate front cards */
+  .landscape-orientation.a8-layout.print-front .print-card-outer {
+    overflow: hidden !important; position: relative !important;
+  }
+  .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+    position: absolute !important;
+    width: 74.25mm !important; height: 52.5mm !important;
+    top: 10.875mm !important; left: -10.875mm !important;
+    transform: rotate(90deg) !important; transform-origin: center center !important;
+  }
+  .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+    width: 100% !important; height: 100% !important; padding: 8px !important;
   }
 }
 
@@ -1001,11 +1076,64 @@ html.pdf-rendering .a8-notes-value {
 <div class="app">
   <!-- TOP BAR -->
   <header class="topbar">
-    <div style="display: flex; align-items: center; gap: 8px; cursor: pointer;" onclick="window.showStartView()">
+    <div style="display: flex; align-items: center; gap: 8px; cursor: pointer; flex-shrink: 0;" onclick="window.showStartView()">
       <span class="topbar-logo">Chinese Cards</span>
     </div>
 
-    <button id="btn-topbar-nav" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none; margin-left: auto; height: 32px; padding: 0 15px; font-size: 0.85rem;">Archive</button>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+      <!-- Print button + dropdown (only shown in collection view) -->
+      <div id="btn-print-topbar-container" style="display: none; position: relative;">
+        <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()" style="height: 32px; padding: 0 15px; font-size: 0.85rem;">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0">
+            <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M5 6V3h6v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M5 11h6M5 13h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+            <circle cx="12" cy="8.5" r=".8" fill="currentColor"/>
+          </svg>
+          Print
+        </button>
+        <div id="print-dropdown" class="dropdown-menu">
+          <!-- Print / PDF toggle — hidden on iOS (PDF always used there) -->
+          <div class="print-only-item dropdown-mode-row">
+            <button class="dropdown-mode-btn active" id="mode-btn-print" onclick="window.setDropdownMode('print')">Print</button>
+            <button class="dropdown-mode-btn" id="mode-btn-pdf" onclick="window.setDropdownMode('pdf')">PDF</button>
+          </div>
+
+          <div style="border-bottom: 1px solid var(--border); padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
+              <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
+              Add Personal Note
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
+              <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--secondary);">
+              Show Cut Lines
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
+              Layout
+              <select id="print-size-select" onchange="window.togglePrintSize(this.value)" style="margin-left: auto; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: 0.8rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; font-family: var(--font-body);">
+                <option value="a6">A6 — 4 / page</option>
+                <option value="a8">A8 — 16 / page</option>
+              </select>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
+              Orientation
+              <select id="print-orientation-select" onchange="window.togglePrintOrientation(this.value)" style="margin-left: auto; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: 0.8rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; font-family: var(--font-body);">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="padding: 6px 8px; display: flex; flex-direction: column; gap: 2px;">
+            <button class="dropdown-item-btn" onclick="window.setPrintSelection('manual')">Manually select Cards</button>
+            <button class="dropdown-item-btn" onclick="window.setPrintSelection('new')">Only select New Cards</button>
+            <button class="dropdown-item-btn" onclick="window.setPrintSelection('all')">All Cards</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-topbar-nav" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none; height: 32px; padding: 0 15px; font-size: 0.85rem;">Archive</button>
+    </div>
   </header>
 
   <!-- MAIN CANVAS -->
@@ -1092,49 +1220,6 @@ html.pdf-rendering .a8-notes-value {
       <button class="btn btn-secondary" onclick="window.openAddModal()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
       </button>
-
-      <div style="position: relative;">
-        <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
-            <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M5 6V3h6v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M5 11h6M5 13h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            <circle cx="12" cy="8.5" r=".8" fill="currentColor"/>
-          </svg>
-          Print
-        </button>
-        <div id="print-dropdown" class="dropdown-menu">
-          <!-- Print / PDF toggle — hidden on iOS (PDF always used there) -->
-          <div class="print-only-item dropdown-mode-row">
-            <button class="dropdown-mode-btn active" id="mode-btn-print" onclick="window.setDropdownMode('print')">Print</button>
-            <button class="dropdown-mode-btn" id="mode-btn-pdf" onclick="window.setDropdownMode('pdf')">PDF</button>
-          </div>
-          
-          <div style="border-bottom: 1px solid var(--border); margin-bottom: 5px; padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
-                  <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
-                  Add Personal Note
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
-                  <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--secondary);">
-                  Show Cut Lines
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
-                  Layout
-                  <select id="print-size-select" onchange="window.togglePrintSize(this.value)" style="margin-left: auto; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: 0.8rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; font-family: var(--font-body);">
-                      <option value="a6">A6 — 4 / page</option>
-                      <option value="a8">A8 — 16 / page</option>
-                  </select>
-              </label>
-          </div>
-
-          <div class="dropdown-item" onclick="window.setPrintSelection('manual')">Manually select Cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('new')">Only select New Cards</div>
-          <div class="dropdown-item" onclick="window.setPrintSelection('all')">All Cards</div>
-          
-
-        </div>
-      </div>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-primary" onclick="window.cancelPrintSelection()">Cancel</button>
@@ -1148,15 +1233,20 @@ html.pdf-rendering .a8-notes-value {
 
   <style>
     .dropdown-menu {
-      position: absolute; bottom: 100%; right: 0; margin-bottom: 10px;
+      position: absolute; top: 100%; right: 0; margin-top: 10px;
       background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
-      box-shadow: 0 4px 20px var(--shadow); display: none; min-width: 180px; z-index: 1000;
+      box-shadow: 0 4px 20px var(--shadow); display: none; min-width: 210px; z-index: 1000;
       overflow: hidden;
     }
     .dropdown-menu.show { display: block; }
     .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
-    .dropdown-item { padding: 10px 15px; cursor: pointer; color: var(--ink); transition: background 0.15s; }
-    .dropdown-item:hover { background: var(--accent); }
+    .dropdown-item-btn {
+      display: block; width: 100%; padding: 10px 15px; text-align: left;
+      cursor: pointer; color: var(--ink); background: none; border: none;
+      font-family: inherit; font-size: 0.9rem; font-weight: 600;
+      border-radius: 6px; transition: background 0.15s;
+    }
+    .dropdown-item-btn:hover { background: var(--accent); }
 
     /* Card / List view toggle — segmented icon control in bottom bar */
     .view-toggle { display: flex; }
@@ -1203,14 +1293,13 @@ html.pdf-rendering .a8-notes-value {
     /* On iOS, hide the mode toggle (PDF is the only option) */
     body.is-ios .print-only-item { display: none !important; }
 
-    /* Dropdown backdrop — z-index must be below bottombar (200) so the
-       dropdown (inside bottombar's stacking context) remains visible,
-       but above page content. Match modal overlay appearance. */
+    /* Dropdown backdrop — below topbar (z-index 210) so the dropdown
+       (inside topbar's stacking context) remains visible above it */
     #print-dropdown-backdrop {
       position: fixed; inset: 0;
       background: rgba(40, 30, 25, 0.65);
       backdrop-filter: blur(4px);
-      z-index: 150;
+      z-index: 205;
       opacity: 0; pointer-events: none;
       transition: opacity 0.25s ease-out;
     }
