@@ -92,6 +92,7 @@ let showHiddenCards = false
 let showCutLines = false
 let pdfDownloadMode = false
 let printSize: "a6" | "a8" = "a6"
+let printOrientation: "portrait" | "landscape" = "portrait"
 
 function getMyCards() {
     return currentCollection ? collections[currentCollection]?.cards || [] : []
@@ -236,7 +237,6 @@ function cardHtml(
                 <div class="card-sig" style="${isPrint && includeNotesInPrint && c.notes ? "" : "display:none"}">
                     <div class="card-sig-label">Notes</div>
                     <div class="card-sig-value" style="font-size: 0.85rem; font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
-                    <div class="card-sig-line"></div>
                 </div>
             </div>
         </div>
@@ -245,8 +245,9 @@ function cardHtml(
     // A8 back: compact landscape layout with inline definitions and optional notes
     if (isPrint && side === "back" && printSize === "a8") {
         const englishRaw = (c.customEnglish || c.english || "").replace(/ \(\.\.\.\)$/, "")
-        const defsInline = englishRaw.split("; ").filter((x: string) => x.trim()).join(" · ")
-        const showNotes = includeNotesInPrint && c.notes
+        const defs = englishRaw.split("; ").filter((x: string) => x.trim())
+        const defsHtml = defs.map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`).join('<span class="a8-def-bullet"> • </span>')
+        const showNotes = includeNotesInPrint && !!c.notes
 
         return `
         <div class="card-wrapper mode-back">
@@ -259,11 +260,11 @@ function cardHtml(
                     </div>
                     <div class="card-rule" style="flex-shrink:0"></div>
                     <div class="a8-def-wrapper">
-                        <div class="a8-def-text">${esc(defsInline)}</div>
+                        <div class="a8-def-text">${defsHtml}</div>
                         ${showNotes ? '<div class="a8-def-fade"></div>' : ""}
                     </div>
                     ${showNotes ? `<div class="a8-notes">
-                        <div class="a8-notes-rule"></div>
+                        <hr class="a8-notes-rule">
                         <div class="card-sig-label">Notes</div>
                         <div class="a8-notes-value">${esc(c.notes || "")}</div>
                     </div>` : ""}
@@ -611,6 +612,7 @@ function updatePrintArea() {
         }
     }
     const layoutClass = isA8 ? "a8-layout" : ""
+    const orientationClass = printOrientation === "landscape" ? "landscape-orientation" : ""
     // Horizontal mirroring offsets for duplex back sheet
     // A6 (2×2): swap adjacent columns within each row: [1,0,3,2]
     // A8 (4×4): swap all 4 columns in each row: [3,2,1,0, 7,6,5,4, 11,10,9,8, 15,14,13,12]
@@ -622,7 +624,7 @@ function updatePrintArea() {
         const startIdx = s * cardsPerSheet
 
         // Front sheet
-        html += `<div class="print-sheet print-front ${layoutClass} ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
+        html += `<div class="print-sheet print-front ${layoutClass} ${orientationClass} ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         for (let j = 0; j < cardsPerSheet; j++) {
             const c = padded[startIdx + j]
             html += c
@@ -632,7 +634,7 @@ function updatePrintArea() {
         html += "</div>"
 
         // Back sheet (mirrored for duplex printing)
-        html += `<div class="print-sheet print-back ${layoutClass} ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
+        html += `<div class="print-sheet print-back ${layoutClass} ${orientationClass} ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         for (const offset of mirroredOffsets) {
             const c = padded[startIdx + offset]
             html += c
@@ -782,6 +784,12 @@ function init() {
         printSize = "a8"
         const el = document.getElementById("print-size-select") as HTMLSelectElement | null
         if (el) el.value = "a8"
+    }
+    const savedOrientation = localStorage.getItem("chinese-flashcards-print-orientation")
+    if (savedOrientation === "landscape") {
+        printOrientation = "landscape"
+        const el = document.getElementById("print-orientation-select") as HTMLSelectElement | null
+        if (el) el.value = "landscape"
     }
 
     if (isIOS()) {
@@ -1726,6 +1734,11 @@ function showView(view: "start" | "collection" | "archive") {
             }
         }
 
+        const printTopbarContainer = document.getElementById("btn-print-topbar-container")
+        if (printTopbarContainer) {
+            printTopbarContainer.style.display = view === "collection" ? "block" : "none"
+        }
+
         document.getElementById("bottombar")!.style.display = "flex"
 
         const barStart = document.getElementById("bottombar-start")
@@ -1843,6 +1856,11 @@ document.addEventListener("click", (e) => {
 ;(window as any).togglePrintSize = (size: string) => {
     printSize = size as "a6" | "a8"
     localStorage.setItem("chinese-flashcards-print-size", size)
+    updatePrintArea()
+}
+;(window as any).togglePrintOrientation = (orientation: string) => {
+    printOrientation = orientation as "portrait" | "landscape"
+    localStorage.setItem("chinese-flashcards-print-orientation", orientation)
     updatePrintArea()
 }
 ;(window as any).toggleSettingsModal = () => {
@@ -1999,6 +2017,7 @@ function showPdfReadyModal(url: string): void {
         const blob = await response.blob()
         const file = new File([blob], "flashcards.pdf", { type: "application/pdf" })
         await navigator.share({ files: [file], title: "Chinese Flashcards" })
+        ;(window as any).closePdfReadyModal()
     } catch (err) {
         if ((err as Error).name !== "AbortError") console.error(err)
     }
@@ -2011,6 +2030,7 @@ function showPdfReadyModal(url: string): void {
 
 ;(window as any).openPdfFromModal = () => {
     if (pdfReadyBlobUrl) window.open(pdfReadyBlobUrl, "_blank")
+    ;(window as any).closePdfReadyModal()
 }
 
 ;(window as any).downloadPdfFromModal = () => {
@@ -2019,6 +2039,7 @@ function showPdfReadyModal(url: string): void {
     a.href = pdfReadyBlobUrl
     a.download = "flashcards.pdf"
     a.click()
+    ;(window as any).closePdfReadyModal()
 }
 
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
