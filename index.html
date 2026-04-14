@@ -680,12 +680,95 @@ html.pdf-rendering .print-back .card-sig-line,
 html.pdf-rendering .print-back .card-rule { background: #bdb29a !important; }
 html.pdf-rendering .show-cut-lines { position: relative !important; }
 html.pdf-rendering .cut-line-h {
-  position: absolute !important; top: 50% !important; left: 0 !important; right: 0 !important; height: 0 !important;
+  position: absolute !important; top: 50%; left: 0 !important; right: 0 !important; height: 0 !important;
   border-top: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
 }
 html.pdf-rendering .cut-line-v {
-  position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50% !important; width: 0 !important;
+  position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50%; width: 0 !important;
   border-left: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
+}
+/* ── A8 LAYOUT (pdf-rendering) ──────────────────────────────────────────── */
+html.pdf-rendering .a8-layout.print-sheet {
+  grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
+  grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
+}
+html.pdf-rendering .a8-layout .print-card-outer {
+  width: 52.5mm !important; height: 74.25mm !important;
+}
+html.pdf-rendering .a8-layout.print-front .big-char {
+  --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
+  font-size: min(10rem, var(--calculated-size)) !important;
+  margin-bottom: 6px !important;
+}
+html.pdf-rendering .a8-layout.print-back .print-card-outer {
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-wrapper {
+  position: absolute !important;
+  width: 74.25mm !important; height: 52.5mm !important;
+  top: 10.875mm !important; left: -10.875mm !important;
+  transform: rotate(90deg) !important;
+  transform-origin: center center !important;
+}
+html.pdf-rendering .a8-layout.print-back .card {
+  width: 100% !important; height: 100% !important; padding: 8px !important;
+  color: #5d4b3e !important; position: relative !important; align-content: initial !important;
+}
+html.pdf-rendering .a8-layout .print-hsk-badge {
+  top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-field-label {
+  font-size: 0.5rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-field-value {
+  color: #5d4b3e !important; font-size: 0.85rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .pinyin-value {
+  font-size: 1rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .english-value {
+  font-size: 0.65rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-rule {
+  background: #bdb29a !important; margin: 3px 0 !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-sig-line {
+  background: #bdb29a !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-sig-value {
+  font-size: 0.6rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-field {
+  margin-bottom: 4px !important;
+}
+/* A8 back compact layout */
+html.pdf-rendering .a8-flashcard-back {
+  display: flex !important; flex-direction: column !important;
+  flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
+}
+html.pdf-rendering .a8-def-wrapper {
+  flex: 1 !important; min-height: 0 !important;
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .a8-def-text {
+  font-size: 0.65rem !important; line-height: 1.4 !important; color: #5d4b3e !important;
+}
+html.pdf-rendering .a8-def-fade {
+  position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
+  height: 14px !important;
+  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
+  pointer-events: none !important;
+}
+html.pdf-rendering .a8-notes {
+  flex-shrink: 0 !important; padding-top: 2px !important;
+}
+html.pdf-rendering .a8-notes-rule {
+  height: 1px !important; background: #bdb29a !important; margin: 2px 0 3px 0 !important;
+}
+html.pdf-rendering .a8-notes-value {
+  font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
+  line-height: 1.3 !important; overflow: hidden !important;
+  display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important;
 }
 
 @media print {
@@ -774,6 +857,90 @@ html.pdf-rendering .cut-line-v {
   .cut-line-v {
     position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
     border-left: 1px dashed #ccc !important; z-index: 100; pointer-events: none;
+  }
+
+  /* ── A8 LAYOUT ──────────────────────────────────────────────────────────── */
+  .a8-layout.print-sheet {
+    grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
+    grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
+  }
+  .a8-layout .print-card-outer {
+    width: 52.5mm !important; height: 74.25mm !important;
+  }
+  .a8-layout.print-front .big-char {
+    --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
+    font-size: min(10rem, var(--calculated-size)) !important;
+    margin-bottom: 6px !important;
+  }
+  .a8-layout.print-back .print-card-outer {
+    overflow: hidden !important; position: relative !important;
+  }
+  .a8-layout.print-back .card-wrapper {
+    position: absolute !important;
+    width: 74.25mm !important; height: 52.5mm !important;
+    top: 10.875mm !important; left: -10.875mm !important;
+    transform: rotate(90deg) !important;
+    transform-origin: center center !important;
+  }
+  .a8-layout.print-back .card {
+    width: 100% !important; height: 100% !important; padding: 8px !important;
+    color: #5d4b3e !important; position: relative !important; align-content: initial !important;
+  }
+  .a8-layout .print-hsk-badge {
+    top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
+  }
+  .a8-layout.print-back .card-field-label {
+    font-size: 0.5rem !important;
+  }
+  .a8-layout.print-back .card-field-value {
+    color: #5d4b3e !important; font-size: 0.85rem !important;
+  }
+  .a8-layout.print-back .pinyin-value {
+    font-size: 1rem !important;
+  }
+  .a8-layout.print-back .english-value {
+    font-size: 0.65rem !important;
+  }
+  .a8-layout.print-back .card-rule {
+    background: #bdb29a !important; margin: 3px 0 !important;
+  }
+  .a8-layout.print-back .card-sig-line {
+    background: #bdb29a !important;
+  }
+  .a8-layout.print-back .card-sig-value {
+    font-size: 0.6rem !important;
+  }
+  .a8-layout.print-back .card-field {
+    margin-bottom: 4px !important;
+  }
+  /* A8 back compact layout */
+  .a8-flashcard-back {
+    display: flex !important; flex-direction: column !important;
+    flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
+  }
+  .a8-def-wrapper {
+    flex: 1 !important; min-height: 0 !important;
+    overflow: hidden !important; position: relative !important;
+  }
+  .a8-def-text {
+    font-size: 0.65rem !important; line-height: 1.4 !important; color: #5d4b3e !important;
+  }
+  .a8-def-fade {
+    position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
+    height: 14px !important;
+    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
+    pointer-events: none !important;
+  }
+  .a8-notes {
+    flex-shrink: 0 !important; padding-top: 2px !important;
+  }
+  .a8-notes-rule {
+    height: 1px !important; background: #bdb29a !important; margin: 2px 0 3px 0 !important;
+  }
+  .a8-notes-value {
+    font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
+    line-height: 1.3 !important; overflow: hidden !important;
+    display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important;
   }
 }
 
@@ -951,6 +1118,13 @@ html.pdf-rendering .cut-line-v {
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
                   <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--secondary);">
                   Show Cut Lines
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
+                  Layout
+                  <select id="print-size-select" onchange="window.togglePrintSize(this.value)" style="margin-left: auto; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: 0.8rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; font-family: var(--font-body);">
+                      <option value="a6">A6 — 4 / page</option>
+                      <option value="a8">A8 — 16 / page</option>
+                  </select>
               </label>
           </div>
 

@@ -91,6 +91,7 @@ const PRINT_SESSION_TTL = 30 * 60 * 1000 // 30 minutes
 let showHiddenCards = false
 let showCutLines = false
 let pdfDownloadMode = false
+let printSize: "a6" | "a8" = "a6"
 
 function getMyCards() {
     return currentCollection ? collections[currentCollection]?.cards || [] : []
@@ -240,6 +241,36 @@ function cardHtml(
             </div>
         </div>
     `
+
+    // A8 back: compact landscape layout with inline definitions and optional notes
+    if (isPrint && side === "back" && printSize === "a8") {
+        const englishRaw = (c.customEnglish || c.english || "").replace(/ \(\.\.\.\)$/, "")
+        const defsInline = englishRaw.split("; ").filter((x: string) => x.trim()).join(" · ")
+        const showNotes = includeNotesInPrint && c.notes
+
+        return `
+        <div class="card-wrapper mode-back">
+            <div class="card" style="padding: 8px; box-sizing: border-box;">
+                <div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+                <div class="a8-flashcard-back">
+                    <div class="card-field" style="flex-shrink:0">
+                        <div class="card-field-label">Pinyin</div>
+                        <div class="card-field-value pinyin-value" style="font-size:2.2rem">${esc(pinyinToShow)}</div>
+                    </div>
+                    <div class="card-rule" style="flex-shrink:0"></div>
+                    <div class="a8-def-wrapper">
+                        <div class="a8-def-text">${esc(defsInline)}</div>
+                        ${showNotes ? '<div class="a8-def-fade"></div>' : ""}
+                    </div>
+                    ${showNotes ? `<div class="a8-notes">
+                        <div class="a8-notes-rule"></div>
+                        <div class="card-sig-label">Notes</div>
+                        <div class="a8-notes-value">${esc(c.notes || "")}</div>
+                    </div>` : ""}
+                </div>
+            </div>
+        </div>`
+    }
 
     if (isPrint) {
         let finalContent = ""
@@ -563,22 +594,36 @@ function updatePrintArea() {
         return
     }
 
+    const isA8 = printSize === "a8"
+    const cardsPerSheet = isA8 ? 16 : 4
     const padded = [...cardsToPrint]
-    // Each sheet has 4 cards. We need front sheet then back sheet for each set of 4.
-    const numSheets = Math.ceil(padded.length / 4)
-    while (padded.length < numSheets * 4) padded.push(null)
+    const numSheets = Math.ceil(padded.length / cardsPerSheet)
+    while (padded.length < numSheets * cardsPerSheet) padded.push(null)
 
     let html = ""
     // Real DOM nodes for cut lines — pseudo-elements on display:grid are unreliable in SVG foreignObject
-    const cutLines = showCutLines
-        ? '<div class="cut-line-h"></div><div class="cut-line-v"></div>'
-        : ""
+    let cutLines = ""
+    if (showCutLines) {
+        if (isA8) {
+            cutLines = `<div class="cut-line-h" style="top:25%"></div><div class="cut-line-h" style="top:50%"></div><div class="cut-line-h" style="top:75%"></div><div class="cut-line-v" style="left:25%"></div><div class="cut-line-v" style="left:50%"></div><div class="cut-line-v" style="left:75%"></div>`
+        } else {
+            cutLines = `<div class="cut-line-h"></div><div class="cut-line-v"></div>`
+        }
+    }
+    const layoutClass = isA8 ? "a8-layout" : ""
+    // Horizontal mirroring offsets for duplex back sheet
+    // A6 (2×2): swap adjacent columns within each row: [1,0,3,2]
+    // A8 (4×4): swap all 4 columns in each row: [3,2,1,0, 7,6,5,4, 11,10,9,8, 15,14,13,12]
+    const mirroredOffsets = isA8
+        ? [3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12]
+        : [1, 0, 3, 2]
+
     for (let s = 0; s < numSheets; s++) {
-        const startIdx = s * 4
+        const startIdx = s * cardsPerSheet
 
         // Front sheet
-        html += `<div class="print-sheet print-front ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
-        for (let j = 0; j < 4; j++) {
+        html += `<div class="print-sheet print-front ${layoutClass} ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
+        for (let j = 0; j < cardsPerSheet; j++) {
             const c = padded[startIdx + j]
             html += c
                 ? `<div class="print-card-outer">${cardHtml(c, false, startIdx + j, "front")}</div>`
@@ -586,10 +631,8 @@ function updatePrintArea() {
         }
         html += "</div>"
 
-        // Back sheet (mirrored)
-        html += `<div class="print-sheet print-back ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
-        // Mirroring: 0 <-> 1, 2 <-> 3
-        const mirroredOffsets = [1, 0, 3, 2]
+        // Back sheet (mirrored for duplex printing)
+        html += `<div class="print-sheet print-back ${layoutClass} ${showCutLines ? "show-cut-lines" : ""}">${cutLines}`
         for (const offset of mirroredOffsets) {
             const c = padded[startIdx + offset]
             html += c
@@ -733,6 +776,12 @@ function init() {
         showCutLines = true
         const el = document.getElementById("print-cut-lines-toggle") as HTMLInputElement | null
         if (el) el.checked = true
+    }
+    const savedPrintSize = localStorage.getItem("chinese-flashcards-print-size")
+    if (savedPrintSize === "a8") {
+        printSize = "a8"
+        const el = document.getElementById("print-size-select") as HTMLSelectElement | null
+        if (el) el.value = "a8"
     }
 
     if (isIOS()) {
@@ -1789,6 +1838,11 @@ document.addEventListener("click", (e) => {
 ;(window as any).toggleCutLines = (val: boolean) => {
     showCutLines = val
     localStorage.setItem("chinese-flashcards-cut-lines", val ? "1" : "0")
+    updatePrintArea()
+}
+;(window as any).togglePrintSize = (size: string) => {
+    printSize = size as "a6" | "a8"
+    localStorage.setItem("chinese-flashcards-print-size", size)
     updatePrintArea()
 }
 ;(window as any).toggleSettingsModal = () => {
