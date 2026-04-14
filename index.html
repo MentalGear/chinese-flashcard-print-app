@@ -1254,6 +1254,22 @@ html.pdf-rendering .cut-line-v {
   </div>
 </div>
 
+<!-- PDF READY MODAL -->
+<div class="overlay" id="pdf-ready-modal">
+  <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">
+    <h2 class="modal-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
+    <p id="pdf-ready-ios-note" style="display:none; margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
+      iOS doesn't support direct printing from web apps. Tap <strong>Open PDF</strong>, then use the share sheet (<strong>⬆</strong>) and choose <strong>Print</strong> to print in the correct format.
+    </p>
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+      <button class="btn btn-primary" onclick="window.openPdfFromModal()" style="width: 100%; justify-content: center;">Open PDF</button>
+      <button class="btn btn-secondary" onclick="window.downloadPdfFromModal()" style="width: 100%; justify-content: center;">Download PDF</button>
+      <button class="btn btn-secondary" onclick="window.emailPdfFromModal()" style="width: 100%; justify-content: center;">Email PDF</button>
+    </div>
+    <button class="btn btn-secondary" onclick="window.closePdfReadyModal()" style="margin-top: 18px; width: 100%; justify-content: center;">Done</button>
+  </div>
+</div>
+
 <!-- Backdrop shown while print dropdown is open -->
 <div id="print-dropdown-backdrop"></div>
 

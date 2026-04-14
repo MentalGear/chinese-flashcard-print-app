@@ -1903,7 +1903,7 @@ async function downloadPdf(): Promise<void> {
         }
 
         const url = pdf.output("bloburl") as unknown as string
-        window.open(url, "_blank")
+        showPdfReadyModal(url)
         stampPrintedCards()
         clearPrintSession()
         printSelectionMode = false
@@ -1918,6 +1918,54 @@ async function downloadPdf(): Promise<void> {
     }
 }
 ;(window as any).downloadPdf = downloadPdf
+
+// ── PDF Ready Modal ─────────────────────────────────────────────────────────
+let pdfReadyBlobUrl: string | null = null
+
+function showPdfReadyModal(url: string): void {
+    pdfReadyBlobUrl = url
+    const modal = document.getElementById("pdf-ready-modal")
+    if (!modal) return
+    const iosNote = document.getElementById("pdf-ready-ios-note")
+    if (iosNote) iosNote.style.display = isIOS() ? "block" : "none"
+    modal.classList.add("open")
+}
+
+;(window as any).closePdfReadyModal = () => {
+    document.getElementById("pdf-ready-modal")?.classList.remove("open")
+    pdfReadyBlobUrl = null
+}
+
+;(window as any).openPdfFromModal = () => {
+    if (pdfReadyBlobUrl) window.open(pdfReadyBlobUrl, "_blank")
+}
+
+;(window as any).downloadPdfFromModal = () => {
+    if (!pdfReadyBlobUrl) return
+    const a = document.createElement("a")
+    a.href = pdfReadyBlobUrl
+    a.download = "flashcards.pdf"
+    a.click()
+}
+
+;(window as any).emailPdfFromModal = async () => {
+    if (!pdfReadyBlobUrl) return
+    if (navigator.share) {
+        try {
+            const response = await fetch(pdfReadyBlobUrl)
+            const blob = await response.blob()
+            const file = new File([blob], "flashcards.pdf", { type: "application/pdf" })
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: "Chinese Flashcards" })
+                return
+            }
+        } catch (err) {
+            if ((err as Error).name !== "AbortError") console.error(err)
+        }
+    }
+    // Fallback: trigger download so the user can attach manually
+    ;(window as any).downloadPdfFromModal()
+}
 
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
