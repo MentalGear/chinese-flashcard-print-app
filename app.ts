@@ -1930,7 +1930,7 @@ function showPdfReadyModal(url: string): void {
     const iosNote = document.getElementById("pdf-ready-ios-note")
     if (iosNote) iosNote.style.display = ios ? "block" : "none"
     const shareBtn = document.getElementById("pdf-ready-share-btn")
-    if (shareBtn) shareBtn.style.display = ios ? "block" : "none"
+    if (shareBtn) shareBtn.style.display = navigator.share ? "block" : "none"
     modal.classList.add("open")
 }
 
