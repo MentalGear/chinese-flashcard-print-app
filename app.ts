@@ -97,7 +97,11 @@ function getMyCards() {
 }
 
 function isIOS(): boolean {
-    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
+    return (
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream) ||
+        // iPadOS 13+ reports as macOS Safari; detect via touch support
+        (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
+    )
 }
 
 // Icons
@@ -1903,7 +1907,7 @@ async function downloadPdf(): Promise<void> {
         }
 
         const url = pdf.output("bloburl") as unknown as string
-        window.open(url, "_blank")
+        showPdfReadyModal(url)
         stampPrintedCards()
         clearPrintSession()
         printSelectionMode = false
@@ -1918,6 +1922,50 @@ async function downloadPdf(): Promise<void> {
     }
 }
 ;(window as any).downloadPdf = downloadPdf
+
+// ── PDF Ready Modal ─────────────────────────────────────────────────────────
+let pdfReadyBlobUrl: string | null = null
+
+function showPdfReadyModal(url: string): void {
+    pdfReadyBlobUrl = url
+    const modal = document.getElementById("pdf-ready-modal")
+    if (!modal) return
+    const ios = isIOS()
+    const iosNote = document.getElementById("pdf-ready-ios-note")
+    if (iosNote) iosNote.style.display = ios ? "block" : "none"
+    const shareBtn = document.getElementById("pdf-ready-share-btn")
+    if (shareBtn) shareBtn.style.display = navigator.share ? "block" : "none"
+    modal.classList.add("open")
+}
+
+;(window as any).sharePdfFromModal = async () => {
+    if (!pdfReadyBlobUrl) return
+    try {
+        const response = await fetch(pdfReadyBlobUrl)
+        const blob = await response.blob()
+        const file = new File([blob], "flashcards.pdf", { type: "application/pdf" })
+        await navigator.share({ files: [file], title: "Chinese Flashcards" })
+    } catch (err) {
+        if ((err as Error).name !== "AbortError") console.error(err)
+    }
+}
+
+;(window as any).closePdfReadyModal = () => {
+    document.getElementById("pdf-ready-modal")?.classList.remove("open")
+    pdfReadyBlobUrl = null
+}
+
+;(window as any).openPdfFromModal = () => {
+    if (pdfReadyBlobUrl) window.open(pdfReadyBlobUrl, "_blank")
+}
+
+;(window as any).downloadPdfFromModal = () => {
+    if (!pdfReadyBlobUrl) return
+    const a = document.createElement("a")
+    a.href = pdfReadyBlobUrl
+    a.download = "flashcards.pdf"
+    a.click()
+}
 
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
