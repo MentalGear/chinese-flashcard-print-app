@@ -1948,25 +1948,6 @@ function showPdfReadyModal(url: string): void {
     a.click()
 }
 
-;(window as any).emailPdfFromModal = async () => {
-    if (!pdfReadyBlobUrl) return
-    if (navigator.share) {
-        try {
-            const response = await fetch(pdfReadyBlobUrl)
-            const blob = await response.blob()
-            const file = new File([blob], "flashcards.pdf", { type: "application/pdf" })
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: "Chinese Flashcards" })
-                return
-            }
-        } catch (err) {
-            if ((err as Error).name !== "AbortError") console.error(err)
-        }
-    }
-    // Fallback: trigger download so the user can attach manually
-    ;(window as any).downloadPdfFromModal()
-}
-
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
     localStorage.setItem("chinese-flashcards-print-mode", mode)
