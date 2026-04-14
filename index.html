@@ -695,54 +695,50 @@ html.pdf-rendering .a8-layout.print-sheet {
 html.pdf-rendering .a8-layout .print-card-outer {
   width: 52.5mm !important; height: 74.25mm !important;
 }
-html.pdf-rendering .a8-layout .print-front .print-card-outer {
-  display: flex !important; align-items: center !important;
-  justify-content: center !important; align-content: center !important;
-}
-html.pdf-rendering .a8-layout .print-front .big-char {
+html.pdf-rendering .a8-layout.print-front .big-char {
   --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
   font-size: min(10rem, var(--calculated-size)) !important;
   margin-bottom: 6px !important;
 }
-html.pdf-rendering .a8-layout .print-back .print-card-outer {
+html.pdf-rendering .a8-layout.print-back .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-wrapper {
+html.pdf-rendering .a8-layout.print-back .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
-  transform: rotate(-90deg) !important;
+  transform: rotate(90deg) !important;
   transform-origin: center center !important;
 }
-html.pdf-rendering .a8-layout .print-back .card {
+html.pdf-rendering .a8-layout.print-back .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
   color: #5d4b3e !important; position: relative !important; align-content: initial !important;
 }
 html.pdf-rendering .a8-layout .print-hsk-badge {
   top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-field-label {
+html.pdf-rendering .a8-layout.print-back .card-field-label {
   font-size: 0.5rem !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-field-value {
+html.pdf-rendering .a8-layout.print-back .card-field-value {
   color: #5d4b3e !important; font-size: 0.85rem !important;
 }
-html.pdf-rendering .a8-layout .print-back .pinyin-value {
+html.pdf-rendering .a8-layout.print-back .pinyin-value {
   font-size: 1rem !important;
 }
-html.pdf-rendering .a8-layout .print-back .english-value {
+html.pdf-rendering .a8-layout.print-back .english-value {
   font-size: 0.65rem !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-rule {
+html.pdf-rendering .a8-layout.print-back .card-rule {
   background: #bdb29a !important; margin: 3px 0 !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-sig-line {
+html.pdf-rendering .a8-layout.print-back .card-sig-line {
   background: #bdb29a !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-sig-value {
+html.pdf-rendering .a8-layout.print-back .card-sig-value {
   font-size: 0.6rem !important;
 }
-html.pdf-rendering .a8-layout .print-back .card-field {
+html.pdf-rendering .a8-layout.print-back .card-field {
   margin-bottom: 4px !important;
 }
 /* A8 back compact layout */
@@ -871,54 +867,50 @@ html.pdf-rendering .a8-notes-value {
   .a8-layout .print-card-outer {
     width: 52.5mm !important; height: 74.25mm !important;
   }
-  .a8-layout .print-front .print-card-outer {
-    display: flex !important; align-items: center !important;
-    justify-content: center !important; align-content: center !important;
-  }
-  .a8-layout .print-front .big-char {
+  .a8-layout.print-front .big-char {
     --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
     font-size: min(10rem, var(--calculated-size)) !important;
     margin-bottom: 6px !important;
   }
-  .a8-layout .print-back .print-card-outer {
+  .a8-layout.print-back .print-card-outer {
     overflow: hidden !important; position: relative !important;
   }
-  .a8-layout .print-back .card-wrapper {
+  .a8-layout.print-back .card-wrapper {
     position: absolute !important;
     width: 74.25mm !important; height: 52.5mm !important;
     top: 10.875mm !important; left: -10.875mm !important;
-    transform: rotate(-90deg) !important;
+    transform: rotate(90deg) !important;
     transform-origin: center center !important;
   }
-  .a8-layout .print-back .card {
+  .a8-layout.print-back .card {
     width: 100% !important; height: 100% !important; padding: 8px !important;
     color: #5d4b3e !important; position: relative !important; align-content: initial !important;
   }
   .a8-layout .print-hsk-badge {
     top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
   }
-  .a8-layout .print-back .card-field-label {
+  .a8-layout.print-back .card-field-label {
     font-size: 0.5rem !important;
   }
-  .a8-layout .print-back .card-field-value {
+  .a8-layout.print-back .card-field-value {
     color: #5d4b3e !important; font-size: 0.85rem !important;
   }
-  .a8-layout .print-back .pinyin-value {
+  .a8-layout.print-back .pinyin-value {
     font-size: 1rem !important;
   }
-  .a8-layout .print-back .english-value {
+  .a8-layout.print-back .english-value {
     font-size: 0.65rem !important;
   }
-  .a8-layout .print-back .card-rule {
+  .a8-layout.print-back .card-rule {
     background: #bdb29a !important; margin: 3px 0 !important;
   }
-  .a8-layout .print-back .card-sig-line {
+  .a8-layout.print-back .card-sig-line {
     background: #bdb29a !important;
   }
-  .a8-layout .print-back .card-sig-value {
+  .a8-layout.print-back .card-sig-value {
     font-size: 0.6rem !important;
   }
-  .a8-layout .print-back .card-field {
+  .a8-layout.print-back .card-field {
     margin-bottom: 4px !important;
   }
   /* A8 back compact layout */
