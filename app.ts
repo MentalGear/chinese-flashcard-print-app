@@ -97,7 +97,11 @@ function getMyCards() {
 }
 
 function isIOS(): boolean {
-    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
+    return (
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream) ||
+        // iPadOS 13+ reports as macOS Safari; detect via touch support
+        (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
+    )
 }
 
 // Icons
