@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#5d4037">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="./app-icons/favicon.ico" sizes="any">
@@ -53,6 +53,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 @media (max-width: 600px) {
   .topbar { padding: 0 12px; gap: 8px; min-height: 52px; }
+  #btn-print-main .btn-label { display: none; }
 }
 .topbar-logo { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--card-bg); }
 .topbar-sub {
@@ -63,7 +64,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .topbar-count { margin-left: auto; font-size: .8rem; color: var(--accent); letter-spacing: .04em; }
 
 
-.canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + 24px); }
+.canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + env(safe-area-inset-bottom) + 24px); }
 /* .view-section { padding-top: 32px; } */
 
 .section-title {
@@ -513,9 +514,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* ── BOTTOM BAR ────────────────────────────────── */
 .bottombar {
-  position: fixed; bottom: 0; left: 0; right: 0; height: var(--bar-h);
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(var(--bar-h) + env(safe-area-inset-bottom));
   display: flex; align-items: center;
-  justify-content: center; gap: 16px; padding: 0 24px;
+  justify-content: center; gap: 16px;
+  padding: 0 24px env(safe-area-inset-bottom);
   box-shadow: 0 -2px 16px var(--shadow); z-index: 200;
   view-transition-name: bottom-bar;
 }
@@ -1093,12 +1096,11 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
       <div id="btn-print-topbar-container" style="display: none; position: relative;">
         <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()" style="height: 32px; padding: 0 15px; font-size: 0.85rem;">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0">
-            <rect x="3" y="6" width="10" height="7" rx="1" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M5 6V3h6v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M5 11h6M5 13h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
-            <circle cx="12" cy="8.5" r=".8" fill="currentColor"/>
+            <path d="M4 2h6l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10 2v3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6 8h5M6 11h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           </svg>
-          Print
+          <span class="btn-label">Print</span>
         </button>
         <div id="print-dropdown" class="dropdown-menu">
           <!-- Print / PDF toggle — hidden on iOS (PDF always used there) -->
@@ -1439,7 +1441,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
       <div class="form-row">
         <label>Collection Name</label>
-        <input type="text" id="col-name-input" class="ui-input" placeholder="My New Collection...">
+        <input type="text" id="col-name-input" class="ui-input" placeholder="My New Collection..." autocomplete="off">
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -1523,7 +1525,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
   <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">
     <h2 class="modal-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
     <p id="pdf-ready-ios-note" style="display:none; margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
-      iOS doesn't support direct printing from web apps. Tap <strong>Open PDF</strong>, then use the share sheet (<strong>⬆</strong>) and choose <strong>Print</strong> to print in the correct format.
+      On iOS to print, use <strong>Send to…</strong> and scroll down to the <strong>Print</strong> action.
     </p>
     <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
       <button class="btn btn-primary" onclick="window.openPdfFromModal()" style="width: 100%; justify-content: center;">Open PDF</button>
