@@ -100,7 +100,8 @@ function getMyCards() {
 
 function isIOS(): boolean {
     return (
-        (/iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream) ||
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) &&
+            !(window as any).MSStream) ||
         // iPadOS 13+ reports as macOS Safari; detect via touch support
         (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
     )
@@ -183,8 +184,11 @@ function formatEnglish(eng: string, isUI: boolean): string {
     if (hasMore) cleanEng = cleanEng.substring(0, cleanEng.length - 6)
     const parts = cleanEng.split("; ").filter((x) => x.trim())
     if (parts.length === 0 && !hasMore) return ""
-    let listHtml = parts.map((p) => `<li class="definition-item">${esc(p)}</li>`).join("")
-    if (hasMore && isUI) listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
+    let listHtml = parts
+        .map((p) => `<li class="definition-item">${esc(p)}</li>`)
+        .join("")
+    if (hasMore && isUI)
+        listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
     return `<ul class="definition-list">${listHtml}</ul>`
 }
 
@@ -244,9 +248,14 @@ function cardHtml(
 
     // A8 back: compact landscape layout with inline definitions and optional notes
     if (isPrint && side === "back" && printSize === "a8") {
-        const englishRaw = (c.customEnglish || c.english || "").replace(/ \(\.\.\.\)$/, "")
+        const englishRaw = (c.customEnglish || c.english || "").replace(
+            / \(\.\.\.\)$/,
+            "",
+        )
         const defs = englishRaw.split("; ").filter((x: string) => x.trim())
-        const defsHtml = defs.map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`).join('<span class="a8-def-bullet"> • </span>')
+        const defsHtml = defs
+            .map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`)
+            .join('<span class="a8-def-bullet"> • </span>')
         const showNotes = includeNotesInPrint && !!c.notes
 
         return `
@@ -263,11 +272,15 @@ function cardHtml(
                         <div class="a8-def-text">${defsHtml}</div>
                         ${showNotes ? '<div class="a8-def-fade"></div>' : ""}
                     </div>
-                    ${showNotes ? `<div class="a8-notes">
+                    ${
+                        showNotes
+                            ? `<div class="a8-notes">
                         <hr class="a8-notes-rule">
                         <div class="card-sig-label">Notes</div>
                         <div class="a8-notes-value">${esc(c.notes || "")}</div>
-                    </div>` : ""}
+                    </div>`
+                            : ""
+                    }
                 </div>
             </div>
         </div>`
@@ -488,9 +501,16 @@ function cardListHtml(c: any): string {
 
 ;(window as any).setCollectionView = (mode: "card" | "list") => {
     collectionListView = mode === "list"
-    localStorage.setItem("chinese-flashcards-list-view", collectionListView ? "1" : "0")
-    document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView)
-    document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView)
+    localStorage.setItem(
+        "chinese-flashcards-list-view",
+        collectionListView ? "1" : "0",
+    )
+    document
+        .getElementById("view-btn-card")
+        ?.classList.toggle("active", !collectionListView)
+    document
+        .getElementById("view-btn-list")
+        ?.classList.toggle("active", collectionListView)
     renderMyCards()
 }
 
@@ -612,7 +632,8 @@ function updatePrintArea() {
         }
     }
     const layoutClass = isA8 ? "a8-layout" : ""
-    const orientationClass = printOrientation === "landscape" ? "landscape-orientation" : ""
+    const orientationClass =
+        printOrientation === "landscape" ? "landscape-orientation" : ""
     // Horizontal mirroring offsets for duplex back sheet
     // A6 (2×2): swap adjacent columns within each row: [1,0,3,2]
     // A8 (4×4): swap all 4 columns in each row: [3,2,1,0, 7,6,5,4, 11,10,9,8, 15,14,13,12]
@@ -745,7 +766,8 @@ function init() {
         }
     })
 
-    collectionListView = localStorage.getItem("chinese-flashcards-list-view") === "1"
+    collectionListView =
+        localStorage.getItem("chinese-flashcards-list-view") === "1"
     setupEventListeners()
     updateToggles()
 
@@ -771,34 +793,40 @@ function init() {
     // Restore print option toggles
     if (localStorage.getItem("chinese-flashcards-print-notes") === "1") {
         includeNotesInPrint = true
-        const el = document.getElementById("print-notes-toggle") as HTMLInputElement | null
+        const el = document.getElementById(
+            "print-notes-toggle",
+        ) as HTMLInputElement | null
         if (el) el.checked = true
     }
     if (localStorage.getItem("chinese-flashcards-cut-lines") === "1") {
         showCutLines = true
-        const el = document.getElementById("print-cut-lines-toggle") as HTMLInputElement | null
+        const el = document.getElementById(
+            "print-cut-lines-toggle",
+        ) as HTMLInputElement | null
         if (el) el.checked = true
     }
     const savedPrintSize = localStorage.getItem("chinese-flashcards-print-size")
     if (savedPrintSize === "a8") {
         printSize = "a8"
-        const el = document.getElementById("print-size-select") as HTMLSelectElement | null
+        const el = document.getElementById(
+            "print-size-select",
+        ) as HTMLSelectElement | null
         if (el) el.value = "a8"
     }
-    const savedOrientation = localStorage.getItem("chinese-flashcards-print-orientation")
+    const savedOrientation = localStorage.getItem(
+        "chinese-flashcards-print-orientation",
+    )
     if (savedOrientation === "landscape") {
         printOrientation = "landscape"
-        const el = document.getElementById("print-orientation-select") as HTMLSelectElement | null
+        const el = document.getElementById(
+            "print-orientation-select",
+        ) as HTMLSelectElement | null
         if (el) el.value = "landscape"
     }
 
     if (isIOS()) {
         document.body.classList.add("is-ios")
         pdfDownloadMode = true
-        const printBtn = document.getElementById("btn-print-main")
-        if (printBtn) {
-            printBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v8M5 6l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg> Download PDF`
-        }
     } else {
         // Restore saved Print / PDF preference on desktop
         const savedMode = localStorage.getItem("chinese-flashcards-print-mode")
@@ -812,25 +840,47 @@ function updateToggles() {
     const bottomBar = document.getElementById("bottombar")
     if (bottomBar) {
         // View toggle (left corner) — visible only in collection view
-        const viewToggleContainer = document.getElementById("view-toggle-container")
+        const viewToggleContainer = document.getElementById(
+            "view-toggle-container",
+        )
         if (viewToggleContainer) {
             viewToggleContainer.style.display =
                 currentView === "collection" ? "block" : "none"
-            document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView)
-            document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView)
+            document
+                .getElementById("view-btn-card")
+                ?.classList.toggle("active", !collectionListView)
+            document
+                .getElementById("view-btn-list")
+                ?.classList.toggle("active", collectionListView)
         }
 
         // Right corner: font toggle (collection view only) + settings
-        const currentFont = localStorage.getItem("chinese-flashcards-font") || "default"
+        const currentFont =
+            localStorage.getItem("chinese-flashcards-font") || "default"
         const label = currentFont === "noto" ? "字" : "A"
-        const settingsToggleContainer = document.getElementById("btn-settings-toggle-container")
+        const settingsToggleContainer = document.getElementById(
+            "btn-settings-toggle-container",
+        )
         if (settingsToggleContainer) {
-            const fontHtml = currentView === "collection"
-                ? uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, "window.cycleChineseFont()", "Toggle Chinese Font", "", "btn-font-toggle")
-                : ""
+            const fontHtml =
+                currentView === "collection"
+                    ? uiIconButton(
+                          `<span style="font-size: 1.4rem;">${label}</span>`,
+                          "window.cycleChineseFont()",
+                          "Toggle Chinese Font",
+                          "",
+                          "btn-font-toggle",
+                      )
+                    : ""
             settingsToggleContainer.innerHTML =
                 fontHtml +
-                uiIconButton(ICON_PALETTE, "window.toggleSettingsModal()", "Theme Colors", "", "btn-settings-toggle")
+                uiIconButton(
+                    ICON_PALETTE,
+                    "window.toggleSettingsModal()",
+                    "Theme Colors",
+                    "",
+                    "btn-settings-toggle",
+                )
         }
     }
 }
@@ -1734,9 +1784,12 @@ function showView(view: "start" | "collection" | "archive") {
             }
         }
 
-        const printTopbarContainer = document.getElementById("btn-print-topbar-container")
+        const printTopbarContainer = document.getElementById(
+            "btn-print-topbar-container",
+        )
         if (printTopbarContainer) {
-            printTopbarContainer.style.display = view === "collection" ? "block" : "none"
+            printTopbarContainer.style.display =
+                view === "collection" ? "block" : "none"
         }
 
         document.getElementById("bottombar")!.style.display = "flex"
@@ -1944,7 +1997,9 @@ async function downloadPdf(): Promise<void> {
     const printArea = document.getElementById("print-area")
     if (!printArea) return
 
-    const sheets = Array.from(printArea.querySelectorAll<HTMLElement>(".print-sheet"))
+    const sheets = Array.from(
+        printArea.querySelectorAll<HTMLElement>(".print-sheet"),
+    )
     if (sheets.length === 0) {
         alert("No cards to export.")
         return
@@ -1959,14 +2014,20 @@ async function downloadPdf(): Promise<void> {
         // Apply print layout as real computed styles for Snapdom to read
         document.documentElement.classList.add("pdf-rendering")
         // Two rAF ticks so the browser recalculates layout before capture
-        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(r)),
+        )
 
         const [{ snapdom }, { jsPDF }] = await Promise.all([
             import("@zumer/snapdom"),
             import("jspdf"),
         ])
 
-        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+        const pdf = new jsPDF({
+            orientation: "portrait",
+            unit: "mm",
+            format: "a4",
+        })
 
         for (let i = 0; i < sheets.length; i++) {
             const canvas = await snapdom.toCanvas(sheets[i], {
@@ -1975,7 +2036,14 @@ async function downloadPdf(): Promise<void> {
                 embedFonts: true,
             })
             if (i > 0) pdf.addPage()
-            pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297)
+            pdf.addImage(
+                canvas.toDataURL("image/jpeg", 0.92),
+                "JPEG",
+                0,
+                0,
+                210,
+                297,
+            )
         }
 
         const url = pdf.output("bloburl") as unknown as string
@@ -2015,24 +2083,23 @@ function showPdfReadyModal(url: string): void {
     try {
         const response = await fetch(pdfReadyBlobUrl)
         const blob = await response.blob()
-        const file = new File([blob], "flashcards.pdf", { type: "application/pdf" })
+        const file = new File([blob], "flashcards.pdf", {
+            type: "application/pdf",
+        })
         await navigator.share({ files: [file], title: "Chinese Flashcards" })
         ;(window as any).closePdfReadyModal()
     } catch (err) {
         if ((err as Error).name !== "AbortError") console.error(err)
     }
 }
-
 ;(window as any).closePdfReadyModal = () => {
     document.getElementById("pdf-ready-modal")?.classList.remove("open")
     pdfReadyBlobUrl = null
 }
-
 ;(window as any).openPdfFromModal = () => {
     if (pdfReadyBlobUrl) window.open(pdfReadyBlobUrl, "_blank")
     ;(window as any).closePdfReadyModal()
 }
-
 ;(window as any).downloadPdfFromModal = () => {
     if (!pdfReadyBlobUrl) return
     const a = document.createElement("a")
@@ -2041,12 +2108,15 @@ function showPdfReadyModal(url: string): void {
     a.click()
     ;(window as any).closePdfReadyModal()
 }
-
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
     localStorage.setItem("chinese-flashcards-print-mode", mode)
-    document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print")
-    document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf")
+    document
+        .getElementById("mode-btn-print")
+        ?.classList.toggle("active", mode === "print")
+    document
+        .getElementById("mode-btn-pdf")
+        ?.classList.toggle("active", mode === "pdf")
 }
 
 function startPrintSession() {
@@ -2055,12 +2125,16 @@ function startPrintSession() {
     if (existing) {
         try {
             const parsed = JSON.parse(existing)
-            if (Date.now() - parsed.startedAt < PRINT_SESSION_TTL) startedAt = parsed.startedAt
+            if (Date.now() - parsed.startedAt < PRINT_SESSION_TTL)
+                startedAt = parsed.startedAt
         } catch {}
     }
     localStorage.setItem(
         PRINT_SESSION_KEY,
-        JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt })
+        JSON.stringify({
+            selectedCardIds: [...selectedIndicesForPrint],
+            startedAt,
+        }),
     )
 }
 
@@ -2071,7 +2145,10 @@ function updatePrintSession() {
         const { startedAt } = JSON.parse(raw)
         localStorage.setItem(
             PRINT_SESSION_KEY,
-            JSON.stringify({ selectedCardIds: [...selectedIndicesForPrint], startedAt })
+            JSON.stringify({
+                selectedCardIds: [...selectedIndicesForPrint],
+                startedAt,
+            }),
         )
     } catch {}
 }
@@ -2081,7 +2158,8 @@ function loadPrintSession(): string[] | null {
     if (!raw) return null
     try {
         const { selectedCardIds, startedAt } = JSON.parse(raw)
-        if (Date.now() - startedAt < PRINT_SESSION_TTL) return selectedCardIds as string[]
+        if (Date.now() - startedAt < PRINT_SESSION_TTL)
+            return selectedCardIds as string[]
     } catch {}
     localStorage.removeItem(PRINT_SESSION_KEY)
     return null
@@ -2128,7 +2206,9 @@ function stampPrintedCards() {
         const savedSession = loadPrintSession()
         if (savedSession) {
             const validIds = new Set(myCards.map((c: any) => c.id))
-            savedSession.filter((id) => validIds.has(id)).forEach((id) => selectedIndicesForPrint.add(id))
+            savedSession
+                .filter((id) => validIds.has(id))
+                .forEach((id) => selectedIndicesForPrint.add(id))
         } else if (mode === "new") {
             const cutoff = Date.now() - PRINT_SESSION_TTL
             myCards.forEach((c: any) => {
@@ -2140,7 +2220,9 @@ function stampPrintedCards() {
         startPrintSession()
         const confirmBtn = document.getElementById("btn-confirm-print")
         if (confirmBtn) {
-            confirmBtn.textContent = pdfDownloadMode ? "Download PDF" : "Print Selection"
+            confirmBtn.textContent = pdfDownloadMode
+                ? "Download PDF"
+                : "Print Selection"
         }
         renderMyCards()
     }
