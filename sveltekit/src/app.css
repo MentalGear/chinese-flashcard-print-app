@@ -1,0 +1,1075 @@
+@import "tailwindcss";
+
+
+/* ── RESET ─────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* use beige colorset */
+/* aged-paper default */
+:root {
+  --bg:        #e7dfcc; 
+  --card-bg:   #efe9db;
+  --primary:   #5d4b3e; 
+  --secondary: #7a6755; 
+  --accent:    #cfc4ac;
+  --border:    #bdb29a; 
+  --ink:       #2c2520;
+  --label:     #8b7a66;
+  --shadow:    rgba(44, 37, 32,0.08);
+  --bar-h:     68px;
+  --radius:    8px;
+  --font-head: 'Playfair Display', Georgia, serif;
+  --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --font-chinese: inherit;
+}
+
+html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
+
+.sans { font-family: var(--font-body) !important; }
+.big-char, .big-char-ui, .dict-item-char, #delete-card-hanzi { font-family: var(--font-chinese), var(--font-head); }
+
+/* ── APP SHELL ─────────────────────────────────── */
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+.topbar {
+  color: var(--card-bg); padding: 0 28px; min-height: 60px;
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+  box-shadow: 0 2px 6px var(--shadow); z-index: 210;
+  position: sticky; top: 0;
+  view-transition-name: top-bar;
+}
+
+@media (max-width: 600px) {
+  .topbar { padding: 0 12px; gap: 8px; min-height: 52px; }
+  #btn-print-main .btn-label { display: none; }
+}
+.topbar-logo { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--card-bg); }
+.topbar-sub {
+  font-size: .78rem; color: var(--accent); font-weight: 300;
+  letter-spacing: .06em; text-transform: uppercase;
+  border-left: 1px solid var(--secondary); padding-left: 14px;
+}
+.topbar-count { margin-left: auto; font-size: .8rem; color: var(--accent); letter-spacing: .04em; }
+
+
+.canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + env(safe-area-inset-bottom) + 24px); }
+/* .view-section { padding-top: 32px; } */
+
+.section-title {
+  max-width: 1100px; margin: 0 auto 20px;
+  font-family: var(--font-head);
+  font-size: 2.5rem;
+  color: var(--primary);
+  border-bottom: 2px solid var(--border);
+  font-weight: 800;
+  padding: 10px 0;
+  z-index: 100;
+}
+
+.collection-title-clickable {
+    /* font-family: var(--font-head); */
+    /* font-size: 2.5rem; */
+    color: var(--primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+}
+
+#collection-title-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.collection-view-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto 20px;
+    border-bottom: 2px solid var(--border);
+    padding: 10px 0;
+    position: sticky;
+    top: 0px;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    view-transition-name: collection-view-header;
+
+}
+.btn-back-icon {
+    background: none;
+    border: none;
+    font-size: 2rem;
+    font-family: var(--font-body);
+    cursor: pointer;
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    transition: transform 0.2s;
+}
+.btn-back-icon:hover { transform: translateX(-4px); }
+
+
+.edit-icon-small {
+    font-size: 1.2rem;
+    background: transparent !important;
+    color: var(--primary);
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none !important;
+}
+
+.cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 28px;
+    max-width: 1200px;
+    margin: 0 auto 40px;
+    justify-items: center;
+}
+
+.collections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 25px;
+  max-width: 1100px;
+  margin: 0 auto 40px;
+}
+
+.collection-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 1px 2px 8px var(--shadow);
+    transition: all 0.2s;
+    min-height: 150px;
+    min-width: 180px;
+    overflow: hidden;
+    position: relative;
+}
+.collection-card:hover { transform: translateY(-2px); box-shadow: 2px 4px 12px var(--shadow); }
+.collection-card:hover .collection-card-actions { opacity: 1; }
+.collection-card:active { background: var(--accent); }
+.collection-card-actions {
+    position: absolute; top: 10px; right: 10px;
+    display: flex; gap: 8px;
+    opacity: 0; transition: opacity 0.2s;
+}
+.collection-action-btn {
+    width: 40px; height: 40px; border-radius: var(--radius);
+    background: var(--accent); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    border: none; cursor: pointer; transition: background 0.2s;
+}
+.collection-action-btn:hover { background: var(--border); }
+.collection-action-btn.delete { background: var(--accent); color: var(--secondary); }
+.collection-action-btn.delete:hover { background: var(--secondary); color: var(--card-bg); }
+.collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; }
+.collection-card.dashed:hover { background: rgba(0,0,0,0.02); }
+.collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--primary); text-align: center; }
+.collection-card-count { font-size: 0.9rem; color: var(--label); margin-top: 8px; }
+.card-archived-banner {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--secondary);
+    color: var(--card-bg);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 4px 0;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    opacity: 0.8;
+}
+
+/* MODAL STYLES */
+.modal-large { width: 80vw; height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
+.modal-medium { max-width: 550px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
+.modal-header { padding: 0; border-bottom: 1px solid var(--border); background: var(--card-bg); display: flex; flex-direction: column; }
+.modal-header-row { display: flex; align-items: center; justify-content: space-between; padding: 15px 25px; gap: 10px; }
+.modal-header-row.edit-header { display: grid; grid-template-columns: 1fr auto 1fr; }
+.modal-title-centered { text-align: center; white-space: nowrap; }
+@media (max-width: 600px) {
+  #edit-card-modal-title { display: none; }
+  .modal-header-row.edit-header { grid-template-columns: 1fr 1fr; }
+}
+.modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: 700; }
+.modal-search-row { display: flex; gap: 12px; padding: 10px 25px 20px; align-items: stretch; }
+.modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 18px; height: 50px; font-weight: bold; color: var(--ink); }
+
+.ui-input {
+  background: var(--accent); 
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--ink);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+/* .ui-input:focus {
+  border-color: var(--secondary);
+  box-shadow: 0 0 0 2px rgba(141, 110, 99, 0.2);
+} */
+
+.ui-input:focus { outline: 2px solid var(--label); box-shadow: 0 0 0 2px rgba(212, 195, 179, 0.1); }
+
+.modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); padding: 5px; line-height: 1; }
+.modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
+
+.dictionary-list-view { display: flex; flex-direction: column; user-select: none; position: relative; min-height: 200px; }
+.dict-item {
+    display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid rgba(0,0,0,0.05);
+    cursor: pointer; transition: background 0.15s; gap: 20px;
+}
+.dict-item:hover { background: rgba(0,0,0,0.03); }
+.dict-item.in-collection { background: rgba(93, 64, 55, 0.12); }
+.dict-item.in-collection .dict-item-char { color: var(--secondary); }
+
+@keyframes cardPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.02); background: var(--accent); }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: cardPop 0.2s ease-out; }
+
+@keyframes bounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.4); }
+}
+.animate-bounce { animation: bounce 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+.definition-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    list-style: none;
+    padding: 0;
+}
+.definition-item {
+    display: flex;
+    gap: 8px;
+    font-size: 0.95rem;
+    color: var(--ink);
+    line-height: 1.4;
+}
+.definition-item::before {
+    content: "—";
+    color: var(--label);
+    flex-shrink: 0;
+}
+
+.loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--card-bg);
+    opacity: 0.85;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+}
+.loading-overlay.show { display: flex; }
+.spinner {
+    width: 30px;
+    height: 30px;
+    border: 3px solid var(--accent);
+    border-top-color: var(--secondary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.search-banner {
+    padding: 10px 25px;
+    background: var(--accent);
+    color: var(--primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+}
+.dict-item-char { font-size: min(2.2rem, calc(82px / var(--char-count, 1))); color: var(--primary); width: 90px; font-family: var(--font-head); align-self: baseline; letter-spacing: max(0px, calc(10px - var(--char-count, 1) * 3px)); text-align: right; }
+.dict-item-details { flex: 1; padding-left: 10px }
+.dict-item-pinyin { font-weight: 800; color: var(--secondary); font-size: 1.5rem; }
+.dict-item-english { font-size: 1.1rem; color: var(--ink); font-style: italic; }
+.dict-item-hsk { background: var(--accent); color: var(--ink); padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: 700; margin: 0 15px; }
+.dict-item-add { font-size: 1.5rem; color: var(--secondary); opacity: 0.5; }
+.dict-item:hover .dict-item-add { opacity: 1; }
+
+/* ── CARD WRAPPER ──────────────────────────────── */
+.card-wrapper { position: relative; }
+.card-wrapper:hover .card-action-btn { opacity: 1; transform: scale(1); }
+.card-wrapper:hover .card-edit-btn { opacity: 1; transform: scale(1); }
+
+/* ── CARD ──────────────────────────────────────── */
+.card {
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px;
+  display: flex; flex-direction: column;
+  transition: all .2s;
+  font-family: var(--font-body);
+  position: relative;
+  width: 105mm; height: 148.5mm; /* A6: 1/4 A4 */
+}
+
+@media screen {
+  .canvas .card {
+    width: 100%;
+    min-height: calc(340px * (148.5 / 105)); /* Minimum height based on aspect ratio */
+    height: auto;
+    max-width: 340px;
+    flex-shrink: 0;
+    box-shadow: 1px 2px 8px var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+  .ui-card-combined {
+    display: flex;
+    flex-direction: column;
+    padding: 30px !important;
+  }
+  .big-char-ui {
+    color: var(--primary);
+    text-align: center;
+    margin-bottom: 10px;
+    line-height: 1.2;
+  }
+  .dashed-add-card {
+    border: 3px dashed var(--border) !important;
+    background: rgba(0,0,0,0.02) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer;
+    box-shadow: none !important;
+  }
+  .dashed-add-card:hover { background: rgba(0,0,0,0.05) !important; border-color: var(--secondary) !important; }
+  .big-plus { font-size: 5rem; color: var(--secondary); line-height: 1; }
+  .add-text { font-size: 1.2rem; font-weight: 600; color: var(--secondary); margin-top: 10px; }
+  .card-outer-ui {
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* UI Layout (Non-Print) */
+.card-wrapper.mode-both {
+    width: 100%;
+    margin-bottom: 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.card-row-inner {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+    width: 100%;
+    max-width: 800px;
+    align-items: start;
+    justify-items: center;
+    background: var(--card-bg);
+    padding: 2.5rem;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 10px var(--shadow);
+}
+
+@media (max-width: 800px) {
+  .card-row-inner {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    max-width: 400px;
+  }
+}
+
+.flashcard-front, .flashcard-back {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.hsk-badge {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: var(--accent);
+    color: var(--label);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+
+.big-char {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary);
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pinyin-value { font-size: 1.3rem; color: var(--primary); }
+.english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
+.card:hover { transform: translateY(-2px); box-shadow: 2px 4px 15px var(--shadow); }
+
+.card-header {
+  display: flex; align-items: center; gap: 14px;
+  padding-bottom: 14px; border-bottom: 2px solid var(--secondary); margin-bottom: 16px;
+}
+.card-icon { width: 54px; height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; color: var(--primary); }
+
+.card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
+.card-title { font-family: var(--font-head); font-size: 1rem; font-weight: 700; color: var(--primary); letter-spacing: .04em; text-transform: uppercase; }
+.card-subtitle { font-size: .72rem; color: var(--label); margin-top: 2px; }
+
+.card-field { margin-bottom: 10px; }
+.card-field-label { font-size: .65rem; color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; margin-bottom: 1px; }
+.card-field-value { font-size: 0.9rem; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.card-field-value.large { font-size: 1.2rem; }
+
+.card-rule { height: 1px; background: var(--accent); opacity: 0.5; margin: 20px 0px; }
+
+.card-sigs { display: flex; gap: 12px; margin-top: auto; padding-top: 14px; }
+.card-sig { flex: 1; }
+.card-sig-label { font-size: .62rem; color: var(--label); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
+.card-sig-role { font-size: .8rem; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+.card-sig-president { font-size: .7rem; color: var(--label); font-style: italic; margin-bottom: 18px; min-height: 18px; }
+.card-sig-line { height: 1px; background: var(--border); }
+
+/* ── CARD ACTION BUTTONS ───────────────────────── */
+.card-action-btn {
+  position: absolute; width: 40px; height: 40px; border: none; border-radius: var(--radius);
+  cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
+  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
+}
+.card-delete { top: -10px; right: -10px; background: var(--secondary); color: #fff; opacity: 0.9; }
+.card-delete:hover { background: var(--primary); opacity: 1; }
+.card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
+.card-add:hover { background: var(--primary); }
+.card-edit-btn {
+  position: absolute; top: -10px; left: -10px; width: 40px; height: 40px; border: none; border-radius: var(--radius);
+  cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
+  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
+  background: var(--accent); color: var(--primary);
+}
+/* .card-edit-btn:hover { background: var(--border); } */
+
+/* ── EMPTY STATE ───────────────────────────────── */
+.empty-state { text-align: center; padding: 80px 20px; color: var(--label); width: 100%; }
+.empty-state svg { opacity: .2; margin: 0 auto 20px; display: block; }
+.empty-state h2 { font-family: var(--font-head); font-size: 1.4rem; color: var(--secondary); margin-bottom: 8px; }
+.empty-state p { font-size: .9rem; opacity: .7; }
+
+/* ── BOTTOM BAR ────────────────────────────────── */
+.bottombar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(var(--bar-h) + env(safe-area-inset-bottom));
+  display: flex; align-items: center;
+  justify-content: center; gap: 16px;
+  padding: 0 24px env(safe-area-inset-bottom);
+  box-shadow: 0 -2px 16px var(--shadow); z-index: 200;
+  view-transition-name: bottom-bar;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: 40px;
+  border: none; border-radius: var(--radius); font-family: var(--font-body);
+  font-size: .9rem; font-weight: 600; cursor: pointer; letter-spacing: .04em;
+  transition: filter .15s, transform .1s;
+}
+.btn:active { transform: scale(.97); }
+.btn-primary { background: var(--primary); color: var(--card-bg); box-shadow: 0 2px 4px var(--shadow); transition: all 0.2s; }
+.btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
+
+.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; }
+.btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
+
+.btn-icon-filled {
+    width: 40px; height: 40px; border-radius: var(--radius); border: none;
+    color: var(--primary); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; box-shadow: 0 2px 4px var(--shadow);
+    background: var(--accent);
+    flex-shrink: 0;
+}
+.btn-icon-secondary {
+    background: var(--primary) !important;
+    color: var(--accent) !important;
+}
+
+.btn-icon-filled:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
+.btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
+
+.btn-subtle-icon {
+  background: none; border: none; cursor: pointer; color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px; border-radius: 4px; transition: color .15s, background .15s;
+}
+.btn-subtle-icon:hover { color: var(--card-bg); background: rgba(255,255,255,0.1); }
+
+/* ── OVERLAY / DIALOG ──────────────────────────── */
+.overlay {
+  position: fixed; inset: 0; background: rgba(40, 30, 25, 0.65);
+  backdrop-filter: blur(4px); display: flex; align-items: center;
+  justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity .25s ease-out;
+}
+.overlay.open { opacity: 1; pointer-events: all; }
+
+.dialog {
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+  padding: 0; max-width: 590px; width: 94%;
+  box-shadow: 0 10px 30px var(--shadow);
+  transform: translateY(0px) scale(.95); transition: transform 0.2s ease;
+  overflow: hidden;
+  color: var(--ink);
+}
+.overlay.open .dialog { transform: scale(1); }
+
+/* ── FORM ──────────────────────────────────────── */
+.form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.form-row label { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--label); }
+.reset-btn-label {
+    background: none; border: none; cursor: pointer; color: var(--label);
+    font-size: 1.6rem; padding: 0 5px; line-height: 1; transition: color 0.15s;
+}
+.reset-btn-label:hover { color: var(--secondary); }
+
+.topbar, .bottombar {
+  background: color-mix(in srgb, var(--primary) 85%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+/* ── DARK MODE ─────────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+  /* :root {
+    --bg:        #12100e;
+    --card-bg:   #1c1816;
+    --primary:   #d4c3b3;
+    --secondary: #a68b7c;
+    --accent:    #2a2420;
+    --border:    #3d342f;
+    --ink:       #f2ece4;
+    --label:     #8c7a6b;
+    --shadow:    rgba(0,0,0,0.6);
+  }
+
+  .topbar, .bottombar {
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+  }
+  .bottombar { border-bottom: none; border-top: 1px solid var(--border); }
+  .topbar-logo { color: var(--primary); }
+  .topbar-sub { border-left-color: var(--border); color: var(--label); }
+  .topbar-count { color: var(--label); }
+
+  .btn-primary { background: var(--primary); color: var(--bg); }
+  .btn-secondary { background: var(--accent); color: var(--primary); } */
+
+  .overlay { background: rgba(0,0,0,0.8); }
+  .dialog { background: var(--card-bg); border-color: var(--border); }
+}
+
+/* ══════════════════════════════════════════════════
+   PRINT
+══════════════════════════════════════════════════ */
+@media screen {
+  #print-area { display: none; }
+}
+
+/* ── PDF CAPTURE MODE ───────────────────────────────────────────────── */
+/* Applied to <html> while Snapdom captures each sheet.
+   Mirrors @media print so Snapdom reads real computed styles.
+   Snapdom handles ::before/::after natively — no DOM injection needed. */
+html.pdf-rendering #print-area {
+  display: block !important; position: fixed !important;
+  left: -9999px !important; top: 0 !important;
+  background: white !important; padding: 0 !important;
+  pointer-events: none !important;
+}
+html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+html.pdf-rendering .card-action-btn, html.pdf-rendering .card-edit-btn { display: none !important; }
+html.pdf-rendering .print-sheet {
+  display: grid !important;
+  grid-template-columns: 105mm 105mm !important;
+  grid-template-rows: 148.5mm 148.5mm !important;
+  width: 210mm !important; height: 297mm !important;
+  margin: 0 !important; padding: 0 !important;
+  background: white !important; overflow: hidden !important;
+}
+html.pdf-rendering .print-card-outer {
+  width: 105mm !important; height: 148.5mm !important;
+  box-sizing: border-box !important; border: none !important;
+  background: white !important; overflow: hidden !important;
+}
+html.pdf-rendering .print-card-outer .card {
+  border: none !important; box-shadow: none !important;
+  width: 100% !important; height: 100% !important;
+  background: transparent !important; padding: 24px !important;
+  box-sizing: border-box !important;
+  display: flex !important; flex-direction: column !important;
+}
+html.pdf-rendering .print-front .print-card-outer {
+  display: flex !important; align-items: center !important;
+  justify-content: center !important; align-content: center !important;
+}
+html.pdf-rendering .print-back .card {
+  align-content: initial !important; color: #5d4b3e !important; position: relative !important;
+}
+html.pdf-rendering .print-hsk-badge {
+  position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: #8b7a66 !important;
+}
+html.pdf-rendering .print-front .big-char {
+  --calculated-size: calc(105mm * 0.8 / var(--char-count));
+  font-size: min(10rem, var(--calculated-size)) !important;
+  color: #5d4b3e !important; margin: 0 !important;
+  line-height: 1 !important; white-space: nowrap !important; margin-bottom: 20px !important;
+}
+html.pdf-rendering .print-back .card-field-value { color: #5d4b3e !important; font-size: 2.2rem !important; }
+html.pdf-rendering .print-back .card-sig-line,
+html.pdf-rendering .print-back .card-rule { background: #bdb29a !important; }
+html.pdf-rendering .show-cut-lines { position: relative !important; }
+html.pdf-rendering .cut-line-h {
+  position: absolute !important; top: 50%; left: 0 !important; right: 0 !important; height: 0 !important;
+  border-top: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
+}
+html.pdf-rendering .cut-line-v {
+  position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50%; width: 0 !important;
+  border-left: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
+}
+/* ── A8 LAYOUT (pdf-rendering) ──────────────────────────────────────────── */
+html.pdf-rendering .a8-layout.print-sheet {
+  grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
+  grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
+}
+html.pdf-rendering .a8-layout .print-card-outer {
+  width: 52.5mm !important; height: 74.25mm !important;
+}
+html.pdf-rendering .a8-layout.print-front .big-char {
+  --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
+  font-size: min(10rem, var(--calculated-size)) !important;
+  margin-bottom: 6px !important;
+}
+html.pdf-rendering .a8-layout.print-back .print-card-outer {
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-wrapper {
+  width: 100% !important; height: 100% !important;
+  /* Portrait: no rotation — card fills cell naturally */
+}
+/* Landscape mode: rotate A8 back as before */
+html.pdf-rendering .landscape-orientation.a8-layout.print-back .card-wrapper {
+  position: absolute !important;
+  width: 74.25mm !important; height: 52.5mm !important;
+  top: 10.875mm !important; left: -10.875mm !important;
+  transform: rotate(90deg) !important;
+  transform-origin: center center !important;
+}
+html.pdf-rendering .a8-layout.print-back .card {
+  width: 100% !important; height: 100% !important; padding: 8px !important;
+  color: #5d4b3e !important; position: relative !important; align-content: initial !important;
+}
+html.pdf-rendering .a8-layout .print-hsk-badge {
+  top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-field-label {
+  font-size: 0.5rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-field-value {
+  color: #5d4b3e !important; font-size: 0.85rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .pinyin-value {
+  font-size: 1rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .english-value {
+  font-size: 0.65rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-rule {
+  background: #bdb29a !important; margin: 3px 0 !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-sig-line {
+  background: #bdb29a !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-sig-value {
+  font-size: 0.6rem !important;
+}
+html.pdf-rendering .a8-layout.print-back .card-field {
+  margin-bottom: 4px !important;
+}
+/* A8 back compact layout */
+html.pdf-rendering .a8-flashcard-back {
+  display: flex !important; flex-direction: column !important;
+  flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
+}
+html.pdf-rendering .a8-def-wrapper {
+  flex: 1 !important; min-height: 0 !important;
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .a8-def-text {
+  font-size: 0.65rem !important; line-height: 1.5 !important; color: #5d4b3e !important;
+}
+html.pdf-rendering .a8-def-fade {
+  position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
+  height: 14px !important;
+  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
+  pointer-events: none !important;
+}
+html.pdf-rendering .a8-notes {
+  flex-shrink: 0 !important; padding-top: 3px !important;
+}
+html.pdf-rendering .a8-notes-rule {
+  border: none !important; border-top: 1px solid #bdb29a !important;
+  margin: 3px 0 4px 0 !important; height: 0 !important;
+}
+html.pdf-rendering .a8-notes-value {
+  font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
+  line-height: 1.3 !important; overflow: hidden !important;
+  max-height: calc(0.6rem * 1.3 * 4) !important;
+}
+html.pdf-rendering .a8-def-item {
+  display: inline !important; font-size: 0.65rem !important; color: #5d4b3e !important;
+}
+html.pdf-rendering .a8-def-bullet {
+  color: #bdb29a !important; margin: 0 2px !important; font-size: 0.65rem !important;
+}
+/* A6 landscape orientation */
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer {
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+  position: absolute !important;
+  width: 148.5mm !important; height: 105mm !important;
+  top: 21.75mm !important; left: -21.75mm !important;
+  transform: rotate(90deg) !important; transform-origin: center center !important;
+}
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+  width: 100% !important; height: 100% !important;
+}
+html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-front .big-char {
+  --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
+  font-size: min(10rem, var(--calculated-size)) !important;
+}
+/* A8 landscape orientation — front rotated, back already landscape */
+html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer {
+  overflow: hidden !important; position: relative !important;
+}
+html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+  position: absolute !important;
+  width: 74.25mm !important; height: 52.5mm !important;
+  top: 10.875mm !important; left: -10.875mm !important;
+  transform: rotate(90deg) !important; transform-origin: center center !important;
+}
+html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+  width: 100% !important; height: 100% !important; padding: 8px !important;
+}
+
+@media print {
+  * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .card-action-btn, .card-edit-btn { display: none !important; }
+  @page { size: A4 portrait; margin: 0; }
+  body { background: white !important; }
+  body > * { display: none !important; }
+  #print-area { display: block !important; background: white !important; padding: 0 !important; }
+
+  .print-sheet {
+    display: grid !important;
+    grid-template-columns: 105mm 105mm !important;
+    grid-template-rows: 148.5mm 148.5mm !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    page-break-after: always !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    overflow: hidden !important;
+  }
+  .print-card-outer {
+    width: 105mm !important;
+    height: 148.5mm !important;
+    box-sizing: border-box !important;
+    border: none !important;
+    background: white !important;
+    overflow: hidden !important;
+  }
+  .print-card-outer .card {
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: transparent !important;
+    padding: 24px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .print-front .print-card-outer {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-content: center !important;
+  }
+  .print-back .card {
+    align-content: initial !important;
+  }
+  .print-front .big-char {
+    --calculated-size: calc(105mm * 0.8 / var(--char-count));
+    font-size: min(10rem, var(--calculated-size)) !important;
+    color: #5d4b3e !important; /* Aged Paper primary color */
+    margin: 0 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    margin-bottom: 20px !important;
+  }
+  .print-back .card {
+    color: #5d4b3e !important;
+    position: relative !important;
+  }
+  .print-hsk-badge {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #8b7a66 !important; /* Aged Paper label color */
+  }
+  .print-back .card-field-value {
+    color: #5d4b3e !important;
+    font-size: 2.2rem !important;
+  }
+  .print-back .card-sig-line, .print-back .card-rule {
+    background: #bdb29a !important; /* Aged Paper border color */
+  }
+
+  /* Cut Lines */
+  .show-cut-lines { position: relative; }
+  .cut-line-h {
+    position: absolute; top: 50%; left: 0; right: 0; height: 0;
+    border-top: 1px dashed #ccc !important; z-index: 100; pointer-events: none;
+  }
+  .cut-line-v {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
+    border-left: 1px dashed #ccc !important; z-index: 100; pointer-events: none;
+  }
+
+  /* ── A8 LAYOUT ──────────────────────────────────────────────────────────── */
+  .a8-layout.print-sheet {
+    grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
+    grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
+  }
+  .a8-layout .print-card-outer {
+    width: 52.5mm !important; height: 74.25mm !important;
+  }
+  .a8-layout.print-front .big-char {
+    --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
+    font-size: min(10rem, var(--calculated-size)) !important;
+    margin-bottom: 6px !important;
+  }
+  .a8-layout.print-back .print-card-outer {
+    overflow: hidden !important; position: relative !important;
+  }
+  .a8-layout.print-back .card-wrapper {
+    width: 100% !important; height: 100% !important;
+    /* Portrait: no rotation — card fills cell naturally */
+  }
+  /* Landscape mode: rotate A8 back as before */
+  .landscape-orientation.a8-layout.print-back .card-wrapper {
+    position: absolute !important;
+    width: 74.25mm !important; height: 52.5mm !important;
+    top: 10.875mm !important; left: -10.875mm !important;
+    transform: rotate(90deg) !important;
+    transform-origin: center center !important;
+  }
+  .a8-layout.print-back .card {
+    width: 100% !important; height: 100% !important; padding: 8px !important;
+    color: #5d4b3e !important; position: relative !important; align-content: initial !important;
+  }
+  .a8-layout .print-hsk-badge {
+    top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
+  }
+  .a8-layout.print-back .card-field-label {
+    font-size: 0.5rem !important;
+  }
+  .a8-layout.print-back .card-field-value {
+    color: #5d4b3e !important; font-size: 0.85rem !important;
+  }
+  .a8-layout.print-back .pinyin-value {
+    font-size: 1rem !important;
+  }
+  .a8-layout.print-back .english-value {
+    font-size: 0.65rem !important;
+  }
+  .a8-layout.print-back .card-rule {
+    background: #bdb29a !important; margin: 3px 0 !important;
+  }
+  .a8-layout.print-back .card-sig-line {
+    background: #bdb29a !important;
+  }
+  .a8-layout.print-back .card-sig-value {
+    font-size: 0.6rem !important;
+  }
+  .a8-layout.print-back .card-field {
+    margin-bottom: 4px !important;
+  }
+  /* A8 back compact layout */
+  .a8-flashcard-back {
+    display: flex !important; flex-direction: column !important;
+    flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
+  }
+  .a8-def-wrapper {
+    flex: 1 !important; min-height: 0 !important;
+    overflow: hidden !important; position: relative !important;
+  }
+  .a8-def-text {
+    font-size: 0.65rem !important; line-height: 1.5 !important; color: #5d4b3e !important;
+  }
+  .a8-def-fade {
+    position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
+    height: 14px !important;
+    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
+    pointer-events: none !important;
+  }
+  .a8-notes {
+    flex-shrink: 0 !important; padding-top: 3px !important;
+  }
+  .a8-notes-rule {
+    border: none !important; border-top: 1px solid #bdb29a !important;
+    margin: 3px 0 4px 0 !important; height: 0 !important;
+  }
+  .a8-notes-value {
+    font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
+    line-height: 1.3 !important; overflow: hidden !important;
+    max-height: calc(0.6rem * 1.3 * 4) !important;
+  }
+  .a8-def-item {
+    display: inline !important; font-size: 0.65rem !important; color: #5d4b3e !important;
+  }
+  .a8-def-bullet {
+    color: #bdb29a !important; margin: 0 2px !important; font-size: 0.65rem !important;
+  }
+  /* A6 landscape orientation */
+  .landscape-orientation:not(.a8-layout) .print-card-outer {
+    overflow: hidden !important; position: relative !important;
+  }
+  .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+    position: absolute !important;
+    width: 148.5mm !important; height: 105mm !important;
+    top: 21.75mm !important; left: -21.75mm !important;
+    transform: rotate(90deg) !important; transform-origin: center center !important;
+  }
+  .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+    width: 100% !important; height: 100% !important;
+  }
+  .landscape-orientation:not(.a8-layout) .print-front .big-char {
+    --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
+    font-size: min(10rem, var(--calculated-size)) !important;
+  }
+  /* A8 landscape orientation — rotate front cards */
+  .landscape-orientation.a8-layout.print-front .print-card-outer {
+    overflow: hidden !important; position: relative !important;
+  }
+  .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+    position: absolute !important;
+    width: 74.25mm !important; height: 52.5mm !important;
+    top: 10.875mm !important; left: -10.875mm !important;
+    transform: rotate(90deg) !important; transform-origin: center center !important;
+  }
+  .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+    width: 100% !important; height: 100% !important; padding: 8px !important;
+  }
+}
+
+/* ── VIEW TRANSITIONS ──────────────────────────── */
+::view-transition-group(root) {
+  animation-duration: 0.3s;
+}
+::view-transition-old(root) {
+  animation: 0.3s linear both fade-out;
+}
+::view-transition-new(root) {
+  animation: 0.3s linear both fade-in;
+}
+
+
+::view-transition-group(top-bar),
+::view-transition-group(bottom-bar),
+::view-transition-group(collection-view-header){
+  z-index: 100;
+}
+
+
+/* Collection Specific Fly-in (Scale from below 1) */
+/* .transition-collection-enter::view-transition-new(collection-view) {
+  animation: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both scale-up-in;
+}
+
+.transition-collection-exit::view-transition-old(collection-view) {
+  animation: 0.3s ease both fade-out;
+} */
+
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* @keyframes scale-up-in {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+} */
+
+/* Item Transitions */
+.card-wrapper { transition: opacity 0.5s ease, transform 0.5s ease; }
+@keyframes cardDelete {
+  0%   { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(80px) scale(0.95); opacity: 0; }
+}
+.card-deleting { animation: cardDelete 0.25s ease-in both; }
+.card-hiding { opacity: 0; transform: scale(0.92) translateY(-8px); }
+.card-unhiding { transform: scale(1.1); opacity: 0; }
+
+@keyframes cardPopIn {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
+
+/* ── VIEW TRANSITIONS (SvelteKit) ─────────────── */
+::view-transition-old(root) { animation: 200ms ease fade-out; }
+::view-transition-new(root) { animation: 200ms ease fade-in; }
