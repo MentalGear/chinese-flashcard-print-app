@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+	server: { port: 3000 },
+	preview: { port: 3000 },
 	plugins: [
 		tailwindcss(),
 		sveltekit(),
