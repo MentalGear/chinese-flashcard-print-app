@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte'
 	import { onNavigate } from '$app/navigation'
 	import '../app.css'
-	import { initStore, ui } from '$lib/store.svelte'
+	import { initStore, ui, modals } from '$lib/store.svelte'
 	import TopBar from '$lib/components/TopBar.svelte'
 	import BottomBar from '$lib/components/BottomBar.svelte'
 	import PrintArea from '$lib/components/PrintArea.svelte'
@@ -24,8 +24,15 @@
 		initStore()
 	})
 
-	// View transitions on navigation
+	// Close all modals and reset selection mode on navigation
+	// (skip quiz-specific modals — they're managed by the quiz page itself)
 	onNavigate((navigation) => {
+		const skipKeys = new Set(['quizQuit', 'quizResults', 'quizStart'])
+		for (const key of Object.keys(modals) as (keyof typeof modals)[]) {
+			if (!skipKeys.has(key)) modals[key] = false
+		}
+		ui.printSelectionMode = false
+
 		if (!document.startViewTransition) return
 		return new Promise((resolve) => {
 			document.startViewTransition(async () => {
