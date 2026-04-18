@@ -15,6 +15,8 @@
 	import DeleteCollectionModal from '$lib/components/modals/DeleteCollectionModal.svelte'
 	import SettingsModal from '$lib/components/modals/SettingsModal.svelte'
 	import PdfReadyModal from '$lib/components/modals/PdfReadyModal.svelte'
+	import QuizStartModal from '$lib/components/modals/QuizStartModal.svelte'
+	import QuizResultsModal from '$lib/components/modals/QuizResultsModal.svelte'
 
 	let { children } = $props()
 
@@ -63,3 +65,5 @@
 <DeleteCollectionModal />
 <SettingsModal />
 <PdfReadyModal />
+<QuizStartModal />
+<QuizResultsModal />

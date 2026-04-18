@@ -1,3 +1,8 @@
+export interface CardQuizScore {
+	scores: number[]          // rolling last-10 scores (0 | 0.5 | 1)
+	lastQuizzedAt: number
+}
+
 export interface Card {
 	id: string
 	simp: string
@@ -12,6 +17,7 @@ export interface Card {
 	notes?: string
 	selectedDefs?: number[]
 	definitionOverrides?: Record<number, string>
+	quizScore?: CardQuizScore
 }
 
 export interface Collection {

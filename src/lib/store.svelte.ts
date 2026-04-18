@@ -1,6 +1,7 @@
 import { browser } from '$app/environment'
 import { goto } from '$app/navigation'
 import type { AppData, Card, Collection } from '$lib/types'
+import type { QuizConfig, QuizSession } from '$lib/quiz'
 import { generateId } from '$lib/utils'
 import { applyTheme, applyChineseFont } from '$lib/theme'
 import { isIOS } from '$lib/utils'
@@ -24,8 +25,20 @@ export const ui = $state({
 	pdfDownloadMode: false,
 	pdfLoading: false,
 	theme: 'aged-paper',
-	chineseFont: 'default' as 'default' | 'noto'
+	chineseFont: 'default' as 'default' | 'noto',
+	quizAccentArmed: null as null | 1 | 2 | 3 | 4,
 })
+
+// ── Quiz State ────────────────────────────────────────────────────────────────
+export const quizConfig = $state<QuizConfig>({
+	collectionName: 'all',
+	itemFraction: 'all',
+	mode: 'multiple-choice',
+	answerType: 'pinyin',
+	repeatWrong: true,
+})
+
+export const quizSession = $state<{ active: QuizSession | null }>({ active: null })
 
 // ── Modal Visibility ──────────────────────────────────────────────────────────
 export const modals = $state({
@@ -37,7 +50,10 @@ export const modals = $state({
 	archiveConfirm: false,
 	deleteCollection: false,
 	settings: false,
-	pdfReady: false
+	pdfReady: false,
+	quizStart: false,
+	quizQuit: false,
+	quizResults: false,
 })
 
 // ── Modal Context ─────────────────────────────────────────────────────────────
@@ -61,6 +77,12 @@ export const modalCtx = $state({
 })
 
 // ── Persistence ───────────────────────────────────────────────────────────────
+export function saveQuizConfig(): void {
+	if (!browser) return
+	const { itemFraction, mode, answerType, repeatWrong } = quizConfig
+	localStorage.setItem('chinese-flashcards-quiz-config', JSON.stringify({ itemFraction, mode, answerType, repeatWrong }))
+}
+
 export function saveState(): void {
 	if (!browser) return
 	localStorage.setItem(
@@ -101,6 +123,18 @@ export function initStore(): void {
 		ui.pdfDownloadMode = true
 	} else {
 		ui.pdfDownloadMode = localStorage.getItem('chinese-flashcards-print-mode') === 'pdf'
+	}
+
+	// Load quiz config (collection is not persisted — set per entry point)
+	const savedQuiz = localStorage.getItem('chinese-flashcards-quiz-config')
+	if (savedQuiz) {
+		try {
+			const q = JSON.parse(savedQuiz)
+			if (q.itemFraction !== undefined) quizConfig.itemFraction = q.itemFraction
+			if (q.mode) quizConfig.mode = q.mode
+			if (q.answerType) quizConfig.answerType = q.answerType
+			if (q.repeatWrong !== undefined) quizConfig.repeatWrong = q.repeatWrong
+		} catch { /* ignore */ }
 	}
 
 	// Load collections

@@ -1,17 +1,44 @@
 <script lang="ts">
 	import { page } from '$app/stores'
-	import { ui, modals, modalCtx, cancelPrintSelection } from '$lib/store.svelte'
+	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession } from '$lib/store.svelte'
 	import { applyChineseFont } from '$lib/theme'
 	import Button from './ui/Button.svelte'
 
 	const isCollectionView = $derived($page.url.pathname.startsWith('/collection/'))
 	const isStartView = $derived($page.url.pathname === '/')
+	const isQuizRoute = $derived($page.url.pathname === '/quiz')
 	const collectionName = $derived(
 		isCollectionView ? decodeURIComponent($page.params.name ?? '') : ''
 	)
 
+	const activeQuiz = $derived(quizSession.active)
+
 	const selectionCount = $derived(ui.selectedCardIds.size)
 	const confirmBtnLabel = $derived(ui.pdfDownloadMode ? 'Download PDF' : 'Print Selection')
+
+	// Quiz progress derived values
+	const answeredCount = $derived(
+		activeQuiz ? activeQuiz.items.filter((i) => i.done && !i.isRepeat).length : 0
+	)
+	const totalUnique = $derived(
+		activeQuiz ? activeQuiz.items.filter((i) => !i.isRepeat).length : 0
+	)
+	const scoreDisplay = $derived.by((): string => {
+		if (!activeQuiz || answeredCount === 0) return '–'
+		const doneItems = activeQuiz.items.filter((i) => i.done && !i.isRepeat)
+		const sum = doneItems.reduce((acc, i) => acc + i.score, 0)
+		const avg = sum / answeredCount
+		const val = avg * 10
+		return `${val.toFixed(val % 1 === 0 ? 0 : 1)} pts`
+	})
+
+	// Accent bar visibility: show when on quiz route, active quiz, and current item is writing
+	const showAccentBar = $derived(
+		isQuizRoute &&
+		activeQuiz !== null &&
+		activeQuiz !== undefined &&
+		activeQuiz.items[activeQuiz.currentIndex]?.questionType === 'writing'
+	)
 
 	const ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`
 
@@ -46,11 +73,31 @@
 			printNow(collectionName)
 		}
 	}
+
+	function openQuizStart() {
+		if (isCollectionView) {
+			quizConfig.collectionName = collectionName
+		} else {
+			quizConfig.collectionName = 'all'
+		}
+		modals.quizStart = true
+	}
 </script>
+
+{#if showAccentBar}
+	<div class="quiz-accent-bar">
+		{#each [[1,'ā'],[2,'á'],[3,'ǎ'],[4,'à'],['n','◌']] as [tone, label]}
+			<button
+				class={ui.quizAccentArmed === tone ? 'armed' : ''}
+				onclick={() => ui.quizAccentArmed = ui.quizAccentArmed === tone ? null : tone}
+			>{label}</button>
+		{/each}
+	</div>
+{/if}
 
 <nav class="bottombar" id="bottombar">
 	<!-- Left corner: view toggle (collection view only) -->
-	{#if isCollectionView}
+	{#if isCollectionView && !isQuizRoute}
 		<div id="view-toggle-container" style="position:absolute;left:24px;">
 			<div class="view-toggle">
 				<button
@@ -72,7 +119,13 @@
 	{/if}
 
 	<!-- Center actions -->
-	{#if ui.printSelectionMode && isCollectionView}
+	{#if isQuizRoute && activeQuiz}
+		<div class="quiz-progress-bar">
+			<span class="quiz-progress-fraction">{answeredCount} / {totalUnique}</span>
+			<span class="quiz-score-display">{scoreDisplay}</span>
+			<button class="quiz-stop-btn" onclick={() => modals.quizQuit = true}>Stop</button>
+		</div>
+	{:else if ui.printSelectionMode && isCollectionView}
 		<div style="display:flex;gap:16px;align-items:center;">
 			<Button variant="primary" onclick={cancelPrintSelection}>Cancel</Button>
 			<Button variant="secondary" onclick={confirmPrint}>
@@ -84,24 +137,28 @@
 			<Button variant="secondary" onclick={openNewCollection}>
 				<span style="font-size:1.2rem;margin-right:4px;">＋</span> Add Collection
 			</Button>
+			<Button variant="secondary" onclick={openQuizStart}>Quiz</Button>
 		</div>
 	{:else if isCollectionView}
 		<div style="display:flex;gap:16px;align-items:center;">
 			<Button variant="secondary" onclick={openAddCard}>
 				<span style="font-size:1.2rem;margin-right:4px;">＋</span> Add Card
 			</Button>
+			<Button variant="secondary" onclick={openQuizStart}>Quiz</Button>
 		</div>
 	{/if}
 
 	<!-- Right corner: font + settings -->
-	<div style="position:absolute;right:24px;display:flex;align-items:center;gap:8px;">
-		{#if isCollectionView}
-			<Button variant="icon" onclick={cycleFont} title="Toggle Chinese Font">
-				<span style="font-size:1.4rem;">{ui.chineseFont === 'noto' ? '字' : 'A'}</span>
+	{#if !isQuizRoute}
+		<div style="position:absolute;right:24px;display:flex;align-items:center;gap:8px;">
+			{#if isCollectionView}
+				<Button variant="icon" onclick={cycleFont} title="Toggle Chinese Font">
+					<span style="font-size:1.4rem;">{ui.chineseFont === 'noto' ? '字' : 'A'}</span>
+				</Button>
+			{/if}
+			<Button variant="icon" onclick={openSettings} title="Theme Colors">
+				{@html ICON_PALETTE}
 			</Button>
-		{/if}
-		<Button variant="icon" onclick={openSettings} title="Theme Colors">
-			{@html ICON_PALETTE}
-		</Button>
-	</div>
+		</div>
+	{/if}
 </nav>
