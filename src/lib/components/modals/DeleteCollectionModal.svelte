@@ -17,7 +17,7 @@
 	}
 </script>
 
-<ResponsiveModal bind:open={modals.deleteCollection} title="Delete Collection?" size="sm">
+<ResponsiveModal bind:open={modals.deleteCollection} title="Delete Collection?" size="sm" level={2}>
 	<div style="padding:25px;text-align:center;">
 		<p style="margin-bottom:20px;">Are you sure you want to delete <strong>{name}</strong>? This cannot be undone.</p>
 		<div style="display:flex;gap:15px;justify-content:center;">

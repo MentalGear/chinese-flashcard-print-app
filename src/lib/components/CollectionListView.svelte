@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ui, modals, modalCtx } from '$lib/store.svelte'
+	import { cubicIn, cubicOut } from 'svelte/easing'
 	import FlashCard from './FlashCard.svelte'
 	import FlashCardListItem from './FlashCardListItem.svelte'
 	import type { Collection } from '$lib/types'
@@ -22,13 +23,47 @@
 		modalCtx.addCardStagedCards = [...collection.cards]
 		modals.addCard = true
 	}
+
+	function cardIn(node: Element) {
+		return {
+			duration: 380,
+			easing: cubicOut,
+			css: (t: number) => `opacity:${t};transform:scale(${0.82 + 0.18 * t})`
+		}
+	}
+
+	function cardOut(node: Element) {
+		return {
+			duration: 240,
+			easing: cubicIn,
+			css: (t: number) => `opacity:${t};transform:translateY(${(1 - t) * 60}px) scale(${0.95 + 0.05 * t})`
+		}
+	}
+
+	function listItemIn(node: Element) {
+		return {
+			duration: 280,
+			easing: cubicOut,
+			css: (t: number) => `opacity:${t};transform:translateX(${(1 - t) * -16}px)`
+		}
+	}
+
+	function listItemOut(node: Element) {
+		return {
+			duration: 200,
+			easing: cubicIn,
+			css: (t: number) => `opacity:${t};max-height:${t * 80}px;overflow:hidden`
+		}
+	}
 </script>
 
 {#if ui.collectionListView}
 	<!-- List view -->
 	<div class="dictionary-list-view collection-list-view">
 		{#each rawCards as card (card.id)}
-			<FlashCardListItem {card} collectionName={name} />
+			<div in:listItemIn out:listItemOut>
+				<FlashCardListItem {card} collectionName={name} />
+			</div>
 		{/each}
 		{#if !ui.showHiddenCards}
 			<div
@@ -47,7 +82,9 @@
 	<!-- Grid view -->
 	<div class="cards-grid">
 		{#each visibleCards as card (card.id)}
-			<FlashCard {card} collectionName={name} mode="both" />
+			<div in:cardIn out:cardOut style="width:100%;min-width:0;">
+				<FlashCard {card} collectionName={name} mode="both" />
+			</div>
 		{/each}
 
 		{#if !ui.showHiddenCards}

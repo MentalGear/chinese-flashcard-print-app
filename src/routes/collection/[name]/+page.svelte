@@ -30,6 +30,19 @@
 		}
 	})
 
+	// Auto-switch off hidden mode when no hidden cards remain
+	$effect(() => {
+		if (ui.showHiddenCards && hiddenCount === 0) {
+			ui.showHiddenCards = false
+		}
+	})
+
+	// Reset hidden cards mode when leaving this collection
+	$effect(() => {
+		name // track current collection
+		return () => { ui.showHiddenCards = false }
+	})
+
 	function editCollection() {
 		modalCtx.collectionModalName = name
 		modalCtx.collectionModalCurrentName = name

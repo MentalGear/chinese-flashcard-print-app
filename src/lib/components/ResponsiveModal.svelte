@@ -7,11 +7,12 @@
 		open?: boolean
 		onOpenChange?: (v: boolean) => void
 		size?: 'sm' | 'md' | 'lg'
+		level?: 1 | 2
 		title?: string
 		children?: import('svelte').Snippet
 		footer?: import('svelte').Snippet
 	}
-	let { open = $bindable(false), onOpenChange, size = 'md', title, children, footer }: Props = $props()
+	let { open = $bindable(false), onOpenChange, size = 'md', level = 1, title, children, footer }: Props = $props()
 
 	let isMobile = $state(false)
 
@@ -20,9 +21,12 @@
 		isMobile = mq.matches
 		mq.addEventListener('change', (e) => { isMobile = e.matches })
 	})
+
+	// Level-2 modals (confirm/delete/archive) always use Dialog for clean stacking
+	const useDrawer = $derived(isMobile && level === 1)
 </script>
 
-{#if isMobile}
+{#if useDrawer}
 	<Drawer bind:open {onOpenChange} {title}>
 		{@render children?.()}
 		{#snippet footer()}{@render footer?.()}{/snippet}

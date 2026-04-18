@@ -1,4 +1,29 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* ── SHADCN CSS VARIABLE MAPPINGS ─────────────────── */
+/* Maps shadcn-svelte color tokens to our app's theme variables */
+@theme inline {
+  --color-background:        var(--bg);
+  --color-foreground:        var(--ink);
+  --color-card:              var(--card-bg);
+  --color-card-foreground:   var(--ink);
+  --color-popover:           var(--card-bg);
+  --color-popover-foreground: var(--ink);
+  --color-muted:             var(--accent);
+  --color-muted-foreground:  var(--label);
+  --color-border:            var(--border);
+  --color-ring:              var(--primary);
+  --color-input:             var(--border);
+}
+
+/* ── SHADCN DIALOG Z-INDEX OVERRIDE ───────────────── */
+/* Override z-50 so dialogs appear above topbar (z-210) and bottombar (z-200).
+   DOM order handles nested dialog stacking automatically (later portal = on top). */
+[data-slot="dialog-overlay"] { z-index: 300 !important; }
+[data-slot="dialog-content"]  { z-index: 301 !important; }
+[data-slot="drawer-overlay"]  { z-index: 300 !important; }
+[data-slot="drawer-content"]  { z-index: 301 !important; }
 
 
 /* ── RESET ─────────────────────────────────────── */

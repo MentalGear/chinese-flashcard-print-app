@@ -13,7 +13,7 @@
 	}
 </script>
 
-<ResponsiveModal bind:open={modals.confirm} title={modalCtx.confirmTitle} size="sm">
+<ResponsiveModal bind:open={modals.confirm} title={modalCtx.confirmTitle} size="sm" level={2}>
 	<div style="padding:25px;text-align:center;">
 		<p>{modalCtx.confirmDesc}</p>
 		{#if modalCtx.confirmHanzi}
