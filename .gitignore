@@ -11,3 +11,4 @@ vite.config.ts.timestamp-*
 tests/screenshots/goldens/*.png
 .DS_Store
 .idea
+original/app-bundled.js
