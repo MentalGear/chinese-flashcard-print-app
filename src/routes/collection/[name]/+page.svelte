@@ -2,7 +2,7 @@
 	import { page } from '$app/stores'
 	import { goto } from '$app/navigation'
 	import { browser } from '$app/environment'
-	import { data, ui, modals, modalCtx } from '$lib/store.svelte'
+	import { data, ui, modalCtx, openModal } from '$lib/store.svelte'
 	import CollectionListView from '$lib/components/CollectionListView.svelte'
 	import Button from '$lib/components/ui/Button.svelte'
 
@@ -46,7 +46,7 @@
 	function editCollection() {
 		modalCtx.collectionModalName = name
 		modalCtx.collectionModalCurrentName = name
-		modals.collectionName = true
+		openModal('collectionName')
 	}
 
 	function toggleHidden() {

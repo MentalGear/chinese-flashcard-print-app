@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
-	import { modals, modalCtx } from '$lib/store.svelte'
+	import { modalCtx, openModal } from '$lib/store.svelte'
 	import type { Collection } from '$lib/types'
 
 	interface Props {
@@ -23,7 +23,7 @@
 	function handleClick() {
 		if (isArchive) {
 			modalCtx.archivedCollectionName = name
-			modals.archivedOptions = true
+			openModal('archivedOptions')
 		} else {
 			goto('/collection/' + encodeURIComponent(name))
 		}

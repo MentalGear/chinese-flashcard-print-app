@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ui, modals, modalCtx } from '$lib/store.svelte'
+	import { ui, modalCtx, openModal } from '$lib/store.svelte'
 	import DefinitionList from './DefinitionList.svelte'
 	import type { Card } from '$lib/types'
 
@@ -38,7 +38,7 @@
 		}
 		modalCtx.editCardId = card.id
 		modalCtx.editCardCollectionName = collectionName
-		modals.editCard = true
+		openModal('editCard')
 	}
 
 	function toggleSelection() {

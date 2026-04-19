@@ -76,6 +76,22 @@ export const modalCtx = $state({
 	addCardStagedCards: [] as Card[]
 })
 
+// ── Modal helpers ─────────────────────────────────────────────────────────────
+const QUIZ_MODALS = new Set<keyof typeof modals>(['quizQuit', 'quizResults', 'quizStart'])
+
+export function openModal(key: keyof typeof modals): void {
+	for (const k of Object.keys(modals) as (keyof typeof modals)[]) {
+		modals[k] = false
+	}
+	modals[key] = true
+}
+
+export function closeAllModals(): void {
+	for (const k of Object.keys(modals) as (keyof typeof modals)[]) {
+		if (!QUIZ_MODALS.has(k)) modals[k] = false
+	}
+}
+
 // ── Persistence ───────────────────────────────────────────────────────────────
 export function saveQuizConfig(): void {
 	if (!browser) return

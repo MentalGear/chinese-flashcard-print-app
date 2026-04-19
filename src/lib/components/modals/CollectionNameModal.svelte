@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
-	import { modals, modalCtx, createCollection, renameCollection, duplicateCollection } from '$lib/store.svelte'
+	import { modals, modalCtx, createCollection, renameCollection, duplicateCollection, openModal } from '$lib/store.svelte'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import Button from '../ui/Button.svelte'
 	import Input from '../ui/Input.svelte'
@@ -45,12 +45,12 @@
 
 	function archive() {
 		modalCtx.archiveCollectionName = modalCtx.collectionModalName
-		modals.archiveConfirm = true
+		openModal('archiveConfirm')
 	}
 
 	function deleteColl() {
 		modalCtx.deleteCollectionName = modalCtx.collectionModalName
-		modals.deleteCollection = true
+		openModal('deleteCollection')
 	}
 
 	function handleKey(e: KeyboardEvent) {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores'
-	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession } from '$lib/store.svelte'
+	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession, openModal } from '$lib/store.svelte'
 	import { applyChineseFont } from '$lib/theme'
 	import Button from './ui/Button.svelte'
 
@@ -50,19 +50,19 @@
 	}
 
 	function openSettings() {
-		modals.settings = true
+		openModal('settings')
 	}
 
 	function openAddCard() {
 		if (!collectionName) return
 		modalCtx.addCardStagedCards = []
-		modals.addCard = true
+		openModal('addCard')
 	}
 
 	function openNewCollection() {
 		modalCtx.collectionModalName = null
 		modalCtx.collectionModalCurrentName = null
-		modals.collectionName = true
+		openModal('collectionName')
 	}
 
 	async function confirmPrint() {
@@ -80,7 +80,7 @@
 		} else {
 			quizConfig.collectionName = 'all'
 		}
-		modals.quizStart = true
+		openModal('quizStart')
 	}
 </script>
 

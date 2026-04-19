@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
-	import { modals, modalCtx, restoreCollection, data } from '$lib/store.svelte'
+	import { modals, modalCtx, restoreCollection, data, openModal } from '$lib/store.svelte'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import Button from '../ui/Button.svelte'
 
@@ -15,8 +15,7 @@
 
 	function deleteArchived() {
 		modalCtx.deleteCollectionName = name
-		modals.archivedOptions = false
-		modals.deleteCollection = true
+		openModal('deleteCollection')
 	}
 </script>
 

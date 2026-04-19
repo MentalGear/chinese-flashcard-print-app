@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modals, modalCtx, data, saveCardEdit, removeCard, toggleCardHidden } from '$lib/store.svelte'
+	import { modals, modalCtx, data, saveCardEdit, removeCard, toggleCardHidden, openModal } from '$lib/store.svelte'
 	import { entries } from '$lib/search'
 	import { formatDefinitions } from '$lib/utils'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
@@ -108,9 +108,8 @@
 			modalCtx.confirmBtnLabel = 'Hide Card'
 			modalCtx.confirmAction = () => {
 				toggleCardHidden(modalCtx.editCardCollectionName!, card!.id)
-				modals.editCard = false
 			}
-			modals.confirm = true
+			openModal('confirm')
 		} else {
 			toggleCardHidden(modalCtx.editCardCollectionName, card.id)
 			modals.editCard = false
@@ -127,9 +126,8 @@
 		modalCtx.confirmBtnLabel = 'Remove'
 		modalCtx.confirmAction = () => {
 			removeCard(modalCtx.editCardCollectionName!, card!.id)
-			modals.editCard = false
 		}
-		modals.confirm = true
+		openModal('confirm')
 	}
 </script>
 

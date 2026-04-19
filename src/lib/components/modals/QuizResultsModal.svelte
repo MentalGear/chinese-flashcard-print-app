@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modals, quizSession, quizConfig, data } from '$lib/store.svelte'
+	import { modals, quizSession, quizConfig, data, openModal } from '$lib/store.svelte'
 	import { computeItemDifficulty } from '$lib/quiz'
 	import { goto } from '$app/navigation'
 	import * as Dialog from '$lib/components/ui/dialog/index.js'
@@ -56,9 +56,8 @@
 	}
 
 	function playAgain() {
-		modals.quizResults = false
 		quizSession.active = null
-		modals.quizStart = true
+		openModal('quizStart')
 	}
 
 	function exit() {

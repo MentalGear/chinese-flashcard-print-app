@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/stores'
 	import * as Popover from '$lib/components/ui/popover/index.js'
+	import * as Tabs from '$lib/components/ui/tabs/index.js'
 	import { ui, setPrintSelection } from '$lib/store.svelte'
 	import { isIOS } from '$lib/utils'
 
@@ -12,6 +13,8 @@
 
 	let open = $state(false)
 	const ios = isIOS()
+
+	const printMode = $derived(ui.pdfDownloadMode ? 'pdf' : 'print')
 
 	const sizeOptions = [
 		{ value: 'a6', label: 'A6 — 4 / page' },
@@ -33,6 +36,11 @@
 		} else {
 			printNow(collectionName)
 		}
+	}
+
+	function handleModeChange(val: string) {
+		ui.pdfDownloadMode = val === 'pdf'
+		if (!ios) localStorage.setItem('chinese-flashcards-print-mode', val)
 	}
 
 	function handleSize(e: Event) {
@@ -59,11 +67,6 @@
 		localStorage.setItem('chinese-flashcards-cut-lines', val ? '1' : '0')
 	}
 
-	function setMode(mode: 'print' | 'pdf') {
-		ui.pdfDownloadMode = mode === 'pdf'
-		if (!ios) localStorage.setItem('chinese-flashcards-print-mode', mode)
-	}
-
 	function handleSelection(mode: 'manual' | 'new' | 'all') {
 		setPrintSelection(mode, collectionName)
 		close()
@@ -87,19 +90,16 @@
 	<Popover.Content
 		align="end"
 		sideOffset={6}
-		class="print-popover-content"
-		style="min-width:220px;width:220px;padding:0;border-radius:10px;background:var(--card-bg);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.15);"
+		style="min-width:220px;width:220px;padding:0;border-radius:10px;background:var(--card-bg);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.15);overflow:hidden;"
 	>
 		{#if !ios}
-			<div class="print-only-item dropdown-mode-row" style="padding:10px 10px 0;">
-				<button
-					class="dropdown-mode-btn {!ui.pdfDownloadMode ? 'active' : ''}"
-					onclick={() => setMode('print')}
-				>Print</button>
-				<button
-					class="dropdown-mode-btn {ui.pdfDownloadMode ? 'active' : ''}"
-					onclick={() => setMode('pdf')}
-				>PDF</button>
+			<div style="padding:10px 10px 0;">
+				<Tabs.Root value={printMode} onValueChange={handleModeChange}>
+					<Tabs.List style="width:100%;">
+						<Tabs.Trigger value="print" style="flex:1;">Print</Tabs.Trigger>
+						<Tabs.Trigger value="pdf" style="flex:1;">PDF</Tabs.Trigger>
+					</Tabs.List>
+				</Tabs.Root>
 			</div>
 		{/if}
 

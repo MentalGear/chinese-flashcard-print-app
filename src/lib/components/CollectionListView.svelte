@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ui, modals, modalCtx } from '$lib/store.svelte'
+	import { ui, modalCtx, openModal } from '$lib/store.svelte'
 	import { cubicIn, cubicOut } from 'svelte/easing'
 	import FlashCard from './FlashCard.svelte'
 	import FlashCardListItem from './FlashCardListItem.svelte'
@@ -21,7 +21,7 @@
 
 	function openAddCard() {
 		modalCtx.addCardStagedCards = [...collection.cards]
-		modals.addCard = true
+		openModal('addCard')
 	}
 
 	function cardIn(node: Element) {

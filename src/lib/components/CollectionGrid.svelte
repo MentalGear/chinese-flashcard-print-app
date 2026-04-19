@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modals, modalCtx } from '$lib/store.svelte'
+	import { modalCtx, openModal } from '$lib/store.svelte'
 	import CollectionCard from './CollectionCard.svelte'
 	import type { Collection } from '$lib/types'
 
@@ -35,10 +35,10 @@
 	{#if !isArchive}
 		<div
 			class="collection-card dashed"
-			onclick={() => { modalCtx.collectionModalName = null; modals.collectionName = true }}
+			onclick={() => { modalCtx.collectionModalName = null; openModal('collectionName') }}
 			role="button"
 			tabindex="0"
-			onkeydown={(e) => e.key === 'Enter' && (modals.collectionName = true)}
+			onkeydown={(e) => { if (e.key === 'Enter') { modalCtx.collectionModalName = null; openModal('collectionName') } }}
 		>
 			<div class="collection-card-title">＋ New Collection</div>
 		</div>
