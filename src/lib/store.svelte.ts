@@ -377,7 +377,8 @@ export function stampPrintedCards(collectionName: string): void {
 	if (!col) return
 	let changed = false
 	for (const card of col.cards) {
-		if (ui.selectedCardIds.has(card.id)) {
+		if (card.hidden) continue
+		if (!ui.printSelectionMode || ui.selectedCardIds.has(card.id)) {
 			card.lastPrintedAt = Date.now()
 			changed = true
 		}

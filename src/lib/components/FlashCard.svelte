@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ui, modalCtx, openModal } from '$lib/store.svelte'
+	import { ui, modalCtx, openModal, updatePrintSession } from '$lib/store.svelte'
 	import DefinitionList from './DefinitionList.svelte'
 	import type { Card } from '$lib/types'
 
@@ -47,7 +47,7 @@
 		} else {
 			ui.selectedCardIds.add(card.id)
 		}
-		import('$lib/store.svelte').then(({ updatePrintSession }) => updatePrintSession?.())
+		updatePrintSession()
 	}
 </script>
 

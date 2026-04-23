@@ -67,9 +67,17 @@
 		localStorage.setItem('chinese-flashcards-cut-lines', val ? '1' : '0')
 	}
 
-	function handleSelection(mode: 'manual' | 'new' | 'all') {
+	async function handleSelection(mode: 'manual' | 'new' | 'all') {
 		setPrintSelection(mode, collectionName)
 		close()
+		if (mode === 'all') {
+			const { downloadPdf, printNow } = await import('$lib/print')
+			if (ui.pdfDownloadMode) {
+				await downloadPdf(collectionName)
+			} else {
+				printNow(collectionName)
+			}
+		}
 	}
 </script>
 

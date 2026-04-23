@@ -24,6 +24,7 @@
 [data-slot="dialog-content"]  { z-index: 301 !important; }
 [data-slot="drawer-overlay"]  { z-index: 300 !important; }
 [data-slot="drawer-content"]  { z-index: 301 !important; }
+[data-slot="popover-content"] { z-index: 215 !important; }
 
 
 /* ── RESET ─────────────────────────────────────── */
