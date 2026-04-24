@@ -16,7 +16,9 @@
 	)
 
 	const visibleCards = $derived(
-		ui.showHiddenCards ? rawCards.filter((c) => c.hidden) : rawCards
+		ui.showHiddenCards
+			? rawCards.filter((c) => c.hidden)
+			: rawCards.filter((c) => !c.hidden)
 	)
 
 	function openAddCard() {
@@ -60,7 +62,7 @@
 {#if ui.collectionListView}
 	<!-- List view -->
 	<div class="dictionary-list-view collection-list-view">
-		{#each rawCards as card (card.id)}
+		{#each visibleCards as card (card.id)}
 			<div in:listItemIn out:listItemOut>
 				<FlashCardListItem {card} collectionName={name} />
 			</div>

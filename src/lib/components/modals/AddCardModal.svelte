@@ -17,6 +17,7 @@
 	let hskFilter = $state<'all' | number>('all')
 	let results = $state<any[]>([])
 	let stagedCards = $state<Card[]>([])
+	let isSearching = $state(false)
 
 	const hskLevels = [1, 2, 3, 4, 5, 6]
 
@@ -45,12 +46,13 @@
 	// Debounced search
 	let debounceTimer: ReturnType<typeof setTimeout>
 	$effect(() => {
-		// Track searchTerm + hskFilter reactively
 		const term = searchTerm
 		const filter = hskFilter
+		if (term.trim()) isSearching = true
 		clearTimeout(debounceTimer)
 		debounceTimer = setTimeout(() => {
 			runSearch()
+			isSearching = false
 		}, 300)
 		return () => clearTimeout(debounceTimer)
 	})
@@ -144,13 +146,16 @@
 			</div>
 		</div>
 
-		{#if addedCount > 0}
-			<div style="padding:8px 20px;background:var(--bg);border-bottom:1px solid var(--border);font-size:0.85rem;color:var(--secondary);font-weight:600;">
-				{addedCount} card{addedCount === 1 ? '' : 's'} added
+		{#if searchTerm.trim() && !isSearching && results.length > 0}
+			<div class="search-banner">
+				{results.length} result{results.length === 1 ? '' : 's'} for "{searchTerm.trim()}"{hskFilter !== 'all' ? ` in HSK ${hskFilter}` : ''}
 			</div>
 		{/if}
 
-		<div style="flex:1;overflow-y:auto;padding:8px 0;">
+		<div style="flex:1;overflow-y:auto;padding:8px 0;position:relative;">
+			{#if isSearching}
+				<div class="loading-overlay show"><div class="spinner"></div></div>
+			{/if}
 			{#each results as entry (entry.simp + entry.pinyin)}
 				<DictionaryItem
 					{entry}

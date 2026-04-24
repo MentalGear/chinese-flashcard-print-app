@@ -126,7 +126,6 @@
 	<div
 		class="card-wrapper mode-both {card.hidden ? 'card-hidden' : ''}"
 		data-id={card.id}
-		style="{card.hidden && !ui.showHiddenCards ? 'display:none' : ''}"
 	>
 		{#if ui.printSelectionMode}
 			<div class="print-checkbox-wrapper show">

@@ -36,7 +36,7 @@
 <div
 	class="dict-item collection-list-item {card.hidden ? 'card-hidden' : ''} {ui.printSelectionMode ? 'in-selection' : ''}"
 	data-id={card.id}
-	style="{card.hidden && !ui.showHiddenCards ? 'display:none;' : ''}{card.hidden ? 'opacity:0.5;' : ''}"
+	style="{card.hidden ? 'opacity:0.5;' : ''}"
 	onclick={handleClick}
 	role="button"
 	tabindex="0"
