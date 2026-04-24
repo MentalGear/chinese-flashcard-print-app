@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Card } from '$lib/types'
+	import { getStatistics } from '$lib/search'
 
 	interface Props {
 		entry: any
@@ -11,6 +11,7 @@
 
 	const defsToShow = $derived(entry.definitions.slice(0, 5))
 	const hasMore = $derived(entry.definitions.length > 5)
+	const hskLevel = $derived(getStatistics(entry)?.hskLevel)
 </script>
 
 <div
@@ -39,6 +40,6 @@
 			</ul>
 		</div>
 	</div>
-	<div class="dict-item-hsk">HSK {entry.hskLevel ?? '?'}</div>
+	<div class="dict-item-hsk">HSK {hskLevel ?? '?'}</div>
 	<div class="dict-item-add">{inStaged ? '－' : '＋'}</div>
 </div>

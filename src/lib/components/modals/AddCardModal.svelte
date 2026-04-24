@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/stores'
 	import { modals, modalCtx, data, commitAddCards } from '$lib/store.svelte'
-	import { search, entries, getStatistics } from '$lib/search'
+	import { search, getStatistics } from '$lib/search'
 	import { generateId } from '$lib/utils'
 	import type { Card } from '$lib/types'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
@@ -41,11 +41,13 @@
 		)
 	)
 
-	// Init staged cards and run initial search when modal opens
+	// Reset and init when modal opens
 	$effect(() => {
 		if (modals.addCard && collectionName) {
 			stagedCards = JSON.parse(JSON.stringify(data.collections[collectionName]?.cards ?? []))
-			runSearch()
+			searchTerm = ''
+			hskFilter = 'all'
+			results = []
 		}
 	})
 
@@ -64,7 +66,11 @@
 
 	function runSearch() {
 		const term = searchTerm.trim()
-		let res = term ? search(term, 200) : (entries as any[]).slice(0, 50)
+		if (!term) {
+			results = []
+			return
+		}
+		let res = search(term, 200)
 		if (hskFilter !== 'all') {
 			const lvl = Number(hskFilter)
 			res = res.filter((e: any) => {
@@ -156,8 +162,13 @@
 				/>
 			{/each}
 			{#if results.length === 0}
-				<div style="padding:40px;text-align:center;color:var(--label);">
-					{searchTerm ? 'No results found.' : 'Start typing to search…'}
+				<div style="padding:40px 20px;text-align:center;color:var(--label);opacity:0.8;">
+					{#if searchTerm}
+						<div style="font-size:1.1rem;">No results found.</div>
+					{:else}
+						<div style="font-family:var(--font-head);font-size:2rem;font-weight:800;margin-bottom:10px;">Type to Search</div>
+						<p style="font-size:1.1rem;">Find HSK characters to add them to your collection.</p>
+					{/if}
 				</div>
 			{/if}
 		</div>
