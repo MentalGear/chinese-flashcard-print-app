@@ -585,11 +585,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
   padding: 0; max-width: 590px; width: 94%;
   box-shadow: 0 10px 30px var(--shadow);
-  transform: translateY(0px) scale(.95); transition: transform 0.2s ease;
   overflow: hidden;
   color: var(--ink);
 }
-.overlay.open .dialog { transform: scale(1); }
 
 /* ── FORM ──────────────────────────────────────── */
 .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
