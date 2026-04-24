@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
-	import { modals, modalCtx, createCollection, renameCollection, duplicateCollection, openModal } from '$lib/store.svelte'
+	import { modals, modalCtx, data, createCollection, renameCollection, duplicateCollection, openModal } from '$lib/store.svelte'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import Button from '../ui/Button.svelte'
 	import Input from '../ui/Input.svelte'
@@ -30,6 +30,7 @@
 				goto('/collection/' + encodeURIComponent(trimmed))
 			}
 		} else {
+			if (data.collections[trimmed]) { alert('A collection with that name already exists.'); return }
 			createCollection(trimmed)
 			goto('/collection/' + encodeURIComponent(trimmed))
 		}
