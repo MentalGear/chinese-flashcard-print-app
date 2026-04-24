@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores'
 	import * as Popover from '$lib/components/ui/popover/index.js'
-	import * as Tabs from '$lib/components/ui/tabs/index.js'
 	import { ui, setPrintSelection } from '$lib/store.svelte'
 	import { isIOS } from '$lib/utils'
 
@@ -101,13 +100,15 @@
 		style="min-width:220px;width:220px;padding:0;border-radius:10px;background:var(--card-bg);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.15);overflow:hidden;"
 	>
 		{#if !ios}
-			<div style="padding:10px 10px 0;">
-				<Tabs.Root value={printMode} onValueChange={handleModeChange}>
-					<Tabs.List style="width:100%;">
-						<Tabs.Trigger value="print" style="flex:1;">Print</Tabs.Trigger>
-						<Tabs.Trigger value="pdf" style="flex:1;">PDF</Tabs.Trigger>
-					</Tabs.List>
-				</Tabs.Root>
+			<div class="dropdown-mode-row">
+				<button
+					class="dropdown-mode-btn {printMode === 'print' ? 'active' : ''}"
+					onclick={() => handleModeChange('print')}
+				>Print</button>
+				<button
+					class="dropdown-mode-btn {printMode === 'pdf' ? 'active' : ''}"
+					onclick={() => handleModeChange('pdf')}
+				>PDF</button>
 			</div>
 		{/if}
 

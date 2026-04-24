@@ -1384,3 +1384,85 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
   justify-content: center;
   padding: 20px 24px 0;
 }
+
+/* Print/PDF mode toggle — segmented control */
+.dropdown-mode-row {
+  display: flex;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.dropdown-mode-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-family: inherit;
+  background: transparent;
+  color: var(--ink);
+  transition: background 0.15s, color 0.15s;
+}
+.dropdown-mode-btn:first-child { border-radius: 5px 0 0 5px; }
+.dropdown-mode-btn:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
+.dropdown-mode-btn.active {
+  background: var(--secondary);
+  color: #fff;
+  border-color: var(--secondary);
+  position: relative;
+  z-index: 1;
+}
+
+/* Print selection checkboxes on cards */
+.print-checkbox-wrapper {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  background: var(--card-bg);
+  border-radius: 4px;
+  border: 2px solid var(--secondary);
+  width: 32px;
+  height: 32px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+.print-checkbox-wrapper.show { display: flex; }
+.print-checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: var(--secondary);
+}
+
+/* List view selection indent */
+.collection-list-item.in-selection { padding-left: 60px; }
+
+/* HSK filter toggle button-group in Add Card modal */
+.hsk-filter-row {
+  display: flex;
+}
+.hsk-filter-btn {
+  flex: 1;
+  padding: 5px 4px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-family: inherit;
+  background: transparent;
+  color: var(--ink);
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.hsk-filter-btn:first-child { border-radius: 5px 0 0 5px; }
+.hsk-filter-btn:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
+.hsk-filter-btn.active {
+  background: var(--secondary);
+  color: #fff;
+  border-color: var(--secondary);
+  position: relative;
+  z-index: 1;
+}

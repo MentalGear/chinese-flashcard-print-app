@@ -7,7 +7,6 @@
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import Button from '../ui/Button.svelte'
 	import Input from '../ui/Input.svelte'
-	import Select from '../ui/Select.svelte'
 	import DictionaryItem from '../DictionaryItem.svelte'
 
 	const collectionName = $derived(
@@ -19,15 +18,7 @@
 	let results = $state<any[]>([])
 	let stagedCards = $state<Card[]>([])
 
-	const hskOptions = [
-		{ value: 'all', label: 'All HSK' },
-		{ value: '1', label: 'HSK 1' },
-		{ value: '2', label: 'HSK 2' },
-		{ value: '3', label: 'HSK 3' },
-		{ value: '4', label: 'HSK 4' },
-		{ value: '5', label: 'HSK 5' },
-		{ value: '6', label: 'HSK 6' }
-	]
+	const hskLevels = [1, 2, 3, 4, 5, 6]
 
 	const collectionCardIds = $derived(
 		new Set(
@@ -128,22 +119,29 @@
 		modals.addCard = false
 	}
 
-	function handleHskChange(e: Event) {
-		const val = (e.target as HTMLSelectElement).value
-		hskFilter = val === 'all' ? 'all' : parseInt(val, 10)
-	}
 </script>
 
 <ResponsiveModal bind:open={modals.addCard} title="Add Cards" size="lg">
 	<div style="display:flex;flex-direction:column;height:70vh;min-height:400px;">
-		<div style="padding:16px 20px;display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--border);">
+		<div style="padding:16px 20px 12px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--border);">
 			<Input
 				bind:value={searchTerm}
 				placeholder="Search characters, pinyin, or meaning…"
 				autofocus
-				style="flex:1;"
+				style="width:100%;"
 			/>
-			<Select options={hskOptions} value={String(hskFilter)} onchange={handleHskChange} />
+			<div class="hsk-filter-row">
+				<button
+					class="hsk-filter-btn {hskFilter === 'all' ? 'active' : ''}"
+					onclick={() => { hskFilter = 'all' }}
+				>All</button>
+				{#each hskLevels as lvl}
+					<button
+						class="hsk-filter-btn {hskFilter === lvl ? 'active' : ''}"
+						onclick={() => { hskFilter = lvl }}
+					>HSK {lvl}</button>
+				{/each}
+			</div>
 		</div>
 
 		{#if addedCount > 0}
