@@ -3,6 +3,7 @@
 	import * as Popover from '$lib/components/ui/popover/index.js'
 	import { ui, setPrintSelection } from '$lib/store.svelte'
 	import { isIOS } from '$lib/utils'
+	import SegmentedControl from './ui/SegmentedControl.svelte'
 
 	const ICON_PRINT = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0"><path d="M4 2h6l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/><path d="M10 2v3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8h5M6 11h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`
 
@@ -100,15 +101,12 @@
 		style="min-width:220px;width:220px;padding:0;border-radius:10px;background:var(--card-bg);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,0.15);overflow:hidden;"
 	>
 		{#if !ios}
-			<div class="dropdown-mode-row">
-				<button
-					class="dropdown-mode-btn {printMode === 'print' ? 'active' : ''}"
-					onclick={() => handleModeChange('print')}
-				>Print</button>
-				<button
-					class="dropdown-mode-btn {printMode === 'pdf' ? 'active' : ''}"
-					onclick={() => handleModeChange('pdf')}
-				>PDF</button>
+			<div style="padding:8px 10px;border-bottom:1px solid var(--border);">
+				<SegmentedControl
+					options={[{value:'print',label:'Print'},{value:'pdf',label:'PDF'}]}
+					value={printMode}
+					onchange={handleModeChange}
+				/>
 			</div>
 		{/if}
 

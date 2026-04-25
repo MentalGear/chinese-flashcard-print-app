@@ -3,6 +3,7 @@
 	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession, openModal } from '$lib/store.svelte'
 	import { applyChineseFont } from '$lib/theme'
 	import Button from './ui/Button.svelte'
+	import SegmentedControl from './ui/SegmentedControl.svelte'
 
 	const isCollectionView = $derived($page.url.pathname.startsWith('/collection/'))
 	const isStartView = $derived($page.url.pathname === '/')
@@ -98,23 +99,18 @@
 <nav class="bottombar" id="bottombar">
 	<!-- Left corner: view toggle (collection view only) -->
 	{#if isCollectionView && !isQuizRoute}
-		<div id="view-toggle-container" style="position:absolute;left:24px;">
-			<div class="view-toggle">
-				<button
-					class="view-toggle-btn {!ui.collectionListView ? 'active' : ''}"
-					onclick={() => { ui.collectionListView = false; localStorage.setItem('chinese-flashcards-list-view','0') }}
-					title="Card View"
-				>
-					<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
-				</button>
-				<button
-					class="view-toggle-btn {ui.collectionListView ? 'active' : ''}"
-					onclick={() => { ui.collectionListView = true; localStorage.setItem('chinese-flashcards-list-view','1') }}
-					title="List View"
-				>
-					<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="3" height="3" rx="0.5"/><rect x="6" y="2.5" width="9" height="2" rx="1"/><rect x="1" y="6.5" width="3" height="3" rx="0.5"/><rect x="6" y="7" width="9" height="2" rx="1"/><rect x="1" y="11" width="3" height="3" rx="0.5"/><rect x="6" y="11.5" width="9" height="2" rx="1"/></svg>
-				</button>
-			</div>
+		<div style="position:absolute;left:24px;">
+			<SegmentedControl
+				options={[
+					{ value: 'card', label: '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>' },
+					{ value: 'list', label: '<svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="3" height="3" rx="0.5"/><rect x="6" y="2.5" width="9" height="2" rx="1"/><rect x="1" y="6.5" width="3" height="3" rx="0.5"/><rect x="6" y="7" width="9" height="2" rx="1"/><rect x="1" y="11" width="3" height="3" rx="0.5"/><rect x="6" y="11.5" width="9" height="2" rx="1"/></svg>' }
+				]}
+				value={ui.collectionListView ? 'list' : 'card'}
+				onchange={(v) => {
+					ui.collectionListView = v === 'list'
+					localStorage.setItem('chinese-flashcards-list-view', v === 'list' ? '1' : '0')
+				}}
+			/>
 		</div>
 	{/if}
 

@@ -6,10 +6,10 @@
 		id?: string
 		class?: string
 		style?: string
+		ref?: HTMLInputElement | null
 		oninput?: (e: Event) => void
 		onchange?: (e: Event) => void
 		onkeydown?: (e: KeyboardEvent) => void
-		autofocus?: boolean
 	}
 	let {
 		value = $bindable(''),
@@ -18,10 +18,10 @@
 		id,
 		class: cls = '',
 		style,
+		ref = $bindable(null),
 		oninput,
 		onchange,
 		onkeydown,
-		autofocus
 	}: Props = $props()
 </script>
 
@@ -30,9 +30,9 @@
 	{type}
 	{placeholder}
 	{style}
-	{autofocus}
 	class="ui-input {cls}"
 	bind:value
+	bind:this={ref}
 	{oninput}
 	{onchange}
 	{onkeydown}

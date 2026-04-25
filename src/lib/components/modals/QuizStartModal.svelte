@@ -5,6 +5,7 @@
 	import { page } from '$app/stores'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import * as Switch from '$lib/components/ui/switch/index.ts'
+	import SegmentedControl from '../ui/SegmentedControl.svelte'
 
 	const MAX = 40
 
@@ -102,35 +103,29 @@
 		<!-- Mode -->
 		<div class="form-row">
 			<label>Mode</label>
-			<div class="quiz-tile-group">
-				{#each [
+			<SegmentedControl
+				options={[
 					{ value: 'multiple-choice', label: 'Multiple Choice' },
 					{ value: 'writing', label: 'Writing' },
 					{ value: 'both', label: 'Both' }
-				] as tile}
-					<button
-						class="quiz-mode-tile {quizConfig.mode === tile.value ? 'active' : ''}"
-						onclick={() => { quizConfig.mode = tile.value as typeof quizConfig.mode }}
-					>{tile.label}</button>
-				{/each}
-			</div>
+				]}
+				value={quizConfig.mode}
+				onchange={(v) => { quizConfig.mode = v as typeof quizConfig.mode }}
+			/>
 		</div>
 
 		<!-- Answer -->
 		<div class="form-row">
 			<label>Answer</label>
-			<div class="quiz-tile-group">
-				{#each [
+			<SegmentedControl
+				options={[
 					{ value: 'pinyin', label: 'Pinyin' },
 					{ value: 'definitions', label: 'Definitions' },
 					{ value: 'both', label: 'Both' }
-				] as tile}
-					<button
-						class="quiz-mode-tile {quizConfig.answerType === tile.value ? 'active' : ''}"
-						onclick={() => { quizConfig.answerType = tile.value as typeof quizConfig.answerType }}
-					>{tile.label}</button>
-				{/each}
-			</div>
+				]}
+				value={quizConfig.answerType}
+				onchange={(v) => { quizConfig.answerType = v as typeof quizConfig.answerType }}
+			/>
 		</div>
 
 		<!-- Repeat wrong -->

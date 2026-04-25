@@ -8,18 +8,23 @@
 	import Button from '../ui/Button.svelte'
 	import Input from '../ui/Input.svelte'
 	import DictionaryItem from '../DictionaryItem.svelte'
+	import SegmentedControl from '../ui/SegmentedControl.svelte'
 
 	const collectionName = $derived(
 		$page.params.name ? decodeURIComponent($page.params.name) : (modalCtx.editCardCollectionName ?? '')
 	)
 
 	let searchTerm = $state('')
-	let hskFilter = $state<'all' | number>('all')
+	let hskFilter = $state('all')
 	let results = $state<any[]>([])
 	let stagedCards = $state<Card[]>([])
 	let isSearching = $state(false)
+	let searchInputRef = $state<HTMLInputElement | null>(null)
 
-	const hskLevels = [1, 2, 3, 4, 5, 6]
+	const hskOptions = [
+		{ value: 'all', label: 'All' },
+		...([1,2,3,4,5,6].map(n => ({ value: String(n), label: `HSK ${n}` })))
+	]
 
 	const collectionCardIds = $derived(
 		new Set(
@@ -33,46 +38,51 @@
 		)
 	)
 
-	// Reset and init when modal opens
+	// Reset and init when modal opens; focus the search input
 	$effect(() => {
 		if (modals.addCard && collectionName) {
 			stagedCards = JSON.parse(JSON.stringify(data.collections[collectionName]?.cards ?? []))
 			searchTerm = ''
 			hskFilter = 'all'
 			results = []
+			isSearching = false
+			// Focus after the dialog animation completes
+			setTimeout(() => searchInputRef?.focus(), 80)
 		}
 	})
 
-	// Debounced search
+	// Debounced search — runs the heavy search in a separate task to avoid blocking render
 	let debounceTimer: ReturnType<typeof setTimeout>
+	let searchRunId = 0
 	$effect(() => {
 		const term = searchTerm
 		const filter = hskFilter
-		if (term.trim()) isSearching = true
 		clearTimeout(debounceTimer)
-		debounceTimer = setTimeout(() => {
-			runSearch()
-			isSearching = false
-		}, 300)
-		return () => clearTimeout(debounceTimer)
-	})
-
-	function runSearch() {
-		const term = searchTerm.trim()
-		if (!term) {
+		if (!term.trim()) {
 			results = []
+			isSearching = false
 			return
 		}
-		let res = search(term, 200)
-		if (hskFilter !== 'all') {
-			const lvl = Number(hskFilter)
-			res = res.filter((e: any) => {
-				const stats = getStatistics(e)
-				return stats?.hskLevel === lvl
-			})
-		}
-		results = res.slice(0, 100)
-	}
+		isSearching = true
+		debounceTimer = setTimeout(() => {
+			const runId = ++searchRunId
+			// Yield to the event loop so Svelte can render the spinner first
+			setTimeout(() => {
+				if (runId !== searchRunId) return
+				let res = search(term.trim(), 200)
+				if (filter !== 'all') {
+					const lvl = Number(filter)
+					res = res.filter((e: any) => {
+						const stats = getStatistics(e)
+						return stats?.hskLevel === lvl
+					})
+				}
+				results = res.slice(0, 100)
+				isSearching = false
+			}, 0)
+		}, 200)
+		return () => clearTimeout(debounceTimer)
+	})
 
 	function isStagedKey(entry: any) {
 		return entry.simp + '|' + entry.pinyin
@@ -128,22 +138,15 @@
 		<div style="padding:16px 20px 12px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--border);">
 			<Input
 				bind:value={searchTerm}
+				bind:ref={searchInputRef}
 				placeholder="Search characters, pinyin, or meaning…"
-				autofocus
 				style="width:100%;"
 			/>
-			<div class="hsk-filter-row">
-				<button
-					class="hsk-filter-btn {hskFilter === 'all' ? 'active' : ''}"
-					onclick={() => { hskFilter = 'all' }}
-				>All</button>
-				{#each hskLevels as lvl}
-					<button
-						class="hsk-filter-btn {hskFilter === lvl ? 'active' : ''}"
-						onclick={() => { hskFilter = lvl }}
-					>HSK {lvl}</button>
-				{/each}
-			</div>
+			<SegmentedControl
+				options={hskOptions}
+				value={hskFilter}
+				onchange={(v) => { hskFilter = v }}
+			/>
 		</div>
 
 		{#if searchTerm.trim() && !isSearching && results.length > 0}
@@ -156,7 +159,7 @@
 			{#if isSearching}
 				<div class="loading-overlay show"><div class="spinner"></div></div>
 			{/if}
-			{#each results as entry (entry.simp + entry.pinyin)}
+			{#each results as entry (entry.simp + '|' + entry.pinyin)}
 				<DictionaryItem
 					{entry}
 					inStaged={isInStaged(entry)}
@@ -164,10 +167,10 @@
 					ontoggle={toggleCard}
 				/>
 			{/each}
-			{#if results.length === 0}
+			{#if !isSearching && results.length === 0}
 				<div style="padding:40px 20px;text-align:center;color:var(--label);opacity:0.8;">
-					{#if searchTerm}
-						<div style="font-size:1.1rem;">No results found.</div>
+					{#if searchTerm.trim()}
+						<div style="font-size:1.1rem;">No results found{hskFilter !== 'all' ? ` in HSK ${hskFilter}` : ''}.</div>
 					{:else}
 						<div style="font-family:var(--font-head);font-size:2rem;font-weight:800;margin-bottom:10px;">Type to Search</div>
 						<p style="font-size:1.1rem;">Find HSK characters to add them to your collection.</p>
