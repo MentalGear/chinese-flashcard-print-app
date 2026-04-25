@@ -11,6 +11,7 @@ const PRINT_SESSION_TTL = 30 * 60 * 1000
 
 // ── Core Data ────────────────────────────────────────────────────────────────
 export const data = $state<AppData>({ collections: {}, archivedCollections: {} })
+export const appReady = $state({ initialized: false })
 
 // ── UI State ─────────────────────────────────────────────────────────────────
 export const ui = $state({
@@ -210,6 +211,7 @@ export function initStore(): void {
 		}
 	}
 	if (changed) saveState()
+	appReady.initialized = true
 }
 
 // ── Getters ───────────────────────────────────────────────────────────────────

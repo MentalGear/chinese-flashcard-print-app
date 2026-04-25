@@ -2,7 +2,7 @@
 	import { page } from '$app/stores'
 	import { goto } from '$app/navigation'
 	import { browser } from '$app/environment'
-	import { data, ui, modalCtx, openModal } from '$lib/store.svelte'
+	import { data, ui, modalCtx, openModal, appReady } from '$lib/store.svelte'
 	import CollectionListView from '$lib/components/CollectionListView.svelte'
 	import Button from '$lib/components/ui/Button.svelte'
 
@@ -25,7 +25,7 @@
 	)
 
 	$effect(() => {
-		if (browser && name && !data.collections[name]) {
+		if (browser && appReady.initialized && name && !data.collections[name]) {
 			goto('/')
 		}
 	})
