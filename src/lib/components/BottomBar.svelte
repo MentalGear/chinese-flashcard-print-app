@@ -40,25 +40,6 @@
 		return `${val.toFixed(val % 1 === 0 ? 0 : 1)} pts`
 	})
 
-	// Accent bar: show when on quiz route, active quiz, writing mode, and pack has accentBar
-	const showAccentBar = $derived(
-		isQuizRoute &&
-		activeQuiz !== null &&
-		activeQuiz !== undefined &&
-		activeQuiz.items[activeQuiz.currentIndex]?.questionType === 'writing' &&
-		activeQuiz.items[activeQuiz.currentIndex]?.answerType === 'phonetic'
-	)
-
-	// Accent buttons come from the current quiz item's collection pack
-	const quizItemPack = $derived.by(() => {
-		if (!activeQuiz) return chinesePack
-		const item = activeQuiz.items[activeQuiz.currentIndex]
-		if (!item) return chinesePack
-		return getPack(data.collections[item.collectionName]?.lang ?? 'chinese')
-	})
-
-	const accentButtons = $derived(showAccentBar ? (quizItemPack.accentBar ?? []) : [])
-
 	const ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`
 
 	function cycleFont() {
@@ -103,17 +84,6 @@
 		openModal('quizStart')
 	}
 </script>
-
-{#if showAccentBar && accentButtons.length > 0}
-	<div class="quiz-accent-bar">
-		{#each accentButtons as btn}
-			<button
-				class={ui.quizAccentArmed === btn.tone ? 'armed' : ''}
-				onclick={() => ui.quizAccentArmed = ui.quizAccentArmed === btn.tone ? null : btn.tone}
-			>{btn.label}</button>
-		{/each}
-	</div>
-{/if}
 
 <nav class="bottombar" id="bottombar">
 	<!-- Left corner: view toggle (collection view only) -->

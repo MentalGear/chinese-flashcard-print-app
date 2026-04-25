@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { modals, quizSession, quizConfig, data, openModal } from '$lib/store.svelte'
 	import { computeItemDifficulty } from '$lib/quiz'
+	import { getPack } from '$lib/language-packs'
 	import { goto } from '$app/navigation'
 	import * as Dialog from '$lib/components/ui/dialog/index.js'
 	import type { Card } from '$lib/types'
@@ -81,8 +82,9 @@
 					<div class="results-strip-label">Easiest for you</div>
 					<div class="results-strip">
 						{#each easiest as item}
+							{@const itemPack = getPack(data.collections[item.collectionName]?.lang ?? 'chinese')}
 							<div class="results-strip-item">
-								<div class="results-strip-hanzi">{item.card.front}</div>
+								<div class="{itemPack.frontFontFamily ? 'results-strip-hanzi' : 'results-strip-word'}">{item.card.front}</div>
 								<div class="results-strip-meta">{formatTime(item.timeSpent)}</div>
 								<div class="results-strip-meta" style="color:{scoreColor(item.score)}">{scoreLabel(item.score)}</div>
 							</div>
@@ -96,8 +98,9 @@
 					<div class="results-strip-label">Most challenging</div>
 					<div class="results-strip">
 						{#each hardest as item}
+							{@const itemPack = getPack(data.collections[item.collectionName]?.lang ?? 'chinese')}
 							<div class="results-strip-item">
-								<div class="results-strip-hanzi">{item.card.front}</div>
+								<div class="{itemPack.frontFontFamily ? 'results-strip-hanzi' : 'results-strip-word'}">{item.card.front}</div>
 								<div class="results-strip-meta">{formatTime(item.timeSpent)}</div>
 								<div class="results-strip-meta" style="color:{scoreColor(item.score)}">{scoreLabel(item.score)}</div>
 							</div>

@@ -17,6 +17,12 @@
 		item ? getPack(data.collections[item.collectionName]?.lang ?? 'chinese') : chinesePack
 	)
 
+	const accentButtons = $derived(
+		item?.answerType === 'phonetic' && !writingRevealed
+			? (itemPack.accentBar ?? [])
+			: []
+	)
+
 	// ── Multiple choice options (shuffled once per item, stable via index key) ─
 	let shuffledOptions = $state<{ card: typeof card; isCorrect: boolean }[]>([])
 	let selectedOption = $state<number | null>(null)
@@ -244,6 +250,17 @@
 								bind:value={writingAnswer}
 								disabled={writingRevealed}
 							></textarea>
+						{/if}
+
+						{#if accentButtons.length > 0}
+							<div class="quiz-accent-bar">
+								{#each accentButtons as btn}
+									<button
+										class={ui.quizAccentArmed === btn.tone ? 'armed' : ''}
+										onclick={() => ui.quizAccentArmed = ui.quizAccentArmed === btn.tone ? null : btn.tone}
+									>{btn.label}</button>
+								{/each}
+							</div>
 						{/if}
 
 						{#if !writingRevealed}

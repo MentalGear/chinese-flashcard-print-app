@@ -50,6 +50,14 @@ const FILLER_WORDS = new Set([
 	'el', 'la', 'los', 'las', 'un', 'una', 'de', 'del', 'a', 'en', 'con', 'por', 'para'
 ])
 
+const ACCENT_MAP: Record<string, string> = {
+	á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u', ñ: 'n'
+}
+
+function stripAccents(s: string): string {
+	return s.replace(/[áéíóúüñ]/g, (c) => ACCENT_MAP[c] ?? c)
+}
+
 function normalizeWords(text: string): string[] {
 	return text
 		.toLowerCase()
@@ -61,11 +69,19 @@ function normalizeWords(text: string): string[] {
 function scoreTranslation(input: string, correct: string): 0 | 0.5 | 1 {
 	const inputWords = normalizeWords(input)
 	const correctWords = normalizeWords(correct)
+	// Exact match (accents included)
 	if (inputWords.join(' ') === correctWords.join(' ')) return 1
 	const matched = inputWords.filter((w) => correctWords.includes(w)).length
 	const ratio = matched / Math.max(correctWords.length, 1)
 	if (ratio >= 0.8) return 1
 	if (ratio >= 0.5) return 0.5
+	// Accent-insensitive retry: correct word typed but missing/wrong accent → half credit
+	const inputStripped = inputWords.map(stripAccents)
+	const correctStripped = correctWords.map(stripAccents)
+	if (inputStripped.join(' ') === correctStripped.join(' ')) return 0.5
+	const matchedStripped = inputStripped.filter((w) => correctStripped.includes(w)).length
+	const ratioStripped = matchedStripped / Math.max(correctStripped.length, 1)
+	if (ratioStripped >= 0.8) return 0.5
 	return 0
 }
 

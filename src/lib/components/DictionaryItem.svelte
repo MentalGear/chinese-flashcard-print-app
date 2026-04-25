@@ -21,7 +21,11 @@
 	tabindex="0"
 	onkeydown={(e) => e.key === 'Enter' && ontoggle(entry)}
 >
-	<div class="dict-item-char" style="--char-count:{entry.front.length}">{entry.front}</div>
+	{#if pack.frontFontFamily}
+		<div class="dict-item-char" style="--char-count:{entry.front.length}">{entry.front}</div>
+	{:else}
+		<div class="dict-item-word">{entry.front}</div>
+	{/if}
 	<div class="dict-item-details">
 		{#if inCollection}
 			<div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--secondary);font-weight:700;margin-bottom:2px;">

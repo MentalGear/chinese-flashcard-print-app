@@ -49,7 +49,11 @@
 			<input type="checkbox" class="print-checkbox" checked={isSelected} onchange={toggleSelection}>
 		</div>
 	{/if}
-	<div class="dict-item-char" style="--char-count:{card.front.length}">{card.front}</div>
+	{#if pack.frontFontFamily}
+		<div class="dict-item-char" style="--char-count:{card.front.length}">{card.front}</div>
+	{:else}
+		<div class="dict-item-word">{card.front}</div>
+	{/if}
 	<div class="dict-item-details">
 		{#if pack.labels.phoneticField && phoneticToShow}
 			<div class="dict-item-pinyin">{phoneticToShow}</div>
