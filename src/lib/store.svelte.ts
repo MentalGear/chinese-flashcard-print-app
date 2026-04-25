@@ -235,6 +235,7 @@ export function initStore(): void {
 				if ('customEnglish' in card) { card.customTranslation = card.customEnglish; delete card.customEnglish; changed = true }
 				// Ensure required fields exist
 				if (!card.id) { card.id = generateId(); changed = true }
+				if (!card.addedAt) { card.addedAt = col.lastModified || Date.now(); changed = true }
 				if (card.phonetic == null) card.phonetic = ''
 				if (card.translation == null) card.translation = ''
 			}

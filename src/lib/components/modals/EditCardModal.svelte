@@ -36,7 +36,7 @@
 			if (card.selectedDefs) {
 				selectedDefs = new Set(card.selectedDefs)
 			} else if (entry) {
-				selectedDefs = new Set(entry.translations.map((_: any, i: number) => i))
+				selectedDefs = new Set(entry.translations.map((_: string, i: number) => i))
 			} else {
 				selectedDefs = new Set()
 			}

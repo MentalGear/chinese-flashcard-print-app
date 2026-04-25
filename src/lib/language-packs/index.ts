@@ -8,7 +8,12 @@ export const PACKS: Record<string, LanguagePack> = {
 }
 
 export function getPack(id: string): LanguagePack {
-	return PACKS[id] ?? chinesePack
+	const pack = PACKS[id]
+	if (!pack) {
+		if (id) console.warn(`[getPack] unknown language id "${id}", falling back to chinese`)
+		return chinesePack
+	}
+	return pack
 }
 
 export { chinesePack, spanishPack }
