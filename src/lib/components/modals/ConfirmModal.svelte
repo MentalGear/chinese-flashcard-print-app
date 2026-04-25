@@ -16,11 +16,11 @@
 <ResponsiveModal bind:open={modals.confirm} title={modalCtx.confirmTitle} size="sm" level={2}>
 	<div style="padding:25px;text-align:center;">
 		<p>{modalCtx.confirmDesc}</p>
-		{#if modalCtx.confirmHanzi}
-			<div style="font-size:2.5rem;margin-top:15px;color:var(--primary);font-family:var(--font-head);">{modalCtx.confirmHanzi}</div>
+		{#if modalCtx.confirmFront}
+			<div style="font-size:2.5rem;margin-top:15px;color:var(--primary);font-family:var(--font-head);">{modalCtx.confirmFront}</div>
 		{/if}
-		{#if modalCtx.confirmEnglish}
-			<div style="font-size:1.2rem;font-style:italic;color:var(--secondary);">{modalCtx.confirmEnglish}</div>
+		{#if modalCtx.confirmTranslation}
+			<div style="font-size:1.2rem;font-style:italic;color:var(--secondary);">{modalCtx.confirmTranslation}</div>
 		{/if}
 		{#if modalCtx.confirmHint}
 			<p style="font-size:0.85rem;color:var(--label);margin-top:20px;">{modalCtx.confirmHint}</p>

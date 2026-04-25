@@ -1,5 +1,6 @@
 import type { Card, Collection } from '$lib/types'
 import type { LanguagePack } from '$lib/language-pack'
+import { getPack } from '$lib/language-packs'
 
 export interface QuizConfig {
 	collectionName: string | 'all'
@@ -116,8 +117,13 @@ export function buildSession(
 			questionType = pickRandom() ? 'multiple-choice' : 'writing'
 		}
 
+		const itemPack = getPack(collections[entry.collectionName]?.lang ?? 'chinese')
+		const packHasPhonetic = !!itemPack.scorePhonetic
+
 		let answerType: 'phonetic' | 'translation'
-		if (config.answerType === 'both') {
+		if (!packHasPhonetic) {
+			answerType = 'translation'
+		} else if (config.answerType === 'both') {
 			answerType = pickRandom() ? 'phonetic' : 'translation'
 		} else {
 			answerType = config.answerType
@@ -161,8 +167,8 @@ export function scoreAnswer(
 	answerType: 'phonetic' | 'translation',
 	pack: LanguagePack
 ): 0 | 0.5 | 1 {
-	if (answerType === 'phonetic' && pack.scorePhonetic) {
-		return pack.scorePhonetic(input, correct)
+	if (answerType === 'phonetic') {
+		return pack.scorePhonetic ? pack.scorePhonetic(input, correct) : 0
 	}
 	return pack.scoreTranslation(input, correct)
 }

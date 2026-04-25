@@ -30,12 +30,6 @@
 		return [...base, ...pack.difficultyBands.map(b => ({ value: b.value, label: b.label }))]
 	})
 
-	const collectionCardIds = $derived(
-		new Set(
-			(collectionName && data.collections[collectionName]?.cards.map((c) => c.id)) || []
-		)
-	)
-
 	const collectionKeys = $derived(
 		new Set(
 			(collectionName && data.collections[collectionName]?.cards.map((c) => c.front + '|' + c.phonetic)) || []

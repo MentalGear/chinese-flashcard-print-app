@@ -105,8 +105,8 @@
 		if (!card.hidden) {
 			modalCtx.confirmTitle = 'Hide Card?'
 			modalCtx.confirmDesc = 'Are you sure you want to hide this card?'
-			modalCtx.confirmHanzi = card.front
-			modalCtx.confirmEnglish = card.customTranslation || card.translation
+			modalCtx.confirmFront = card.front
+			modalCtx.confirmTranslation = card.customTranslation || card.translation
 			modalCtx.confirmHint =
 				'You can view hidden cards later by clicking the Eye icon in the top right of the collection view.'
 			modalCtx.confirmBtnLabel = 'Hide Card'
@@ -124,8 +124,8 @@
 		if (!card || !modalCtx.editCardCollectionName) return
 		modalCtx.confirmTitle = 'Remove Card?'
 		modalCtx.confirmDesc = 'Are you sure you want to remove from this collection?'
-		modalCtx.confirmHanzi = card.front
-		modalCtx.confirmEnglish = card.customTranslation || card.translation
+		modalCtx.confirmFront = card.front
+		modalCtx.confirmTranslation = card.customTranslation || card.translation
 		modalCtx.confirmHint = ''
 		modalCtx.confirmBtnLabel = 'Remove'
 		modalCtx.confirmAction = () => {

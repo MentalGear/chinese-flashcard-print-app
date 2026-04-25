@@ -102,7 +102,7 @@
 		item.score = score
 		item.done = true
 		showFeedback = true
-		saveItemScore(card as any, score)
+		saveItemScore(card!, score)
 		saveState()
 	}
 
