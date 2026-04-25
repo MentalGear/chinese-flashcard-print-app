@@ -50,8 +50,20 @@ function pickRandom(): boolean {
 	return Math.random() < 0.5
 }
 
-export function getDistractors(correct: Card, pool: Card[], count = 3): Card[] {
-	const others = pool.filter((c) => c.id !== correct.id)
+export function getDistractors(correct: Card, pool: Card[], count = 3, answerType?: 'pinyin' | 'definitions'): Card[] {
+	const correctLabel = answerType === 'pinyin'
+		? (correct.customPinyin || correct.pinyin)
+		: (correct.customEnglish || correct.english)
+	const others = pool.filter((c) => {
+		if (c.id === correct.id) return false
+		if (answerType) {
+			const label = answerType === 'pinyin'
+				? (c.customPinyin || c.pinyin)
+				: (c.customEnglish || c.english)
+			if (label === correctLabel) return false
+		}
+		return true
+	})
 	const shuffled = shuffle(others)
 	return shuffled.slice(0, count)
 }
@@ -111,7 +123,7 @@ export function buildSession(
 		}
 
 		const distractors =
-			questionType === 'multiple-choice' ? getDistractors(entry.card, allCards) : []
+			questionType === 'multiple-choice' ? getDistractors(entry.card, allCards, 3, answerType) : []
 
 		return {
 			card: entry.card,

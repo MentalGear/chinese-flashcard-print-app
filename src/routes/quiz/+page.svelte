@@ -38,9 +38,10 @@
 		item.timeStarted = itemStartTime
 
 		if (item.questionType === 'multiple-choice') {
+			const correctLabel = getAnswerLabel(item.card)
 			const opts = [
 				{ card: item.card, isCorrect: true },
-				...item.distractors.map(c => ({ card: c, isCorrect: false }))
+				...item.distractors.map(c => ({ card: c, isCorrect: getAnswerLabel(c) === correctLabel }))
 			].sort(() => Math.random() - 0.5)
 			shuffledOptions = opts
 		}
