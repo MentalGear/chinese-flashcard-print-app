@@ -2,6 +2,7 @@
 	import { page } from '$app/stores'
 	import { data, ui } from '$lib/store.svelte'
 	import FlashCard from './FlashCard.svelte'
+	import { getPack } from '$lib/language-packs'
 	import type { Card } from '$lib/types'
 
 	const A6_OFFSETS = [1, 0, 3, 2]
@@ -10,6 +11,8 @@
 	const collectionName = $derived(
 		$page.params.name ? decodeURIComponent($page.params.name) : ''
 	)
+
+	const pack = $derived(getPack(data.collections[collectionName]?.lang ?? 'chinese'))
 
 	const allCards = $derived(
 		collectionName ? (data.collections[collectionName]?.cards ?? []) : []
@@ -70,6 +73,7 @@
 						<FlashCard
 							{card}
 							{collectionName}
+							{pack}
 							mode="front"
 							printSize={ui.printSize}
 							includeNotes={ui.includeNotesInPrint}
@@ -102,6 +106,7 @@
 						<FlashCard
 							{card}
 							{collectionName}
+							{pack}
 							mode="back"
 							printSize={ui.printSize}
 							includeNotes={ui.includeNotesInPrint}

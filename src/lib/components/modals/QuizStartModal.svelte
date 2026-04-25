@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { modals, quizConfig, quizSession, data, saveQuizConfig } from '$lib/store.svelte'
+	import { getPack } from '$lib/language-packs'
 	import { buildSession } from '$lib/quiz'
 	import { goto } from '$app/navigation'
 	import { page } from '$app/stores'
@@ -18,11 +19,26 @@
 		return Math.min(col?.cards.filter(c => !c.hidden).length ?? 0, MAX)
 	})
 
+	// Determine whether phonetic answer type is available for current selection
+	const showPhonetic = $derived.by(() => {
+		if (quizConfig.collectionName === 'all') {
+			return Object.values(data.collections).some(c => !!getPack(c.lang ?? 'chinese').scorePhonetic)
+		}
+		const col = data.collections[quizConfig.collectionName]
+		return col ? !!getPack(col.lang ?? 'chinese').scorePhonetic : false
+	})
+
+	// Reset answerType if the selected type isn't valid for the current pack
+	$effect(() => {
+		if (!showPhonetic && quizConfig.answerType === 'phonetic') {
+			quizConfig.answerType = 'translation'
+		}
+	})
+
 	// Local string state for the select, since HTML option values are always strings
 	let itemFractionStr = $state(String(quizConfig.itemFraction))
 
 	$effect(() => {
-		// Keep local string in sync if quizConfig.itemFraction changes externally
 		itemFractionStr = String(quizConfig.itemFraction)
 	})
 
@@ -67,6 +83,14 @@
 			itemFractionStr = 'all'
 			quizConfig.itemFraction = 'all'
 		}
+	})
+
+	const answerOptions = $derived.by(() => {
+		const opts: { value: string; label: string }[] = []
+		if (showPhonetic) opts.push({ value: 'phonetic', label: 'Phonetic' })
+		opts.push({ value: 'translation', label: 'Translation' })
+		opts.push({ value: 'both', label: 'Both' })
+		return opts
 	})
 
 	function startQuiz() {
@@ -118,11 +142,7 @@
 		<div class="form-row">
 			<label>Answer</label>
 			<SegmentedControl
-				options={[
-					{ value: 'pinyin', label: 'Pinyin' },
-					{ value: 'definitions', label: 'Definitions' },
-					{ value: 'both', label: 'Both' }
-				]}
+				options={answerOptions}
 				value={quizConfig.answerType}
 				onchange={(v) => { quizConfig.answerType = v as typeof quizConfig.answerType }}
 			/>

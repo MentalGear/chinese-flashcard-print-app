@@ -42,7 +42,7 @@ export function applyTheme(theme: string): void {
 	}
 }
 
-export function applyChineseFont(font: 'default' | 'noto'): void {
+export function applyFrontFaceFont(font: 'default' | 'noto'): void {
 	if (typeof document === 'undefined') return
 	const value =
 		font === 'noto' ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif"

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/stores'
-	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession, openModal } from '$lib/store.svelte'
-	import { applyChineseFont } from '$lib/theme'
+	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession, data, openModal } from '$lib/store.svelte'
+	import { applyFrontFaceFont } from '$lib/theme'
+	import { getPack, chinesePack } from '$lib/language-packs'
 	import Button from './ui/Button.svelte'
 	import SegmentedControl from './ui/SegmentedControl.svelte'
 
@@ -10,6 +11,12 @@
 	const isQuizRoute = $derived($page.url.pathname === '/quiz')
 	const collectionName = $derived(
 		isCollectionView ? decodeURIComponent($page.params.name ?? '') : ''
+	)
+
+	const currentPack = $derived(
+		isCollectionView && collectionName && data.collections[collectionName]
+			? getPack(data.collections[collectionName].lang ?? 'chinese')
+			: chinesePack
 	)
 
 	const activeQuiz = $derived(quizSession.active)
@@ -33,21 +40,32 @@
 		return `${val.toFixed(val % 1 === 0 ? 0 : 1)} pts`
 	})
 
-	// Accent bar visibility: show when on quiz route, active quiz, and current item is writing
+	// Accent bar: show when on quiz route, active quiz, writing mode, and pack has accentBar
 	const showAccentBar = $derived(
 		isQuizRoute &&
 		activeQuiz !== null &&
 		activeQuiz !== undefined &&
-		activeQuiz.items[activeQuiz.currentIndex]?.questionType === 'writing'
+		activeQuiz.items[activeQuiz.currentIndex]?.questionType === 'writing' &&
+		activeQuiz.items[activeQuiz.currentIndex]?.answerType === 'phonetic'
 	)
+
+	// Accent buttons come from the current quiz item's collection pack
+	const quizItemPack = $derived.by(() => {
+		if (!activeQuiz) return chinesePack
+		const item = activeQuiz.items[activeQuiz.currentIndex]
+		if (!item) return chinesePack
+		return getPack(data.collections[item.collectionName]?.lang ?? 'chinese')
+	})
+
+	const accentButtons = $derived(showAccentBar ? (quizItemPack.accentBar ?? []) : [])
 
 	const ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`
 
 	function cycleFont() {
-		const next = ui.chineseFont === 'default' ? 'noto' : 'default'
-		ui.chineseFont = next
-		applyChineseFont(next)
-		localStorage.setItem('chinese-flashcards-font', next)
+		const next = ui.frontFaceFont === 'default' ? 'noto' : 'default'
+		ui.frontFaceFont = next
+		applyFrontFaceFont(next)
+		localStorage.setItem('flashcards-font', next)
 	}
 
 	function openSettings() {
@@ -63,6 +81,7 @@
 	function openNewCollection() {
 		modalCtx.collectionModalName = null
 		modalCtx.collectionModalCurrentName = null
+		modalCtx.collectionModalLang = 'chinese'
 		openModal('collectionName')
 	}
 
@@ -85,13 +104,13 @@
 	}
 </script>
 
-{#if showAccentBar}
+{#if showAccentBar && accentButtons.length > 0}
 	<div class="quiz-accent-bar">
-		{#each [[1,'ā'],[2,'á'],[3,'ǎ'],[4,'à'],['n','◌']] as [tone, label]}
+		{#each accentButtons as btn}
 			<button
-				class={ui.quizAccentArmed === tone ? 'armed' : ''}
-				onclick={() => ui.quizAccentArmed = ui.quizAccentArmed === tone ? null : tone}
-			>{label}</button>
+				class={ui.quizAccentArmed === btn.tone ? 'armed' : ''}
+				onclick={() => ui.quizAccentArmed = ui.quizAccentArmed === btn.tone ? null : btn.tone}
+			>{btn.label}</button>
 		{/each}
 	</div>
 {/if}
@@ -108,7 +127,7 @@
 				value={ui.collectionListView ? 'list' : 'card'}
 				onchange={(v) => {
 					ui.collectionListView = v === 'list'
-					localStorage.setItem('chinese-flashcards-list-view', v === 'list' ? '1' : '0')
+					localStorage.setItem('flashcards-list-view', v === 'list' ? '1' : '0')
 				}}
 			/>
 		</div>
@@ -144,12 +163,12 @@
 		</div>
 	{/if}
 
-	<!-- Right corner: font + settings -->
+	<!-- Right corner: font toggle (only when pack has a custom font) + settings -->
 	{#if !isQuizRoute}
 		<div style="position:absolute;right:24px;display:flex;align-items:center;gap:8px;">
-			{#if isCollectionView}
-				<Button variant="icon" onclick={cycleFont} title="Toggle Chinese Font">
-					<span style="font-size:1.4rem;">{ui.chineseFont === 'noto' ? '字' : 'A'}</span>
+			{#if isCollectionView && currentPack.frontFontFamily}
+				<Button variant="icon" onclick={cycleFont} title="Toggle Font">
+					<span style="font-size:1.4rem;">{ui.frontFaceFont === 'noto' ? '字' : 'A'}</span>
 				</Button>
 			{/if}
 			<Button variant="icon" onclick={openSettings} title="Theme Colors">

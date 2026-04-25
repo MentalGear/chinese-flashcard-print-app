@@ -82,7 +82,7 @@
 					<div class="results-strip">
 						{#each easiest as item}
 							<div class="results-strip-item">
-								<div class="results-strip-hanzi">{item.card.simp}</div>
+								<div class="results-strip-hanzi">{item.card.front}</div>
 								<div class="results-strip-meta">{formatTime(item.timeSpent)}</div>
 								<div class="results-strip-meta" style="color:{scoreColor(item.score)}">{scoreLabel(item.score)}</div>
 							</div>
@@ -97,7 +97,7 @@
 					<div class="results-strip">
 						{#each hardest as item}
 							<div class="results-strip-item">
-								<div class="results-strip-hanzi">{item.card.simp}</div>
+								<div class="results-strip-hanzi">{item.card.front}</div>
 								<div class="results-strip-meta">{formatTime(item.timeSpent)}</div>
 								<div class="results-strip-meta" style="color:{scoreColor(item.score)}">{scoreLabel(item.score)}</div>
 							</div>

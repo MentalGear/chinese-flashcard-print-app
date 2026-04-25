@@ -3,7 +3,8 @@
 	import { beforeNavigate } from '$app/navigation'
 	import { goto } from '$app/navigation'
 	import { ui, modals, quizSession, quizConfig, data, saveState } from '$lib/store.svelte'
-	import { scorePinyin, scoreDefinition, saveItemScore, buildSession, applyTone } from '$lib/quiz'
+	import { scoreAnswer, saveItemScore, buildSession, getAnswerValue } from '$lib/quiz'
+	import { getPack, chinesePack } from '$lib/language-packs'
 	import type { QuizItem } from '$lib/quiz'
 	import ResponsiveModal from '$lib/components/ResponsiveModal.svelte'
 
@@ -11,12 +12,15 @@
 	const session = $derived(quizSession.active)
 	const item = $derived<QuizItem | undefined>(session?.items[session.currentIndex])
 	const card = $derived(item?.card)
-	const progress = $derived(session ? `${session.currentIndex + 1} / ${session.items.length}` : '')
+
+	const itemPack = $derived(
+		item ? getPack(data.collections[item.collectionName]?.lang ?? 'chinese') : chinesePack
+	)
 
 	// ── Multiple choice options (shuffled once per item, stable via index key) ─
 	let shuffledOptions = $state<{ card: typeof card; isCorrect: boolean }[]>([])
-	let selectedOption = $state<number | null>(null)   // highlighted index (keyboard nav)
-	let revealedOption = $state<number | null>(null)   // chosen/confirmed index
+	let selectedOption = $state<number | null>(null)
+	let revealedOption = $state<number | null>(null)
 	let showFeedback = $state(false)
 	let feedbackScore = $state<0 | 0.5 | 1>(0)
 	let itemStartTime = $state(0)
@@ -50,8 +54,7 @@
 	// ── Answer label helpers ─────────────────────────────────────────────────────
 	function getAnswerLabel(c: NonNullable<typeof card>): string {
 		if (!item) return ''
-		if (item.answerType === 'pinyin') return c.customPinyin || c.pinyin
-		return c.customEnglish || c.english
+		return getAnswerValue(c, item.answerType)
 	}
 
 	// ── Multiple choice interaction ───────────────────────────────────────────────
@@ -73,9 +76,7 @@
 	function submitWriting() {
 		if (writingRevealed || !writingAnswer.trim() || !item || !card) return
 		const correct = getAnswerLabel(card)
-		feedbackScore = item.answerType === 'pinyin'
-			? scorePinyin(writingAnswer, correct)
-			: scoreDefinition(writingAnswer, correct)
+		feedbackScore = scoreAnswer(writingAnswer, correct, item.answerType, itemPack)
 		item.attempts++
 		writingRevealed = true
 		commitScore(feedbackScore)
@@ -83,12 +84,12 @@
 
 	// ── Accent input handler ──────────────────────────────────────────────────────
 	function handleWritingInput(e: Event) {
-		if (!ui.quizAccentArmed) return
+		if (!ui.quizAccentArmed || !itemPack.applyAccent) return
 		const input = e.target as HTMLInputElement | HTMLTextAreaElement
 		const val = input.value
 		const lastChar = val[val.length - 1]?.toLowerCase()
-		if ('aeiouü'.includes(lastChar)) {
-			const toned = applyTone(lastChar, ui.quizAccentArmed as 1 | 2 | 3 | 4)
+		if (lastChar && 'aeiouü'.includes(lastChar)) {
+			const toned = itemPack.applyAccent(lastChar, ui.quizAccentArmed)
 			writingAnswer = val.slice(0, -1) + toned
 			ui.quizAccentArmed = null
 		}
@@ -101,7 +102,7 @@
 		item.score = score
 		item.done = true
 		showFeedback = true
-		saveItemScore(card as any, item.answerType, score)
+		saveItemScore(card as any, score)
 		saveState()
 	}
 
@@ -110,7 +111,6 @@
 		if (!session || !item) return
 		ui.quizAccentArmed = null
 
-		// If wrong and repeatWrong, append a repeat at the end of remaining items
 		if (item.score === 0 && quizConfig.repeatWrong && !item.isRepeat) {
 			const repeat = { ...item, done: false, attempts: 0, score: 0 as const, isRepeat: true, timeStarted: 0, timeSpent: 0 }
 			session.items.push(repeat)
@@ -126,7 +126,6 @@
 
 	// ── Keyboard navigation ───────────────────────────────────────────────────────
 	function handleKeydown(e: KeyboardEvent) {
-		// Ignore when typing in input
 		const tag = (e.target as HTMLElement).tagName
 		if (tag === 'INPUT' || tag === 'TEXTAREA') {
 			if (e.key === 'Enter' && item?.questionType === 'writing') {
@@ -169,7 +168,6 @@
 	onMount(() => {
 		const guard = (e: BeforeUnloadEvent) => { e.preventDefault() }
 		window.addEventListener('beforeunload', guard)
-		// If no active session, redirect home
 		if (!quizSession.active) goto('/')
 		return () => window.removeEventListener('beforeunload', guard)
 	})
@@ -193,12 +191,12 @@
 <section class="view-section quiz-view" style="padding-top:24px;">
 	{#if session && item && card}
 		<div class="quiz-question-card">
-			<!-- Hanzi -->
-			<div class="quiz-hanzi">{card.simp}</div>
+			<!-- Front face (hanzi / word) -->
+			<div class="quiz-hanzi" style="{itemPack.frontFontFamily ? `font-family:${itemPack.frontFontFamily};` : ''}">{card.front}</div>
 
-			<!-- Show pinyin as hint when answering definitions -->
-			{#if item.answerType === 'definitions'}
-				<div class="quiz-pinyin-hint">{card.customPinyin || card.pinyin}</div>
+			<!-- Show phonetic as hint when answering translation -->
+			{#if item.answerType === 'translation' && itemPack.labels.phoneticField}
+				<div class="quiz-pinyin-hint">{card.customPhonetic || card.phonetic}</div>
 			{/if}
 
 			<div class="quiz-answer-area">
@@ -228,11 +226,11 @@
 				{:else}
 					<!-- Writing input -->
 					<div class="quiz-writing-area">
-						{#if item.answerType === 'pinyin'}
+						{#if item.answerType === 'phonetic'}
 							<input
 								class="quiz-input"
 								type="text"
-								placeholder="Type pinyin (e.g. nǐ hǎo or ni3 hao3)"
+								placeholder="Type phonetic (e.g. nǐ hǎo or ni3 hao3)"
 								bind:value={writingAnswer}
 								disabled={writingRevealed}
 								oninput={handleWritingInput}
@@ -242,7 +240,7 @@
 							<textarea
 								class="quiz-input"
 								rows="2"
-								placeholder="Type the definition…"
+								placeholder="Type the translation…"
 								bind:value={writingAnswer}
 								disabled={writingRevealed}
 							></textarea>
@@ -264,9 +262,7 @@
 						{feedbackScore === 1 ? '✓ Correct!' : feedbackScore === 0.5 ? '½ Close — check tones/wording' : '✗ Wrong'}
 						{#if feedbackScore < 1}
 							<div style="margin-top:6px;font-size:0.9rem;color:var(--label);">
-								{item.answerType === 'pinyin'
-									? (card.customPinyin || card.pinyin)
-									: (card.customEnglish || card.english)}
+								{getAnswerLabel(card)}
 							</div>
 						{/if}
 					</div>

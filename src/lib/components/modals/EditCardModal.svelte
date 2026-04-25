@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { modals, modalCtx, data, saveCardEdit, removeCard, toggleCardHidden, openModal } from '$lib/store.svelte'
-	import { entries } from '$lib/search'
-	import { formatDefinitions } from '$lib/utils'
+	import { getPack } from '$lib/language-packs'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import Button from '../ui/Button.svelte'
 	import Input from '../ui/Input.svelte'
 	import Textarea from '../ui/Textarea.svelte'
+
+	const pack = $derived(
+		getPack(
+			(modalCtx.editCardCollectionName && data.collections[modalCtx.editCardCollectionName]?.lang) || 'chinese'
+		)
+	)
 
 	const card = $derived(
 		modalCtx.editCardCollectionName && modalCtx.editCardId
@@ -16,22 +21,22 @@
 	)
 
 	const entry = $derived(
-		card ? entries.find((e: any) => e.simp === card.simp && e.pinyin === card.pinyin) : undefined
+		card ? pack.getEntry(card.front, card.phonetic) : undefined
 	)
 
-	let pinyinInput = $state('')
+	let phoneticInput = $state('')
 	let notesInput = $state('')
 	let selectedDefs = $state<Set<number>>(new Set())
 	let defOverrides = $state<Record<number, string>>({})
 
 	$effect(() => {
 		if (modals.editCard && card) {
-			pinyinInput = card.customPinyin || card.pinyin || ''
+			phoneticInput = card.customPhonetic || card.phonetic || ''
 			notesInput = card.notes || ''
 			if (card.selectedDefs) {
 				selectedDefs = new Set(card.selectedDefs)
 			} else if (entry) {
-				selectedDefs = new Set(entry.definitions.map((_: any, i: number) => i))
+				selectedDefs = new Set(entry.translations.map((_: any, i: number) => i))
 			} else {
 				selectedDefs = new Set()
 			}
@@ -39,12 +44,12 @@
 		}
 	})
 
-	const showPinyinReset = $derived(
-		card && pinyinInput !== (card.pinyin || '') && pinyinInput !== ''
+	const showPhoneticReset = $derived(
+		card && phoneticInput !== (card.phonetic || '') && phoneticInput !== ''
 	)
 
-	function resetPinyin() {
-		if (card) pinyinInput = card.pinyin || ''
+	function resetPhonetic() {
+		if (card) phoneticInput = card.phonetic || ''
 	}
 
 	function resetDefOverride(i: number) {
@@ -67,9 +72,9 @@
 	function save() {
 		if (!card || !modalCtx.editCardCollectionName) return
 
-		const newPinyin = pinyinInput.trim()
+		const newPhonetic = phoneticInput.trim()
 		const updates: any = {
-			customPinyin: newPinyin === card.pinyin ? '' : newPinyin,
+			customPhonetic: newPhonetic === card.phonetic ? '' : newPhonetic,
 			notes: notesInput.trim()
 		}
 
@@ -78,16 +83,16 @@
 			const overrides: Record<number, string> = {}
 			for (const [k, v] of Object.entries(defOverrides)) {
 				const idx = Number(k)
-				if (v && v !== entry.definitions[idx]) overrides[idx] = v
+				if (v && v !== entry.translations[idx]) overrides[idx] = v
 			}
 			updates.selectedDefs = selArr
 			updates.definitionOverrides = overrides
 
-			updates.english = selArr
-				.map((i) => overrides[i] || entry.definitions[i])
+			updates.translation = selArr
+				.map((i) => overrides[i] || entry.translations[i])
 				.join('; ')
-			if (entry.definitions.length > selArr.length) {
-				updates.english += ' (...)'
+			if (entry.translations.length > selArr.length) {
+				updates.translation += ' (...)'
 			}
 		}
 
@@ -98,11 +103,10 @@
 	function handleHideToggle() {
 		if (!card || !modalCtx.editCardCollectionName) return
 		if (!card.hidden) {
-			// Confirm before hiding
 			modalCtx.confirmTitle = 'Hide Card?'
 			modalCtx.confirmDesc = 'Are you sure you want to hide this card?'
-			modalCtx.confirmHanzi = card.simp
-			modalCtx.confirmEnglish = card.customEnglish || card.english
+			modalCtx.confirmHanzi = card.front
+			modalCtx.confirmEnglish = card.customTranslation || card.translation
 			modalCtx.confirmHint =
 				'You can view hidden cards later by clicking the Eye icon in the top right of the collection view.'
 			modalCtx.confirmBtnLabel = 'Hide Card'
@@ -120,8 +124,8 @@
 		if (!card || !modalCtx.editCardCollectionName) return
 		modalCtx.confirmTitle = 'Remove Card?'
 		modalCtx.confirmDesc = 'Are you sure you want to remove from this collection?'
-		modalCtx.confirmHanzi = card.simp
-		modalCtx.confirmEnglish = card.customEnglish || card.english
+		modalCtx.confirmHanzi = card.front
+		modalCtx.confirmEnglish = card.customTranslation || card.translation
 		modalCtx.confirmHint = ''
 		modalCtx.confirmBtnLabel = 'Remove'
 		modalCtx.confirmAction = () => {
@@ -135,23 +139,25 @@
 	{#if card}
 		<div style="padding:25px;">
 			<div style="text-align:center;margin-bottom:20px;">
-				<div style="font-size:3rem;font-family:var(--font-chinese);">{card.simp}</div>
+				<div style="font-size:3rem;{pack.frontFontFamily ? `font-family:${pack.frontFontFamily};` : ''}">{card.front}</div>
 			</div>
 
-			<div class="form-row">
-				<label>Pinyin</label>
-				<div style="position:relative;">
-					<Input bind:value={pinyinInput} placeholder={card.pinyin} />
-					{#if showPinyinReset}
-						<button
-							class="reset-btn-label"
-							onclick={resetPinyin}
-							title="Reset to original"
-							style="position:absolute;right:8px;top:50%;transform:translateY(-50%);"
-						>↺</button>
-					{/if}
+			{#if pack.labels.phoneticField}
+				<div class="form-row">
+					<label>{pack.labels.phoneticField}</label>
+					<div style="position:relative;">
+						<Input bind:value={phoneticInput} placeholder={card.phonetic} />
+						{#if showPhoneticReset}
+							<button
+								class="reset-btn-label"
+								onclick={resetPhonetic}
+								title="Reset to original"
+								style="position:absolute;right:8px;top:50%;transform:translateY(-50%);"
+							>↺</button>
+						{/if}
+					</div>
 				</div>
-			</div>
+			{/if}
 
 			<div class="form-row">
 				<label>Notes</label>
@@ -160,9 +166,9 @@
 
 			{#if entry}
 				<div class="form-row">
-					<label>Definitions</label>
+					<label>{pack.labels.translationField}</label>
 					<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-						{#each entry.definitions as def, i}
+						{#each entry.translations as def, i}
 							<div style="display:flex;gap:12px;align-items:center;">
 								<input
 									type="checkbox"

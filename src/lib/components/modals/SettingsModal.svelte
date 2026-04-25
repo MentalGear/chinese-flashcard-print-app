@@ -15,7 +15,7 @@
 		const val = (e.target as HTMLSelectElement).value
 		ui.theme = val
 		applyTheme(val)
-		localStorage.setItem('chinese-flashcards-theme', val)
+		localStorage.setItem('flashcards-theme', val)
 	}
 </script>
 

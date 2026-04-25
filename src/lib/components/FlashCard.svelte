@@ -2,12 +2,14 @@
 	import { ui, modalCtx, openModal, updatePrintSession } from '$lib/store.svelte'
 	import DefinitionList from './DefinitionList.svelte'
 	import type { Card } from '$lib/types'
+	import type { LanguagePack } from '$lib/language-pack'
 
 	const ICON_EYE_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`
 
 	interface Props {
 		card: Card
 		collectionName: string
+		pack: LanguagePack
 		mode?: 'both' | 'front' | 'back'
 		printSize?: 'a6' | 'a8'
 		includeNotes?: boolean
@@ -15,21 +17,20 @@
 	let {
 		card,
 		collectionName,
+		pack,
 		mode = 'both',
 		printSize = 'a6',
 		includeNotes = false
 	}: Props = $props()
 
-	const charCount = $derived(card.simp.length)
-	const fontSize = $derived(
-		charCount > 4 ? '3.5rem' : charCount > 2 ? '5.5rem' : '7.5rem'
+	const fontSizes = $derived(pack.frontFontSize(card.front))
+	const frontFontStyle = $derived(
+		pack.frontFontFamily ? `font-family:${pack.frontFontFamily};` : ''
 	)
-	const uiFontSize = $derived(
-		charCount > 4 ? 'calc(3.5rem * 0.8)' : charCount > 2 ? 'calc(5.5rem * 0.8)' : 'calc(7.5rem * 0.8)'
-	)
-	const pinyinToShow = $derived(card.customPinyin || card.pinyin)
-	const englishToShow = $derived(card.customEnglish || card.english)
+	const phoneticToShow = $derived(card.customPhonetic || card.phonetic)
+	const translationToShow = $derived(card.customTranslation || card.translation)
 	const isSelected = $derived(ui.selectedCardIds.has(card.id))
+	const hasPhonetic = $derived(!!pack.labels.phoneticField)
 
 	function openEdit() {
 		if (ui.printSelectionMode) {
@@ -52,18 +53,21 @@
 </script>
 
 {#if mode === 'back' && printSize === 'a8'}
-	<!-- A8 compact back -->
-	{@const defsRaw = (card.customEnglish || card.english || '').replace(/ \(\.\.\.\)$/, '')}
+	{@const defsRaw = (card.customTranslation || card.translation || '').replace(/ \(\.\.\.\)$/, '')}
 	{@const defs = defsRaw.split('; ').filter((x: string) => x.trim())}
 	<div class="card-wrapper mode-back">
 		<div class="card" style="padding:8px;box-sizing:border-box;">
-			<div class="print-hsk-badge">HSK {card.hsk ?? '?'}</div>
+			{#if pack.difficultyLabel && card.difficulty != null}
+				<div class="print-hsk-badge">{pack.difficultyLabel} {card.difficulty}</div>
+			{/if}
 			<div class="a8-flashcard-back">
-				<div class="card-field" style="flex-shrink:0">
-					<div class="card-field-label">Pinyin</div>
-					<div class="card-field-value pinyin-value" style="font-size:2.2rem">{pinyinToShow}</div>
-				</div>
-				<div class="card-rule" style="flex-shrink:0"></div>
+				{#if hasPhonetic && phoneticToShow}
+					<div class="card-field" style="flex-shrink:0">
+						<div class="card-field-label">{pack.labels.phoneticField}</div>
+						<div class="card-field-value pinyin-value" style="font-size:2.2rem">{phoneticToShow}</div>
+					</div>
+					<div class="card-rule" style="flex-shrink:0"></div>
+				{/if}
 				<div class="a8-def-wrapper">
 					<div class="a8-def-text">
 						{#each defs as def, i}
@@ -87,7 +91,7 @@
 	<div class="card-wrapper mode-front">
 		<div class="card" style="padding:24px;box-sizing:border-box;">
 			<div class="flashcard-front" style="display:flex;align-items:center;justify-content:center;height:100%;flex:1;">
-				<div class="big-char" style="font-size:{fontSize};margin:0;line-height:1;--char-count:{charCount};">{card.simp}</div>
+				<div class="big-char" style="font-size:{fontSizes.print};margin:0;line-height:1;--char-count:{card.front.length};{frontFontStyle}">{card.front}</div>
 			</div>
 		</div>
 	</div>
@@ -95,17 +99,21 @@
 {:else if mode === 'back'}
 	<div class="card-wrapper mode-back">
 		<div class="card" style="padding:24px;box-sizing:border-box;">
-			<div class="print-hsk-badge">HSK {card.hsk ?? '?'}</div>
-			<div class="flashcard-back" data-hsk={card.hsk ?? '?'}>
+			{#if pack.difficultyLabel && card.difficulty != null}
+				<div class="print-hsk-badge">{pack.difficultyLabel} {card.difficulty}</div>
+			{/if}
+			<div class="flashcard-back" data-difficulty={card.difficulty ?? '?'}>
+				{#if hasPhonetic && phoneticToShow}
+					<div class="card-field">
+						<div class="card-field-label">{pack.labels.phoneticField}</div>
+						<div class="card-field-value pinyin-value" style="font-size:2.2rem">{phoneticToShow}</div>
+					</div>
+					<div class="card-rule"></div>
+				{/if}
 				<div class="card-field">
-					<div class="card-field-label">Pinyin</div>
-					<div class="card-field-value pinyin-value" style="font-size:2.2rem">{pinyinToShow}</div>
-				</div>
-				<div class="card-rule"></div>
-				<div class="card-field">
-					<div class="card-field-label">English</div>
+					<div class="card-field-label">{pack.labels.translationField}</div>
 					<div class="card-field-value english-value" style="font-size:1.3rem">
-						<DefinitionList english={englishToShow} />
+						<DefinitionList english={translationToShow} />
 					</div>
 				</div>
 				<div class="card-rule"></div>
@@ -122,11 +130,7 @@
 	</div>
 
 {:else}
-	<!-- UI combined mode -->
-	<div
-		class="card-wrapper mode-both {card.hidden ? 'card-hidden' : ''}"
-		data-id={card.id}
-	>
+	<div class="card-wrapper mode-both {card.hidden ? 'card-hidden' : ''}" data-id={card.id}>
 		{#if ui.printSelectionMode}
 			<div class="print-checkbox-wrapper show">
 				<input type="checkbox" class="print-checkbox" checked={isSelected} onchange={toggleSelection}>
@@ -145,17 +149,21 @@
 					{@html ICON_EYE_OFF}
 				</div>
 			{/if}
-			<div class="hsk-badge">HSK {card.hsk ?? '?'}</div>
-			<div class="big-char-ui" style="font-size:{uiFontSize}">{card.simp}</div>
+			{#if pack.difficultyLabel && card.difficulty != null}
+				<div class="hsk-badge">{pack.difficultyLabel} {card.difficulty}</div>
+			{/if}
+			<div class="big-char-ui" style="font-size:{fontSizes.ui};{frontFontStyle}">{card.front}</div>
 			<div class="card-rule"></div>
+			{#if hasPhonetic && phoneticToShow}
+				<div class="card-field">
+					<div class="card-field-label">{pack.labels.phoneticField}</div>
+					<div class="card-field-value" style="font-size:2rem;color:var(--primary)">{phoneticToShow}</div>
+				</div>
+			{/if}
 			<div class="card-field">
-				<div class="card-field-label">Pinyin</div>
-				<div class="card-field-value" style="font-size:2rem;color:var(--primary)">{pinyinToShow}</div>
-			</div>
-			<div class="card-field">
-				<div class="card-field-label">English</div>
+				<div class="card-field-label">{pack.labels.translationField}</div>
 				<div class="card-field-value" style="font-size:1.2rem;font-style:italic">
-					<DefinitionList english={englishToShow} truncate={true} />
+					<DefinitionList english={translationToShow} truncate={true} />
 				</div>
 			</div>
 			{#if card.notes}

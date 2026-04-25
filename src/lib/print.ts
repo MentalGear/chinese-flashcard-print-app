@@ -57,7 +57,7 @@ export async function sharePdf(url: string): Promise<void> {
 		const response = await fetch(url)
 		const blob = await response.blob()
 		const file = new File([blob], 'flashcards.pdf', { type: 'application/pdf' })
-		await navigator.share({ files: [file], title: 'Chinese Flashcards' })
+		await navigator.share({ files: [file], title: 'Flashcards' })
 	} catch (err) {
 		if ((err as Error).name !== 'AbortError') console.error(err)
 	}

@@ -3,10 +3,10 @@ import { goto } from '$app/navigation'
 import type { AppData, Card, Collection } from '$lib/types'
 import type { QuizConfig, QuizSession } from '$lib/quiz'
 import { generateId } from '$lib/utils'
-import { applyTheme, applyChineseFont } from '$lib/theme'
+import { applyTheme, applyFrontFaceFont } from '$lib/theme'
 import { isIOS } from '$lib/utils'
 
-const PRINT_SESSION_KEY = 'chinese-flashcard-print-session'
+const PRINT_SESSION_KEY = 'flashcard-print-session'
 const PRINT_SESSION_TTL = 30 * 60 * 1000
 
 // ── Core Data ────────────────────────────────────────────────────────────────
@@ -26,8 +26,8 @@ export const ui = $state({
 	pdfDownloadMode: false,
 	pdfLoading: false,
 	theme: 'aged-paper',
-	chineseFont: 'default' as 'default' | 'noto',
-	quizAccentArmed: null as null | 1 | 2 | 3 | 4,
+	frontFaceFont: 'default' as 'default' | 'noto',
+	quizAccentArmed: null as null | number | string,
 })
 
 // ── Quiz State ────────────────────────────────────────────────────────────────
@@ -35,7 +35,7 @@ export const quizConfig = $state<QuizConfig>({
 	collectionName: 'all',
 	itemFraction: 'all',
 	mode: 'multiple-choice',
-	answerType: 'pinyin',
+	answerType: 'phonetic',
 	repeatWrong: true,
 })
 
@@ -68,8 +68,9 @@ export const modalCtx = $state({
 	confirmHint: '',
 	confirmBtnLabel: 'Confirm',
 	confirmAction: null as (() => void) | null,
-	collectionModalName: null as string | null, // null = new, string = rename
+	collectionModalName: null as string | null,
 	collectionModalCurrentName: null as string | null,
+	collectionModalLang: 'chinese' as string,
 	archivedCollectionName: null as string | null,
 	deleteCollectionName: null as string | null,
 	archiveCollectionName: null as string | null,
@@ -97,13 +98,13 @@ export function closeAllModals(): void {
 export function saveQuizConfig(): void {
 	if (!browser) return
 	const { itemFraction, mode, answerType, repeatWrong } = quizConfig
-	localStorage.setItem('chinese-flashcards-quiz-config', JSON.stringify({ itemFraction, mode, answerType, repeatWrong }))
+	localStorage.setItem('flashcards-quiz-config', JSON.stringify({ itemFraction, mode, answerType, repeatWrong }))
 }
 
 export function saveState(): void {
 	if (!browser) return
 	localStorage.setItem(
-		'chinese-flashcards-v2',
+		'flashcards-v2',
 		JSON.stringify({
 			collections: data.collections,
 			archivedCollections: data.archivedCollections
@@ -115,47 +116,68 @@ export function saveState(): void {
 export function initStore(): void {
 	if (!browser) return
 
+	// ── Migrate old localStorage keys (chinese-flashcards-* → flashcards-*) ──
+	const keyMap: Record<string, string> = {
+		'chinese-flashcards-v2': 'flashcards-v2',
+		'chinese-flashcards-theme': 'flashcards-theme',
+		'chinese-flashcards-font': 'flashcards-font',
+		'chinese-flashcards-list-view': 'flashcards-list-view',
+		'chinese-flashcards-print-notes': 'flashcards-print-notes',
+		'chinese-flashcards-cut-lines': 'flashcards-cut-lines',
+		'chinese-flashcards-print-size': 'flashcards-print-size',
+		'chinese-flashcards-print-orientation': 'flashcards-print-orientation',
+		'chinese-flashcards-print-mode': 'flashcards-print-mode',
+		'chinese-flashcards-quiz-config': 'flashcards-quiz-config',
+		'chinese-flashcard-print-session': 'flashcard-print-session',
+	}
+	for (const [oldKey, newKey] of Object.entries(keyMap)) {
+		const val = localStorage.getItem(oldKey)
+		if (val !== null && localStorage.getItem(newKey) === null) {
+			localStorage.setItem(newKey, val)
+		}
+		if (val !== null) localStorage.removeItem(oldKey)
+	}
+
 	// Load theme + font
-	const savedTheme = localStorage.getItem('chinese-flashcards-theme') ?? 'aged-paper'
+	const savedTheme = localStorage.getItem('flashcards-theme') ?? 'aged-paper'
 	ui.theme = savedTheme
 	applyTheme(savedTheme)
 
-	const savedFont = (localStorage.getItem('chinese-flashcards-font') ?? 'default') as
-		| 'default'
-		| 'noto'
-	ui.chineseFont = savedFont
-	applyChineseFont(savedFont)
+	const savedFont = (localStorage.getItem('flashcards-font') ?? 'default') as 'default' | 'noto'
+	ui.frontFaceFont = savedFont
+	applyFrontFaceFont(savedFont)
 
 	// Load UI prefs
-	ui.collectionListView = localStorage.getItem('chinese-flashcards-list-view') === '1'
-	ui.includeNotesInPrint = localStorage.getItem('chinese-flashcards-print-notes') === '1'
-	ui.showCutLines = localStorage.getItem('chinese-flashcards-cut-lines') === '1'
-	ui.printSize = (localStorage.getItem('chinese-flashcards-print-size') as 'a6' | 'a8') ?? 'a6'
+	ui.collectionListView = localStorage.getItem('flashcards-list-view') === '1'
+	ui.includeNotesInPrint = localStorage.getItem('flashcards-print-notes') === '1'
+	ui.showCutLines = localStorage.getItem('flashcards-cut-lines') === '1'
+	ui.printSize = (localStorage.getItem('flashcards-print-size') as 'a6' | 'a8') ?? 'a6'
 	ui.printOrientation =
-		(localStorage.getItem('chinese-flashcards-print-orientation') as
-			| 'portrait'
-			| 'landscape') ?? 'portrait'
+		(localStorage.getItem('flashcards-print-orientation') as 'portrait' | 'landscape') ?? 'portrait'
 
 	if (isIOS()) {
 		ui.pdfDownloadMode = true
 	} else {
-		ui.pdfDownloadMode = localStorage.getItem('chinese-flashcards-print-mode') === 'pdf'
+		ui.pdfDownloadMode = localStorage.getItem('flashcards-print-mode') === 'pdf'
 	}
 
-	// Load quiz config (collection is not persisted — set per entry point)
-	const savedQuiz = localStorage.getItem('chinese-flashcards-quiz-config')
+	// Load quiz config
+	const savedQuiz = localStorage.getItem('flashcards-quiz-config')
 	if (savedQuiz) {
 		try {
 			const q = JSON.parse(savedQuiz)
 			if (q.itemFraction !== undefined) quizConfig.itemFraction = q.itemFraction
 			if (q.mode) quizConfig.mode = q.mode
-			if (q.answerType) quizConfig.answerType = q.answerType
+			// Migrate old 'pinyin'/'definitions' answer types
+			if (q.answerType === 'pinyin') quizConfig.answerType = 'phonetic'
+			else if (q.answerType === 'definitions') quizConfig.answerType = 'translation'
+			else if (q.answerType) quizConfig.answerType = q.answerType
 			if (q.repeatWrong !== undefined) quizConfig.repeatWrong = q.repeatWrong
 		} catch { /* ignore */ }
 	}
 
 	// Load collections
-	const saved = localStorage.getItem('chinese-flashcards-v2')
+	const saved = localStorage.getItem('flashcards-v2')
 	if (saved) {
 		try {
 			const parsed = JSON.parse(saved)
@@ -163,7 +185,7 @@ export function initStore(): void {
 				for (const k in parsed.collections) {
 					const v = parsed.collections[k]
 					data.collections[k] = Array.isArray(v)
-						? { cards: v, lastModified: 0, createdAt: 0 }
+						? { cards: v, lang: 'chinese', lastModified: 0, createdAt: 0 }
 						: v
 				}
 			}
@@ -171,7 +193,7 @@ export function initStore(): void {
 				for (const k in parsed.archivedCollections) {
 					const v = parsed.archivedCollections[k]
 					data.archivedCollections[k] = Array.isArray(v)
-						? { cards: v, lastModified: 0, createdAt: 0 }
+						? { cards: v, lang: 'chinese', lastModified: 0, createdAt: 0 }
 						: v
 				}
 			}
@@ -179,12 +201,13 @@ export function initStore(): void {
 			// ignore parse errors
 		}
 	} else {
-		// Migrate from old format
+		// Migrate from original format
 		const old = localStorage.getItem('chinese-flashcards')
 		if (old) {
 			try {
 				data.collections['Default'] = {
 					cards: JSON.parse(old),
+					lang: 'chinese',
 					lastModified: Date.now(),
 					createdAt: Date.now()
 				}
@@ -194,19 +217,26 @@ export function initStore(): void {
 		}
 	}
 
-	// ID migration
+	// Field + schema migrations
 	let changed = false
 	for (const map of [data.collections, data.archivedCollections]) {
 		for (const col of Object.values(map)) {
-			if (!col.createdAt) {
-				col.createdAt = col.lastModified || Date.now()
-				changed = true
-			}
-			for (const card of col.cards) {
-				if (!card.id) {
-					card.id = generateId()
-					changed = true
-				}
+			// Default lang for existing collections
+			if (!col.lang) { col.lang = 'chinese'; changed = true }
+			if (!col.createdAt) { col.createdAt = col.lastModified || Date.now(); changed = true }
+
+			for (const card of col.cards as any[]) {
+				// Migrate old field names → neutral names
+				if ('simp' in card) { card.front = card.simp; delete card.simp; changed = true }
+				if ('pinyin' in card) { card.phonetic = card.pinyin; delete card.pinyin; changed = true }
+				if ('english' in card) { card.translation = card.english; delete card.english; changed = true }
+				if ('hsk' in card) { card.difficulty = card.hsk; delete card.hsk; changed = true }
+				if ('customPinyin' in card) { card.customPhonetic = card.customPinyin; delete card.customPinyin; changed = true }
+				if ('customEnglish' in card) { card.customTranslation = card.customEnglish; delete card.customEnglish; changed = true }
+				// Ensure required fields exist
+				if (!card.id) { card.id = generateId(); changed = true }
+				if (!card.phonetic) card.phonetic = card.phonetic ?? ''
+				if (!card.translation) card.translation = card.translation ?? ''
 			}
 		}
 	}
@@ -267,10 +297,11 @@ export function toggleCardHidden(collectionName: string, cardId: string): void {
 }
 
 // ── Collection Mutations ──────────────────────────────────────────────────────
-export function createCollection(name: string): void {
+export function createCollection(name: string, lang = 'chinese'): void {
 	if (data.collections[name]) return
 	data.collections[name] = {
 		cards: [],
+		lang,
 		lastModified: Date.now(),
 		createdAt: Date.now()
 	}

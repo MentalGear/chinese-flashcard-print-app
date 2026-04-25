@@ -1,10 +1,11 @@
 import type { Card, Collection } from '$lib/types'
+import type { LanguagePack } from '$lib/language-pack'
 
 export interface QuizConfig {
 	collectionName: string | 'all'
 	itemFraction: 'all' | number
 	mode: 'multiple-choice' | 'writing' | 'both'
-	answerType: 'pinyin' | 'definitions' | 'both'
+	answerType: 'phonetic' | 'translation' | 'both'
 	repeatWrong: boolean
 }
 
@@ -12,7 +13,7 @@ export interface QuizItem {
 	card: Card
 	collectionName: string
 	questionType: 'multiple-choice' | 'writing'
-	answerType: 'pinyin' | 'definitions'
+	answerType: 'phonetic' | 'translation'
 	attempts: number
 	timeStarted: number
 	timeSpent: number
@@ -50,16 +51,16 @@ function pickRandom(): boolean {
 	return Math.random() < 0.5
 }
 
-export function getDistractors(correct: Card, pool: Card[], count = 3, answerType?: 'pinyin' | 'definitions'): Card[] {
-	const correctLabel = answerType === 'pinyin'
-		? (correct.customPinyin || correct.pinyin)
-		: (correct.customEnglish || correct.english)
+export function getDistractors(correct: Card, pool: Card[], count = 3, answerType?: 'phonetic' | 'translation'): Card[] {
+	const correctLabel = answerType === 'phonetic'
+		? (correct.customPhonetic || correct.phonetic)
+		: (correct.customTranslation || correct.translation)
 	const others = pool.filter((c) => {
 		if (c.id === correct.id) return false
 		if (answerType) {
-			const label = answerType === 'pinyin'
-				? (c.customPinyin || c.pinyin)
-				: (c.customEnglish || c.english)
+			const label = answerType === 'phonetic'
+				? (c.customPhonetic || c.phonetic)
+				: (c.customTranslation || c.translation)
 			if (label === correctLabel) return false
 		}
 		return true
@@ -115,9 +116,9 @@ export function buildSession(
 			questionType = pickRandom() ? 'multiple-choice' : 'writing'
 		}
 
-		let answerType: 'pinyin' | 'definitions'
+		let answerType: 'phonetic' | 'translation'
 		if (config.answerType === 'both') {
-			answerType = pickRandom() ? 'pinyin' : 'definitions'
+			answerType = pickRandom() ? 'phonetic' : 'translation'
 		} else {
 			answerType = config.answerType
 		}
@@ -149,94 +150,24 @@ export function buildSession(
 	}
 }
 
-const TONE_STRIP_MAP: Record<string, string> = {
-	ā: 'a', á: 'a', ǎ: 'a', à: 'a',
-	ē: 'e', é: 'e', ě: 'e', è: 'e',
-	ī: 'i', í: 'i', ǐ: 'i', ì: 'i',
-	ō: 'o', ó: 'o', ǒ: 'o', ò: 'o',
-	ū: 'u', ú: 'u', ǔ: 'u', ù: 'u',
-	ǖ: 'ü', ǘ: 'ü', ǚ: 'ü', ǜ: 'ü'
+export function getAnswerValue(card: Card, answerType: 'phonetic' | 'translation'): string {
+	if (answerType === 'phonetic') return card.customPhonetic || card.phonetic
+	return card.customTranslation || card.translation
 }
 
-const TONE_NUMBER_MAP: Record<string, Record<number, string>> = {
-	a: { 1: 'ā', 2: 'á', 3: 'ǎ', 4: 'à' },
-	e: { 1: 'ē', 2: 'é', 3: 'ě', 4: 'è' },
-	i: { 1: 'ī', 2: 'í', 3: 'ǐ', 4: 'ì' },
-	o: { 1: 'ō', 2: 'ó', 3: 'ǒ', 4: 'ò' },
-	u: { 1: 'ū', 2: 'ú', 3: 'ǔ', 4: 'ù' },
-	ü: { 1: 'ǖ', 2: 'ǘ', 3: 'ǚ', 4: 'ǜ' }
-}
-
-function stripTones(s: string): string {
-	return s
-		.split('')
-		.map((ch) => TONE_STRIP_MAP[ch] ?? ch)
-		.join('')
-}
-
-function toneNumberToAccent(s: string): string {
-	// Replace vowel + tone digit sequences: e.g. "a3" → "ǎ", "u:2" → "ǘ"
-	// Handle ü written as "u:" or "v"
-	let normalized = s.replace(/u:/g, 'ü').replace(/v/g, 'ü')
-	return normalized.replace(/([aeiouü])([1-4])/g, (_, vowel, toneStr) => {
-		const tone = parseInt(toneStr, 10) as 1 | 2 | 3 | 4
-		return TONE_NUMBER_MAP[vowel]?.[tone] ?? vowel
-	})
-}
-
-export function scorePinyin(input: string, correct: string): 0 | 0.5 | 1 {
-	const normalInput = input.trim().toLowerCase()
-	const normalCorrect = correct.trim().toLowerCase()
-
-	if (normalInput === normalCorrect) return 1
-
-	// Convert tone-number notation in input to accented form before comparing
-	const accentedInput = toneNumberToAccent(normalInput)
-	if (accentedInput === normalCorrect) return 1
-
-	// Strip tones and compare base letters
-	if (stripTones(accentedInput) === stripTones(normalCorrect)) return 0.5
-
-	return 0
-}
-
-const FILLER_WORDS = new Set([
-	'the', 'a', 'an', 'to', 'of', 'for', 'in', 'on', 'at', 'by', 'with', 'and', 'or', 'not'
-])
-
-function normalizeDefinitionWords(text: string): string[] {
-	return text
-		.toLowerCase()
-		.split(/\s+/)
-		.map((w) => w.replace(/[^a-z0-9]/g, ''))
-		.filter((w) => w.length > 0 && !FILLER_WORDS.has(w))
-}
-
-function scoreAgainstDef(inputWords: string[], defWords: string[]): 0 | 0.5 | 1 {
-	if (defWords.length === 0) return 0
-	const matched = inputWords.filter((w) => defWords.includes(w)).length
-	const ratio = matched / defWords.length
-	// ≥80% of definition words matched = full credit; ≥50% = partial credit
-	if (ratio >= 0.8) return 1
-	if (ratio >= 0.5) return 0.5
-	return 0
-}
-
-export function scoreDefinition(input: string, correctEnglish: string): 0 | 0.5 | 1 {
-	const inputWords = normalizeDefinitionWords(input)
-	const definitions = correctEnglish.split(/[;/]/).map((d) => d.trim()).filter(Boolean)
-
-	let best: 0 | 0.5 | 1 = 0
-	for (const def of definitions) {
-		const defWords = normalizeDefinitionWords(def)
-		const s = scoreAgainstDef(inputWords, defWords)
-		if (s > best) best = s
-		if (best === 1) break
+export function scoreAnswer(
+	input: string,
+	correct: string,
+	answerType: 'phonetic' | 'translation',
+	pack: LanguagePack
+): 0 | 0.5 | 1 {
+	if (answerType === 'phonetic' && pack.scorePhonetic) {
+		return pack.scorePhonetic(input, correct)
 	}
-	return best
+	return pack.scoreTranslation(input, correct)
 }
 
-export function saveItemScore(card: Card & { quizScore?: CardQuizScore }, answerType: 'pinyin' | 'definitions', score: 0 | 0.5 | 1): void {
+export function saveItemScore(card: Card & { quizScore?: CardQuizScore }, score: 0 | 0.5 | 1): void {
 	if (!card.quizScore) {
 		card.quizScore = { scores: [], lastQuizzedAt: Date.now() }
 	}
@@ -245,12 +176,6 @@ export function saveItemScore(card: Card & { quizScore?: CardQuizScore }, answer
 		card.quizScore.scores = card.quizScore.scores.slice(-10)
 	}
 	card.quizScore.lastQuizzedAt = Date.now()
-}
-
-export function applyTone(char: string, tone: 1 | 2 | 3 | 4): string {
-	const map = TONE_NUMBER_MAP[char.toLowerCase()]
-	if (!map) return char
-	return map[tone] ?? char
 }
 
 export function computeItemDifficulty(result: {

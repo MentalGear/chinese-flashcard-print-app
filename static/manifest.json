@@ -1,7 +1,7 @@
 {
-    "name": "Chinese Cards",
-    "short_name": "Chinese Cards",
-    "description": "Flashcard app for learning Chinese",
+    "name": "Flashcards",
+    "short_name": "Flashcards",
+    "description": "Printable flashcard app",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#f5f2e8",

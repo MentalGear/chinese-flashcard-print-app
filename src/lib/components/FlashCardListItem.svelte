@@ -2,15 +2,17 @@
 	import { ui, modalCtx, openModal, updatePrintSession } from '$lib/store.svelte'
 	import DefinitionList from './DefinitionList.svelte'
 	import type { Card } from '$lib/types'
+	import type { LanguagePack } from '$lib/language-pack'
 
 	interface Props {
 		card: Card
 		collectionName: string
+		pack: LanguagePack
 	}
-	let { card, collectionName }: Props = $props()
+	let { card, collectionName, pack }: Props = $props()
 
-	const pinyinToShow = $derived(card.customPinyin || card.pinyin)
-	const englishToShow = $derived(card.customEnglish || card.english)
+	const phoneticToShow = $derived(card.customPhonetic || card.phonetic)
+	const translationToShow = $derived(card.customTranslation || card.translation)
 	const isSelected = $derived(ui.selectedCardIds.has(card.id))
 
 	function handleClick() {
@@ -47,15 +49,19 @@
 			<input type="checkbox" class="print-checkbox" checked={isSelected} onchange={toggleSelection}>
 		</div>
 	{/if}
-	<div class="dict-item-char" style="--char-count:{card.simp.length}">{card.simp}</div>
+	<div class="dict-item-char" style="--char-count:{card.front.length}">{card.front}</div>
 	<div class="dict-item-details">
-		<div class="dict-item-pinyin">{pinyinToShow}</div>
+		{#if pack.labels.phoneticField && phoneticToShow}
+			<div class="dict-item-pinyin">{phoneticToShow}</div>
+		{/if}
 		<div class="dict-item-english">
-			<DefinitionList english={englishToShow} truncate={true} />
+			<DefinitionList english={translationToShow} truncate={true} />
 		</div>
 		{#if card.notes}
 			<div style="font-size:0.8rem;color:var(--label);margin-top:2px;font-style:italic;">{card.notes}</div>
 		{/if}
 	</div>
-	<div class="dict-item-hsk">HSK {card.hsk ?? '?'}</div>
+	{#if pack.difficultyLabel && card.difficulty != null}
+		<div class="dict-item-hsk">{pack.difficultyLabel} {card.difficulty}</div>
+	{/if}
 </div>

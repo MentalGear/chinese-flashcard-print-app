@@ -35,5 +35,7 @@
 	<div class="collection-card-count">{countStr}</div>
 	{#if isArchive}
 		<div class="card-archived-banner">archived</div>
+	{:else if collection.lang && collection.lang !== 'chinese'}
+		<div class="card-archived-banner" style="background:var(--secondary);color:#fff;">{collection.lang.slice(0, 2).toUpperCase()}</div>
 	{/if}
 </div>

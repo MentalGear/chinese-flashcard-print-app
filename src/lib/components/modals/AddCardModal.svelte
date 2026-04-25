@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/stores'
 	import { modals, modalCtx, data, commitAddCards } from '$lib/store.svelte'
-	import { search, getStatistics } from '$lib/search'
+	import { getPack } from '$lib/language-packs'
 	import { generateId } from '$lib/utils'
 	import type { Card } from '$lib/types'
+	import type { DictEntry } from '$lib/language-pack'
 	import ResponsiveModal from '../ResponsiveModal.svelte'
 	import Button from '../ui/Button.svelte'
 	import Input from '../ui/Input.svelte'
@@ -14,17 +15,20 @@
 		$page.params.name ? decodeURIComponent($page.params.name) : (modalCtx.editCardCollectionName ?? '')
 	)
 
+	const pack = $derived(getPack(data.collections[collectionName]?.lang ?? 'chinese'))
+
 	let searchTerm = $state('')
-	let hskFilter = $state('all')
-	let results = $state<any[]>([])
+	let difficultyFilter = $state('all')
+	let results = $state<DictEntry[]>([])
 	let stagedCards = $state<Card[]>([])
 	let isSearching = $state(false)
 	let searchInputRef = $state<HTMLInputElement | null>(null)
 
-	const hskOptions = [
-		{ value: 'all', label: 'All' },
-		...([1,2,3,4,5,6].map(n => ({ value: String(n), label: `HSK ${n}` })))
-	]
+	const difficultyOptions = $derived.by(() => {
+		const base = [{ value: 'all', label: 'All' }]
+		if (!pack.difficultyBands) return base
+		return [...base, ...pack.difficultyBands.map(b => ({ value: b.value, label: b.label }))]
+	})
 
 	const collectionCardIds = $derived(
 		new Set(
@@ -32,9 +36,9 @@
 		)
 	)
 
-	const collectionSimps = $derived(
+	const collectionKeys = $derived(
 		new Set(
-			(collectionName && data.collections[collectionName]?.cards.map((c) => c.simp + '|' + c.pinyin)) || []
+			(collectionName && data.collections[collectionName]?.cards.map((c) => c.front + '|' + c.phonetic)) || []
 		)
 	)
 
@@ -43,20 +47,20 @@
 		if (modals.addCard && collectionName) {
 			stagedCards = JSON.parse(JSON.stringify(data.collections[collectionName]?.cards ?? []))
 			searchTerm = ''
-			hskFilter = 'all'
+			difficultyFilter = 'all'
 			results = []
 			isSearching = false
-			// Focus after the dialog animation completes
 			setTimeout(() => searchInputRef?.focus(), 80)
 		}
 	})
 
-	// Debounced search — runs the heavy search in a separate task to avoid blocking render
+	// Debounced search
 	let debounceTimer: ReturnType<typeof setTimeout>
 	let searchRunId = 0
 	$effect(() => {
 		const term = searchTerm
-		const filter = hskFilter
+		const filter = difficultyFilter
+		const currentPack = pack
 		clearTimeout(debounceTimer)
 		if (!term.trim()) {
 			results = []
@@ -66,16 +70,12 @@
 		isSearching = true
 		debounceTimer = setTimeout(() => {
 			const runId = ++searchRunId
-			// Yield to the event loop so Svelte can render the spinner first
 			setTimeout(() => {
 				if (runId !== searchRunId) return
-				let res = search(term.trim(), 200)
+				let res = currentPack.search(term.trim(), 200)
 				if (filter !== 'all') {
-					const lvl = Number(filter)
-					res = res.filter((e: any) => {
-						const stats = getStatistics(e)
-						return stats?.hskLevel === lvl
-					})
+					const lvl = Number(filter) || filter
+					res = res.filter((e) => String(e.difficulty) === String(lvl))
 				}
 				results = res.slice(0, 100)
 				isSearching = false
@@ -84,37 +84,36 @@
 		return () => clearTimeout(debounceTimer)
 	})
 
-	function isStagedKey(entry: any) {
-		return entry.simp + '|' + entry.pinyin
+	function entryKey(entry: DictEntry) {
+		return entry.front + '|' + entry.phonetic
 	}
 
-	function isInStaged(entry: any) {
-		return stagedCards.some((c) => c.simp === entry.simp && c.pinyin === entry.pinyin)
+	function isInStaged(entry: DictEntry) {
+		return stagedCards.some((c) => c.front === entry.front && c.phonetic === entry.phonetic)
 	}
 
-	function isInCollection(entry: any) {
-		return collectionSimps.has(isStagedKey(entry))
+	function isInCollection(entry: DictEntry) {
+		return collectionKeys.has(entryKey(entry))
 	}
 
-	function toggleCard(entry: any) {
+	function toggleCard(entry: DictEntry) {
 		const idx = stagedCards.findIndex(
-			(c) => c.simp === entry.simp && c.pinyin === entry.pinyin
+			(c) => c.front === entry.front && c.phonetic === entry.phonetic
 		)
 		if (idx !== -1) {
 			stagedCards = stagedCards.filter((_, i) => i !== idx)
 		} else {
-			const stats = getStatistics(entry)
-			const defsToShow = entry.definitions.slice(0, 5)
-			let english = defsToShow.join('; ')
-			if (entry.definitions.length > 5) english += ' (...)'
+			const defsToShow = entry.translations.slice(0, 5)
+			let translation = defsToShow.join('; ')
+			if (entry.translations.length > 5) translation += ' (...)'
 			stagedCards = [
 				...stagedCards,
 				{
 					id: generateId(),
-					simp: entry.simp,
-					pinyin: entry.pinyin,
-					english,
-					hsk: stats?.hskLevel,
+					front: entry.front,
+					phonetic: entry.phonetic,
+					translation,
+					difficulty: entry.difficulty,
 					addedAt: Date.now()
 				}
 			]
@@ -139,19 +138,21 @@
 			<Input
 				bind:value={searchTerm}
 				bind:ref={searchInputRef}
-				placeholder="Search characters, pinyin, or meaning…"
+				placeholder={pack.labels.searchPlaceholder}
 				style="width:100%;"
 			/>
-			<SegmentedControl
-				options={hskOptions}
-				value={hskFilter}
-				onchange={(v) => { hskFilter = v }}
-			/>
+			{#if pack.difficultyBands && pack.difficultyBands.length > 0}
+				<SegmentedControl
+					options={difficultyOptions}
+					value={difficultyFilter}
+					onchange={(v) => { difficultyFilter = v }}
+				/>
+			{/if}
 		</div>
 
 		{#if searchTerm.trim() && !isSearching && results.length > 0}
 			<div class="search-banner">
-				{results.length} result{results.length === 1 ? '' : 's'} for "{searchTerm.trim()}"{hskFilter !== 'all' ? ` in HSK ${hskFilter}` : ''}
+				{results.length} result{results.length === 1 ? '' : 's'} for "{searchTerm.trim()}"{difficultyFilter !== 'all' && pack.difficultyLabel ? ` in ${pack.difficultyLabel} ${difficultyFilter}` : ''}
 			</div>
 		{/if}
 
@@ -159,9 +160,10 @@
 			{#if isSearching}
 				<div class="loading-overlay show"><div class="spinner"></div></div>
 			{/if}
-			{#each results as entry (entry.simp + '|' + entry.pinyin)}
+			{#each results as entry (entryKey(entry))}
 				<DictionaryItem
 					{entry}
+					{pack}
 					inStaged={isInStaged(entry)}
 					inCollection={isInCollection(entry) && !isInStaged(entry)}
 					ontoggle={toggleCard}
@@ -170,10 +172,10 @@
 			{#if !isSearching && results.length === 0}
 				<div style="padding:40px 20px;text-align:center;color:var(--label);opacity:0.8;">
 					{#if searchTerm.trim()}
-						<div style="font-size:1.1rem;">No results found{hskFilter !== 'all' ? ` in HSK ${hskFilter}` : ''}.</div>
+						<div style="font-size:1.1rem;">No results found{difficultyFilter !== 'all' && pack.difficultyLabel ? ` in ${pack.difficultyLabel} ${difficultyFilter}` : ''}.</div>
 					{:else}
-						<div style="font-family:var(--font-head);font-size:2rem;font-weight:800;margin-bottom:10px;">Type to Search</div>
-						<p style="font-size:1.1rem;">Find HSK characters to add them to your collection.</p>
+						<div style="font-family:var(--font-head);font-size:2rem;font-weight:800;margin-bottom:10px;">{pack.labels.emptyStateTitle}</div>
+						<p style="font-size:1.1rem;">{pack.labels.emptyStateBody}</p>
 					{/if}
 				</div>
 			{/if}

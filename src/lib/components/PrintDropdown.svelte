@@ -40,31 +40,31 @@
 
 	function handleModeChange(val: string) {
 		ui.pdfDownloadMode = val === 'pdf'
-		if (!ios) localStorage.setItem('chinese-flashcards-print-mode', val)
+		if (!ios) localStorage.setItem('flashcards-print-mode', val)
 	}
 
 	function handleSize(e: Event) {
 		const val = (e.target as HTMLSelectElement).value as 'a6' | 'a8'
 		ui.printSize = val
-		localStorage.setItem('chinese-flashcards-print-size', val)
+		localStorage.setItem('flashcards-print-size', val)
 	}
 
 	function handleOrientation(e: Event) {
 		const val = (e.target as HTMLSelectElement).value as 'portrait' | 'landscape'
 		ui.printOrientation = val
-		localStorage.setItem('chinese-flashcards-print-orientation', val)
+		localStorage.setItem('flashcards-print-orientation', val)
 	}
 
 	function handleNotes(e: Event) {
 		const val = (e.target as HTMLInputElement).checked
 		ui.includeNotesInPrint = val
-		localStorage.setItem('chinese-flashcards-print-notes', val ? '1' : '0')
+		localStorage.setItem('flashcards-print-notes', val ? '1' : '0')
 	}
 
 	function handleCutLines(e: Event) {
 		const val = (e.target as HTMLInputElement).checked
 		ui.showCutLines = val
-		localStorage.setItem('chinese-flashcards-cut-lines', val ? '1' : '0')
+		localStorage.setItem('flashcards-cut-lines', val ? '1' : '0')
 	}
 
 	async function handleSelection(mode: 'manual' | 'new' | 'all') {

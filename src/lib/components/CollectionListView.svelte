@@ -3,6 +3,7 @@
 	import { cubicIn, cubicOut } from 'svelte/easing'
 	import FlashCard from './FlashCard.svelte'
 	import FlashCardListItem from './FlashCardListItem.svelte'
+	import { getPack } from '$lib/language-packs'
 	import type { Collection } from '$lib/types'
 
 	interface Props {
@@ -10,6 +11,8 @@
 		collection: Collection
 	}
 	let { name, collection }: Props = $props()
+
+	const pack = $derived(getPack(collection.lang ?? 'chinese'))
 
 	const rawCards = $derived(
 		[...collection.cards].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))
@@ -64,7 +67,7 @@
 	<div class="dictionary-list-view collection-list-view">
 		{#each visibleCards as card (card.id)}
 			<div in:listItemIn out:listItemOut>
-				<FlashCardListItem {card} collectionName={name} />
+				<FlashCardListItem {card} collectionName={name} {pack} />
 			</div>
 		{/each}
 		{#if !ui.showHiddenCards}
@@ -85,7 +88,7 @@
 	<div class="cards-grid">
 		{#each visibleCards as card (card.id)}
 			<div in:cardIn out:cardOut style="width:100%;min-width:0;">
-				<FlashCard {card} collectionName={name} mode="both" />
+				<FlashCard {card} collectionName={name} {pack} mode="both" />
 			</div>
 		{/each}
 

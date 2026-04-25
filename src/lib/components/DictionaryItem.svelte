@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { getStatistics } from '$lib/search'
+	import type { DictEntry, LanguagePack } from '$lib/language-pack'
 
 	interface Props {
-		entry: any
+		entry: DictEntry
+		pack: LanguagePack
 		inStaged: boolean
 		inCollection: boolean
-		ontoggle: (entry: any) => void
+		ontoggle: (entry: DictEntry) => void
 	}
-	let { entry, inStaged, inCollection, ontoggle }: Props = $props()
+	let { entry, pack, inStaged, inCollection, ontoggle }: Props = $props()
 
-	const defsToShow = $derived(entry.definitions.slice(0, 5))
-	const hasMore = $derived(entry.definitions.length > 5)
-	const hskLevel = $derived(getStatistics(entry)?.hskLevel)
+	const defsToShow = $derived(entry.translations.slice(0, 5))
+	const hasMore = $derived(entry.translations.length > 5)
 </script>
 
 <div
@@ -21,14 +21,16 @@
 	tabindex="0"
 	onkeydown={(e) => e.key === 'Enter' && ontoggle(entry)}
 >
-	<div class="dict-item-char" style="--char-count:{entry.simp.length}">{entry.simp}</div>
+	<div class="dict-item-char" style="--char-count:{entry.front.length}">{entry.front}</div>
 	<div class="dict-item-details">
 		{#if inCollection}
 			<div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--secondary);font-weight:700;margin-bottom:2px;">
 				Already in collection
 			</div>
 		{/if}
-		<div class="dict-item-pinyin">{entry.pinyin}</div>
+		{#if pack.labels.phoneticField && entry.phonetic}
+			<div class="dict-item-pinyin">{entry.phonetic}</div>
+		{/if}
 		<div class="dict-item-english">
 			<ul class="definition-list">
 				{#each defsToShow as def}
@@ -40,6 +42,8 @@
 			</ul>
 		</div>
 	</div>
-	<div class="dict-item-hsk">HSK {hskLevel ?? '?'}</div>
+	{#if pack.difficultyLabel && entry.difficulty != null}
+		<div class="dict-item-hsk">{pack.difficultyLabel} {entry.difficulty}</div>
+	{/if}
 	<div class="dict-item-add">{inStaged ? '－' : '＋'}</div>
 </div>
