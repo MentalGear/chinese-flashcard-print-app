@@ -52,7 +52,17 @@ export function search(term: string, limit = 100) {
 		})
 		.sort((a: any, b: any) => b.score - a.score)
 
-	return results.slice(0, limit)
+	// The lexicon has multiple entries per simp+pinyin (different trad. forms / definitions).
+	// Deduplicate after sorting so we keep the highest-scoring instance.
+	const seen = new Set<string>()
+	const deduped = results.filter((e: any) => {
+		const key = e.simp + '|' + e.pinyin
+		if (seen.has(key)) return false
+		seen.add(key)
+		return true
+	})
+
+	return deduped.slice(0, limit)
 }
 
 export { entries, getStatistics }
