@@ -90,7 +90,6 @@ export const spanishPack: LanguagePack = {
 		label: CEFR_LABELS[n]
 	})),
 	difficultyLabel: 'CEFR',
-	maxDifficultyLevel: 6,
 	// No scorePhonetic — Spanish cards have no phonetic field
 	scoreTranslation,
 	// No accentBar — Spanish word front face has no tone input

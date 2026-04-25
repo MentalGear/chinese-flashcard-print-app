@@ -165,6 +165,7 @@ function scoreTranslation(input: string, correctEnglish: string): 0 | 0.5 | 1 {
 
 // ── Pack entry lookup ─────────────────────────────────────────────────────────
 
+// raw lexicon entries use CEDICT field names (simp, pinyin, definitions, trad, …)
 function getEntry(front: string, phonetic: string): DictEntry | undefined {
 	const raw = (entries as any[]).find(
 		(e: any) => e.simp === front && e.pinyin === phonetic
@@ -199,7 +200,6 @@ export const chinesePack: LanguagePack = {
 	getEntry,
 	difficultyBands: [1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `HSK ${n}` })),
 	difficultyLabel: 'HSK',
-	maxDifficultyLevel: 6,
 	scorePhonetic,
 	scoreTranslation,
 	accentBar: [

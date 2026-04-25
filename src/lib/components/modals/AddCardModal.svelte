@@ -74,8 +74,7 @@
 				if (runId !== searchRunId) return
 				let res = currentPack.search(term.trim(), 200)
 				if (filter !== 'all') {
-					const lvl = Number(filter) || filter
-					res = res.filter((e) => String(e.difficulty) === String(lvl))
+					res = res.filter((e) => String(e.difficulty) === filter)
 				}
 				results = res.slice(0, 100)
 				isSearching = false

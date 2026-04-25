@@ -2,7 +2,7 @@
 	import { ui, modalCtx, openModal, updatePrintSession } from '$lib/store.svelte'
 	import DefinitionList from './DefinitionList.svelte'
 	import type { Card } from '$lib/types'
-	import type { LanguagePack } from '$lib/language-pack'
+	import { getDifficultyLabel, type LanguagePack } from '$lib/language-pack'
 
 	interface Props {
 		card: Card
@@ -62,6 +62,6 @@
 		{/if}
 	</div>
 	{#if pack.difficultyLabel && card.difficulty != null}
-		<div class="dict-item-hsk">{pack.difficultyLabel} {card.difficulty}</div>
+		<div class="dict-item-hsk">{getDifficultyLabel(pack, card.difficulty)}</div>
 	{/if}
 </div>

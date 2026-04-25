@@ -28,8 +28,7 @@ export interface LanguagePack {
 	// ── Difficulty ────────────────────────────────────────────────────────────────
 	// undefined = no difficulty system; badge + filter hidden
 	difficultyBands?: DifficultyBand[]
-	difficultyLabel?: string   // "HSK" | "CEFR" — shown in badge and filter header
-	maxDifficultyLevel?: number // entries above this are excluded from search
+	difficultyLabel?: string   // "HSK" | "CEFR" — shown in filter header
 
 	// ── Quiz scoring ─────────────────────────────────────────────────────────────
 	// scorePhonetic is optional — if absent, "Phonetic" answer type is hidden in quiz
@@ -57,3 +56,13 @@ export interface LanguagePack {
 		emptyStateBody: string
 	}
 }
+
+// Resolve a numeric difficulty to its band label (e.g. 1 → "HSK 1" for Chinese, "A1" for Spanish)
+export function getDifficultyLabel(pack: LanguagePack, difficulty: number): string {
+	if (pack.difficultyBands) {
+		const band = pack.difficultyBands.find((b) => b.value === String(difficulty))
+		if (band) return band.label
+	}
+	return pack.difficultyLabel ? `${pack.difficultyLabel} ${difficulty}` : String(difficulty)
+}
+

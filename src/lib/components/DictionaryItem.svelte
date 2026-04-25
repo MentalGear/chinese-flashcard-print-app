@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { DictEntry, LanguagePack } from '$lib/language-pack'
+	import { getDifficultyLabel, type DictEntry, type LanguagePack } from '$lib/language-pack'
 
 	interface Props {
 		entry: DictEntry
@@ -43,7 +43,7 @@
 		</div>
 	</div>
 	{#if pack.difficultyLabel && entry.difficulty != null}
-		<div class="dict-item-hsk">{pack.difficultyLabel} {entry.difficulty}</div>
+		<div class="dict-item-hsk">{getDifficultyLabel(pack, entry.difficulty)}</div>
 	{/if}
 	<div class="dict-item-add">{inStaged ? '－' : '＋'}</div>
 </div>
