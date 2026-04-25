@@ -15,6 +15,7 @@ export interface QuizItem {
 	answerType: 'pinyin' | 'definitions'
 	attempts: number
 	timeStarted: number
+	timeSpent: number
 	score: 0 | 0.5 | 1
 	done: boolean
 	isRepeat: boolean
@@ -119,6 +120,7 @@ export function buildSession(
 			answerType,
 			attempts: 0,
 			timeStarted: 0,
+			timeSpent: 0,
 			score: 0,
 			done: false,
 			isRepeat: false,

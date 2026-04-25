@@ -96,6 +96,7 @@
 	// ── Score commit ──────────────────────────────────────────────────────────────
 	function commitScore(score: 0 | 0.5 | 1) {
 		if (!item || !card) return
+		item.timeSpent = item.timeStarted > 0 ? Date.now() - item.timeStarted : 0
 		item.score = score
 		item.done = true
 		showFeedback = true
@@ -110,7 +111,7 @@
 
 		// If wrong and repeatWrong, append a repeat at the end of remaining items
 		if (item.score === 0 && quizConfig.repeatWrong && !item.isRepeat) {
-			const repeat = { ...item, done: false, attempts: 0, score: 0 as const, isRepeat: true, timeStarted: 0 }
+			const repeat = { ...item, done: false, attempts: 0, score: 0 as const, isRepeat: true, timeStarted: 0, timeSpent: 0 }
 			session.items.push(repeat)
 		}
 

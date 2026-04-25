@@ -27,7 +27,7 @@
 		for (const item of doneItems) {
 			if (seen.has(item.card.id)) continue
 			seen.add(item.card.id)
-			const timeSpent = item.timeStarted > 0 ? Date.now() - item.timeStarted : 5000
+			const timeSpent = item.timeSpent > 0 ? item.timeSpent : 5000
 			const difficulty = computeItemDifficulty({ score: item.score, timeSpent, attempts: item.attempts })
 			results.push({ card: item.card, collectionName: item.collectionName, score: item.score, timeSpent, attempts: item.attempts, difficulty })
 		}
