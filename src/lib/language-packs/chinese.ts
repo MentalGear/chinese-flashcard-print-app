@@ -203,11 +203,11 @@ export const chinesePack: LanguagePack = {
 	scorePhonetic,
 	scoreTranslation,
 	accentBar: [
-		{ tone: 1, label: 'ā' },
-		{ tone: 2, label: 'á' },
-		{ tone: 3, label: 'ǎ' },
-		{ tone: 4, label: 'à' },
-		{ tone: 'n', label: '◌' }
+		{ tone: 1, label: 'ˉ' },
+		{ tone: 2, label: 'ˊ' },
+		{ tone: 3, label: 'ˇ' },
+		{ tone: 4, label: 'ˋ' },
+		{ tone: 'n', label: '·' }
 	],
 	applyAccent: applyToneToChar,
 	frontFontSize,

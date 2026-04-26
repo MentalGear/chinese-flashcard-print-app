@@ -17,11 +17,8 @@
 		item ? getPack(data.collections[item.collectionName]?.lang ?? 'chinese') : chinesePack
 	)
 
-	const accentButtons = $derived(
-		item?.answerType === 'phonetic' && !writingRevealed
-			? (itemPack.accentBar ?? [])
-			: []
-	)
+	// Show accent bar for any writing item whose pack provides one
+	const accentButtons = $derived(itemPack.accentBar ?? [])
 
 	// ── Multiple choice options (shuffled once per item, stable via index key) ─
 	let shuffledOptions = $state<{ card: typeof card; isCorrect: boolean }[]>([])
@@ -94,10 +91,12 @@
 		const input = e.target as HTMLInputElement | HTMLTextAreaElement
 		const val = input.value
 		const lastChar = val[val.length - 1]?.toLowerCase()
-		if (lastChar && 'aeiouü'.includes(lastChar)) {
-			const toned = itemPack.applyAccent(lastChar, ui.quizAccentArmed)
-			writingAnswer = val.slice(0, -1) + toned
-			ui.quizAccentArmed = null
+		if (lastChar) {
+			const accented = itemPack.applyAccent(lastChar, ui.quizAccentArmed)
+			if (accented !== lastChar) {
+				writingAnswer = val.slice(0, -1) + accented
+				ui.quizAccentArmed = null
+			}
 		}
 	}
 
@@ -249,10 +248,12 @@
 								placeholder="Type the translation…"
 								bind:value={writingAnswer}
 								disabled={writingRevealed}
+								oninput={handleWritingInput}
+								onblur={() => ui.quizAccentArmed = null}
 							></textarea>
 						{/if}
 
-						{#if accentButtons.length > 0}
+						{#if accentButtons.length > 0 && !writingRevealed}
 							<div class="quiz-accent-bar">
 								{#each accentButtons as btn}
 									<button

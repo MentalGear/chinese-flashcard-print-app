@@ -85,6 +85,17 @@ function scoreTranslation(input: string, correct: string): 0 | 0.5 | 1 {
 	return 0
 }
 
+// ── Accent input ──────────────────────────────────────────────────────────────
+
+const ACUTE_MAP: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' }
+
+function applyAccent(char: string, tone: string | number): string {
+	const c = char.toLowerCase()
+	if (tone === '´') return ACUTE_MAP[c] ?? char
+	if (tone === '~') return c === 'n' ? 'ñ' : char
+	return char
+}
+
 // ── Font sizing ────────────────────────────────────────────────────────────────
 
 function frontFontSize(content: string): { print: string; ui: string } {
@@ -108,7 +119,11 @@ export const spanishPack: LanguagePack = {
 	difficultyLabel: 'CEFR',
 	// No scorePhonetic — Spanish cards have no phonetic field
 	scoreTranslation,
-	// No accentBar — Spanish word front face has no tone input
+	accentBar: [
+		{ tone: '´', label: '´' },
+		{ tone: '~', label: '~' }
+	],
+	applyAccent,
 	frontFontSize,
 	labels: {
 		frontField: 'Word',
