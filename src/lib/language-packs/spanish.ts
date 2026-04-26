@@ -120,9 +120,10 @@ export const spanishPack: LanguagePack = {
 	// No scorePhonetic — Spanish cards have no phonetic field
 	scoreTranslation,
 	accentBar: [
-		{ tone: '´', label: '´' },
-		{ tone: '~', label: '~' }
+		{ tone: '´', label: `<svg viewBox="0 0 24 20" width="32" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="17" x2="19" y2="3"/></svg>` },
+		{ tone: '~', label: `<svg viewBox="0 0 24 20" width="32" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 10 Q7 5,12 10 Q17 15,21 10"/></svg>` }
 	],
+	accentBarAnswerTypes: ['translation'],
 	applyAccent,
 	frontFontSize,
 	labels: {

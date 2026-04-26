@@ -17,8 +17,12 @@
 		item ? getPack(data.collections[item.collectionName]?.lang ?? 'chinese') : chinesePack
 	)
 
-	// Show accent bar for any writing item whose pack provides one
-	const accentButtons = $derived(itemPack.accentBar ?? [])
+	// Show accent bar only when the current answer type is in the pack's allowed list
+	const accentButtons = $derived(
+		item && itemPack.accentBar && (itemPack.accentBarAnswerTypes ?? ['phonetic']).includes(item.answerType)
+			? itemPack.accentBar
+			: []
+	)
 
 	// ── Multiple choice options (shuffled once per item, stable via index key) ─
 	let shuffledOptions = $state<{ card: typeof card; isCorrect: boolean }[]>([])
@@ -31,6 +35,7 @@
 	// ── Writing ─────────────────────────────────────────────────────────────────
 	let writingAnswer = $state('')
 	let writingRevealed = $state(false)
+	let writingInputEl = $state<HTMLInputElement | HTMLTextAreaElement | null>(null)
 
 	// Rebuild options whenever the item changes
 	$effect(() => {
@@ -237,6 +242,7 @@
 								type="text"
 								placeholder="Type phonetic (e.g. nǐ hǎo or ni3 hao3)"
 								bind:value={writingAnswer}
+								bind:this={writingInputEl}
 								disabled={writingRevealed}
 								oninput={handleWritingInput}
 								onblur={() => ui.quizAccentArmed = null}
@@ -247,6 +253,7 @@
 								rows="2"
 								placeholder="Type the translation…"
 								bind:value={writingAnswer}
+								bind:this={writingInputEl}
 								disabled={writingRevealed}
 								oninput={handleWritingInput}
 								onblur={() => ui.quizAccentArmed = null}
@@ -258,8 +265,12 @@
 								{#each accentButtons as btn}
 									<button
 										class={ui.quizAccentArmed === btn.tone ? 'armed' : ''}
-										onclick={() => ui.quizAccentArmed = ui.quizAccentArmed === btn.tone ? null : btn.tone}
-									>{btn.label}</button>
+										onmousedown={(e) => e.preventDefault()}
+										onclick={() => {
+											ui.quizAccentArmed = ui.quizAccentArmed === btn.tone ? null : btn.tone
+											writingInputEl?.focus()
+										}}
+									>{@html btn.label}</button>
 								{/each}
 							</div>
 						{/if}

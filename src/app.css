@@ -1242,11 +1242,14 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
 }
 .quiz-accent-bar button {
   flex: 1;
-  height: 40px;
+  height: 56px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: transparent;
-  font-size: 1.1rem;
+  font-size: 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   color: var(--ink);
   transition: all 150ms;

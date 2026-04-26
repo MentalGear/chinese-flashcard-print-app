@@ -36,8 +36,10 @@ export interface LanguagePack {
 	scoreTranslation(input: string, correct: string): 0 | 0.5 | 1
 
 	// ── Phonetic input bar ────────────────────────────────────────────────────────
-	// Shown during writing quiz when answerType='phonetic'. undefined = no bar.
+	// Shown during writing quiz for the listed answerTypes. undefined = no bar.
 	accentBar?: AccentButton[]
+	// Which answerTypes should show the accent bar; defaults to ['phonetic'] if absent.
+	accentBarAnswerTypes?: string[]
 	// Apply a tone/accent to a vowel character. Used when accent bar button is tapped.
 	applyAccent?(char: string, tone: number | string): string
 

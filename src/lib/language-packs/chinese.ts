@@ -203,12 +203,13 @@ export const chinesePack: LanguagePack = {
 	scorePhonetic,
 	scoreTranslation,
 	accentBar: [
-		{ tone: 1, label: 'ˉ' },
-		{ tone: 2, label: 'ˊ' },
-		{ tone: 3, label: 'ˇ' },
-		{ tone: 4, label: 'ˋ' },
-		{ tone: 'n', label: '·' }
+		{ tone: 1, label: `<svg viewBox="0 0 24 20" width="32" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/></svg>` },
+		{ tone: 2, label: `<svg viewBox="0 0 24 20" width="32" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="17" x2="21" y2="3"/></svg>` },
+		{ tone: 3, label: `<svg viewBox="0 0 24 20" width="32" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,3 9,15 15,9 21,3"/></svg>` },
+		{ tone: 4, label: `<svg viewBox="0 0 24 20" width="32" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="3" x2="21" y2="17"/></svg>` },
+		{ tone: 'n', label: `<svg viewBox="0 0 24 20" width="32" height="28"><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>` }
 	],
+	accentBarAnswerTypes: ['phonetic'],
 	applyAccent: applyToneToChar,
 	frontFontSize,
 	frontFontFamily: "'Noto Sans SC', 'Playfair Display', Georgia, serif",
