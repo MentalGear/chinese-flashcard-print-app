@@ -2,16 +2,14 @@
 
 A web-based application for browsing HSK-leveled dictionary entries, selecting them for study, and printing them as professional-grade A6 cards on A4 paper.
 
-
-# add some later point
-[] add a8 printing, needs new layout: defintions needs to flow in one line, separated by a bullet point. if Personal note, we need to reserve the last x px height of the card back to allow for the personal note. Maybe just overlay it with some max-height and a fade on top, so that the overlying exceeding definitions fade out.
-[] convert to sveltekit adapter static and VITE PWA
-    - svelte 5 runes
-    - use shadcn svelte (preinstall all)
-    - import from 'chinese-learning-app'
+# TODO
+  - import from 'chinese-learning-app'
       - the database build and esm dictionary under /packages
       - quiz interface
       - HSK downloader from this
+  - [ ] tag words in the 2 basic levels for each language, to allow for starter collections like 'food' etc
+
+
 
 ## Features
 
