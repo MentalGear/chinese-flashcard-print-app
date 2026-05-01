@@ -30,6 +30,15 @@
 
 	const collectionNames = $derived(Object.keys(storeData.collections))
 
+	// BCP-47 lang code passed to Flashcard for WebSpeech
+	const speechLang = $derived.by(() => {
+		if (selectedSource.startsWith('hsk:')) return 'zh-CN'
+		const name = selectedSource.slice('collection:'.length)
+		const col = storeData.collections[name]
+		if (!col) return 'zh-CN'
+		return col.lang === 'spanish' ? 'es-ES' : 'zh-CN'
+	})
+
 	// ── Map sources to CardData ───────────────────────────────────────────────
 
 	function dictEntryToCard(e: DictEntry): CardData {
@@ -240,6 +249,7 @@
 						bind:this={cardInstances[card.id]}
 						bind:snapshot={snapshots[card.id]}
 						isActive={activeId === card.id}
+						lang={speechLang}
 						onRequestForHanziWriting={(s) => (hanziForWriting = s)}
 					/>
 				</div>

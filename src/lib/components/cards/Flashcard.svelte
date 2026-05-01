@@ -12,11 +12,13 @@
     let {
         data,
         isActive = false,
+        lang = 'zh-CN',
         snapshot = $bindable(),
         onRequestForHanziWriting,
     } = $props<{
         data: CardData
         isActive: boolean
+        lang?: string
         snapshot?: any
         onRequestForHanziWriting?: (str: string) => void
     }>()
@@ -99,11 +101,15 @@
             window.speechSynthesis.cancel()
             const speakWithVoice = () => {
                 const utterance = new SpeechSynthesisUtterance(data.char)
-                utterance.lang = 'zh-CN'
+                utterance.lang = lang
                 const voices = window.speechSynthesis.getVoices()
-                const tingting = voices.find((voice) => voice.name === 'Tingting')
-                if (tingting) utterance.voice = tingting
-                // Play slower for clarity
+                if (lang.startsWith('zh')) {
+                    const tingting = voices.find((v) => v.name === 'Tingting')
+                    if (tingting) utterance.voice = tingting
+                } else {
+                    const preferred = voices.find((v) => v.lang.startsWith(lang.slice(0, 2)))
+                    if (preferred) utterance.voice = preferred
+                }
                 utterance.rate = 0.5
                 window.speechSynthesis.speak(utterance)
             }
@@ -151,7 +157,8 @@
     }
 
     function playAudio() {
-        if ($audioSource === 'webspeech') {
+        // audio-cmn only has Chinese files; fall back to WebSpeech for other langs
+        if ($audioSource === 'webspeech' || !lang.startsWith('zh')) {
             playAudioWithWebSpeech()
         } else {
             playAudioWithAudioCMN()
