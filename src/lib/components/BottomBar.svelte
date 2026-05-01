@@ -3,6 +3,7 @@
 	import { ui, modals, modalCtx, cancelPrintSelection, quizConfig, quizSession, data, openModal } from '$lib/store.svelte'
 	import { applyFrontFaceFont } from '$lib/theme'
 	import { getPack, chinesePack } from '$lib/language-packs'
+	import { goto } from '$app/navigation'
 	import Button from './ui/Button.svelte'
 	import SegmentedControl from './ui/SegmentedControl.svelte'
 
@@ -123,6 +124,7 @@
 				<span style="font-size:1.2rem;margin-right:4px;">＋</span> Add Collection
 			</Button>
 			<Button variant="secondary" onclick={openQuizStart}>Quiz</Button>
+			<Button variant="secondary" onclick={() => goto('/new-quiz')}>Cards</Button>
 		</div>
 	{:else if isCollectionView}
 		<div style="display:flex;gap:16px;align-items:center;">
