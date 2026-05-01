@@ -3,6 +3,7 @@
 	import { onNavigate } from '$app/navigation'
 	import '../app.css'
 	import { initStore, ui, modals } from '$lib/store.svelte'
+	import { initDictionary } from '$lib/dictionary.svelte'
 	import TopBar from '$lib/components/TopBar.svelte'
 	import BottomBar from '$lib/components/BottomBar.svelte'
 	import PrintArea from '$lib/components/PrintArea.svelte'
@@ -22,6 +23,7 @@
 
 	onMount(() => {
 		initStore()
+		initDictionary()
 	})
 
 	// Close all modals and reset selection mode on navigation

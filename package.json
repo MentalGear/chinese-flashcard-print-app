@@ -7,6 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
+    "setup:dictionary": "bun scripts/setup-dictionary.ts",
     "test": "playwright test",
     "test:update": "playwright test --update-snapshots"
   },
@@ -41,7 +42,7 @@
   "dependencies": {
     "@playwright/test": "^1.52.0",
     "@zumer/snapdom": "^2.8.0",
-    "chinese-lexicon": "^1.0.43",
+    "@chinese-learning/chinese-dictionary": "file:../chinese-dictionary/packages/dictionary",
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "shadcn-svelte": "^1.0.0",

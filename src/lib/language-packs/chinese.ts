@@ -1,6 +1,20 @@
-import entries from 'chinese-lexicon/dictionary'
-import { getStatistics } from 'chinese-lexicon/statistics'
-import type { LanguagePack, DictEntry } from '$lib/language-pack'
+import { getAllEntries, lookupByChar, getDefinitions, stripTones, type DictEntry } from '$lib/dictionary.svelte'
+import type { LanguagePack, DictEntry as PackEntry } from '$lib/language-pack'
+
+// ── Entry → PackEntry adapter ─────────────────────────────────────────────────
+
+function toPackEntry(e: DictEntry): PackEntry {
+	return {
+		front: e.char_content,
+		phonetic: e.pinyin ?? '',
+		translations: getDefinitions(e),
+		altForms: e.detail && (e.detail as any).trad_or_simp_alternate_char
+			? [(e.detail as any).trad_or_simp_alternate_char as string]
+			: undefined,
+		searchTokens: e.pinyin ? [stripTones(e.pinyin)] : undefined,
+		difficulty: e.hsk_level
+	}
+}
 
 // ── Search helpers ────────────────────────────────────────────────────────────
 
@@ -15,68 +29,60 @@ const isWholeWordMatch = (str: string, term: string) => {
 
 const latinRegex = /[a-zA-Z]/
 
-function chineseSearch(term: string, limit = 100): DictEntry[] {
+function chineseSearch(term: string, limit = 100): PackEntry[] {
 	term = term.toLowerCase()
+	const stripped = stripTones(term)
+	const entries = getAllEntries() as DictEntry[]
 
-	const results = (entries as any[])
-		.filter((e: any) => {
-			if (latinRegex.test(e.simp)) return false
-			const stats = getStatistics(e)
-			if (!stats || stats.hskLevel > 6) return false
+	const results = entries
+		.filter((e) => {
+			if (latinRegex.test(e.char_content)) return false
+			const defs = getDefinitions(e)
+			const pinyin = e.pinyin ?? ''
+			const pinyinStripped = stripTones(pinyin.toLowerCase())
 			return (
-				e.definitions.some((d: string) => isSubstringMatch(d, term)) ||
-				isSubstringMatch(e.simp, term) ||
-				isSubstringMatch(e.trad, term) ||
-				isSubstringMatch(e.searchablePinyin, term) ||
-				isSubstringMatch(e.pinyinTones, term) ||
-				isSubstringMatch(e.pinyin, term)
+				defs.some((d) => isSubstringMatch(d, term)) ||
+				isSubstringMatch(e.char_content, term) ||
+				isSubstringMatch(e.gloss ?? '', term) ||
+				isSubstringMatch(pinyin.toLowerCase(), term) ||
+				isSubstringMatch(pinyinStripped, stripped)
 			)
 		})
-		.map((e: any) => {
+		.map((e) => {
 			let relevance = 0
-			if (e.simp.toLowerCase() === term || e.trad.toLowerCase() === term) relevance += 500
-			if (isWholeWordMatch(e.simp, term) || isWholeWordMatch(e.trad, term)) relevance += 200
-			if (isWholeWordMatch(e.searchablePinyin, term) || isWholeWordMatch(e.pinyinTones, term))
-				relevance += 100
+			if (e.char_content.toLowerCase() === term) relevance += 500
+			if (isWholeWordMatch(e.char_content, term)) relevance += 200
+			const pinyin = e.pinyin ?? ''
+			if (isWholeWordMatch(pinyin.toLowerCase(), term) ||
+				isWholeWordMatch(stripTones(pinyin.toLowerCase()), stripped)) relevance += 100
 
-			e.definitions.forEach((d: string, i: number) => {
+			const defs = getDefinitions(e)
+			defs.forEach((d, i) => {
 				const dLow = d.toLowerCase()
 				if (dLow === term) relevance += 300 / (i + 1)
 				else if (isWholeWordMatch(d, term)) relevance += 50 / (i + 1)
 				else if (isSubstringMatch(d, term)) relevance += 10 / (i + 1)
 			})
 
-			const stats = getStatistics(e)
 			const commonality =
-				(7 - (stats?.hskLevel || 7)) * 10 +
-				Math.log10((stats?.movieWordCount || 0) + 1) * 5
-			const lengthPenalty = e.simp.length * 15
+				(7 - (e.hsk_level || 7)) * 10 +
+				Math.log10((e.prominence || 0) + 1) * 5
+			const lengthPenalty = e.char_content.length * 15
 
-			return {
-				entry: e,
-				score: relevance + commonality - lengthPenalty,
-				hskLevel: stats?.hskLevel
-			}
+			return { entry: e, score: relevance + commonality - lengthPenalty }
 		})
-		.sort((a: any, b: any) => b.score - a.score)
+		.sort((a, b) => b.score - a.score)
 
-	// Deduplicate by simp|pinyin — keep highest-scoring instance
+	// Deduplicate by char_content|pinyin
 	const seen = new Set<string>()
-	const deduped = results.filter((r: any) => {
-		const key = r.entry.simp + '|' + r.entry.pinyin
+	const deduped = results.filter((r) => {
+		const key = r.entry.char_content + '|' + (r.entry.pinyin ?? '')
 		if (seen.has(key)) return false
 		seen.add(key)
 		return true
 	})
 
-	return deduped.slice(0, limit).map((r: any): DictEntry => ({
-		front: r.entry.simp,
-		phonetic: r.entry.pinyin,
-		translations: r.entry.definitions,
-		altForms: [r.entry.trad],
-		searchTokens: [r.entry.searchablePinyin, r.entry.pinyinTones],
-		difficulty: r.hskLevel
-	}))
+	return deduped.slice(0, limit).map((r) => toPackEntry(r.entry))
 }
 
 // ── Tone scoring ──────────────────────────────────────────────────────────────
@@ -99,12 +105,12 @@ const TONE_NUMBER_MAP: Record<string, Record<number, string>> = {
 	ü: { 1: 'ǖ', 2: 'ǘ', 3: 'ǚ', 4: 'ǜ' }
 }
 
-function stripTones(s: string): string {
+function stripTonesLocal(s: string): string {
 	return s.split('').map((ch) => TONE_STRIP_MAP[ch] ?? ch).join('')
 }
 
 function toneNumberToAccent(s: string): string {
-	let normalized = s.replace(/u:/g, 'ü').replace(/v/g, 'ü')
+	const normalized = s.replace(/u:/g, 'ü').replace(/v/g, 'ü')
 	return normalized.replace(/([aeiouü])([1-4])/g, (_, vowel, toneStr) => {
 		const tone = parseInt(toneStr, 10) as 1 | 2 | 3 | 4
 		return TONE_NUMBER_MAP[vowel]?.[tone] ?? vowel
@@ -117,7 +123,7 @@ function scorePhonetic(input: string, correct: string): 0 | 0.5 | 1 {
 	if (normalInput === normalCorrect) return 1
 	const accentedInput = toneNumberToAccent(normalInput)
 	if (accentedInput === normalCorrect) return 1
-	if (stripTones(accentedInput) === stripTones(normalCorrect)) return 0.5
+	if (stripTonesLocal(accentedInput) === stripTonesLocal(normalCorrect)) return 0.5
 	return 0
 }
 
@@ -165,21 +171,10 @@ function scoreTranslation(input: string, correctEnglish: string): 0 | 0.5 | 1 {
 
 // ── Pack entry lookup ─────────────────────────────────────────────────────────
 
-// raw lexicon entries use CEDICT field names (simp, pinyin, definitions, trad, …)
-function getEntry(front: string, phonetic: string): DictEntry | undefined {
-	const raw = (entries as any[]).find(
-		(e: any) => e.simp === front && e.pinyin === phonetic
-	)
-	if (!raw) return undefined
-	const stats = getStatistics(raw)
-	return {
-		front: raw.simp,
-		phonetic: raw.pinyin,
-		translations: raw.definitions,
-		altForms: [raw.trad],
-		searchTokens: [raw.searchablePinyin, raw.pinyinTones],
-		difficulty: stats?.hskLevel
-	}
+function getEntry(front: string, phonetic: string): PackEntry | undefined {
+	const raw = lookupByChar(front) as DictEntry | null
+	if (!raw || (phonetic && raw.pinyin !== phonetic)) return undefined
+	return toPackEntry(raw)
 }
 
 // ── Font sizing ───────────────────────────────────────────────────────────────
