@@ -8,12 +8,12 @@ test.describe('Add cards', () => {
 	})
 
 	test('opens add card modal', async ({ page }) => {
-		await page.getByRole('button', { name: /Add Card/i }).click()
-		await expect(page.getByText('Add Cards')).toBeVisible()
+		await page.locator('nav.bottombar').getByRole('button', { name: /Add Card/i }).click()
+		await expect(page.getByRole('heading', { name: 'Add Cards' })).toBeVisible()
 	})
 
 	test('searches for a card and stages it', async ({ page }) => {
-		await page.getByRole('button', { name: /Add Card/i }).click()
+		await page.locator('nav.bottombar').getByRole('button', { name: /Add Card/i }).click()
 		await page.getByPlaceholder(/Search/i).fill('hello')
 		// Wait for search results
 		await page.waitForTimeout(400)
@@ -22,7 +22,7 @@ test.describe('Add cards', () => {
 	})
 
 	test('saves staged cards to collection', async ({ page }) => {
-		await page.getByRole('button', { name: /Add Card/i }).click()
+		await page.locator('nav.bottombar').getByRole('button', { name: /Add Card/i }).click()
 		await page.getByPlaceholder(/Search/i).fill('你好')
 		await page.waitForTimeout(400)
 
@@ -37,8 +37,8 @@ test.describe('Add cards', () => {
 	})
 
 	test('cancel closes modal without saving', async ({ page }) => {
-		await page.getByRole('button', { name: /Add Card/i }).click()
+		await page.locator('nav.bottombar').getByRole('button', { name: /Add Card/i }).click()
 		await page.getByRole('button', { name: 'Cancel' }).click()
-		await expect(page.getByText('Add Cards')).not.toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Add Cards' })).not.toBeVisible()
 	})
 })

@@ -13,7 +13,7 @@ test.describe('Create collection', () => {
 		await page.getByRole('button', { name: /Add Collection/i }).click()
 
 		// Modal should appear
-		await expect(page.getByText('New Collection')).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'New Collection' })).toBeVisible()
 
 		// Type a collection name
 		await page.getByPlaceholder(/My New Collection/i).fill('HSK 1 Basics')
@@ -21,7 +21,7 @@ test.describe('Create collection', () => {
 
 		// Should navigate to the new collection
 		await expect(page).toHaveURL(/\/collection\/HSK%201%20Basics/)
-		await expect(page.getByText('HSK 1 Basics')).toBeVisible()
+		await expect(page.locator('#collection-view').getByText('HSK 1 Basics')).toBeVisible()
 	})
 
 	test('navigates back to start view', async ({ page }) => {
@@ -34,7 +34,7 @@ test.describe('Create collection', () => {
 		// Navigate back
 		await page.locator('.btn-back-icon').click()
 		await expect(page).toHaveURL('/')
-		await expect(page.getByText('Test Collection')).toBeVisible()
+		await expect(page.locator('#start-view').getByText('Test Collection')).toBeVisible()
 	})
 
 	test('shows collection in grid on start page', async ({ page }) => {
@@ -45,7 +45,7 @@ test.describe('Create collection', () => {
 		// Go back to start
 		await page.locator('.btn-back-icon').click()
 
-		await expect(page.getByText('My Cards')).toBeVisible()
+		await expect(page.locator('#start-view').getByText('My Cards')).toBeVisible()
 		await page.screenshot({ path: 'tests/screenshots/goldens/start-with-collection.png' })
 	})
 

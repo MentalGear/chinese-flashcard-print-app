@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { seedCollections, makeCollection, makeCard } from './fixtures/seed-state'
 
 test.describe('Edit card', () => {
-	const card = makeCard({ simp: '你好', pinyin: 'nǐ hǎo', english: 'hello', hsk: 1 })
+	const card = makeCard({ front: '你好', phonetic: 'nǐ hǎo', translation: 'hello', difficulty: 1 })
 
 	test.beforeEach(async ({ page }) => {
 		await seedCollections(page, { 'Test': makeCollection([card]) })
@@ -16,7 +16,7 @@ test.describe('Edit card', () => {
 
 	test('shows the character in edit modal', async ({ page }) => {
 		await page.locator('.ui-card-combined').first().click()
-		await expect(page.getByText('你好')).toBeVisible()
+		await expect(page.getByRole('dialog').getByText('你好')).toBeVisible()
 	})
 
 	test('can edit and save notes', async ({ page }) => {

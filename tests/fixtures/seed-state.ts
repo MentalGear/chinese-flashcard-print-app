@@ -19,16 +19,16 @@ export async function seedCollections(
 }
 
 export function makeCollection(cards: any[] = []) {
-	return { cards, lastModified: Date.now(), createdAt: Date.now() }
+	return { cards, lang: 'chinese', lastModified: Date.now(), createdAt: Date.now() }
 }
 
 export function makeCard(overrides: Partial<any> = {}) {
 	return {
 		id: crypto.randomUUID(),
-		simp: '你好',
-		pinyin: 'nǐ hǎo',
-		english: 'hello; hi',
-		hsk: 1,
+		front: '你好',
+		phonetic: 'nǐ hǎo',
+		translation: 'hello; hi',
+		difficulty: 1,
 		addedAt: Date.now(),
 		...overrides
 	}
