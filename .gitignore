@@ -13,3 +13,5 @@ tests/screenshots/goldens/*.png
 .idea
 original/app-bundled.js
 static/dictionary/
+test-results/
+playwright-report/
