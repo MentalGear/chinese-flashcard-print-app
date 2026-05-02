@@ -83,14 +83,14 @@
                 </div>
             {/if}
 
-            <div class="section">
-                <span class="section-label">Usage Examples</span>
-                <div class="example-box">
-                    <p class="section-text">
-                        {data.ex}
-                    </p>
+            {#if data.ex}
+                <div class="section">
+                    <span class="section-label">Usage Examples</span>
+                    <div class="example-box">
+                        <p class="section-text">{data.ex}</p>
+                    </div>
                 </div>
-            </div>
+            {/if}
 
             <div class="h-[100px]"></div>
         </div>

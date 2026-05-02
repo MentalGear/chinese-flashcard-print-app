@@ -14,7 +14,7 @@
 	import type { CardData } from '$lib/components/cards/types'
 
 	import { data as storeData, appReady } from '$lib/store.svelte'
-	import { getAllEntries, getDefinitions, type DictEntry } from '$lib/dictionary.svelte'
+	import { getAllEntries, getDefinitions, getLoadingLevel, getLoadError, type DictEntry } from '$lib/dictionary.svelte'
 	import type { Card } from '$lib/types'
 
 	// ── Audio toggle ──────────────────────────────────────────────────────────
@@ -127,7 +127,11 @@
 				document.getElementById(`card-${nextId}`)?.scrollIntoView({ behavior: 'smooth' })
 			}, 0)
 		} else {
+			maxReachedIndex = idx
 			activeId = null
+			setTimeout(() => {
+				document.querySelector('[data-id="reset-section"]')?.scrollIntoView({ behavior: 'smooth' })
+			}, 50)
 		}
 	}
 
@@ -138,18 +142,12 @@
 		document.querySelector('.flashcards-container')?.scrollTo({ top: 0, behavior: 'smooth' })
 	}
 
-	// Reset session when source changes
+	// Reset session atomically when source or loaded data changes
 	$effect(() => {
-		selectedSource  // track
+		const cards = data  // track data (and transitively selectedSource + dict entries)
 		ratings = {}
 		maxReachedIndex = 0
-		activeId = null
-	})
-
-	$effect(() => {
-		if (data.length > 0 && !activeId && maxReachedIndex === 0 && !ratings[data[0]?.id]) {
-			activeId = data[0].id
-		}
+		activeId = cards.length > 0 ? cards[0].id : null
 	})
 
 	onMount(() => {
@@ -214,7 +212,8 @@
 		<button
 			class="audio-toggle"
 			onclick={toggleAudioSource}
-			title="Toggle audio source"
+			title={$audioSource === 'webspeech' ? 'Switch to pre-recorded audio' : 'Switch to speech synthesis'}
+			aria-label={$audioSource === 'webspeech' ? 'Audio: speech synthesis (tap to switch to pre-recorded)' : 'Audio: pre-recorded (tap to switch to speech synthesis)'}
 		>
 			{$audioSource === 'webspeech' ? '🎤' : '🔊'}
 		</button>
@@ -228,7 +227,7 @@
 			class="progress-bar-fill"
 			style="width: {activeId
 				? ((data.findIndex(d => d.id === activeId) + 1) / data.length) * 100
-				: 0}%"
+				: Object.keys(ratings).length > 0 ? 100 : 0}%"
 		></div>
 	</div>
 
@@ -236,10 +235,17 @@
 	<div class="flashcards-container no-scrollbar">
 		{#if data.length === 0}
 			<div class="stage">
-				<div class="empty-card">
-					<p>Loading dictionary…</p>
-					<p class="hint">HSK {selectedSource.startsWith('hsk:') ? selectedSource.slice(4) : ''} data not yet loaded.</p>
-				</div>
+				{#if getLoadError() && getLoadingLevel() === null}
+					<div class="empty-card">
+						<p>Failed to load dictionary</p>
+						<p class="hint">Check your connection and reload the page.</p>
+					</div>
+				{:else}
+					<div class="empty-card">
+						<p>Loading dictionary…</p>
+						<p class="hint">HSK {selectedSource.startsWith('hsk:') ? selectedSource.slice(4) : ''} data not yet loaded.</p>
+					</div>
+				{/if}
 			</div>
 		{:else}
 			{#each data.slice(0, maxReachedIndex + 1) as card (card.id)}

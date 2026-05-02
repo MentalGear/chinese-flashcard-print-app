@@ -15,7 +15,7 @@ if (!existsSync(SRC)) {
 
 mkdirSync(DEST, { recursive: true })
 
-const files = readdirSync(SRC).filter(f => f.endsWith('.json'))
+const files = readdirSync(SRC).filter(f => /^dictionary-hsk\d+\.json$/.test(f))
 for (const file of files) {
 	copyFileSync(join(SRC, file), join(DEST, file))
 	console.log(`  copied ${file}`)

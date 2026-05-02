@@ -2,37 +2,35 @@
     import { onMount } from 'svelte'
     import HanziWriter from 'hanzi-writer'
 
-    const { hanziString } = $props()
+    const { hanziString }: { hanziString: string } = $props()
+
+    let container: HTMLElement
+    let charError = $state(false)
 
     onMount(() => {
-        const hanziWriterEl = HanziWriter.create(
-            document.getElementById('hanzi-container') as HTMLElement,
-            hanziString,
-            {
-                width: 400,
-                height: 400,
-                padding: 5,
-                drawingWidth: 15,
-                onLoadCharDataSuccess: function (data) {
-                    // console.log('Success!')
-                },
-                onLoadCharDataError: function (reason) {
-                    // TODO: handle if hanziWriter has no character data for the character
-                    console.log('Oh No! Something went wrong :(')
-                },
-            }
-        )
-
-        hanziWriterEl.quiz()
+        HanziWriter.create(container, hanziString, {
+            width: 400,
+            height: 400,
+            padding: 5,
+            drawingWidth: 15,
+            onLoadCharDataSuccess: () => { charError = false },
+            onLoadCharDataError: () => { charError = true },
+        }).quiz()
     })
 </script>
 
-<div id="hanzi-container" style="height: 400px; width: 400px"></div>
+<div style="position:relative; height:400px; width:400px;">
+    <div bind:this={container} style="height:400px; width:400px;"></div>
+    {#if charError}
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem;color:var(--muted-foreground);font-size:0.9rem;">
+            Stroke data not available for "{hanziString}"
+        </div>
+    {/if}
+</div>
 
 <style>
-    ::global(.hanzi-writer-draw-stroke) {
-        /* TODO: not working atm, should help with stroke rendering smoothness */
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+    :global(.hanzi-writer-draw-stroke) {
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
 </style>

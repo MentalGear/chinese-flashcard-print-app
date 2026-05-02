@@ -33,6 +33,7 @@
     "tailwind-variants": "^3.2.2",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.8.3",
+    "@playwright/test": "^1.52.0",
     "vaul-svelte": "^1.0.0-next.7",
     "vite": "^6.3.3",
     "vite-plugin-pwa": "^0.21.1",
@@ -41,7 +42,6 @@
     "workbox-routing": "^7.3.0"
   },
   "dependencies": {
-    "@playwright/test": "^1.52.0",
     "@zumer/snapdom": "^2.8.0",
     "@chinese-learning/chinese-dictionary": "file:../chinese-dictionary/packages/dictionary",
     "@xstate/svelte": "^5.0.0",

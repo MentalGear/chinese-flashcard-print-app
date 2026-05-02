@@ -87,15 +87,6 @@ function chineseSearch(term: string, limit = 100): PackEntry[] {
 
 // ── Tone scoring ──────────────────────────────────────────────────────────────
 
-const TONE_STRIP_MAP: Record<string, string> = {
-	ā: 'a', á: 'a', ǎ: 'a', à: 'a',
-	ē: 'e', é: 'e', ě: 'e', è: 'e',
-	ī: 'i', í: 'i', ǐ: 'i', ì: 'i',
-	ō: 'o', ó: 'o', ǒ: 'o', ò: 'o',
-	ū: 'u', ú: 'u', ǔ: 'u', ù: 'u',
-	ǖ: 'ü', ǘ: 'ü', ǚ: 'ü', ǜ: 'ü'
-}
-
 const TONE_NUMBER_MAP: Record<string, Record<number, string>> = {
 	a: { 1: 'ā', 2: 'á', 3: 'ǎ', 4: 'à' },
 	e: { 1: 'ē', 2: 'é', 3: 'ě', 4: 'è' },
@@ -103,10 +94,6 @@ const TONE_NUMBER_MAP: Record<string, Record<number, string>> = {
 	o: { 1: 'ō', 2: 'ó', 3: 'ǒ', 4: 'ò' },
 	u: { 1: 'ū', 2: 'ú', 3: 'ǔ', 4: 'ù' },
 	ü: { 1: 'ǖ', 2: 'ǘ', 3: 'ǚ', 4: 'ǜ' }
-}
-
-function stripTonesLocal(s: string): string {
-	return s.split('').map((ch) => TONE_STRIP_MAP[ch] ?? ch).join('')
 }
 
 function toneNumberToAccent(s: string): string {
@@ -123,7 +110,7 @@ function scorePhonetic(input: string, correct: string): 0 | 0.5 | 1 {
 	if (normalInput === normalCorrect) return 1
 	const accentedInput = toneNumberToAccent(normalInput)
 	if (accentedInput === normalCorrect) return 1
-	if (stripTonesLocal(accentedInput) === stripTonesLocal(normalCorrect)) return 0.5
+	if (stripTones(accentedInput) === stripTones(normalCorrect)) return 0.5
 	return 0
 }
 

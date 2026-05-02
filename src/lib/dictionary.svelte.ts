@@ -35,6 +35,7 @@ let loadingLevel = $state<number | null>(null)
 let totalLoaded = $state(0)
 let needsWifiConfirm = $state(false)
 let fullyLoaded = $state(false)
+let loadError = $state(false)
 
 const ALL_LEVELS = [1, 2, 3, 4, 5, 6] as const
 const AUTO_LEVELS_CELLULAR = [1, 2] as const
@@ -66,13 +67,14 @@ async function loadLevel(level: number) {
 	loadingLevel = level
 	try {
 		const data = await fetchLevel(level)
-		const existing = new Set(entries.map(e => e.char_content))
-		const fresh = data.filter(e => !existing.has(e.char_content))
+		const existing = new Set(entries.map(e => e.char_content + '|' + (e.pinyin ?? '')))
+		const fresh = data.filter(e => !existing.has(e.char_content + '|' + (e.pinyin ?? '')))
 		entries = [...entries, ...fresh]
 		loadedLevels = new Set([...loadedLevels, level])
 		totalLoaded = entries.length
 	} catch (err) {
 		console.warn(`Dictionary: failed to load HSK ${level}`, err)
+		loadError = true
 	} finally {
 		if (loadingLevel === level) loadingLevel = null
 	}
@@ -92,11 +94,12 @@ export async function initDictionary() {
 
 	if (isGoodConnection()) {
 		await loadSequentially(ALL_LEVELS)
-		fullyLoaded = true
 	} else {
 		await loadSequentially(AUTO_LEVELS_CELLULAR)
 		needsWifiConfirm = true
 	}
+	// Set fullyLoaded based on how many levels actually loaded, not just whether all were attempted
+	fullyLoaded = ALL_LEVELS.every(l => loadedLevels.has(l))
 }
 
 export async function loadRemainingLevels() {
@@ -122,6 +125,7 @@ export function getLoadingLevel(): number | null { return loadingLevel }
 export function getTotalLoaded(): number { return totalLoaded }
 export function getNeedsWifiConfirm(): boolean { return needsWifiConfirm }
 export function getIsFullyLoaded(): boolean { return fullyLoaded }
+export function getLoadError(): boolean { return loadError }
 export function getLoadProgress(): number { return loadedLevels.size / ALL_LEVELS.length }
 
 export function lookupByChar(char: string): DictEntry | null {

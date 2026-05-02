@@ -65,13 +65,7 @@ export const flashcardMachine = setup({
                 ],
                 REVEAL: { target: 'revealed' },
                 RESET: { target: 'idle', actions: 'resetContext' }
-            },
-            always: [
-                {
-                    guard: ({ context }) => context.revealStep >= context.totalSteps,
-                    target: 'revealed'
-                }
-            ]
+            }
         },
         revealed: {
             on: {

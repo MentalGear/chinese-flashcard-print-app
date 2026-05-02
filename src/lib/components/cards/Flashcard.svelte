@@ -138,6 +138,7 @@
                     audioElement.currentTime = 0
                 }
                 audioElement = audioCacheMap.get(url) || new Audio(url)
+                if (!audioCacheMap.has(url)) audioCacheMap.set(url, audioElement)
                 await new Promise((resolve, reject) => {
                     if (audioElement) {
                         audioElement.onended = () => resolve(undefined)
@@ -216,9 +217,9 @@
         }
     })
 
-    //
     function onclickChar() {
-        onRequestForHanziWriting(data.char)
+        if (!isActive) return
+        onRequestForHanziWriting?.(data.char)
     }
 </script>
 
