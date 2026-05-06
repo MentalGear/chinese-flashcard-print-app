@@ -94,7 +94,7 @@
 	// ── Flashcard state ───────────────────────────────────────────────────────
 
 	let activeId = $state<string | null>(null)
-	let drawerOpen = $state(false)
+	let drawerOpen = $state(true)
 	const handleWidth = 50
 	let activeSnapPoint = $state<number | string | null>(handleWidth)
 	let ratings = $state<Record<string, 'fail' | 'hard' | 'easy'>>({})
