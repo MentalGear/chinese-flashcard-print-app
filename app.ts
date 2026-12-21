@@ -1,5 +1,4 @@
-import entries from "chinese-lexicon/dictionary"
-import { getStatistics } from "chinese-lexicon/statistics"
+import { entries, getStatistics, loadDictionary, dictionaryReady } from "./dictionary.ts"
 import * as storage from "./storage.ts"
 import type { Collection } from "./storage.ts"
 
@@ -363,6 +362,13 @@ function renderDictionary() {
 
     const latinRegex = /[a-zA-Z]/
     if (loading) loading.classList.add("show")
+    if (!dictionaryReady()) {
+        loadDictionary().then(renderDictionary, () => {
+            if (loading) loading.classList.remove("show")
+            list.innerHTML = `<div class="search-empty"><p class="search-empty-title">Dictionary not available</p><p>It couldn't be loaded. Check your connection and try again.</p></div>`
+        })
+        return
+    }
     clearTimeout(searchRunTimer)
     searchRunTimer = setTimeout(() => {
         const term = searchTerm
@@ -877,6 +883,11 @@ async function init() {
     }
     // Give the first entry its page state, so Back to it restores correctly.
     history.replaceState(pageState(), "")
+
+    // Fetch the dictionary once the app is idle, so search and the editor
+    // open without waiting. Startup itself doesn't wait for it.
+    const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
+    idle(() => loadDictionary().catch(() => {}))
 
     window.addEventListener("popstate", (event) => {
         // A dialog closed itself: its entry is gone and the page is unchanged.
@@ -1591,6 +1602,7 @@ document
     showView("collection")
 }
 ;(window as any).openAddModal = () => {
+    loadDictionary().catch(() => {})
     stagedCards = JSON.parse(JSON.stringify(getMyCards()))
     updateSearchDone()
     document.getElementById("add-card-modal")?.classList.add("open")
@@ -1654,9 +1666,11 @@ let currentEditingCardId: string | null = null
     window.closeEditModal()
 }
 
-;(window as any).openEditModal = (cardId: string) => {
+;(window as any).openEditModal = async (cardId: string) => {
     const card = getMyCards().find((c) => c.id === cardId)
     if (!card) return
+    // The editor lists the word's dictionary meanings; usually already loaded.
+    if (!dictionaryReady()) await loadDictionary().catch(() => {})
     currentEditingCardId = cardId
     pushDialogEntry("edit")
     const entry = entries.find(
