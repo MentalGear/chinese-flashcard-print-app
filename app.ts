@@ -338,7 +338,7 @@ function cardHtml(
 
         const isHidden = !!c.hidden
         return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""}; view-transition-name: card-${cardId}">
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""}; --vt-name: card-${cardId}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onchange="window.togglePrintSelection('${cardId}')">
             </div>
@@ -517,11 +517,11 @@ function renderCollectionGrid(
 
             const onClick = isArchive
                 ? `window.openArchivedCollectionOptions('${esc(k)}')`
-                : `window.openCollection('${esc(k)}', this)`
+                : `window.openCollection('${esc(k)}')`
 
             return `
             <div class="collection-card" onclick="${onClick}">
-                <div class="collection-card-title">${esc(k)}</div>
+                <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
                 ${isArchive ? `<div class="card-archived-banner">archived</div>` : ""}
             </div>
@@ -564,9 +564,9 @@ function collectionListHtml(keys: string[], map: Record<string, Collection>, isA
             const hidden = col.cards.filter((c) => c.hidden).length
             const open = isArchive
                 ? `window.openArchivedCollectionOptions('${esc(k)}')`
-                : `window.openCollection('${esc(k)}', this)`
+                : `window.openCollection('${esc(k)}')`
             return `<div class="list-row coll-row" role="button" tabindex="0" onclick="${open}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-                <div class="coll-name">${esc(k)}</div>
+                <div class="coll-name" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
             </div>`
@@ -628,9 +628,10 @@ const listToolbar = () => `<div class="cl-toolbar">
 </div>`
 
 ;(window as any).setCollectionView = (mode: "card" | "list") => {
+    if (collectionListView === (mode === "list")) return
     collectionListView = mode === "list"
     syncViewSwitch()
-    rerenderCurrentView()
+    runTransition(rerenderCurrentView, "swap")
     localStorage.setItem(
         PREF_KEYS.listView,
         collectionListView ? "1" : "0",
@@ -1154,11 +1155,7 @@ let sharedConfirmAction: (() => void) | null = null
                         renderMyCards()
                     }
 
-                    if ((document as any).startViewTransition) {
-                        ;(document as any).startViewTransition(update)
-                    } else {
-                        update()
-                    }
+                    runTransition(update, "cards")
                 }
 
                 if (el) {
@@ -1491,35 +1488,13 @@ document
     history.pushState({ view: "start" }, "", "#start")
     showView("start")
 }
-;(window as any).openCollection = (name: string, el: HTMLElement) => {
-    if (el) {
-        // el.style.transition = "all 0.3s ease"
-        // el.style.transform = "scale(1.1)"
-        // el.style.opacity = "0"
-        setTimeout(() => {
-            el.style.transform = ""
-            el.style.opacity = ""
-            currentCollection = name
-            printSelectionMode = false
-            selectedIndicesForPrint.clear()
-            history.pushState(
-                { view: "collection", name: name },
-                "",
-                `#collection=${encodeURIComponent(name)}`,
-            )
-            showView("collection")
-        }, 50)
-    } else {
-        currentCollection = name
-        printSelectionMode = false
-        selectedIndicesForPrint.clear()
-        history.pushState(
-            { view: "collection", name: name },
-            "",
-            `#collection=${encodeURIComponent(name)}`,
-        )
-        showView("collection")
-    }
+;(window as any).openCollection = (name: string) => {
+    markSharedTitle(name)
+    currentCollection = name
+    printSelectionMode = false
+    selectedIndicesForPrint.clear()
+    history.pushState({ view: "collection", name: name }, "", `#collection=${encodeURIComponent(name)}`)
+    showView("collection")
 }
 ;(window as any).openAddModal = () => {
     stagedCards = JSON.parse(JSON.stringify(getMyCards()))
@@ -1584,11 +1559,7 @@ document
             }
         }
 
-        if ((document as any).startViewTransition) {
-            ;(document as any).startViewTransition(update)
-        } else {
-            update()
-        }
+        runTransition(update, "cards")
     }
     window.closeAddModal()
 }
@@ -1793,11 +1764,7 @@ document
                         renderMyCards()
                     }
 
-                    if ((document as any).startViewTransition) {
-                        ;(document as any).startViewTransition(update)
-                    } else {
-                        update()
-                    }
+                    runTransition(update, "cards")
                 }
 
                 if (el) {
@@ -1827,11 +1794,7 @@ document
                     renderMyCards()
                 }
 
-                if ((document as any).startViewTransition) {
-                    ;(document as any).startViewTransition(update)
-                } else {
-                    update()
-                }
+                runTransition(update, "cards")
             }
 
             if (el) {
@@ -1905,21 +1868,51 @@ document
     }
 }
 
-function showView(view: "start" | "collection" | "archive") {
-    const oldView = currentView
-
-    // Add class for specific transitions BEFORE starting the transition
-    if (oldView === "start" && view === "collection") {
-        document.documentElement.classList.add("transition-collection-enter")
-    } else if (oldView === "collection" && view === "start") {
-        document.documentElement.classList.add("transition-collection-exit")
-    } else if (
-        (oldView === "start" && view === "archive") ||
-        (oldView === "archive" && view === "start")
-    ) {
-        document.documentElement.classList.add("transition-lateral")
+// ── Transitions ─────────────────────────────────────────────────────────────
+// Every animated change goes through runTransition. The kind is put on <html>
+// as data-nav for the length of the transition and index.html styles it:
+// "forward"/"back" move between pages (direction from page depth), "swap"
+// changes the view in place, "cards" animates cards inside a collection (only
+// then does each card get its own transition name).
+type TransitionKind = "forward" | "back" | "swap" | "cards"
+const PAGE_DEPTH: Record<"start" | "collection" | "archive", number> = { start: 0, archive: 1, collection: 1 }
+function runTransition(update: () => void, kind: TransitionKind) {
+    const root = document.documentElement
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    if (!(document as any).startViewTransition || reduce) {
+        update()
+        clearSharedTitle()
+        return
     }
+    root.dataset.nav = kind
+    const done = () => {
+        delete root.dataset.nav
+        clearSharedTitle()
+    }
+    try {
+        const t = (document as any).startViewTransition(update)
+        t.ready?.catch(() => {})
+        t.updateCallbackDone?.catch(() => {})
+        t.finished?.catch(() => {}).finally(done)
+    } catch {
+        done()
+        update()
+    }
+}
+// The collection's name moves between its tile (or list row) and the
+// collection header: the header title is always named "collection-title"
+// (index.html); the matching tile gets the name only for the transition.
+function markSharedTitle(name: string) {
+    document.querySelectorAll<HTMLElement>("[data-collection]").forEach((el) => {
+        if (el.dataset.collection === name) el.style.viewTransitionName = "collection-title"
+    })
+}
+function clearSharedTitle() {
+    document.querySelectorAll<HTMLElement>("[data-collection]").forEach((el) => (el.style.viewTransitionName = ""))
+}
 
+let firstViewShown = false
+function showView(view: "start" | "collection" | "archive") {
     const update = () => {
         currentView = view
         if (view === "start" || view === "archive") {
@@ -1980,31 +1973,21 @@ function showView(view: "start" | "collection" | "archive") {
         updateToggles()
     }
 
-    if ((document as any).startViewTransition) {
-        try {
-            const transition = (document as any).startViewTransition(update)
-            // Catch all promises to prevent unhandled AbortError rejections
-            if (transition.ready) transition.ready.catch(() => {})
-            if (transition.updateCallbackDone)
-                transition.updateCallbackDone.catch(() => {})
-            if (transition.finished) {
-                transition.finished
-                    .catch(() => {})
-                    .finally(() => {
-                        document.documentElement.classList.remove(
-                            "transition-collection-enter",
-                            "transition-collection-exit",
-                            "transition-lateral",
-                        )
-                    })
-            }
-        } catch (e) {
-            // Fallback if startViewTransition itself throws
-            update()
-        }
-    } else {
+    if (!firstViewShown) {
+        // First render after load: no animation.
+        firstViewShown = true
         update()
+        return
     }
+    const from = currentView
+    const fromCollection = from === "collection" ? currentCollection : ""
+    const kind: TransitionKind =
+        PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
+    runTransition(() => {
+        update()
+        // Going back to the collections: the name lands on its tile or row.
+        if (view === "start" && fromCollection) markSharedTitle(fromCollection)
+    }, kind)
 }
 
 ;(window as any).showArchiveView = () => {
@@ -2017,11 +2000,7 @@ function showView(view: "start" | "collection" | "archive") {
         renderMyCards()
     }
 
-    if ((document as any).startViewTransition) {
-        ;(document as any).startViewTransition(update)
-    } else {
-        update()
-    }
+    runTransition(update, "swap")
 }
 ;(window as any).renderArchivedCollections = () => {
     renderCollectionGrid("archived-collections-grid", archivedCollections, true)

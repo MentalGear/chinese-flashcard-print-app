@@ -308,7 +308,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     background: color-mix(in srgb, var(--bg) 85%, transparent);
     backdrop-filter: blur(4px);
     z-index: 100;
-    view-transition-name: collection-view-header;
 
 }
 .btn-back-icon {
@@ -733,7 +732,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .overlay {
   position: fixed; inset: 0; background: var(--overlay);
   backdrop-filter: blur(4px); display: flex; align-items: center;
-  justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity .25s ease-out;
+  justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity .18s ease-out;
 }
 .overlay.open { opacity: 1; pointer-events: all; }
 
@@ -741,7 +740,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
   padding: 0; max-width: 590px; width: 94%;
   box-shadow: 0 10px 30px var(--shadow);
-  transform: translateY(0px) scale(.95); transition: transform 0.2s ease;
+  transform: translateY(0px) scale(.96); transition: transform .16s var(--vt-ease);
   overflow: hidden;
   color: var(--ink);
 }
@@ -972,7 +971,14 @@ body, .topbar, .bottombar { background-image: var(--paper-texture, none); backgr
   width: 100vw !important; max-width: none !important;
   height: var(--vvh, 100dvh) !important; max-height: none !important;
   margin-top: var(--vv-top, 0px); border: none; border-radius: 0; box-shadow: none;
-  transform: none !important; display: flex; flex-direction: column; overflow-y: auto;
+  display: flex; flex-direction: column; overflow-y: auto;
+  /* sheets slide up from the bottom, and back down when closed */
+  transform: translateY(100%) !important; transition: transform .24s var(--vt-ease) !important;
+}
+:root[data-vp="short"] .overlay.open > .dialog,
+:root[data-vp="narrow"] .overlay.open > .dialog-sheet { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .overlay > .dialog, .card-wrapper { transition: none !important; }
 }
 :root[data-vp="narrow"] .overlay > .dialog-sheet .modal-footer { padding-left: 16px !important; padding-right: 16px !important; }
 :root[data-vp="narrow"] .overlay > .dialog-sheet .modal-footer .btn { padding: 0 14px; }
@@ -1481,40 +1487,39 @@ back already landscape */
 }
 
 /* ── VIEW TRANSITIONS ──────────────────────────── */
-::view-transition-group(root) {
-  animation-duration: 0.3s;
-}
-::view-transition-old(root) {
-  animation: 0.3s linear both fade-out;
-}
-::view-transition-new(root) {
-  animation: 0.3s linear both fade-in;
-}
+/* runTransition (app.ts) sets data-nav while a transition runs. Pages fade
+   through: the old page fades out quickly, then the new one fades in, so the
+   two never overlap. Direction follows page depth. */
+:root { --vt-out: 90ms; --vt-in: 180ms; --vt-ease: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(root) { animation: var(--vt-out) ease-in both vt-fade-out; }
+::view-transition-new(root) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
+:root[data-nav="forward"]::view-transition-new(root) { animation-name: vt-rise-in; }
+:root[data-nav="back"]::view-transition-new(root) { animation-name: vt-drop-in; }
+:root[data-nav="swap"]::view-transition-old(root) { animation-duration: 70ms; }
+:root[data-nav="swap"]::view-transition-new(root) { animation-duration: 120ms; animation-delay: 50ms; }
 
+/* The bars stay put; their contents change at once, without overlapping. */
+::view-transition-group(top-bar), ::view-transition-group(bottom-bar) { z-index: 100; }
+::view-transition-old(top-bar), ::view-transition-new(top-bar),
+::view-transition-old(bottom-bar), ::view-transition-new(bottom-bar) { animation: none; }
 
-::view-transition-group(top-bar),
-::view-transition-group(bottom-bar),
-::view-transition-group(collection-view-header){
-  z-index: 100;
-}
+/* The bar's main button resizes while its label fades through. */
+.btn-cta { view-transition-name: bar-action; }
+::view-transition-group(bar-action) { z-index: 101; animation-duration: calc(var(--vt-out) + var(--vt-in)); animation-timing-function: var(--vt-ease); }
+::view-transition-old(bar-action) { animation: var(--vt-out) ease-in both vt-fade-out; }
+::view-transition-new(bar-action) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
 
+/* The collection name moves between its tile or row and the header. */
+.ch-title { view-transition-name: collection-title; }
+::view-transition-group(collection-title) { z-index: 102; animation-duration: calc(var(--vt-out) + var(--vt-in)); animation-timing-function: var(--vt-ease); }
 
-/* Collection Specific Fly-in (Scale from below 1) */
-/* .transition-collection-enter::view-transition-new(collection-view) {
-  animation: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both scale-up-in;
-}
+/* Cards get their own names only while cards change inside a collection. */
+:root[data-nav="cards"] .card-wrapper { view-transition-name: var(--vt-name, none); }
 
-.transition-collection-exit::view-transition-old(collection-view) {
-  animation: 0.3s ease both fade-out;
-} */
-
-@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-
-/* @keyframes scale-up-in {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-} */
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-12px); } }
 
 /* Item Transitions */
 .card-wrapper { transition: opacity 0.5s ease, transform 0.5s ease; }
@@ -1609,7 +1614,7 @@ back already landscape */
     </section>
 
     <!-- ARCHIVE VIEW: List of archived collections -->
-    <section id="archive-view" class="view-section" style="display:none; position: relative; min-height: 400px; view-transition-name: archive-view;">
+    <section id="archive-view" class="view-section" style="display:none; position: relative; min-height: 400px;">
       <h2 class="section-title">Archived Collections</h2>
       <div class="collections-grid" id="archived-collections-grid"></div>
     </section>

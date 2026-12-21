@@ -318756,7 +318756,7 @@ function cardHtml(c, isDictionary, index, side = "both") {
     const checkboxMode = printSelectionMode;
     const isHidden = !!c.hidden;
     return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""}; view-transition-name: card-${cardId}">
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""}; --vt-name: card-${cardId}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onchange="window.togglePrintSelection('${cardId}')">
             </div>
@@ -318915,10 +318915,10 @@ function renderCollectionGrid(containerId, map, isArchive) {
     if (isArchive) {
       countStr = `${total} archived Cards`;
     }
-    const onClick = isArchive ? `window.openArchivedCollectionOptions('${esc(k)}')` : `window.openCollection('${esc(k)}', this)`;
+    const onClick = isArchive ? `window.openArchivedCollectionOptions('${esc(k)}')` : `window.openCollection('${esc(k)}')`;
     return `
             <div class="collection-card" onclick="${onClick}">
-                <div class="collection-card-title">${esc(k)}</div>
+                <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
                 ${isArchive ? `<div class="card-archived-banner">archived</div>` : ""}
             </div>
@@ -318957,9 +318957,9 @@ function collectionListHtml(keys, map, isArchive) {
     const col = map[k];
     const total = col.cards.length;
     const hidden = col.cards.filter((c) => c.hidden).length;
-    const open2 = isArchive ? `window.openArchivedCollectionOptions('${esc(k)}')` : `window.openCollection('${esc(k)}', this)`;
+    const open2 = isArchive ? `window.openArchivedCollectionOptions('${esc(k)}')` : `window.openCollection('${esc(k)}')`;
     return `<div class="list-row coll-row" role="button" tabindex="0" onclick="${open2}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-                <div class="coll-name">${esc(k)}</div>
+                <div class="coll-name" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
             </div>`;
@@ -319016,9 +319016,11 @@ var listToolbar = () => `<div class="cl-toolbar">
     <output id="list-scale-out" for="list-scale">${listScale()}%</output>
 </div>`;
 window.setCollectionView = (mode) => {
+  if (collectionListView === (mode === "list"))
+    return;
   collectionListView = mode === "list";
   syncViewSwitch();
-  rerenderCurrentView();
+  runTransition(rerenderCurrentView, "swap");
   localStorage.setItem(PREF_KEYS.listView, collectionListView ? "1" : "0");
   document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView);
   document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView);
@@ -319428,11 +319430,7 @@ window.removeCard = (cardId) => {
             saveState2();
             renderMyCards();
           };
-          if (document.startViewTransition) {
-            document.startViewTransition(update);
-          } else {
-            update();
-          }
+          runTransition(update, "cards");
         };
         if (el) {
           setTimeout(() => {
@@ -319713,24 +319711,13 @@ window.showStartView = () => {
   history.pushState({ view: "start" }, "", "#start");
   showView("start");
 };
-window.openCollection = (name, el) => {
-  if (el) {
-    setTimeout(() => {
-      el.style.transform = "";
-      el.style.opacity = "";
-      currentCollection = name;
-      printSelectionMode = false;
-      selectedIndicesForPrint.clear();
-      history.pushState({ view: "collection", name }, "", `#collection=${encodeURIComponent(name)}`);
-      showView("collection");
-    }, 50);
-  } else {
-    currentCollection = name;
-    printSelectionMode = false;
-    selectedIndicesForPrint.clear();
-    history.pushState({ view: "collection", name }, "", `#collection=${encodeURIComponent(name)}`);
-    showView("collection");
-  }
+window.openCollection = (name) => {
+  markSharedTitle(name);
+  currentCollection = name;
+  printSelectionMode = false;
+  selectedIndicesForPrint.clear();
+  history.pushState({ view: "collection", name }, "", `#collection=${encodeURIComponent(name)}`);
+  showView("collection");
 };
 window.openAddModal = () => {
   stagedCards = JSON.parse(JSON.stringify(getMyCards()));
@@ -319785,11 +319772,7 @@ window.commitAddModal = () => {
           canvas.scrollTo({ top: 0, behavior: "smooth" });
       }
     };
-    if (document.startViewTransition) {
-      document.startViewTransition(update);
-    } else {
-      update();
-    }
+    runTransition(update, "cards");
   }
   window.closeAddModal();
 };
@@ -319946,11 +319929,7 @@ window.toggleCardHiddenInModal = () => {
             saveState2();
             renderMyCards();
           };
-          if (document.startViewTransition) {
-            document.startViewTransition(update);
-          } else {
-            update();
-          }
+          runTransition(update, "cards");
         };
         if (el) {
           setTimeout(() => {
@@ -319971,11 +319950,7 @@ window.toggleCardHiddenInModal = () => {
           saveState2();
           renderMyCards();
         };
-        if (document.startViewTransition) {
-          document.startViewTransition(update);
-        } else {
-          update();
-        }
+        runTransition(update, "cards");
       };
       if (el) {
         setTimeout(() => {
@@ -320028,15 +320003,41 @@ window.saveCardEdit = () => {
     window.closeEditModal();
   }
 };
-function showView(view) {
-  const oldView = currentView;
-  if (oldView === "start" && view === "collection") {
-    document.documentElement.classList.add("transition-collection-enter");
-  } else if (oldView === "collection" && view === "start") {
-    document.documentElement.classList.add("transition-collection-exit");
-  } else if (oldView === "start" && view === "archive" || oldView === "archive" && view === "start") {
-    document.documentElement.classList.add("transition-lateral");
+var PAGE_DEPTH = { start: 0, archive: 1, collection: 1 };
+function runTransition(update, kind) {
+  const root = document.documentElement;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!document.startViewTransition || reduce) {
+    update();
+    clearSharedTitle();
+    return;
   }
+  root.dataset.nav = kind;
+  const done = () => {
+    delete root.dataset.nav;
+    clearSharedTitle();
+  };
+  try {
+    const t = document.startViewTransition(update);
+    t.ready?.catch(() => {});
+    t.updateCallbackDone?.catch(() => {});
+    t.finished?.catch(() => {}).finally(done);
+  } catch {
+    done();
+    update();
+  }
+}
+function markSharedTitle(name) {
+  document.querySelectorAll("[data-collection]").forEach((el) => {
+    if (el.dataset.collection === name)
+      el.style.viewTransitionName = "collection-title";
+  });
+}
+function clearSharedTitle() {
+  document.querySelectorAll("[data-collection]").forEach((el) => el.style.viewTransitionName = "");
+}
+var firstViewShown = false;
+function showView(view) {
   const update = () => {
     currentView = view;
     if (view === "start" || view === "archive") {
@@ -320083,24 +320084,19 @@ function showView(view) {
     }
     updateToggles();
   };
-  if (document.startViewTransition) {
-    try {
-      const transition = document.startViewTransition(update);
-      if (transition.ready)
-        transition.ready.catch(() => {});
-      if (transition.updateCallbackDone)
-        transition.updateCallbackDone.catch(() => {});
-      if (transition.finished) {
-        transition.finished.catch(() => {}).finally(() => {
-          document.documentElement.classList.remove("transition-collection-enter", "transition-collection-exit", "transition-lateral");
-        });
-      }
-    } catch (e) {
-      update();
-    }
-  } else {
+  if (!firstViewShown) {
+    firstViewShown = true;
     update();
+    return;
   }
+  const from = currentView;
+  const fromCollection = from === "collection" ? currentCollection : "";
+  const kind = PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap";
+  runTransition(() => {
+    update();
+    if (view === "start" && fromCollection)
+      markSharedTitle(fromCollection);
+  }, kind);
 }
 window.showArchiveView = () => {
   history.pushState({ view: "archive" }, "", "#archive");
@@ -320111,11 +320107,7 @@ window.toggleShowHidden = () => {
     showHiddenCards = !showHiddenCards;
     renderMyCards();
   };
-  if (document.startViewTransition) {
-    document.startViewTransition(update);
-  } else {
-    update();
-  }
+  runTransition(update, "swap");
 };
 window.renderArchivedCollections = () => {
   renderCollectionGrid("archived-collections-grid", archivedCollections, true);
