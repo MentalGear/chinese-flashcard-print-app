@@ -1,11 +1,11 @@
 import { loadDictionary } from "./dictionary.ts"
-import { app } from "./state.ts"
+import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS } from "./ui.ts"
 import { PAGE_DEPTH, runTransition, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
-import { mergeStates } from "./merge.ts"
+import { mergeIncoming } from "./merge.ts"
 import { initSync, scheduleSend } from "./sync.ts"
 import { offerPairingFromLink } from "./sync-ui.ts"
 import { rememberSaved } from "./changes.ts"
@@ -13,7 +13,8 @@ import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finis
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { renderDictionary, scheduleSearch, searchChanges, startStaging, updateSearchMore } from "./search-dialog.ts"
-import { deferUntilEditorCloses, finishEditing, setupCardEditor } from "./editor.ts"
+import { deferUntilEditorCloses, externalPending, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
+import { speak, chineseVoice } from "./review.ts"
 import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, applyTheme, setupThemePicker, trackViewport } from "./appearance.ts"
 import { updateStorageStatus } from "./backup.ts"
 import "./prefs.ts"
@@ -77,9 +78,10 @@ export async function init() {
     // Sync: another device's changes are merged in like another window's.
     initSync({
         current: currentState,
-        applyIncoming(incoming) {
+        pending: externalPending,
+        applyIncoming(incoming, removed) {
             const apply = () => {
-                const { state, report } = mergeStates(currentState(), incoming)
+                const { state, report } = mergeIncoming(currentState(), incoming, removed)
                 if (!report.added && !report.updated && !report.removed) return
                 adoptState(state)
                 saveState()
@@ -98,7 +100,11 @@ export async function init() {
             // history at once; then the person is asked.
             if (pairHash) offerPairingFromLink(pairHash)
         })
-    onSaved(() => scheduleSend())
+    // Each answer in study saves; the collection is sent at most every 20 s
+    // while studying, and once more when study closes.
+    const studying = () => !!(document.getElementById("study-modal") as HTMLDialogElement | null)?.open
+    onSaved(() => scheduleSend(studying() ? 20000 : 3000))
+    document.getElementById("study-modal")?.addEventListener("close", () => scheduleSend(500))
 
     const pairHash = /^#pair=/.test(window.location.hash) ? window.location.hash : ""
     if (pairHash) replaceHistory({ view: "start" }, "#start")
@@ -207,6 +213,8 @@ export async function init() {
     app.showCutLines = localStorage.getItem(PREF_KEYS.cutLines) === "1"
     if (localStorage.getItem(PREF_KEYS.printSize) === "a8") app.printSize = "a8"
     if (localStorage.getItem(PREF_KEYS.printOrientation) === "landscape") app.printOrientation = "landscape"
+    // Speaker buttons show only where a Chinese voice is installed.
+    chineseVoice().then((v) => document.documentElement.classList.toggle("has-voice", !!v))
     // iOS can't print from a web app: PDF only, Print buttons hidden.
     if (isIOS()) {
         document.body.classList.add("is-ios")
@@ -214,16 +222,49 @@ export async function init() {
     }
 }
 
+// Which text of a card was clicked, if any: the field, the meaning (for a
+// translation) and the character position, so the editor can put the
+// cursor there. Only a click on the text itself counts, not the space
+// around it.
+function clickedText(e: MouseEvent): FocusTarget | undefined {
+    const target = e.target as HTMLElement
+    const fieldEl = target.closest<HTMLElement>("[data-field]")
+    if (!fieldEl || !e.detail) return undefined // keyboard: the usual first field
+    const doc = document as any
+    let node: Node | null = null
+    let offset = 0
+    if (doc.caretPositionFromPoint) {
+        const p = doc.caretPositionFromPoint(e.clientX, e.clientY)
+        node = p?.offsetNode ?? null
+        offset = p?.offset ?? 0
+    } else if (doc.caretRangeFromPoint) {
+        const r = doc.caretRangeFromPoint(e.clientX, e.clientY)
+        node = r?.startContainer ?? null
+        offset = r?.startOffset ?? 0
+    }
+    if (!node || node.nodeType !== Node.TEXT_NODE || !fieldEl.contains(node)) return undefined
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const hit = [...range.getClientRects()].some((r) => e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2)
+    if (!hit) return undefined
+    const item = (node.parentElement as HTMLElement).closest("li")
+    return { field: fieldEl.dataset.field as FocusTarget["field"], text: item?.textContent ?? undefined, offset }
+}
+
 // Clicks on content built from user data (collection names, card ids,
 // dictionary entries) are handled here, reading data-* attributes, so no
 // user text ever becomes JavaScript.
 export function setupDelegatedActions() {
-    const actions: Record<string, (el: HTMLElement) => void> = {
+    const actions: Record<string, (el: HTMLElement, e: MouseEvent) => void> = {
         "open-collection": (el) => window.openCollection(el.dataset.name || ""),
         "archived-options": (el) => (window as any).openArchivedCollectionOptions(el.dataset.name || ""),
-        "edit-card": (el) => {
+        "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
-            if (id) (window as any).openEditModal(id)
+            if (id) startEditing(id, clickedText(e))
+        },
+        speak: (el) => {
+            const card = getMyCards().find((c) => c.id === el.closest<HTMLElement>("[data-id]")?.dataset.id)
+            if (card) speak(card.simp)
         },
         "toggle-result": (el) => (window as any).toggleCard(el.dataset.simp || "", el),
         // Choosing cards to print: a tap anywhere on the card picks it.
@@ -238,7 +279,7 @@ export function setupDelegatedActions() {
     document.addEventListener("click", (e) => {
         const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")
         const run = el && actions[el.dataset.action || ""]
-        if (run) run(el)
+        if (run) run(el, e)
     })
     document.addEventListener("change", (e) => {
         const el = e.target as HTMLElement
@@ -301,6 +342,10 @@ export function setupEventListeners() {
     app.selectedForPrint.clear()
     pushHistory({ view: "collection", name }, `#collection=${encodeURIComponent(name)}`)
     showView("collection")
+    // The card editor lists dictionary meanings: load them while the person
+    // looks at the cards, so tapping one opens its editor at once.
+    const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 600))
+    idle(() => loadDictionary().catch((err: unknown) => console.warn("Dictionary preload failed:", err)))
 }
 
 export let firstViewShown = false

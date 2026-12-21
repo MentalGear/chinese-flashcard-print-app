@@ -618,7 +618,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn-primary { background: var(--action); color: var(--on-action); box-shadow: 0 2px 4px var(--shadow); transition: all 0.2s; }
 .btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
-.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; outline: 1px solid color-mix(in srgb, var(--border) 70%, transparent); outline-offset: -1px; }
+.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; outline: 1px solid var(--btn-edge, color-mix(in srgb, var(--border) 70%, transparent)); outline-offset: -1px; }
+/* Dark themes: a light outline would ring the button; a slightly lighter
+   shade of the button itself reads as its edge instead. */
+:is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --btn-edge: color-mix(in srgb, var(--ink) 16%, var(--accent)); }
 .btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
 .btn-icon-filled {
@@ -750,12 +753,31 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   position: absolute; top: 22px; padding: 4px 12px; border: 2.5px solid currentColor; border-radius: 8px;
   font-weight: 800; font-size: 1.05rem; letter-spacing: .03em; opacity: 0; pointer-events: none; background: var(--card-bg);
 }
-.sc-stamp[data-stamp="good"] { left: 20px; color: var(--focus); transform: rotate(-12deg); }
-.sc-stamp[data-stamp="again"] { right: 20px; color: var(--label); transform: rotate(12deg); }
-.sc-stamp[data-stamp="hard"] { left: 50%; color: var(--secondary); transform: translateX(-50%); }
-.sc-speak { position: absolute; top: 12px; left: 12px; width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--label); cursor: pointer; display: none; align-items: center; justify-content: center; }
-.has-voice .sc-speak { display: flex; }
-.sc-speak:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+/* Knew it: at the bottom, as the card rises; Again: at the top, as it sinks. */
+.sc-stamp[data-stamp="knew"] { top: auto; bottom: 44px; left: 50%; color: var(--focus); transform: translateX(-50%) rotate(-4deg); }
+.sc-stamp[data-stamp="again"] { left: 50%; color: var(--label); transform: translateX(-50%) rotate(4deg); }
+/* Hear it: a clear button with its label, big enough for a thumb. */
+.sc-speak {
+  position: absolute; top: 12px; left: 12px; height: 44px; padding: 0 14px 0 10px; gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--action) 45%, transparent); border-radius: 22px;
+  background: color-mix(in srgb, var(--action) 10%, var(--card-bg)); color: var(--action);
+  font: 600 .9rem var(--font-body); cursor: pointer; display: none; align-items: center; justify-content: center;
+}
+.sc-speak svg { width: 22px; height: 22px; }
+.has-voice .sc-speak { display: inline-flex; }
+.sc-speak:hover { background: color-mix(in srgb, var(--action) 18%, var(--card-bg)); }
+.sc-speak:active { transform: scale(.96); }
+/* Hear it, on cards in a collection: top left, clear of the HSK tag. */
+.card-speak {
+  position: absolute; top: 10px; left: 10px; z-index: 6; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--action) 40%, transparent); background: color-mix(in srgb, var(--action) 8%, var(--card-bg));
+  color: var(--action); cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0;
+}
+.has-voice .card-speak { display: flex; }
+.card-speak:hover { background: color-mix(in srgb, var(--action) 18%, var(--card-bg)); }
+.card-speak:active { transform: scale(.94); }
+.card-speak:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.has-voice .card-hide-status-icon { left: 58px !important; }
 .study-actions { display: flex; justify-content: center; gap: 12px; }
 .study-actions .btn { min-height: 48px; padding: 0 22px; font-size: 1rem; }
 .sa-again { color: var(--label); }
@@ -908,24 +930,20 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ap-slider label { font-size: .95rem; color: var(--ink); }
 .ap-slider input { width: 100%; accent-color: var(--focus); }
 .ap-slider output { font-size: .85rem; color: var(--label); text-align: right; font-variant-numeric: tabular-nums; }
-/* Theme dropdown. Each chip shows the theme's own background and card. */
-.theme-picker { position: relative; display: inline-block; }
-.theme-button {
-  display: inline-flex; align-items: center; gap: 10px; min-width: 220px; height: var(--control-h);
-  font: inherit; font-size: .95rem; color: var(--ink); text-align: left; cursor: pointer;
-  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 34px 0 8px;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
+/* Theme buttons: a vertical list that scrolls; each chip shows the theme's
+   own background and card. */
+.ap-swatches {
+  display: flex; flex-direction: column; gap: 6px; max-width: 340px; max-height: 236px; overflow-y: auto;
+  padding: 4px; margin: -4px; scroll-snap-type: y proximity; overscroll-behavior: contain;
 }
-.theme-list {
-  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto;
-  margin: 0; padding: 4px; list-style: none; background: var(--card-bg); color: var(--ink);
-  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 28px var(--shadow);
+.ap-swatch {
+  flex: none; display: flex; align-items: center; gap: 12px; min-height: var(--control-h); padding: 0 14px 0 10px;
+  font: inherit; font-size: .95rem; color: var(--ink); text-align: left; cursor: pointer; scroll-snap-align: start;
+  background: var(--card-bg); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: var(--radius);
 }
-.theme-list[hidden] { display: none; }
-.theme-option { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 8px; border-radius: 6px; cursor: pointer; font-size: .95rem; }
-.theme-option.is-active { background: color-mix(in srgb, var(--focus) 14%, transparent); }
-.theme-option[aria-selected="true"]::after { content: ""; margin-left: auto; width: 10px; height: 6px; border: solid var(--focus); border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px); }
+.ap-swatch:hover { border-color: var(--border); }
+.ap-swatch[aria-checked="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.ap-swatch[aria-checked="true"]::after { content: ""; margin-left: auto; width: 10px; height: 6px; border: solid var(--focus); border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px); }
 .theme-chip { width: 26px; height: 20px; flex: none; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.2); background: var(--bg); position: relative; }
 .theme-chip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 11px; height: 8px; border-radius: 2px; background: var(--card-bg); }
 .theme-chip b { flex: 1; background: var(--bg); }
@@ -943,6 +961,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* The editor is the card itself: fields keep the card's type and colors and
    only gain a dotted underline, solid when focused. */
 .ui-card-combined.is-editing { box-shadow: 0 0 0 2px var(--focus), 0 12px 32px var(--shadow); cursor: default; }
+/* The card being edited doesn't lift on hover: it would shift under the pointer. */
+.ui-card-combined.is-editing:hover { transform: none; }
 .ce-input {
   font: inherit; color: inherit; background: transparent; border: none; border-radius: 0; padding: 2px 0; width: 100%;
   border-bottom: 1px dashed color-mix(in srgb, var(--border) 80%, transparent); outline: none;
@@ -972,7 +992,22 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* The row opens into the editor in place: same table, no inner frame; a
    teal rule on the left marks the row being edited. */
 .cl-editor { padding: 6px 20px 14px; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); box-shadow: inset 3px 0 0 var(--focus); }
-.cl-editor .ui-card-combined.is-editing { max-width: 640px; margin: 0; border: none; box-shadow: none; background: transparent; padding: 14px 0 0 !important; }
+/* The editing row keeps the table's columns: each cell becomes its field. */
+.cl-editor { padding: 0; }
+.ce-row {
+  display: grid; gap: 6px 18px; align-items: start; padding: 12px 20px 14px;
+  grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5rem;
+}
+.ce-row:focus { outline: none; }
+.ce-row .cl-hanzi, .ce-row .cl-hsk { align-self: center; }
+.ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); width: 100%; }
+.ce-cell-english { font-size: calc(1.02rem * var(--list-scale, 1) * var(--ui-english, 1)); }
+.ce-cell-english .ce-defs { display: grid; gap: 0; }
+/* Meanings stay one per line while editing, even with "One line" chosen. */
+:root .ce-defs .definition-item.ce-def { display: flex; gap: 8px; }
+:root .ce-defs .definition-item.ce-def::after { content: none; }
+.ce-cell-note .ce-note { width: 100%; }
+.ce-row .ce-actions { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; }
 
 /* ── LIST VIEW (collections and cards) ─────────── */
 /* Shared table: .list-table / .list-row / .list-head. Each kind of row only
@@ -1037,6 +1072,13 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   .cl-hanzi { grid-area: hanzi; } .cl-pinyin { grid-area: pinyin; } .cl-english { grid-area: english; }
   .cl-note { grid-area: note; } .cl-hsk { grid-area: hsk; }
   .cl-note:empty { display: none; }
+  .ce-row {
+    grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; padding: 12px 14px;
+    grid-template-areas: "hanzi pinyin hsk" "english english english" "note note note" "actions actions actions";
+  }
+  .ce-row .cl-hanzi { grid-area: hanzi; } .ce-cell-pinyin { grid-area: pinyin; align-self: center; }
+  .ce-cell-english { grid-area: english; } .ce-cell-note { grid-area: note; } .ce-row .cl-hsk { grid-area: hsk; }
+  .ce-row .ce-actions { grid-area: actions; }
   .coll-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 14px; }
   .coll-date { grid-column: 1; font-size: .85rem; }
 }
@@ -1429,8 +1471,12 @@ back already landscape */
 :root { --vt-out: 90ms; --vt-in: 180ms; --vt-ease: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-old(root) { animation: var(--vt-out) ease-in both vt-fade-out; }
 ::view-transition-new(root) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
-:root[data-nav="forward"]::view-transition-new(root) { animation-name: vt-rise-in; }
-:root[data-nav="back"]::view-transition-new(root) { animation-name: vt-drop-in; }
+/* Going in (a collection): the new page drops in from above while the old
+   one sinks away. Coming back: the reverse, the page rises from below. */
+:root[data-nav="forward"]::view-transition-old(root) { animation: 120ms ease-in both vt-sink-out; }
+:root[data-nav="forward"]::view-transition-new(root) { animation: 300ms var(--vt-ease) 60ms both vt-drop-in; }
+:root[data-nav="back"]::view-transition-old(root) { animation: 120ms ease-in both vt-lift-out; }
+:root[data-nav="back"]::view-transition-new(root) { animation: 300ms var(--vt-ease) 60ms both vt-rise-in; }
 :root[data-nav="swap"]::view-transition-old(root) { animation-duration: 70ms; }
 :root[data-nav="swap"]::view-transition-new(root) { animation-duration: 120ms; animation-delay: 50ms; }
 
@@ -1462,8 +1508,10 @@ back already landscape */
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
-@keyframes vt-rise-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(28px); } }
+@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-28px); } }
+@keyframes vt-sink-out { to { opacity: 0; transform: translateY(12px); } }
+@keyframes vt-lift-out { to { opacity: 0; transform: translateY(-12px); } }
 
 /* Card changes (add, remove, hide, show): one transition. The card that
    leaves fades and shrinks a little where it was; a new one does the reverse;
@@ -1746,15 +1794,6 @@ back already landscape */
         <div class="ap-controls">
           <!-- Text size sliders: written by appearance.ts (sizeControlsHtml) -->
           <div class="ap-group" data-size-group="screen"></div>
-          <div class="ap-group">
-            <p class="ap-label" id="ap-theme-label">Theme</p>
-            <!-- Pointing at a theme (or moving to it with the arrow keys) shows it
-                 at once; leaving the list without choosing puts the old one back. -->
-            <div class="theme-picker">
-              <button type="button" id="theme-button" class="theme-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ap-theme-label theme-button"></button>
-              <ul id="theme-list" class="theme-list" role="listbox" aria-labelledby="ap-theme-label" tabindex="-1" hidden></ul>
-            </div>
-          </div>
           <div class="ap-row">
             <div class="ap-group">
               <p class="ap-label" id="ap-hanzi-label">Hanzi style</p>
@@ -1772,12 +1811,18 @@ back already landscape */
               </div>
             </div>
             <div class="ap-group">
-              <p class="ap-label" id="ap-english-label">English meanings</p>
+              <p class="ap-label" id="ap-english-label">Translations</p>
               <div class="seg-control" role="group" aria-labelledby="ap-english-label">
                 <button id="english-list" aria-pressed="false" onclick="window.setEnglishLayout('list')">List</button>
                 <button id="english-inline" aria-pressed="false" onclick="window.setEnglishLayout('inline')">One line</button>
               </div>
             </div>
+          </div>
+          <div class="ap-group">
+            <p class="ap-label" id="ap-theme-label">Theme</p>
+            <!-- Pointing at a theme (or moving to it with the arrow keys) shows it
+                 at once; leaving the list without choosing puts the old one back. -->
+            <div class="ap-swatches" id="theme-swatches" role="radiogroup" aria-labelledby="ap-theme-label"></div>
           </div>
         </div>
       </section>
@@ -1860,11 +1905,10 @@ back already landscape */
     <div class="study-stage" id="study-stage"></div>
     <div class="study-cheer" id="study-cheer" aria-live="polite"></div>
     <div class="study-actions">
-      <button type="button" class="btn btn-secondary sa-again" data-study="again" title="Again (←)"><span aria-hidden="true">←</span> Again</button>
-      <button type="button" class="btn btn-secondary sa-hard" data-study="hard" title="Hard (↑)"><span aria-hidden="true">↑</span> Hard</button>
-      <button type="button" class="btn btn-primary btn-cta sa-good" data-study="good" title="Got it (→)">Got it <span aria-hidden="true">→</span></button>
+      <button type="button" class="btn btn-secondary sa-again" data-study="again" title="Again (↓)"><span aria-hidden="true">↓</span> Again</button>
+      <button type="button" class="btn btn-primary btn-cta sa-good" data-study="knew" title="Knew it (↑)"><span aria-hidden="true">↑</span> Knew it</button>
     </div>
-    <p class="study-keys">Swipe or use the arrow keys · tap or Space to reveal</p>
+    <p class="study-keys">Swipe up if you knew it, down to see it again · tap or Space to reveal · S to hear it</p>
   </div>
 </dialog>
 

@@ -221,10 +221,14 @@ await page.keyboard.press(" "); await page.waitForTimeout(200)
 const revealed = await page.evaluate(() => document.getElementById("study-top")?.classList.contains("show-1"))
 for (let i = 0; i < 12; i++) {
     if (await page.evaluate(() => document.getElementById("study-modal").classList.contains("is-finished"))) break
-    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(420)
+    await page.keyboard.press("ArrowUp"); await page.waitForTimeout(420)
 }
 const end = await page.evaluate(() => document.querySelector(".study-end h3")?.textContent)
-check("study: Space reveals, arrows answer, the session ends", revealed && total > 0 && /studied/.test(end || ""), `${total} cards, "${end}"`)
+check("study: Space reveals, ↑ answers, the session ends", revealed && total > 0 && /studied/.test(end || ""), `${total} cards, "${end}"`)
+// The first card was revealed before ↑ (knew it); the rest were answered
+// at once without revealing anything (easy).
+const tally = await page.textContent(".study-tally")
+check("study: the grade comes from how it was answered", total < 2 || (/1 knew it/.test(tally) && /easy/.test(tally)), tally)
 await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 const reviewed = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open("chinese-flashcards"); q.onsuccess = () => { const g = q.result.transaction("collections").objectStore("collections").get("active:Two cards"); g.onsuccess = () => r(g.result.data.cards.filter((c) => c.review?.due).length) } }))
 check("study: each answer is saved with its next due date", reviewed === total, `${reviewed}/${total}`)
@@ -243,6 +247,21 @@ await page.click("text=Choose cards…"); await page.waitForTimeout(500)
 await page.locator("[data-action=select-card]").first().click(); await page.waitForTimeout(200)
 check("print dialog: Choose cards… picks on the page", (await page.textContent("#btn-confirm-print")) === "Print 1 card")
 await page.evaluate(() => window.cancelPrintSelection()); await page.waitForTimeout(300)
+
+// 21. Tapping a word on a card opens the editor with the cursor in that word.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(600)
+const word = await page.evaluate(() => {
+    const li = document.querySelector("#my-cards-grid [data-field=translation] li")
+    if (!li) return null
+    const r = document.createRange(); r.selectNodeContents(li.firstChild); const b = r.getBoundingClientRect()
+    return { x: b.left + 4, y: b.top + b.height / 2, text: li.textContent }
+})
+if (word) {
+    await page.mouse.click(word.x, word.y); await page.waitForTimeout(900)
+    const f = await page.evaluate(() => ({ cls: document.activeElement?.className || "", val: document.activeElement?.value }))
+    check("tapping a meaning puts the cursor in that meaning", f.cls.includes("ce-def-text") && f.val === word.text, JSON.stringify(f))
+    await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+} else check("tapping a meaning puts the cursor in that meaning", false, "no meaning on the card")
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
