@@ -84,6 +84,7 @@ const PREF_KEYS = {
     textSizes: "chinese-flashcards-sizes",
     listView: "chinese-flashcards-list-view",
     listScale: "chinese-flashcards-list-scale",
+    texture: "chinese-flashcards-texture",
     printNotes: "chinese-flashcards-print-notes",
     cutLines: "chinese-flashcards-cut-lines",
     printSize: "chinese-flashcards-print-size",
@@ -365,81 +366,120 @@ function cardHtml(
 // Logic
 function renderDictionary() {
     const list = document.getElementById("dictionary-list")
-    const banner = document.getElementById("search-banner-container")
-    const scrollContainer = document.getElementById("modal-body-scroll")
+    const scroller = document.getElementById("modal-body-scroll")
     const loading = document.getElementById("search-loading")
     if (!list) return
 
-    const latinRegex = /[a-zA-Z]/
-    let filtered: any[] = []
-
-    if (searchTerm.trim()) {
-        if (loading) loading.classList.add("show")
-        // Small delay to allow spinner to show
-        setTimeout(() => {
-            filtered = search(searchTerm, entries, 100).filter((e) => {
-                if (latinRegex.test(e.simp)) return false
-                const stats = getStatistics(e)
-                if (!stats || stats.hskLevel > 6) return false
-                if (currentFilterHsk === "all") return true
-                return stats.hskLevel === currentFilterHsk
-            })
-            if (banner)
-                banner.innerHTML = `<div class="search-banner">${filtered.length} Search Results found for "${esc(searchTerm)}" in HSK ${currentFilterHsk}</div>`
-            if (loading) loading.classList.remove("show")
-            renderDictionaryItems(filtered)
-        }, 300)
-    } else {
-        if (banner) banner.innerHTML = ""
+    if (!searchTerm.trim()) {
         if (loading) loading.classList.remove("show")
-        list.innerHTML = `
-            <div style="padding: 40px 20px; text-align: center; color: var(--label); opacity: 0.8;">
-                <div style="font-family: var(--font-head); font-size: 2rem; font-weight: 800; margin-bottom: 10px;">Type to Search</div>
-                <p style="font-size: 1.1rem;">Find HSK characters to add them to your collection.</p>
-            </div>
-        `
+        list.innerHTML = `<div class="search-empty"><p class="search-empty-title">Type to search</p><p>Find words by English or pinyin, then tap ＋ to add them.</p></div>`
+        updateSearchCount(0)
         return
     }
 
-    if (scrollContainer) scrollContainer.scrollTop = 0
+    const latinRegex = /[a-zA-Z]/
+    if (loading) loading.classList.add("show")
+    // Small delay to allow spinner to show
+    setTimeout(() => {
+        const filtered = search(searchTerm, entries, 100).filter((e) => {
+            if (latinRegex.test(e.simp)) return false
+            const stats = getStatistics(e)
+            if (!stats || stats.hskLevel > 6) return false
+            if (currentFilterHsk === "all") return true
+            return stats.hskLevel === currentFilterHsk
+        })
+        if (loading) loading.classList.remove("show")
+        renderDictionaryItems(filtered)
+        if (scroller) scroller.scrollTop = 0
+        updateSearchCount(filtered.length)
+    }, 300)
+}
+
+const ICON_PLUS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`
+const ICON_CHECK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17.5 19 7"></polyline></svg>`
+
+function isStaged(simp: string, pinyin: string) {
+    return stagedCards.some((x) => x.simp === simp && x.pinyin === pinyin)
+}
+function setRowStaged(row: HTMLElement, staged: boolean) {
+    row.classList.toggle("is-staged", staged)
+    const btn = row.querySelector<HTMLButtonElement>(".sr-add")
+    if (btn) {
+        btn.innerHTML = staged ? ICON_CHECK : ICON_PLUS
+        btn.setAttribute("aria-pressed", String(staged))
+        btn.setAttribute("aria-label", `${staged ? "Remove" : "Add"} ${row.dataset.simp} (${row.dataset.pinyin})`)
+    }
 }
 
 function renderDictionaryItems(filtered: any[]) {
     const list = document.getElementById("dictionary-list")
     if (!list) return
-
+    if (filtered.length === 0) {
+        const where = currentFilterHsk === "all" ? "" : ` in HSK ${currentFilterHsk}`
+        list.innerHTML = `<div class="search-empty">No results for “${esc(searchTerm)}”${where}.</div>`
+        return
+    }
     list.innerHTML = filtered
         .map((e) => {
             const stats = getStatistics(e)
             const alreadyInCollection = getMyCards().some(
                 (x) => x.simp === e.simp && x.pinyin === e.pinyin,
             )
-            const inStaged = stagedCards.some(
-                (x) => x.simp === e.simp && x.pinyin === e.pinyin,
-            )
-
-            // Show up to 5 definitions
-            const defsToShow = e.definitions.slice(0, 5)
-            const hasMore = e.definitions.length > 5
-            let defsHtml = `<ul class="definition-list">${defsToShow.map((d: string) => `<li class="definition-item">${esc(d)}</li>`).join("")}`
-            if (hasMore) {
-                defsHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
-            }
-            defsHtml += `</ul>`
-
+            const staged = isStaged(e.simp, e.pinyin)
+            const defs = e.definitions.slice(0, 5).join("; ") + (e.definitions.length > 5 ? "; …" : "")
+            const label = `${staged ? "Remove" : "Add"} ${esc(e.simp)} (${esc(e.pinyin)})`
             return `
-        <div class="dict-item ${inStaged ? "in-collection" : ""}" onclick="window.toggleCard('${esc(e.simp)}', this)">
-            <div class="dict-item-char" style="--char-count: ${e.simp.length}">${esc(e.simp)}</div>
-            <div class="dict-item-details">
-                <div class="dict-item-already" style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--secondary); font-weight: 700; margin-bottom: 2px; display: ${alreadyInCollection ? "block" : "none"};">Already in collection</div>
-                <div class="dict-item-pinyin">${esc(e.pinyin)}</div>
-                <div class="dict-item-english">${defsHtml}</div>
+        <div class="sr-row${staged ? " is-staged" : ""}" data-simp="${esc(e.simp)}" data-pinyin="${esc(e.pinyin)}" onclick="window.toggleCard('${esc(e.simp)}', this)">
+            <button type="button" class="sr-add" aria-pressed="${staged}" aria-label="${label}" onclick="event.stopPropagation(); window.toggleCard('${esc(e.simp)}', this.closest('.sr-row'))">${staged ? ICON_CHECK : ICON_PLUS}</button>
+            <div class="sr-hanzi">${esc(e.simp)}</div>
+            <div class="sr-text">
+                <span class="sr-pinyin">${esc(e.pinyin)}</span>
+                <span class="sr-english">${esc(defs)}</span>
+                ${alreadyInCollection ? `<span class="sr-note">In this collection</span>` : ""}
             </div>
-            <div class="dict-item-hsk">HSK ${stats?.hskLevel || "?"}</div>
-            <div class="dict-item-add">${inStaged ? "－" : "＋"}</div>
+            <span class="hsk-tag">${stats?.hskLevel || "?"}</span>
         </div>`
         })
         .join("")
+}
+
+// Result count at the bottom of the list, on a fade; hidden at the end of the list.
+let searchResultCount = 0
+function updateSearchCount(n: number) {
+    searchResultCount = n
+    const btn = document.getElementById("search-count")
+    if (btn) btn.innerHTML = `${n} result${n === 1 ? "" : "s"} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>`
+    updateSearchMore()
+}
+function updateSearchMore() {
+    const more = document.getElementById("search-more")
+    const sc = document.getElementById("modal-body-scroll")
+    if (!more || !sc) return
+    const moreBelow = sc.scrollHeight - sc.scrollTop - sc.clientHeight > 24
+    more.hidden = !(searchResultCount > 0 && moreBelow)
+}
+;(window as any).scrollSearchResults = () => {
+    const sc = document.getElementById("modal-body-scroll")
+    // Scroll most of a page, keeping the last row or two in view; no glide with "reduce motion".
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    sc?.scrollBy({ top: sc.clientHeight * 0.8, behavior: reduce ? "auto" : "smooth" })
+}
+
+// The search dialog's one button says what it will do: Done, Add 2, Remove 1, or Save (+2 −1).
+function searchChanges() {
+    const old = getMyCards()
+    const oldIds = new Set(old.map((c: any) => c.id))
+    const stagedIds = new Set(stagedCards.map((c) => c.id))
+    const added = stagedCards.filter((c) => !oldIds.has(c.id)).length
+    const removed = old.filter((c: any) => !stagedIds.has(c.id)).length
+    return { added, removed }
+}
+function updateSearchDone() {
+    const btn = document.getElementById("search-done")
+    if (!btn) return
+    const { added, removed } = searchChanges()
+    btn.textContent =
+        added && removed ? `Save (+${added} −${removed})` : added ? `Add ${added}` : removed ? `Remove ${removed}` : "Done"
 }
 
 function renderCollectionGrid(
@@ -766,6 +806,8 @@ function updatePrintArea() {
 // App lifecycle
 async function init() {
     applyTheme()
+    trackViewport()
+    applyTexture()
     applyTextSizes()
     applyListScale()
     const switchSlot = document.getElementById("topbar-view-switch")
@@ -801,6 +843,25 @@ async function init() {
     }
 
     window.addEventListener("popstate", (event) => {
+        // Leaving the search dialog with unsaved picks: ask before dropping them.
+        const addOpen = document.getElementById("add-card-modal")?.classList.contains("open")
+        if (addOpen) {
+            const { added, removed } = searchChanges()
+            if (added || removed) {
+                history.pushState({ modal: "add" }, "", "#add-card")
+                confirmDialog({
+                    title: "Discard changes?",
+                    desc: [added && `${added} card${added === 1 ? "" : "s"} to add`, removed && `${removed} to remove`].filter(Boolean).join(" and ") + " will not be saved.",
+                    confirmLabel: "Discard",
+                    onConfirm: () => {
+                        stagedCards = JSON.parse(JSON.stringify(getMyCards()))
+                        history.back()
+                    },
+                })
+                return
+            }
+            ;(window as any).closeAddModal()
+        }
         // Close all modals first
         document
             .querySelectorAll(".overlay.open")
@@ -985,6 +1046,18 @@ function setupEventListeners() {
         })
     }
 
+    document.getElementById("modal-body-scroll")?.addEventListener("scroll", updateSearchMore, { passive: true })
+
+    // Escape closes the top dialog the same way Back does.
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return
+        if (document.getElementById("shared-confirm-modal")?.classList.contains("open")) {
+            ;(window as any).closeConfirmModal()
+            return
+        }
+        if (document.querySelector(".overlay.open") && history.state?.modal) history.back()
+    })
+
     const hsk = document.getElementById("hsk-filter-modal") as HTMLSelectElement
     if (hsk) {
         hsk.addEventListener("change", (e) => {
@@ -998,7 +1071,7 @@ function setupEventListeners() {
 ;(window as any).toggleCard = (simp: string, el?: HTMLElement) => {
     let clickedEntry: any
     if (el) {
-        const pinyin = el.querySelector(".dict-item-pinyin")?.textContent
+        const pinyin = el.dataset.pinyin
         clickedEntry = entries.find(
             (x) => x.simp === simp && x.pinyin === pinyin,
         )
@@ -1011,11 +1084,7 @@ function setupEventListeners() {
 
     if (idx !== -1) {
         stagedCards.splice(idx, 1)
-        if (el) {
-            el.classList.remove("in-collection")
-            const addIcon = el.querySelector(".dict-item-add")
-            if (addIcon) addIcon.textContent = "＋"
-        }
+        if (el) setRowStaged(el, false)
     } else {
         const e = clickedEntry
         if (e) {
@@ -1034,14 +1103,13 @@ function setupEventListeners() {
             })
 
             if (el) {
-                el.classList.add("in-collection")
+                setRowStaged(el, true)
                 el.classList.add("animate-pop")
                 setTimeout(() => el.classList.remove("animate-pop"), 300)
-                const addIcon = el.querySelector(".dict-item-add")
-                if (addIcon) addIcon.textContent = "－"
             }
         }
     }
+    updateSearchDone()
 }
 ;(window as any).addCard = (simp: string) => (window as any).toggleCard(simp)
 
@@ -1105,6 +1173,22 @@ let sharedConfirmAction: (() => void) | null = null
         }
     }
 
+    document.getElementById("shared-confirm-modal")?.classList.add("open")
+}
+// General confirmation using the shared confirm dialog.
+function confirmDialog(o: { title: string; desc: string; confirmLabel: string; onConfirm: () => void }) {
+    const set = (id: string, text: string) => {
+        const el = document.getElementById(id)
+        if (el) el.textContent = text
+    }
+    set("confirm-modal-title", o.title)
+    set("confirm-modal-desc", o.desc)
+    set("confirm-card-hanzi", "")
+    set("confirm-card-english", "")
+    const hint = document.getElementById("confirm-modal-hint")
+    if (hint) hint.style.display = "none"
+    set("btn-confirm-shared", o.confirmLabel)
+    sharedConfirmAction = o.onConfirm
     document.getElementById("shared-confirm-modal")?.classList.add("open")
 }
 ;(window as any).closeConfirmModal = () => {
@@ -1439,6 +1523,7 @@ document
 }
 ;(window as any).openAddModal = () => {
     stagedCards = JSON.parse(JSON.stringify(getMyCards()))
+    updateSearchDone()
     document.getElementById("add-card-modal")?.classList.add("open")
     history.pushState({ modal: "add" }, "", "#add-card")
     setTimeout(() => {
@@ -1563,6 +1648,10 @@ let currentEditingCardId: string | null = null
         resetPinyin.style.display = card.customPinyin ? "block" : "none"
 
     const list = document.getElementById("edit-definitions-list")
+    if (list && !entry) {
+        // Clear what the previous card showed.
+        list.innerHTML = `<p style="font-size: .9rem; color: var(--label);">This word isn't in the dictionary with this pinyin, so its meanings can't be picked here. The card keeps its saved meanings.</p>`
+    }
     if (list && entry) {
         list.innerHTML = entry.definitions
             .map((d: string, i: number) => {
@@ -2159,12 +2248,8 @@ function showPdfReadyModal(url: string): void {
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
     localStorage.setItem(PREF_KEYS.printMode, mode)
-    document
-        .getElementById("mode-btn-print")
-        ?.classList.toggle("active", mode === "print")
-    document
-        .getElementById("mode-btn-pdf")
-        ?.classList.toggle("active", mode === "pdf")
+    document.getElementById("mode-btn-print")?.setAttribute("aria-pressed", String(mode === "print"))
+    document.getElementById("mode-btn-pdf")?.setAttribute("aria-pressed", String(mode === "pdf"))
 }
 
 function startPrintSession() {
@@ -2298,7 +2383,56 @@ function stampPrintedCards() {
     }
 }
 
+// ── Viewport ────────────────────────────────────────────────────────────────
+// Dialogs become full-screen sheets when the visible area is short (phone in
+// landscape, or an on-screen keyboard covering part of the screen) or narrow.
+// visualViewport is used because on iOS the keyboard does not change the
+// layout viewport, so CSS media queries cannot see it.
+const VIEWPORT_SHORT_PX = 520
+const VIEWPORT_NARROW_PX = 600
+function trackViewport() {
+    const root = document.documentElement
+    const update = () => {
+        const vv = window.visualViewport
+        const h = vv ? vv.height : window.innerHeight
+        const w = vv ? vv.width : window.innerWidth
+        root.style.setProperty("--vvh", `${h}px`)
+        root.style.setProperty("--vv-top", `${vv ? vv.offsetTop : 0}px`)
+        root.dataset.vp = h < VIEWPORT_SHORT_PX ? "short" : w < VIEWPORT_NARROW_PX ? "narrow" : "wide"
+        updateSearchMore()
+        if (document.getElementById("settings-modal")?.classList.contains("open")) fitPreviewFrames()
+    }
+    update()
+    window.visualViewport?.addEventListener("resize", update)
+    window.visualViewport?.addEventListener("scroll", update)
+    window.addEventListener("resize", update)
+}
+
 // ── Appearance ──────────────────────────────────────────────────────────────
+
+// Background texture: a grayscale grain from one SVG template; "strength" is its opacity.
+const TEXTURES = { off: 0, subtle: 0.07, strong: 0.14 } as const
+type Texture = keyof typeof TEXTURES
+function texturePref(): Texture {
+    const v = localStorage.getItem(PREF_KEYS.texture) as Texture | null
+    return v && v in TEXTURES ? v : "subtle"
+}
+function applyTexture() {
+    const pref = texturePref()
+    const root = document.documentElement
+    const opacity = TEXTURES[pref]
+    if (!opacity) root.style.setProperty("--paper-texture", "none")
+    else {
+        const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${opacity}'/></svg>`
+        root.style.setProperty("--paper-texture", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
+    }
+    for (const t of Object.keys(TEXTURES))
+        document.getElementById(`texture-${t}`)?.setAttribute("aria-pressed", String(t === pref))
+}
+;(window as any).setTexture = (t: Texture) => {
+    localStorage.setItem(PREF_KEYS.texture, t)
+    applyTexture()
+}
 
 type SizeTarget = "screen" | "print" // "print" covers both printing and PDF
 type SizeField = "hanzi" | "pinyin" | "english" | "notes"
@@ -2453,13 +2587,14 @@ function previewCard(): any {
     )
 }
 
-// Previews are drawn at full size and scaled down to fit the dialog.
-const SCREEN_PREVIEW_SCALE = 0.5
+// Previews are drawn at full size and scaled down so the screen card and the
+// printed front and back fit side by side in the dialog.
+const SCREEN_PREVIEW_SCALE = 0.5 // at most
 function renderAppearancePreviews() {
     const card = previewCard()
     const screen = document.getElementById("preview-screen")
     if (screen) {
-        screen.innerHTML = `<span class="ap-scale" style="transform: scale(${SCREEN_PREVIEW_SCALE})">${cardHtml(card, false, 0, "both")}</span>`
+        screen.innerHTML = `<span class="ap-scale">${cardHtml(card, false, 0, "both")}</span>`
     }
     const print = document.getElementById("preview-print")
     if (print) {
@@ -2475,20 +2610,26 @@ function renderAppearancePreviews() {
 function fitPreviewFrames() {
     const screen = document.getElementById("preview-screen")
     const inner = screen?.querySelector<HTMLElement>(".ap-scale")
-    if (screen && inner) {
-        screen.style.width = `${inner.offsetWidth * SCREEN_PREVIEW_SCALE}px`
-        screen.style.height = `${inner.offsetHeight * SCREEN_PREVIEW_SCALE}px`
-    }
+    const stage = document.querySelector<HTMLElement>(".ap-stage")
+    if (!screen || !inner || !stage) return
     const pxPerMm = 96 / 25.4
-    const w = PRINT_SIZES[printSize].widthMm * pxPerMm
-    const h = PRINT_SIZES[printSize].heightMm * pxPerMm
-    const targetH = screen ? Math.max(200, parseFloat(screen.style.height) || 260) : 260
-    const scale = Math.min(targetH / h, 1.4)
+    const pw = PRINT_SIZES[printSize].widthMm * pxPerMm
+    const ph = PRINT_SIZES[printSize].heightMm * pxPerMm
+    const sw = inner.offsetWidth
+    const sh = inner.offsetHeight
+    // Print cards are drawn as tall as the screen card: width per print card = sh * pw / ph.
+    const room = stage.clientWidth - 32 /* stage padding */ - 20 /* gap */ - 10 /* gap between front and back */ - 24 /* frame padding */
+    if (room <= 0 || sw === 0) return // dialog not visible yet
+    const scale = Math.min(SCREEN_PREVIEW_SCALE, room / (sw + 2 * sh * (pw / ph)))
+    inner.style.transform = `scale(${scale})`
+    screen.style.width = `${sw * scale}px`
+    screen.style.height = `${sh * scale}px`
+    const printScale = (sh * scale) / ph
     document.querySelectorAll<HTMLElement>("#preview-print .pp-card").forEach((c) => {
-        c.style.width = `${w * scale}px`
-        c.style.height = `${h * scale}px`
+        c.style.width = `${pw * printScale}px`
+        c.style.height = `${ph * printScale}px`
         const s = c.querySelector<HTMLElement>(".ap-scale")
-        if (s) s.style.transform = `scale(${scale})`
+        if (s) s.style.transform = `scale(${printScale})`
     })
 }
 
@@ -2501,6 +2642,7 @@ function fitPreviewFrames() {
     if (a) a.hidden = !isAppearance
     if (b) b.hidden = isAppearance
     if (isAppearance) {
+        applyTexture()
         renderThemeSwatches()
         applyHanziStyle()
         applyEnglishLayout()

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f1ebe2">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="./app-icons/favicon.ico" sizes="any">
@@ -230,8 +230,7 @@
 html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
 
 .sans { font-family: var(--font-body) !important; }
-.big-char, .big-char-ui, .dict-item-char, #delete-card-hanzi { font-family: var(--font-chinese), var(--font-head); }
-
+.big-char, .big-char-ui, #delete-card-hanzi { font-family: var(--font-chinese), var(--font-head); }
 /* ── APP SHELL ─────────────────────────────────── */
 .app { display: flex; flex-direction: column; height: 100vh; }
 
@@ -424,8 +423,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .modal-header-row.edit-header { grid-template-columns: 1fr 1fr; }
 }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: var(--head-weight, 700); }
-.modal-search-row { display: flex; gap: 12px; padding: 10px 25px 20px; align-items: stretch; }
-.modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 18px; height: 50px; font-weight: bold; color: var(--ink); }
 
 .ui-input {
   background: var(--accent); 
@@ -451,14 +448,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); padding: 5px; line-height: 1; }
 .modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
 
-.dictionary-list-view { display: flex; flex-direction: column; user-select: none; position: relative; min-height: 200px; }
-.dict-item {
-    display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
-    cursor: pointer; transition: background 0.15s; gap: 20px;
-}
-.dict-item:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.dict-item.in-collection { background: color-mix(in srgb, var(--focus) 14%, transparent); }
-.dict-item.in-collection .dict-item-char { color: var(--secondary); }
 
 @keyframes cardPop {
   0% { transform: scale(1); }
@@ -515,21 +504,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.search-banner {
-    padding: 10px 25px;
-    background: var(--accent);
-    color: var(--primary);
-    font-size: 0.85rem;
-    font-weight: 600;
-    border-bottom: 1px solid var(--border);
-}
-.dict-item-char { font-size: min(2.2rem, calc(82px / var(--char-count, 1))); color: var(--primary); width: 90px; font-family: var(--font-head); align-self: baseline; letter-spacing: max(0px, calc(10px - var(--char-count, 1) * 3px)); text-align: right; }
-.dict-item-details { flex: 1; padding-left: 10px }
-.dict-item-pinyin { font-weight: 800; color: var(--secondary); font-size: 1.5rem; }
-.dict-item-english { font-size: 1.1rem; color: var(--ink); font-style: italic; }
-.dict-item-hsk { background: var(--accent); color: var(--ink); padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: 700; margin: 0 15px; }
-.dict-item-add { font-size: 1.5rem; color: var(--secondary); opacity: 0.5; }
-.dict-item:hover .dict-item-add { opacity: 1; }
 
 /* ── CARD WRAPPER ──────────────────────────────── */
 .card-wrapper { position: relative; }
@@ -722,7 +696,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn {
   display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: var(--control-h);
   border: none; border-radius: var(--radius); font-family: var(--font-body);
-  font-size: .95rem; font-weight: 600; cursor: pointer; letter-spacing: .03em;
+  font-size: .95rem; font-weight: 600; cursor: pointer; letter-spacing: .03em; white-space: nowrap;
   transition: filter .15s, transform .1s;
 }
 .btn:active { transform: scale(.97); }
@@ -836,7 +810,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 #settings-backup { padding: 24px 25px; }
 .ap-note { font-size: .9rem; color: var(--label); margin: 0 0 12px; }
 .ap-stage {
-  display: flex; justify-content: center; align-items: flex-start; gap: 28px; flex-wrap: wrap;
+  display: flex; justify-content: center; align-items: flex-start; gap: 20px;
   padding: 14px 16px 10px; background: var(--bg); border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
 }
 .ap-preview {
@@ -975,6 +949,84 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .ch-btn .btn-label { display: none; }
   .ch-title { font-size: 1.5rem; }
 }
+
+/* ── PAPER TEXTURE ─────────────────────────────── */
+/* app.ts sets --paper-texture from Appearance → Background texture. The page
+   and both bars share it (fixed, so the grain lines up); cards stay plain. */
+body, .topbar, .bottombar { background-image: var(--paper-texture, none); background-attachment: fixed; }
+
+/* ── DIALOGS AS SHEETS ───────────────────────── */
+/* app.ts sets data-vp from the visible area (visualViewport), which shrinks
+   when an on-screen keyboard opens. "short": every dialog fills the visible
+   area. "narrow": the large dialogs (.dialog-sheet) do; small confirmations
+   stay as centered cards. */
+:root[data-vp="short"] .overlay:has(> .dialog),
+:root[data-vp="narrow"] .overlay:has(> .dialog-sheet) { align-items: flex-start; }
+:root[data-vp="short"] .overlay > .dialog,
+:root[data-vp="narrow"] .overlay > .dialog-sheet {
+  width: 100vw !important; max-width: none !important;
+  height: var(--vvh, 100dvh) !important; max-height: none !important;
+  margin-top: var(--vv-top, 0px); border: none; border-radius: 0; box-shadow: none;
+  transform: none !important; display: flex; flex-direction: column; overflow-y: auto;
+}
+:root[data-vp="narrow"] .overlay > .dialog-sheet .modal-footer { padding-left: 16px !important; padding-right: 16px !important; }
+:root[data-vp="narrow"] .overlay > .dialog-sheet .modal-footer .btn { padding: 0 14px; }
+:root[data-vp="short"] .overlay > .dialog .modal-body,
+:root[data-vp="narrow"] .overlay > .dialog-sheet .modal-body { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* ── SEARCH DIALOG ─────────────────────────────── */
+.search-dialog { position: relative; display: flex; flex-direction: column; max-width: 780px; }
+.search-head {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+.search-head .ui-input { height: var(--control-h); font-size: 1rem; padding: 0 12px; }
+.search-input { flex: 1; min-width: 0; font-weight: 600; }
+.search-hsk { width: auto; flex-shrink: 0; }
+.search-done { flex-shrink: 0; padding: 0 16px; }
+.search-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 !important; position: relative; }
+.sr-row {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 10px 16px; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); cursor: pointer;
+}
+.sr-row:first-child { border-top: none; }
+.sr-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sr-row.is-staged { background: color-mix(in srgb, var(--focus) 12%, transparent); }
+.sr-add {
+  width: 36px; height: 36px; border-radius: var(--radius); border: none; flex-shrink: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: var(--action); color: var(--on-action);
+}
+.sr-row.is-staged .sr-add { background: transparent; color: var(--focus); box-shadow: inset 0 0 0 2px var(--focus); }
+.sr-hanzi { font-family: var(--font-chinese), var(--font-head); font-size: calc(2rem * var(--ui-hanzi, 1)); line-height: 1.1; white-space: nowrap; color: var(--primary); min-width: 2.1em; }
+.sr-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sr-pinyin { font-weight: 600; font-size: calc(1.05rem * var(--ui-pinyin, 1)); color: var(--primary); }
+.sr-english {
+  font-size: calc(.98rem * var(--ui-english, 1)); color: var(--ink);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.sr-note { font-size: .8rem; color: var(--label); font-weight: 600; }
+:root[data-vp="short"] .sr-row { padding: 5px 12px; gap: 10px; }
+:root[data-vp="short"] .sr-hanzi { font-size: calc(1.6rem * var(--ui-hanzi, 1)); }
+:root[data-vp="short"] .sr-text { flex-direction: row; align-items: baseline; gap: 8px; }
+:root[data-vp="short"] .sr-english { display: block; white-space: nowrap; text-overflow: ellipsis; }
+:root[data-vp="short"] .sr-note { display: none; }
+:root[data-vp="short"] .sr-add { width: 32px; height: 32px; }
+:root[data-vp="short"] .search-head { padding: 6px 10px; gap: 8px; --control-h: 34px; }
+.search-empty { padding: 40px 20px; text-align: center; color: var(--label); }
+.search-empty-title { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.4rem; color: var(--secondary); margin-bottom: 6px; }
+.search-more {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 64px; pointer-events: none;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--card-bg) 0%, transparent), var(--card-bg) 80%);
+}
+.search-more[hidden] { display: none; }
+.search-count {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  font: inherit; font-size: .85rem; font-weight: 600; color: var(--secondary);
+  background: var(--accent); border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: 999px; padding: 3px 12px;
+}
+:root[data-vp="short"] .search-more { height: 44px; padding-bottom: 5px; }
 
 /* ── KEYBOARD FOCUS ──────────────────────────── */
 :where(button, a, select, input, [tabindex]):focus-visible {
@@ -1478,18 +1530,20 @@ back already landscape */
         <div id="print-dropdown" class="dropdown-menu">
           <!-- Print / PDF toggle — hidden on iOS (PDF always used there) -->
           <div class="print-only-item dropdown-mode-row">
-            <button class="dropdown-mode-btn active" id="mode-btn-print" onclick="window.setDropdownMode('print')">Print</button>
-            <button class="dropdown-mode-btn" id="mode-btn-pdf" onclick="window.setDropdownMode('pdf')">PDF</button>
+            <div class="seg-control" role="group" aria-label="Output">
+              <button id="mode-btn-print" aria-pressed="true" onclick="window.setDropdownMode('print')">Print</button>
+              <button id="mode-btn-pdf" aria-pressed="false" onclick="window.setDropdownMode('pdf')">PDF</button>
+            </div>
           </div>
 
           <div style="border-bottom: 1px solid var(--border); padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
               <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--focus);">
-              Add Personal Note
+              Add personal note
             </label>
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
               <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--focus);">
-              Show Cut Lines
+              Show cut lines
             </label>
             <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
               Layout
@@ -1508,9 +1562,9 @@ back already landscape */
           </div>
 
           <div style="padding: 8px; display: flex; flex-direction: column; gap: 6px;">
-            <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="window.setPrintSelection('manual')">Select Cards</button>
-            <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="window.setPrintSelection('new')">Pre-Select New Cards</button>
-            <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="window.setPrintSelection('all')">All Cards</button>
+            <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="window.setPrintSelection('manual')">Select cards</button>
+            <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="window.setPrintSelection('new')">Pre-select new cards</button>
+            <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="window.setPrintSelection('all')">All cards</button>
           </div>
         </div>
       </div>
@@ -1603,24 +1657,10 @@ back already landscape */
     .dropdown-menu.show { display: block; }
     .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
 
-    /* Print/PDF mode toggle row — segmented control, no gap */
-    .dropdown-mode-row {
-      display: flex; padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .dropdown-mode-btn {
-      flex: 1; padding: 5px 8px;
-      border: 1px solid var(--border); border-radius: 0;
-      cursor: pointer; font-size: 0.8rem; font-family: inherit;
-      background: transparent; color: var(--ink);
-      transition: background 0.15s, color 0.15s;
-    }
-    .dropdown-mode-btn:first-child { border-radius: 5px 0 0 5px; }
-    .dropdown-mode-btn:last-child  { border-radius: 0 5px 5px 0; margin-left: -1px; }
-    .dropdown-mode-btn.active {
-      background: var(--secondary); color: #fff; border-color: var(--secondary);
-      position: relative; z-index: 1;
-    }
+    /* Print/PDF switch row (uses .seg-control) */
+    .dropdown-mode-row { display: flex; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .dropdown-mode-row .seg-control { width: 100%; }
+    .dropdown-mode-row .seg-control button { flex: 1; justify-content: center; }
 
     /* On iOS, hide the mode toggle (PDF is the only option) */
     body.is-ios .print-only-item { display: none !important; }
@@ -1670,42 +1710,33 @@ back already landscape */
 
 <!-- ADD CARD MODAL -->
 <div class="overlay" id="add-card-modal">
-  <div class="dialog modal-large">
-    <header class="modal-header">
-      <div class="modal-header-row">
-        <h2 class="modal-title">Add New Card</h2>
-        <button class="modal-close" onclick="window.closeAddModal()">✕</button>
-      </div>
-      <div class="modal-search-row">
-        <select id="hsk-filter-modal" class="ui-input" style="width: auto;">
-          <option value="all">All HSK</option>
-          <option value="1">HSK 1</option>
-          <option value="2">HSK 2</option>
-          <option value="3">HSK 3</option>
-          <option value="4">HSK 4</option>
-          <option value="5">HSK 5</option>
-          <option value="6">HSK 6</option>
-        </select>
-        <input type="text" id="search-input-modal" placeholder="Search by English or Pinyin ..." class="ui-input" style="flex: 1;">
-      </div>
+  <div class="dialog modal-large dialog-sheet search-dialog" role="dialog" aria-label="Add cards">
+    <header class="search-head">
+      <input type="search" id="search-input-modal" class="ui-input search-input" placeholder="Search English or pinyin" aria-label="Search the dictionary" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <select id="hsk-filter-modal" class="ui-input search-hsk" aria-label="HSK level">
+        <option value="all">All HSK</option>
+        <option value="1">HSK 1</option>
+        <option value="2">HSK 2</option>
+        <option value="3">HSK 3</option>
+        <option value="4">HSK 4</option>
+        <option value="5">HSK 5</option>
+        <option value="6">HSK 6</option>
+      </select>
+      <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
     </header>
-    <div id="search-banner-container"></div>
-    <div class="modal-body" id="modal-body-scroll">
-      <div class="dictionary-list-view">
-        <div id="search-loading" class="loading-overlay"><div class="spinner"></div></div>
-        <div id="dictionary-list"></div>
-      </div>
+    <div class="modal-body search-body" id="modal-body-scroll">
+      <div id="search-loading" class="loading-overlay"><div class="spinner"></div></div>
+      <div id="dictionary-list" class="search-list"></div>
     </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end; gap: 10px;">
-      <!-- <button class="btn btn-secondary" onclick="document.querySelector('#search-input-modal').focus(); document.querySelector('#search-input-modal').value=''; document.getElementById('dictionary-list').innerHTML='';  document.getElementById('search-banner-container').innerHTML=''; ">Add More</button> -->
-      <button class="btn btn-primary" onclick="window.commitAddModal()">Save</button>
-    </footer>
+    <div class="search-more" id="search-more" hidden>
+      <button type="button" class="search-count" id="search-count" onclick="window.scrollSearchResults()"></button>
+    </div>
   </div>
 </div>
 
 <!-- EDIT CARD MODAL -->
 <div class="overlay" id="edit-card-modal">
-  <div class="dialog modal-medium">
+  <div class="dialog modal-medium dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row edit-header">
         <div id="edit-modal-hanzi-title" style="font-size: 1.3rem; font-weight: 700; color: var(--primary); font-family: var(--font-head);"></div>
@@ -1760,7 +1791,7 @@ back already landscape */
 
 <!-- COLLECTION NAME MODAL (New & Rename) -->
 <div class="overlay" id="collection-name-modal">
-  <div class="dialog modal-medium">
+  <div class="dialog modal-medium dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row">
         <h2 class="modal-title" id="col-modal-title">Collection</h2>
@@ -1826,7 +1857,7 @@ back already landscape */
 
 <!-- SETTINGS MODAL -->
 <div class="overlay" id="settings-modal">
-  <div class="dialog modal-medium modal-settings" role="dialog" aria-labelledby="settings-title">
+  <div class="dialog modal-medium modal-settings dialog-sheet" role="dialog" aria-labelledby="settings-title">
     <header class="modal-header">
       <div class="modal-header-row settings-header-row">
         <h2 class="modal-title" id="settings-title">Settings</h2>
@@ -1861,6 +1892,14 @@ back already landscape */
               <div class="seg-control" role="group" aria-labelledby="ap-hanzi-label">
                 <button id="hanzi-clean" aria-pressed="false" onclick="window.setHanziStyle('clean')" title="Clean: plain strokes of even width"><span class="hanzi-sample" style="font-family: var(--hanzi-clean)">字</span> Clean</button>
                 <button id="hanzi-book" aria-pressed="false" onclick="window.setHanziStyle('book')" title="Book: the Song style of printed textbooks"><span class="hanzi-sample" style="font-family: var(--hanzi-book)">字</span> Book</button>
+              </div>
+            </div>
+            <div class="ap-group">
+              <p class="ap-label" id="ap-texture-label">Background texture</p>
+              <div class="seg-control" role="group" aria-labelledby="ap-texture-label">
+                <button id="texture-off" aria-pressed="false" onclick="window.setTexture('off')">Off</button>
+                <button id="texture-subtle" aria-pressed="false" onclick="window.setTexture('subtle')">Subtle</button>
+                <button id="texture-strong" aria-pressed="false" onclick="window.setTexture('strong')">Strong</button>
               </div>
             </div>
             <div class="ap-group">
