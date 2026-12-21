@@ -118,7 +118,7 @@ export function cardHtml(
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
-            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : ""} style="${editable ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${editable || checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
@@ -144,6 +144,7 @@ export function renderCollectionGrid(
 ) {
     const grid = document.getElementById(containerId)
     if (!grid) return
+    if (isArchive) document.documentElement.classList.toggle("archive-empty", Object.keys(map).length === 0)
 
     const keys = Object.keys(map).sort((a, b) => {
         const timeA = map[a]!.createdAt || 0
@@ -187,7 +188,7 @@ export function renderCollectionGrid(
             </div>
         `
     } else if (keys.length === 0) {
-        html = `<div style="grid-column: 1/-1; text-align: center; padding: 60px; color: var(--label);">No archived collections</div>`
+        html = ARCHIVE_EMPTY
     }
 
     grid.innerHTML = html
@@ -221,7 +222,7 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         })
         .join("")
     const head = `<div class="list-row list-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`
-    if (isArchive && keys.length === 0) return `<div class="list-table"><div class="list-empty">No archived collections</div></div>`
+    if (isArchive && keys.length === 0) return ARCHIVE_EMPTY
     const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New Collection</button>`
     return `<div class="list-table">${keys.length ? head : ""}${rows}${add}</div>`
 }
@@ -240,7 +241,7 @@ export function cardListHtml(c: any): string {
     const checkboxMode = app.printSelectionMode
     return `
     <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
-         data-id="${cardId}" ${checkboxMode ? "" : `role="button" tabindex="0" data-action="edit-card"`}
+         data-id="${cardId}" ${checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
          style="${isHidden && !app.showHiddenCards ? "display:none;" : ""} --vt-name: card-${cardId}">
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
@@ -252,8 +253,14 @@ export function cardListHtml(c: any): string {
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
     </div>`
 }
+// The archive with nothing in it says what it is for.
+const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
+    <p class="empty-note-title">Nothing archived</p>
+    <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
+</div>`
 export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
-export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Card</button>`
+export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Cards</button>`
 // Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
 export function listScale(): number {
     const v = Number(localStorage.getItem(PREF_KEYS.listScale))

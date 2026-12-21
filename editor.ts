@@ -138,6 +138,7 @@ export async function startEditing(cardId: string) {
         if (!getMyCards().some((c) => c.id === cardId)) return
     }
     app.editingCardId = cardId
+    document.body.classList.add("is-editing")
     pushDialogEntry("edit")
     runTransition(rerenderCards, "edit")
     // After the transition has drawn the editor: bring it into view, and put
@@ -168,6 +169,7 @@ export function finishEditing(save: boolean, rerender = true) {
     // Keyboard focus was inside the editor: give it back to the card itself.
     const hadFocus = !!ed?.contains(document.activeElement)
     app.editingCardId = null
+    document.body.classList.remove("is-editing")
     popDialogEntry("edit")
     if (rerender) runTransition(rerenderCards, "edit")
     if (hadFocus && id) {

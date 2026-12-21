@@ -232,6 +232,14 @@ export function setupDelegatedActions() {
             if (id) (window as any).openEditModal(id)
         },
         "toggle-result": (el) => (window as any).toggleCard(el.dataset.simp || "", el),
+        // Choosing cards to print: a tap anywhere on the card picks it.
+        "select-card": (el) => {
+            const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
+            if (id) {
+                togglePrintSelection(id)
+                el.setAttribute("aria-pressed", String(app.selectedForPrint.has(id)))
+            }
+        },
     }
     document.addEventListener("click", (e) => {
         const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")
@@ -308,6 +316,7 @@ export function showView(view: "start" | "collection" | "archive") {
     if (app.editingCardId) finishEditing(true, false)
     const update = () => {
         app.currentView = view
+        if (view !== "archive") document.documentElement.classList.remove("archive-empty")
         if (view === "start" || view === "archive") {
             app.currentCollection = ""
             app.printSelectionMode = false

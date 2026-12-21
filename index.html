@@ -146,7 +146,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #9cc0c2;
   --on-action:  #132322;
-  --cta-bg:     #9cc0c2;
+  --cta-bg:     #83b0b2;
   --on-cta:     #132322;
   --bar-bg:     #302c28;
   --on-bar:     #f6f1ea;
@@ -169,7 +169,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #a3c7c8;
   --on-action:  #122324;
-  --cta-bg:     #a3c7c8;
+  --cta-bg:     #89b7b9;
   --on-cta:     #122324;
   --bar-bg:     #2b3335;
   --on-bar:     #f1f3f1;
@@ -192,7 +192,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #a0c4c3;
   --on-action:  #132322;
-  --cta-bg:     #a0c4c3;
+  --cta-bg:     #87b4b3;
   --on-cta:     #132322;
   --bar-bg:     #2e312b;
   --on-bar:     #f3f2ea;
@@ -215,7 +215,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #a2c6c8;
   --on-action:  #122324;
-  --cta-bg:     #a2c6c8;
+  --cta-bg:     #88b6b9;
   --on-cta:     #122324;
   --bar-bg:     #272d37;
   --on-bar:     #f1f2f5;
@@ -299,8 +299,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     padding: 10px 0;
     position: sticky;
     top: 0px;
-    background: color-mix(in srgb, var(--bg) 85%, transparent);
-    backdrop-filter: blur(4px);
+    /* Solid, with the page's own paper: scrolled cards never show through. */
+    background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
     z-index: 100;
 
 }
@@ -335,8 +335,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 340px));
+    justify-content: center;
+    gap: 32px;
     max-width: 1200px;
     margin: 0 auto 40px;
     justify-items: center;
@@ -698,6 +699,22 @@ dialog.overlay::backdrop { background: transparent; }
 .card-wrapper:has(.print-checkbox-wrapper.show .print-checkbox:checked) .card {
   outline: 2px solid var(--focus); outline-offset: 3px;
 }
+/* Empty archive */
+.empty-note { max-width: 420px; margin: 56px auto; text-align: center; color: var(--label); line-height: 1.5; }
+.empty-note svg { opacity: .7; margin-bottom: 8px; }
+.empty-note-title { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.25rem; color: var(--secondary); margin: 0 0 6px; }
+.empty-note p { margin: 0; }
+/* Nothing to show as cards or list: the switch has nothing to switch. */
+:root.archive-empty #topbar-view-switch { visibility: hidden; }
+/* ── TOUCH ───────────────────────────────────── */
+/* Fingers need about 44px: controls grow on touch screens. */
+@media (pointer: coarse) {
+  .topbar { --control-h: 40px; }
+  .ce-def-check, .print-dropdown input[type="checkbox"], #print-dropdown input[type="checkbox"] { width: 22px; height: 22px; }
+  .ce-icon { width: 44px; }
+  .ce-actions .btn, .modal-close { min-height: 44px; min-width: 44px; }
+  .ce-actions .ce-icon + .ce-icon { margin-left: 8px; }
+}
 /* ── SEGMENTED CONTROL ───────────────────────── */
 .seg-control { display: inline-flex; align-items: stretch; gap: 2px; padding: 3px; height: var(--control-h); box-sizing: border-box; background: var(--accent); border-radius: var(--radius); }
 .seg-control button {
@@ -737,8 +754,9 @@ dialog.overlay::backdrop { background: transparent; }
 /* The preview being edited is full size; the other steps back (smaller and
    faded) but stays clickable, and comes forward a little on hover. */
 .ap-preview { transform-origin: 50% 0; transition: opacity .2s ease-out, transform .2s var(--vt-ease, ease-out); }
-.ap-preview:not(.is-active) { opacity: .45; transform: scale(.9); }
-.ap-preview:not(.is-active):hover, .ap-preview:not(.is-active):focus-visible { opacity: .75; }
+.ap-preview:not(.is-active) { transform: scale(.9); }
+.ap-preview:not(.is-active) .ap-frame { opacity: .45; transition: opacity .2s ease-out; }
+.ap-preview:not(.is-active):hover .ap-frame, .ap-preview:not(.is-active):focus-visible .ap-frame { opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .ap-preview { transition: none; } }
 .ap-scale { position: absolute; top: 0; left: 0; transform-origin: top left; }
 #preview-screen .card-wrapper { width: 340px; margin: 0; }
@@ -803,7 +821,10 @@ dialog.overlay::backdrop { background: transparent; }
 }
 .ce-input:focus, .ce-input:focus-visible { outline: none; box-shadow: none; border-bottom: 2px solid var(--focus); padding-bottom: 1px; }
 /* Keep the whole editor clear of the top and bottom bars when scrolled to. */
-.ui-card-combined.is-editing { scroll-margin: 90px 0 96px; }
+/* Scrolled into view clear of the sticky collection header and the bottom bar. */
+.ui-card-combined.is-editing { scroll-margin: 104px 0 calc(var(--bar-h) + 16px); }
+:root:is([data-vp="narrow"], [data-vp="short"]) .ui-card-combined.is-editing { scroll-margin: 76px 0 12px; }
+:root[data-vp="short"] .ui-card-combined.is-editing { scroll-margin-top: 12px; }
 .ce-input::placeholder { color: var(--label); opacity: .8; }
 .ce-pinyin { font-weight: 700; color: var(--primary); line-height: 1.2; }
 .ce-pinyin-row { display: flex; align-items: center; gap: 6px; }
@@ -820,8 +841,10 @@ dialog.overlay::backdrop { background: transparent; }
 .ce-icon { width: var(--control-h); padding: 0; justify-content: center; }
 .ce-spacer { flex: 1; }
 /* In list view the editor opens in the row's place. */
-.cl-editor { padding: 14px 20px; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: color-mix(in srgb, var(--focus) 6%, transparent); }
-.cl-editor .ui-card-combined { max-width: 560px; margin: 0 auto; }
+/* The row opens into the editor in place: same table, no inner frame; a
+   teal rule on the left marks the row being edited. */
+.cl-editor { padding: 6px 20px 14px; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); box-shadow: inset 3px 0 0 var(--focus); }
+.cl-editor .ui-card-combined.is-editing { max-width: 640px; margin: 0; border: none; box-shadow: none; background: transparent; padding: 14px 0 0 !important; }
 
 /* ── LIST VIEW (collections and cards) ─────────── */
 /* Shared table: .list-table / .list-row / .list-head. Each kind of row only
@@ -908,12 +931,26 @@ dialog.overlay::backdrop { background: transparent; }
 .view-switch button { padding: 0 10px; }
 .ch-btn svg { flex-shrink: 0; }
 @media (max-width: 600px) {
-  /* Phones: buttons on the first row, title and count centered below them */
-  .collection-view-header.ch { gap: 8px 8px; grid-template-columns: auto 1fr auto; grid-template-areas: "left . right" "mid mid mid"; }
+  /* Phones: one row, back | title and count | actions */
+  .collection-view-header.ch { gap: 8px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "left mid right"; padding: 10px 0; }
   .ch-left { grid-area: left; } .ch-right { grid-area: right; } .ch-mid { grid-area: mid; }
   .ch-btn { padding: 0 10px; }
   .ch-btn .btn-label { display: none; }
-  .ch-title { font-size: 1.5rem; }
+  .ch-title { font-size: 1.3rem; }
+  .ch-count { font-size: .8rem; }
+}
+/* Short screens (phone in landscape, keyboard up): the header scrolls away
+   with the cards instead of staying, and the bars get thinner. */
+:root[data-vp="short"] .collection-view-header { position: static; }
+:root[data-vp="short"] .topbar { min-height: 44px; }
+/* While a card is edited on a short screen, the bottom bar slides away. */
+.bottombar { transition: transform .2s var(--vt-ease, ease-out); }
+:root:is([data-vp="short"], [data-vp="narrow"]) body.is-editing .bottombar { transform: translateY(110%); }
+/* Choosing cards to print on a phone: the two buttons take the whole bar. */
+@media (max-width: 600px) {
+  body:has(#bottombar-selection[style*="flex"]) #btn-settings-toggle-container { display: none !important; }
+  #bottombar-selection .btn { flex: 1; }
+  #bottombar-selection { width: 100%; }
 }
 
 /* ── PAPER TEXTURE ─────────────────────────────── */
@@ -1335,10 +1372,8 @@ back already landscape */
       <!-- Print button + dropdown (only shown in collection view) -->
       <div id="btn-print-topbar-container" style="display: none; position: relative;">
         <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0">
-            <path d="M4 2h6l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M10 2v3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M6 8h5M6 11h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0" aria-hidden="true">
+            <path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>
           </svg>
           <span class="btn-label">Print</span>
         </button>
@@ -1425,18 +1460,18 @@ back already landscape */
 
     <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
       <button class="btn btn-secondary btn-cta" onclick="window.newCollection()">
-        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Collection
+        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> New Collection
       </button>
     </div>
 
     <div id="bottombar-default" style="display: none; gap: 16px; align-items: center;">
       <button class="btn btn-secondary btn-cta" onclick="window.openAddModal()">
-        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
+        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Cards
       </button>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-secondary btn-cta" id="btn-confirm-print" onclick="window.confirmPrintSelection()">Print Selection</button>
+        <button class="btn btn-secondary btn-cta" id="btn-confirm-print" onclick="window.confirmPrintSelection()" disabled>Choose cards to print</button>
     </div>
 
     <!-- Font + Theme (Right corner) -->
@@ -1491,7 +1526,7 @@ back already landscape */
     @keyframes pdf-spin { to { transform: rotate(360deg); } }
 
     .print-checkbox-wrapper {
-      position: absolute; top: 10px; left: 10px; z-index: 10;
+      position: absolute; top: 14px; left: 14px; z-index: 10;
       background: var(--card-bg); border-radius: 4px; border: 2px solid var(--secondary);
       width: 32px; height: 32px; display: none; align-items: center; justify-content: center;
       box-shadow: 0 2px 8px var(--shadow);

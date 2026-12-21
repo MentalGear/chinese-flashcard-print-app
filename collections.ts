@@ -108,6 +108,13 @@ export let isRenameMode = false
     popDialogEntry("collection")
 }
 
+// Enter in the name field saves, like the Save button.
+document.getElementById("col-name-input")?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return
+    e.preventDefault()
+    document.getElementById("btn-save-collection")?.click()
+})
+
 document
     .getElementById("btn-save-collection")
     ?.addEventListener("click", () => {

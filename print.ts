@@ -106,8 +106,23 @@ export function togglePrintSelection(cardId: string) {
     } else {
         app.selectedForPrint.add(cardId)
     }
+    // A tap on the card (not only its checkbox) toggles it: keep the box in step.
+    document
+        .querySelectorAll<HTMLInputElement>(`#my-cards-grid [data-id="${CSS.escape(cardId)}"] .print-checkbox`)
+        .forEach((b) => (b.checked = app.selectedForPrint.has(cardId)))
     updatePrintSession()
     updatePrintArea()
+    updatePrintSelectionButton()
+}
+// The selection bar's button says what it will do: "Print 3 cards" (or
+// "Save 3 cards as PDF"), and is off until a card is chosen.
+export function updatePrintSelectionButton() {
+    const btn = document.getElementById("btn-confirm-print") as HTMLButtonElement | null
+    if (!btn) return
+    const n = app.selectedForPrint.size
+    const what = `${n} card${n === 1 ? "" : "s"}`
+    btn.disabled = n === 0
+    btn.textContent = n === 0 ? "Choose cards to print" : app.pdfDownloadMode ? `Save ${what} as PDF` : `Print ${what}`
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
     app.includeNotesInPrint = val
@@ -351,13 +366,8 @@ export function stampPrintedCards() {
             })
         }
         startPrintSession()
-        const confirmBtn = document.getElementById("btn-confirm-print")
-        if (confirmBtn) {
-            confirmBtn.textContent = app.pdfDownloadMode
-                ? "Download PDF"
-                : "Print Selection"
-        }
         renderMyCards()
+        updatePrintSelectionButton()
     }
 }
 ;(window as any).cancelPrintSelection = () => {
