@@ -213,6 +213,23 @@ await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(
 check("adding words keeps another window's edit", (await page.textContent("#my-cards-grid")).includes("from the other window"))
 await other.close()
 
+// 19. Study mode: answer every card by key; reviews are saved, the end shows.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+await page.click(".ch-study"); await page.waitForTimeout(500)
+const total = await page.evaluate(() => Number(document.getElementById("study-count").textContent.split("/")[1]))
+await page.keyboard.press(" "); await page.waitForTimeout(200)
+const revealed = await page.evaluate(() => document.getElementById("study-top")?.classList.contains("show-1"))
+for (let i = 0; i < 12; i++) {
+    if (await page.evaluate(() => document.getElementById("study-modal").classList.contains("is-finished"))) break
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(420)
+}
+const end = await page.evaluate(() => document.querySelector(".study-end h3")?.textContent)
+check("study: Space reveals, arrows answer, the session ends", revealed && total > 0 && /studied/.test(end || ""), `${total} cards, "${end}"`)
+await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+const reviewed = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open("chinese-flashcards"); q.onsuccess = () => { const g = q.result.transaction("collections").objectStore("collections").get("active:Two cards"); g.onsuccess = () => r(g.result.data.cards.filter((c) => c.review?.due).length) } }))
+check("study: each answer is saved with its next due date", reviewed === total, `${reviewed}/${total}`)
+check("study: Escape leaves and the collection shows again", await page.evaluate(() => !document.getElementById("study-modal").open && document.getElementById("collection-view").style.display !== "none"))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

@@ -1,3 +1,4 @@
+import { ICON_STUDY, studyBadge } from "./study.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
@@ -338,6 +339,7 @@ export function renderMyCards() {
             </div>
             <div class="ch-side ch-right">
                 ${hiddenToggle}
+                <button class="btn btn-secondary ch-btn ch-study" onclick="window.openStudy()" title="Study these cards">${ICON_STUDY}<span class="btn-label">Study</span>${studyBadge()}</button>
                 <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `
@@ -428,3 +430,6 @@ export function updateToggles() {
         }
     }
 }
+
+// After studying, the header's Study badge and the cards show the new state.
+;(window as any).rerenderAfterStudy = () => renderMyCards()
