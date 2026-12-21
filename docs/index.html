@@ -249,12 +249,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .topbar { --control-h: 34px; }  /* top bar buttons and the view switch share this height */
 .topbar .btn { padding: 0 14px; font-size: .85rem; }
 .topbar-logo { font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em; }
-.topbar-sub {
-  font-size: .78rem; color: var(--accent); font-weight: 300;
-  letter-spacing: .06em; text-transform: uppercase;
-  border-left: 1px solid var(--secondary); padding-left: 14px;
-}
-.topbar-count { margin-left: auto; font-size: .8rem; color: var(--accent); letter-spacing: .04em; }
 
 
 .canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + env(safe-area-inset-bottom) + 24px); }
@@ -374,22 +368,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     position: relative;
 }
 .collection-card:hover { transform: translateY(-2px); box-shadow: 2px 4px 12px var(--shadow); }
-.collection-card:hover .collection-card-actions { opacity: 1; }
 .collection-card:active { background: var(--accent); }
-.collection-card-actions {
-    position: absolute; top: 10px; right: 10px;
-    display: flex; gap: 8px;
-    opacity: 0; transition: opacity 0.2s;
-}
-.collection-action-btn {
-    width: 40px; height: 40px; border-radius: var(--radius);
-    background: var(--accent); color: var(--primary);
-    display: flex; align-items: center; justify-content: center;
-    border: none; cursor: pointer; transition: background 0.2s;
-}
-.collection-action-btn:hover { background: var(--border); }
-.collection-action-btn.delete { background: var(--accent); color: var(--secondary); }
-.collection-action-btn.delete:hover { background: var(--secondary); color: var(--card-bg); }
 .collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; color: var(--secondary); }
 .collection-card.dashed:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: var(--head-weight, 700); color: var(--primary); text-align: center; line-height: 1.25; }
@@ -506,8 +485,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 /* ── CARD WRAPPER ──────────────────────────────── */
 .card-wrapper { position: relative; }
-.card-wrapper:hover .card-action-btn { opacity: 1; transform: scale(1); }
-.card-wrapper:hover .card-edit-btn { opacity: 1; transform: scale(1); }
 
 /* ── CARD ──────────────────────────────────────── */
 .card {
@@ -573,28 +550,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     align-items: center;
 }
 
-.card-row-inner {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 2rem;
-    width: 100%;
-    max-width: 800px;
-    align-items: start;
-    justify-items: center;
-    background: var(--card-bg);
-    padding: 2.5rem;
-    border-radius: 16px;
-    border: 1px solid var(--border);
-    box-shadow: 0 2px 10px var(--shadow);
-}
-
 @media (max-width: 800px) {
-  .card-row-inner {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-    padding: 1.5rem;
-    max-width: 400px;
-  }
 }
 
 .flashcard-front, .flashcard-back {
@@ -632,15 +588,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
 .card:hover { transform: translateY(-2px); box-shadow: 2px 4px 15px var(--shadow); }
 
-.card-header {
-  display: flex; align-items: center; gap: 14px;
-  padding-bottom: 14px; border-bottom: 2px solid var(--secondary); margin-bottom: 16px;
-}
-.card-icon { width: 54px; height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; color: var(--primary); }
-
 .card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
-.card-title { font-family: var(--font-head); font-size: 1rem; font-weight: 700; color: var(--primary); letter-spacing: .04em; text-transform: uppercase; }
-.card-subtitle { font-size: .72rem; color: var(--label); margin-top: 2px; }
 
 .card-field { margin-bottom: 10px; }
 .card-field-label { font-size: .75rem; color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; margin-bottom: 4px; }
@@ -652,35 +600,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-sigs { display: flex; gap: 12px; margin-top: auto; padding-top: 14px; }
 .card-sig { flex: 1; }
 .card-sig-label { font-size: .72rem; color: var(--label); text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
-.card-sig-role { font-size: .8rem; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
-.card-sig-president { font-size: .7rem; color: var(--label); font-style: italic; margin-bottom: 18px; min-height: 18px; }
-.card-sig-line { height: 1px; background: var(--border); }
 
 /* ── CARD ACTION BUTTONS ───────────────────────── */
-.card-action-btn {
-  position: absolute; width: 40px; height: 40px; border: none; border-radius: var(--radius);
-  cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center;
-  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
-  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
-}
-.card-delete { top: -10px; right: -10px; background: var(--secondary); color: #fff; opacity: 0.9; }
-.card-delete:hover { background: var(--primary); opacity: 1; }
-.card-add { top: -10px; right: -10px; background: var(--secondary); color: #fff; }
-.card-add:hover { background: var(--primary); }
-.card-edit-btn {
-  position: absolute; top: -10px; left: -10px; width: 40px; height: 40px; border: none; border-radius: var(--radius);
-  cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
-  opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .12s;
-  z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.3); line-height: 1;
-  background: var(--accent); color: var(--primary);
-}
-/* .card-edit-btn:hover { background: var(--border); } */
 
-/* ── EMPTY STATE ───────────────────────────────── */
-.empty-state { text-align: center; padding: 80px 20px; color: var(--label); width: 100%; }
-.empty-state svg { opacity: .2; margin: 0 auto 20px; display: block; }
-.empty-state h2 { font-family: var(--font-head); font-size: 1.4rem; color: var(--secondary); margin-bottom: 8px; }
-.empty-state p { font-size: .9rem; opacity: .7; }
 
 /* ── BOTTOM BAR ────────────────────────────────── */
 .bottombar {
@@ -713,28 +635,19 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     background: var(--accent);
     flex-shrink: 0;
 }
-.btn-icon-secondary {
-    background: var(--primary) !important;
-    color: var(--accent) !important;
-}
 
 .btn-icon-filled:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 .btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
-
-.btn-subtle-icon {
-  background: none; border: none; cursor: pointer; color: var(--accent);
-  display: flex; align-items: center; justify-content: center;
-  padding: 4px; border-radius: 4px; transition: color .15s, background .15s;
-}
-.btn-subtle-icon:hover { color: var(--on-bar); background: color-mix(in srgb, var(--on-bar) 12%, transparent); }
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
 .overlay {
   position: fixed; inset: 0; background: var(--overlay);
   backdrop-filter: blur(4px); display: flex; align-items: center;
-  justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity .18s ease-out;
+  justify-content: center; z-index: 300; opacity: 0; pointer-events: none;
+  /* Closed dialogs are hidden from keyboard and screen readers once faded. */
+  visibility: hidden; transition: opacity .18s ease-out, visibility 0s linear .18s;
 }
-.overlay.open { opacity: 1; pointer-events: all; }
+.overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity .18s ease-out, visibility 0s; }
 
 .dialog {
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
@@ -761,7 +674,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 /* ── MAIN ACTION IN THE BOTTOM BAR ─────────────── */
-.btn-cta { background: var(--cta-bg); color: var(--on-cta); outline: none; }
+.btn-cta { background: var(--cta-bg); color: var(--on-cta); }
 
 /* ── LIGHT BARS (Linen, Linen Dark) ─────────────── */
 .topbar { border-bottom: 1px solid var(--bar-border); box-shadow: none; }
@@ -774,7 +687,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   html:not(.pdf-rendering) .card-sig-label {
     text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 600; margin-bottom: 2px;
   }
-  .form-row label, .dropdown-header {
+  .form-row label {
     text-transform: none; letter-spacing: 0; font-size: .9rem; font-weight: 600; color: var(--secondary);
   }
 }
@@ -858,7 +771,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-english="inline"] .definition-item::before, .cl-english .definition-item::before { content: none; }
 :root[data-english="inline"] .definition-item:not(:last-child)::after, .cl-english .definition-item:not(:last-child)::after { content: ";\00a0 "; color: var(--label); }
 :root[data-english="inline"] .print-back .definition-item:not(:last-child)::after,
-:root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: #8b7a66; }
+:root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: var(--print-label); }
 .ui-card-combined .definition-item { font-size: inherit; }
 
 /* ── LIST VIEW (collections and cards) ─────────── */
@@ -1069,7 +982,14 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 
 /* ── PRINT COLORS ──────────────────────────────── */
 /* In dark themes app.ts gives #print-area and the preview data-theme="linen",
-   so printed cards and PDFs use the light Linen colors from the block above. */
+   so printed cards and PDFs use the light Linen colors from the block above.
+   The ink of printed text and rules is the same in every theme, set once here. */
+:root {
+  --print-ink:   #5d4b3e;  /* printed text */
+  --print-label: #8b7a66;  /* HSK badge, separators */
+  --print-rule:  #bdb29a;  /* rules between fields */
+  --print-cut:   #ccc;     /* dashed cut lines */
+}
 
 /* ══════════════════════════════════════════════════
    PRINT
@@ -1090,8 +1010,6 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 }
 .print-preview, .print-preview * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-:is(html.pdf-rendering, .print-preview) .card-action-btn,
-:is(html.pdf-rendering, .print-preview) .card-edit-btn { display: none !important; }
 :is(html.pdf-rendering, .print-preview) .print-sheet {
   display: grid !important;
   grid-template-columns: 105mm 105mm !important;
@@ -1117,30 +1035,30 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   justify-content: center !important; align-content: center !important;
 }
 :is(html.pdf-rendering, .print-preview) .print-back .card {
-  align-content: initial !important; color: #5d4b3e !important; position: relative !important;
+  align-content: initial !important; color: var(--print-ink) !important; position: relative !important;
 }
 :is(html.pdf-rendering, .print-preview) .print-hsk-badge {
-  position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: #8b7a66 !important;
+  position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: var(--print-label) !important;
 }
 :is(html.pdf-rendering, .print-preview) .print-front .big-char {
   --calculated-size: calc(105mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-  color: #5d4b3e !important; margin: 0 !important;
+  color: var(--print-ink) !important; margin: 0 !important;
   line-height: 1 !important; white-space: nowrap !important; margin-bottom: 20px !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-back .card-field-value { color: #5d4b3e !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
+:is(html.pdf-rendering, .print-preview) .print-back .card-field-value { color: var(--print-ink) !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
 :is(html.pdf-rendering, .print-preview) .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
 :is(html.pdf-rendering, .print-preview) .print-back .definition-item { font-size: inherit !important; }
-:is(html.pdf-rendering, .print-preview) .print-back .card-sig-line,
-:is(html.pdf-rendering, .print-preview) .print-back .card-rule { background: #bdb29a !important; }
+
+:is(html.pdf-rendering, .print-preview) .print-back .card-rule { background: var(--print-rule) !important; }
 :is(html.pdf-rendering, .print-preview) .show-cut-lines { position: relative !important; }
 :is(html.pdf-rendering, .print-preview) .cut-line-h {
   position: absolute !important; top: 50%; left: 0 !important; right: 0 !important; height: 0 !important;
-  border-top: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
+  border-top: 1px dashed var(--print-cut) !important; z-index: 100 !important; pointer-events: none !important;
 }
 :is(html.pdf-rendering, .print-preview) .cut-line-v {
   position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50%; width: 0 !important;
-  border-left: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
+  border-left: 1px dashed var(--print-cut) !important; z-index: 100 !important; pointer-events: none !important;
 }
 /* ── A8 LAYOUT (pdf-rendering) ──────────────────────────────────────────── */
 :is(html.pdf-rendering, .print-preview) .a8-layout.print-sheet {
@@ -1172,7 +1090,7 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
 }
 :is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
-  color: #5d4b3e !important; position: relative !important; align-content: initial !important;
+  color: var(--print-ink) !important; position: relative !important; align-content: initial !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-layout .print-hsk-badge {
   top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
@@ -1181,7 +1099,7 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   font-size: 0.5rem !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-value {
-  color: #5d4b3e !important; font-size: 0.85rem !important;
+  color: var(--print-ink) !important; font-size: 0.85rem !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-layout.print-back .pinyin-value {
   font-size: calc(1rem * var(--p-pinyin, 1)) !important;
@@ -1190,10 +1108,7 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-rule {
-  background: #bdb29a !important; margin: 3px 0 !important;
-}
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-sig-line {
-  background: #bdb29a !important;
+  background: var(--print-rule) !important; margin: 3px 0 !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-sig-value {
   font-size: calc(0.6rem * var(--p-notes, 1)) !important;
@@ -1211,7 +1126,7 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   overflow: hidden !important; position: relative !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-def-text {
-  font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: #5d4b3e !important;
+  font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: var(--print-ink) !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-def-fade {
   position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
@@ -1223,19 +1138,19 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   flex-shrink: 0 !important; padding-top: 3px !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-notes-rule {
-  border: none !important; border-top: 1px solid #bdb29a !important;
+  border: none !important; border-top: 1px solid var(--print-rule) !important;
   margin: 3px 0 4px 0 !important; height: 0 !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-notes-value {
-  font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: #5d4b3e !important;
+  font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: var(--print-ink) !important;
   line-height: 1.3 !important; overflow: hidden !important;
   max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-def-item {
-  display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: #5d4b3e !important;
+  display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: var(--print-ink) !important;
 }
 :is(html.pdf-rendering, .print-preview) .a8-def-bullet {
-  color: #bdb29a !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
+  color: var(--print-rule) !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
 /* A6 landscape orientation */
 :is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer {
@@ -1271,7 +1186,6 @@ back already landscape */
 
 @media print {
   * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  .card-action-btn, .card-edit-btn { display: none !important; }
   @page { size: A4 portrait; margin: 0; }
   body { background: white !important; }
   body > * { display: none !important; }
@@ -1320,14 +1234,14 @@ back already landscape */
   .print-front .big-char {
     --calculated-size: calc(105mm * 0.8 / var(--char-count));
     font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-    color: #5d4b3e !important; /* Aged Paper primary color */
+    color: var(--print-ink) !important;
     margin: 0 !important;
     line-height: 1 !important;
     white-space: nowrap !important;
     margin-bottom: 20px !important;
   }
   .print-back .card {
-    color: #5d4b3e !important;
+    color: var(--print-ink) !important;
     position: relative !important;
   }
   .print-hsk-badge {
@@ -1336,27 +1250,27 @@ back already landscape */
     right: 24px;
     font-size: 0.8rem;
     font-weight: 700;
-    color: #8b7a66 !important; /* Aged Paper label color */
+    color: var(--print-label) !important;
   }
   .print-back .card-field-value {
-    color: #5d4b3e !important;
+    color: var(--print-ink) !important;
     font-size: calc(2.2rem * var(--p-pinyin, 1)) !important;
   }
   .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
   .print-back .definition-item { font-size: inherit !important; }
-  .print-back .card-sig-line, .print-back .card-rule {
-    background: #bdb29a !important; /* Aged Paper border color */
+   .print-back .card-rule {
+    background: var(--print-rule) !important;
   }
 
   /* Cut Lines */
   .show-cut-lines { position: relative; }
   .cut-line-h {
     position: absolute; top: 50%; left: 0; right: 0; height: 0;
-    border-top: 1px dashed #ccc !important; z-index: 100; pointer-events: none;
+    border-top: 1px dashed var(--print-cut) !important; z-index: 100; pointer-events: none;
   }
   .cut-line-v {
     position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
-    border-left: 1px dashed #ccc !important; z-index: 100; pointer-events: none;
+    border-left: 1px dashed var(--print-cut) !important; z-index: 100; pointer-events: none;
   }
 
   /* ── A8 LAYOUT ──────────────────────────────────────────────────────────── */
@@ -1389,7 +1303,7 @@ back already landscape */
   }
   .a8-layout.print-back .card {
     width: 100% !important; height: 100% !important; padding: 8px !important;
-    color: #5d4b3e !important; position: relative !important; align-content: initial !important;
+    color: var(--print-ink) !important; position: relative !important; align-content: initial !important;
   }
   .a8-layout .print-hsk-badge {
     top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
@@ -1398,7 +1312,7 @@ back already landscape */
     font-size: 0.5rem !important;
   }
   .a8-layout.print-back .card-field-value {
-    color: #5d4b3e !important; font-size: 0.85rem !important;
+    color: var(--print-ink) !important; font-size: 0.85rem !important;
   }
   .a8-layout.print-back .pinyin-value {
     font-size: calc(1rem * var(--p-pinyin, 1)) !important;
@@ -1407,10 +1321,7 @@ back already landscape */
     font-size: calc(0.65rem * var(--p-english, 1)) !important;
   }
   .a8-layout.print-back .card-rule {
-    background: #bdb29a !important; margin: 3px 0 !important;
-  }
-  .a8-layout.print-back .card-sig-line {
-    background: #bdb29a !important;
+    background: var(--print-rule) !important; margin: 3px 0 !important;
   }
   .a8-layout.print-back .card-sig-value {
     font-size: calc(0.6rem * var(--p-notes, 1)) !important;
@@ -1428,7 +1339,7 @@ back already landscape */
     overflow: hidden !important; position: relative !important;
   }
   .a8-def-text {
-    font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: #5d4b3e !important;
+    font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: var(--print-ink) !important;
   }
   .a8-def-fade {
     position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
@@ -1440,19 +1351,19 @@ back already landscape */
     flex-shrink: 0 !important; padding-top: 3px !important;
   }
   .a8-notes-rule {
-    border: none !important; border-top: 1px solid #bdb29a !important;
+    border: none !important; border-top: 1px solid var(--print-rule) !important;
     margin: 3px 0 4px 0 !important; height: 0 !important;
   }
   .a8-notes-value {
-    font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: #5d4b3e !important;
+    font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: var(--print-ink) !important;
     line-height: 1.3 !important; overflow: hidden !important;
     max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
   }
   .a8-def-item {
-    display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: #5d4b3e !important;
+    display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: var(--print-ink) !important;
   }
   .a8-def-bullet {
-    color: #bdb29a !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
+    color: var(--print-rule) !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
   }
   /* A6 landscape orientation */
   .landscape-orientation:not(.a8-layout) .print-card-outer {
@@ -1537,7 +1448,7 @@ back already landscape */
 }
 .card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
 </style>
-<script type="module" crossorigin src="./index-ypkmqsk3.js"></script></head>
+<script type="module" crossorigin src="./index-07gwye2z.js"></script></head>
 <body>
 <div class="app">
   <!-- TOP BAR -->
@@ -1619,25 +1530,7 @@ back already landscape */
       <div class="collections-grid" id="archived-collections-grid"></div>
     </section>
 
-    <style>
-      .archive-banner {
-        position: fixed;
-        bottom: calc(var(--bar-h) + 20px);
-        left: 50%;
-        transform: translateX(-50%);
-        background: var(--secondary);
-        color: var(--card-bg);
-        padding: 5px 20px;
-        border-radius: 20px;
-        font-family: var(--font-head);
-        font-weight: 700;
-        font-size: 0.8rem;
-        letter-spacing: 0.2em;
-        opacity: 0.6;
-        pointer-events: none;
-        /* z-index: 90; */
-      }
-    </style>
+    
 
     <!-- COLLECTION VIEW: Items in specific collection -->
     <section id="collection-view" class="view-section" style="display:none;">
@@ -1687,7 +1580,6 @@ back already landscape */
       overflow: hidden;
     }
     .dropdown-menu.show { display: block; }
-    .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
 
     /* Print/PDF switch row (uses .seg-control) */
     .dropdown-mode-row { display: flex; padding: 8px 10px; border-bottom: 1px solid var(--border); }
@@ -1798,7 +1690,6 @@ back already landscape */
       </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
-      <button class="btn btn-secondary" id="btn-delete-card-from-edit" style="color: var(--secondary);">Delete Card</button>
       <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
     </footer>
   </div>

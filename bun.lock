@@ -5,13 +5,13 @@
     "": {
       "name": "chinese-flashcard-print-app",
       "dependencies": {
-        "@playwright/browser-chromium": "^1.59.1",
-        "@playwright/test": "^1.59.1",
         "@zumer/snapdom": "^2.8.0",
         "chinese-lexicon": "^1.0.43",
         "jspdf": "^4.2.1",
       },
       "devDependencies": {
+        "@playwright/browser-chromium": "^1.59.1",
+        "@playwright/test": "^1.59.1",
         "@types/bun": "latest",
       },
       "peerDependencies": {

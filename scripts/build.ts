@@ -28,7 +28,7 @@ const outdir = join(root, process.env.OUTDIR || "docs")
 }
 
 await rm(outdir, { recursive: true, force: true })
-await $`bun build index.html --outdir ${outdir}`.cwd(root)
+await $`bun build index.html --outdir ${outdir} --minify --splitting`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
 // Tell GitHub Pages to serve the files as they are (no Jekyll processing).
 await writeFile(join(outdir, ".nojekyll"), "")
@@ -56,15 +56,24 @@ for (const f of files) {
 const version = hash.digest("hex").slice(0, 12)
 const precache = ["./", ...files.map((f) => `./${f}`)]
 
+// The fonts address is written once, in index.html; the service worker
+// gets the same one so it caches exactly what the page loads.
+const pageHtml = await readFile(join(root, "index.html"), "utf8")
+const fontsHref = pageHtml.match(/href="(https:\/\/fonts\.googleapis\.com\/css2\?[^"]+)"/)?.[1]
+if (!fontsHref) throw new Error("index.html: Google Fonts stylesheet link not found")
+const fontsUrl = fontsHref.replaceAll("&amp;", "&")
+
 const source = await readFile(join(root, "sw.js"), "utf8")
 const versionLine = /^const VERSION = .*;$/m
 const precacheLine = /^const PRECACHE = .*;$/m
-if (!versionLine.test(source) || !precacheLine.test(source)) {
-    throw new Error("sw.js: VERSION / PRECACHE lines not found")
+const fontsLine = /^const FONTS_CSS =\s*\n?\s*".*";$/m
+if (!versionLine.test(source) || !precacheLine.test(source) || !fontsLine.test(source)) {
+    throw new Error("sw.js: VERSION / PRECACHE / FONTS_CSS lines not found")
 }
 const built = source
     .replace(versionLine, `const VERSION = ${JSON.stringify(version)};`)
     .replace(precacheLine, `const PRECACHE = ${JSON.stringify(precache)};`)
+    .replace(fontsLine, `const FONTS_CSS = ${JSON.stringify(fontsUrl)};`)
 await writeFile(join(outdir, "sw.js"), built)
 
 console.log(`Service worker ${version}: ${precache.length} files precached`)

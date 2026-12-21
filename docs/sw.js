@@ -1,16 +1,16 @@
 // Service worker: makes the app open offline.
 //
-// scripts/build.ts replaces the two lines below in the built copy with a
-// content hash and the real list of built files. In development (VERSION
+// scripts/build.ts replaces the VERSION, PRECACHE and FONTS_CSS lines in
+// the built copy with a content hash, the real list of built files and the
+// fonts address used by index.html. In development (VERSION
 // "dev") every request goes to the network first, so code changes show up
 // on reload.
-const VERSION = "1eb8ff0dfd6a";
-const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-1ttq87ck.png","./favicon-wt5c7sys.ico","./index-ypkmqsk3.js","./index.html","./manifest-43njmrej.json","./manifest.json"];
+const VERSION = "90e89ae348d5";
+const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-1ttq87ck.png","./favicon-wt5c7sys.ico","./html2canvas-23dxeqnt.js","./index-07gwye2z.js","./index-g613bq4z.js","./index.es-d9ykxyam.js","./index.html","./jspdf.es.min-2ycbx07f.js","./manifest-43njmrej.json","./manifest.json","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
 
 const CACHE_NAME = `chinese-cards-${VERSION}`;
 const FONT_CACHE = "chinese-cards-fonts";
-const FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&family=Noto+Serif+SC:wght@500&display=swap";
+const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&family=Noto+Serif+SC:wght@500&display=swap";
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
@@ -19,7 +19,9 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(CACHE_NAME);
       // Own files must all be cached, or the install fails and the old
       // version stays in charge.
-      await cache.addAll(PRECACHE);
+      // cache: "reload" skips the browser's HTTP cache, which could still
+      // hold the previous deploy's index.html for a few minutes.
+      await cache.addAll(PRECACHE.map((u) => new Request(u, { cache: "reload" })));
       // Fonts are optional: the app still works offline with fallback fonts.
       try {
         const fonts = await caches.open(FONT_CACHE);
@@ -48,7 +50,9 @@ self.addEventListener("activate", (event) => {
 async function networkFirst(request, cacheKey) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const res = await fetch(request);
+    // "no-cache" asks the server whether the page changed, so a new deploy
+    // is picked up at once instead of after the HTTP cache expires.
+    const res = await fetch(request, { cache: "no-cache" });
     if (res.ok) cache.put(cacheKey || request, res.clone());
     return res;
   } catch (err) {

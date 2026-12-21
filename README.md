@@ -57,6 +57,15 @@ To build somewhere else (for example to test locally without touching `docs/`):
 bun run build:static   # writes to dist/static/
 ```
 
+The build type-checks first (`bun run typecheck` on its own), minifies, and splits the PDF libraries into chunks that load only when a PDF is made.
+
+### Tests
+
+```bash
+bun run test
+```
+Builds into `dist/test/`, serves it under a sub-path like GitHub Pages, and runs the browser tests in `tests/` with Chromium (install it once with `bunx playwright install chromium`, or point `CHROME_PATH` at an installed Chrome). They cover saving and loading, offline use, backup export and import, and the fixes from the code review (names with quotes, damaged backups, same-name collections, the Back button after dialogs, keyboard access).
+
 #### Standalone HTML (Experimental)
 To build the entire application into a **single standalone HTML file** (with all JS/CSS inlined), use Bun's experimental standalone feature (requires Bun Canary):
 
@@ -71,7 +80,9 @@ This produces a single portable file that works without a server or additional a
 - `app.ts`: Core application logic, including state management and layout generation.
 - `storage.ts`: Saving and loading collections (IndexedDB), backup export/import.
 - `sw.js`: Service worker source (the build fills in the file list).
-- `scripts/build.ts`, `scripts/dev.ts`: Build and development server.
+- `scripts/build.ts`, `scripts/dev.ts`, `scripts/test.ts`: Build, development server and test runner.
+- `tests/`: Browser tests.
+- `types.d.ts`: Types for the dictionary package and the functions `index.html` calls.
 - `docs/`: Built site for GitHub Pages (generated, do not edit).
 - `ROADMAP.md`: Prioritized list of future features and improvements.
 

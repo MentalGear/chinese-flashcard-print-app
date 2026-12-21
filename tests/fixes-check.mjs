@@ -1,0 +1,152 @@
+// Regression checks for the code-review fixes: names with quotes, card data
+// from backups, same-name collections, Back after dialogs, stale history
+// entries, keyboard access, closed dialogs, view-transition name clashes.
+import { chromium } from "playwright-core"
+
+const BASE = process.argv[2]
+const results = []
+const check = (name, ok, extra = "") => {
+    results.push({ name, ok })
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`)
+}
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-proxy-server"] })
+const context = await browser.newContext({ serviceWorkers: "block" })
+const page = await context.newPage()
+const errors = []
+const dialogs = []
+page.on("pageerror", (e) => errors.push(String(e)))
+page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()) })
+page.on("dialog", async (d) => { dialogs.push(d.message()); await d.accept() })
+
+const EVIL = "x');alert(1);('"
+await page.goto(BASE + "manifest.json")
+await page.evaluate((EVIL) => {
+    localStorage.clear()
+    localStorage.setItem("chinese-flashcards-v2", JSON.stringify({
+        collections: {
+            "Mom's words": { cards: [{ id: "a1", simp: "妈妈", pinyin: "mā ma", english: "mom", hsk: 1 }], lastModified: 1 },
+            [EVIL]: { cards: [{ id: `q"><img src=x onerror=alert(2)>`, simp: "好", pinyin: "hǎo", english: "good", hsk: "1\" onmouseover=alert(3) x=\"" }], lastModified: 1 },
+            "Dup": { cards: [{ id: "d1", simp: "一", pinyin: "yī", english: "one", hsk: 1 }], lastModified: 1 },
+            "Broken": { cards: [{ id: "b1", pinyin: "no simp" }, { id: "b2", simp: "二", pinyin: "èr", english: "two" }], lastModified: 1 },
+        },
+        archivedCollections: { "Dup": { cards: [], lastModified: 1 } },
+        currentCollection: "",
+    }))
+}, EVIL)
+await page.goto(BASE, { waitUntil: "domcontentloaded" })
+await page.waitForSelector(".collection-card, .coll-row")
+
+// 1. A name with an apostrophe opens.
+await page.locator(`[data-name="Mom's words"]`).first().click()
+await page.waitForTimeout(500)
+check("collection with an apostrophe opens", (await page.textContent("#collection-title-text"))?.includes("Mom's words"))
+
+// 2. A name built to run code just opens, and its card's id and level are harmless.
+await page.goBack(); await page.waitForTimeout(500)
+await page.locator(".collection-card, .coll-row").filter({ hasText: "alert(1)" }).first().click()
+await page.waitForTimeout(600)
+check("code-like collection name opens as text", (await page.textContent("#collection-title-text")) === EVIL)
+const card = await page.evaluate(() => {
+    const w = document.querySelector("#collection-view .card-wrapper, #collection-view .cl-row")
+    return w ? { id: w.getAttribute("data-id"), imgs: document.querySelectorAll("#collection-view img").length } : null
+})
+check("card id from a backup is replaced with a safe one", !!card && /^[\w-]+$/.test(card.id) && card.imgs === 0, JSON.stringify(card))
+await page.hover("#collection-view .card, #collection-view .cl-row").catch(() => {})
+check("no injected script ran", !dialogs.some((d) => /^[123]$/.test(d)), JSON.stringify(dialogs))
+
+// 3. A card without characters was dropped instead of breaking the page.
+await page.goBack(); await page.waitForTimeout(500)
+await page.locator(`[data-name="Broken"]`).first().click()
+await page.waitForTimeout(500)
+const brokenCount = await page.evaluate(() => document.querySelectorAll("#collection-view [data-id]").length)
+check("card without characters is left out", brokenCount === 1, `${brokenCount} card(s)`)
+
+// 4. Back after closing a dialog with its own button goes to the previous page.
+await page.evaluate(() => window.toggleSettingsModal())
+await page.waitForTimeout(300)
+await page.click("#settings-modal >> text=Done")
+await page.waitForTimeout(300)
+check("settings Done keeps the collection open", await page.evaluate(() => document.getElementById("collection-view").style.display !== "none"))
+await page.goBack(); await page.waitForTimeout(600)
+check("one Back after settings returns to collections", await page.evaluate(() => document.getElementById("start-view").style.display !== "none"))
+
+await page.locator(`[data-name="Broken"]`).first().click(); await page.waitForTimeout(500)
+await page.click("#collection-view [data-action=edit-card]"); await page.waitForTimeout(300)
+await page.click("#btn-save-card-edit"); await page.waitForTimeout(400)
+check("saving a card keeps the collection open", await page.evaluate(() => document.getElementById("collection-view").style.display !== "none"))
+await page.goBack(); await page.waitForTimeout(600)
+check("one Back after editing returns to collections", await page.evaluate(() => document.getElementById("start-view").style.display !== "none"))
+
+// 5. Reloading with a dialog open stays in the collection.
+await page.locator(`[data-name="Broken"]`).first().click(); await page.waitForTimeout(500)
+await page.click("#collection-view [data-action=edit-card]"); await page.waitForTimeout(300)
+await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(800)
+check("reload with a dialog open stays in the collection", (await page.textContent("#collection-title-text"))?.trim() === "Broken")
+
+// 6. Deleting the archived "Dup" leaves the active "Dup".
+await page.evaluate(() => window.showArchiveView()); await page.waitForTimeout(500)
+await page.evaluate(() => window.deleteArchivedCollection("Dup"))
+await page.click("#btn-confirm-delete-col"); await page.waitForTimeout(400)
+const dup = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => {
+        const tx = r.result.transaction("collections")
+        const g = tx.objectStore("collections").getAll()
+        g.onsuccess = () => res(g.result.filter((x) => x.name === "Dup").map((x) => (x.archived ? "archived" : "active")))
+    }
+}))
+check("deleting archived Dup keeps active Dup", JSON.stringify(dup) === '["active"]', JSON.stringify(dup))
+
+// 7. A name in use, active or archived, can't be reused by archiving or creating.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
+await page.evaluate(() => window.archiveCollection("Dup")); await page.waitForTimeout(400)
+await page.evaluate(() => window.openCollection("Mom's words")); await page.waitForTimeout(400)
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
+dialogs.length = 0
+await page.evaluate(() => window.newCollection())
+await page.waitForTimeout(200)
+const createOpen = await page.evaluate(() => document.getElementById("collection-name-modal").classList.contains("open"))
+if (createOpen) {
+    await page.fill("#col-name-input", "Dup")
+    await page.click("#btn-save-collection"); await page.waitForTimeout(300)
+    check("creating a name used by an archived collection is refused", dialogs.some((d) => d.includes("archived collection is already called")), dialogs.join(" | "))
+    await page.evaluate(() => window.closeCollectionNameModal())
+} else {
+    check("new-collection dialog opened", false)
+}
+
+// 8. A history entry for a collection that is gone leads to the collections page.
+await page.evaluate(() => window.openCollection("Mom's words")); await page.waitForTimeout(400)
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
+await page.evaluate(() => { window.deleteCollection("Mom's words") })
+await page.click("#btn-confirm-delete-col"); await page.waitForTimeout(400)
+await page.goBack(); await page.waitForTimeout(600)
+check("Back to a deleted collection shows the collections page", await page.evaluate(() => document.getElementById("start-view").style.display !== "none"))
+
+// 9. Keyboard: Tab to a collection tile and press Enter.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
+await page.focus(".collection-card, .coll-row")
+await page.keyboard.press("Enter"); await page.waitForTimeout(500)
+check("Enter on a collection tile opens it", await page.evaluate(() => document.getElementById("collection-view").style.display !== "none"))
+
+// 10. Closed dialogs can't be reached with Tab.
+const hidden = await page.evaluate(() => getComputedStyle(document.getElementById("settings-modal")).visibility)
+check("closed dialogs are hidden from keyboard", hidden === "hidden", hidden)
+
+// 11. Settings preview + transitions: no duplicate view-transition names.
+await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(300)
+await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(300)
+errors.length = 0
+await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(500)
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+const vtErrors = errors.filter((e) => /view.?transition|duplicate/i.test(e))
+check("no view-transition errors after Settings", vtErrors.length === 0, vtErrors.join(" | "))
+
+const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
+check("no page errors", real.length === 0, real.join(" | "))
+
+await browser.close()
+const passed = results.filter((r) => r.ok).length
+console.log(`\n${passed}/${results.length} passed`)
+process.exit(passed === results.length ? 0 : 1)
