@@ -1480,7 +1480,12 @@ back already landscape */
 
 
 /* Cards get their own names only while cards change inside a collection. */
-:root[data-nav="cards"] .card-wrapper { view-transition-name: var(--vt-name, none); }
+/* Cards and list rows carry their card's name during card changes, so the
+   same card can glide, fade in or fade out (and a row can open into its
+   editor) in either view. */
+:root[data-nav="cards"] :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
+/* The list's frame resizes smoothly underneath its rows. */
+:root[data-nav="cards"] #my-cards-grid .list-table { view-transition-name: card-list; }
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
@@ -1493,6 +1498,11 @@ back already landscape */
 @keyframes vt-card-out { to { opacity: 0; transform: scale(.96); } }
 @keyframes vt-card-in { from { opacity: 0; transform: scale(.96); } }
 :root[data-nav="cards"]::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+/* The page itself doesn't fade during card changes; only cards move. */
+:root[data-nav="cards"]::view-transition-old(root) { animation: none; opacity: 0; }
+:root[data-nav="cards"]::view-transition-new(root) { animation: none; }
+:root[data-nav="cards"]::view-transition-old(bar-action) { animation: none; opacity: 0; }
+:root[data-nav="cards"]::view-transition-new(bar-action) { animation: none; }
 :root[data-nav="cards"]::view-transition-old(*):only-child { animation: vt-card-out 200ms ease-out both; }
 :root[data-nav="cards"]::view-transition-new(*):only-child { animation: vt-card-in 240ms 80ms ease-out both; }
 </style>

@@ -584,14 +584,14 @@ function cardListHtml(c: any): string {
     const cardId = esc(c.id || "")
     // The row being edited opens the same card editor as the grid.
     if (c.id === currentEditingCardId && !printSelectionMode)
-        return `<div class="cl-editor is-editing-row" data-id="${cardId}">${cardEditorHtml(c)}</div>`
+        return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${cardEditorHtml(c)}</div>`
     const isHidden = !!c.hidden
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = printSelectionMode
     return `
     <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
          data-id="${cardId}" ${checkboxMode ? "" : `role="button" tabindex="0" data-action="edit-card"`}
-         style="${isHidden && !showHiddenCards ? "display:none;" : ""}">
+         style="${isHidden && !showHiddenCards ? "display:none;" : ""} --vt-name: card-${cardId}">
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
