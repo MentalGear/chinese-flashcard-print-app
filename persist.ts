@@ -1,5 +1,30 @@
 import { app } from "./state.ts"
 import * as storage from "./storage.ts"
+import { stampChanges } from "./changes.ts"
+
+/** Called after each save that changed collections (sync publishes them). */
+const savedListeners: ((changed: Set<string>, removed: Set<string>) => void)[] = []
+export function onSaved(f: (changed: Set<string>, removed: Set<string>) => void) {
+    savedListeners.push(f)
+}
+
+/** The app's data, as storage and merging see it (the same objects). */
+export function currentState(): storage.AppState {
+    return {
+        collections: app.collections,
+        archivedCollections: app.archivedCollections,
+        currentCollection: app.currentCollection,
+        removedCollections: app.removedCollections,
+    }
+}
+
+/** Swaps in data from elsewhere (a merge, another window). */
+export function adoptState(state: storage.AppState) {
+    app.collections = state.collections
+    app.archivedCollections = state.archivedCollections
+    app.removedCollections = state.removedCollections ?? {}
+    if (state.currentCollection !== undefined) app.currentCollection = state.currentCollection
+}
 
 // Gives every collection a createdAt and every card an id (older data and
 // imported backups may lack them). Returns true if anything changed.
@@ -25,10 +50,14 @@ export function ensureIds(): boolean {
 export let saveErrorShown = false
 
 export function saveState() {
+    const state = currentState()
+    const { changed, removed } = stampChanges(state)
+    app.removedCollections = state.removedCollections!
     storage
-        .saveState({ collections: app.collections, archivedCollections: app.archivedCollections, currentCollection: app.currentCollection })
+        .saveState(state)
         .then(() => {
             saveErrorShown = false
+            if (changed.size || removed.size) for (const f of savedListeners) f(changed, removed)
         })
         .catch((err) => {
             console.error("Saving failed:", err)

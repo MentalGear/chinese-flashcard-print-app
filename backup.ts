@@ -1,7 +1,8 @@
 import { app } from "./state.ts"
 import * as storage from "./storage.ts"
 import { isIOS } from "./ui.ts"
-import { ensureIds, saveState } from "./persist.ts"
+import { adoptState, currentState, ensureIds, saveState } from "./persist.ts"
+import { mergeStates } from "./merge.ts"
 import { showView } from "./app.ts"
 
 // ── Backup (export / import) ────────────────────────────────────────────────
@@ -75,21 +76,27 @@ export async function updateStorageStatus() {
         )
         return
     }
-    const target: storage.AppState = {
-        collections: app.collections,
-        archivedCollections: app.archivedCollections,
-        currentCollection: app.currentCollection,
-    }
-    const count = storage.mergeInto(target, incoming)
-    if (count === 0) {
+    const total = Object.keys(incoming.collections).length + Object.keys(incoming.archivedCollections).length
+    if (total === 0) {
         alert("The backup has no collections in it.")
         return
     }
+    // Card by card: a card already here is kept if it was changed since;
+    // anything deleted here since the backup comes back.
+    const { state, report } = mergeStates(currentState(), incoming, Date.now())
+    adoptState(state)
     ensureIds()
     saveState()
     showView(app.currentView === "archive" ? "archive" : "start")
+    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+    const parts = [
+        report.added ? `added ${plural(report.added, "collection")}` : "",
+        report.updated ? `updated ${plural(report.updated, "collection")}` : "",
+    ].filter(Boolean)
     alert(
-        `Imported ${count} collection${count === 1 ? "" : "s"}. Existing collections were kept; any with the same name were imported with "(imported)" added.` +
-            (dropped ? ` ${dropped} card${dropped === 1 ? " was" : "s were"} left out because they had no characters.` : ""),
+        (parts.length
+            ? `Restored the backup: ${parts.join(" and ")}. Cards you changed since the backup kept your changes.`
+            : "Everything in this backup is already here.") +
+            (dropped ? ` ${plural(dropped, "card")} ${dropped === 1 ? "was" : "were"} left out because ${dropped === 1 ? "it had" : "they had"} no characters.` : ""),
     )
 }

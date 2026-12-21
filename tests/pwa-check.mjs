@@ -96,23 +96,33 @@ const backup = JSON.parse(readFileSync(path, "utf8"))
 check("export downloads a backup file", download.suggestedFilename().startsWith("chinese-cards-backup-") && Object.keys(backup.collections).length === 2,
     `${download.suggestedFilename()}, ${Object.keys(backup.collections).length} active / ${Object.keys(backup.archivedCollections).length} archived`)
 
-// 6. Import the same backup: names clash, so copies get "(imported)".
+// 6. Import a backup: merged card by card, so importing the same backup adds
+// nothing, and a card added in the backup is added to its collection.
 writeFileSync(join(tmp, "backup.json"), JSON.stringify(backup))
 await page.setInputFiles("#backup-file-input", join(tmp, "backup.json"))
 await page.waitForTimeout(800)
 db = await idb()
-check("import merges without overwriting", db.recs.length === 6 && db.recs.some((r) => r.key === "active:HSK1 Basics (imported)"), db.recs.map((r) => r.key).join(" | "))
+check("importing the same backup adds nothing", db.recs.length === 3, db.recs.map((r) => r.key).join(" | "))
+const hsk1 = backup.collections["HSK1 Basics"]
+check("exported collections carry ids and change times", !!hsk1.id && hsk1.cards.every((c) => typeof c.updatedAt === "number"))
+hsk1.cards.push({ id: "added-in-backup", simp: "谢谢", pinyin: "xiè xie", english: "thanks", updatedAt: Date.now() })
+writeFileSync(join(tmp, "backup2.json"), JSON.stringify(backup)) // another name, or no change event
+await page.setInputFiles("#backup-file-input", join(tmp, "backup2.json"))
+await page.waitForTimeout(800)
+db = await idb()
+check("a card new in the backup joins its collection", db.recs.length === 3 && db.recs.find((r) => r.key === "active:HSK1 Basics")?.n === 2, JSON.stringify(db.recs))
 
 // 7. Bad file is rejected without changing data.
 writeFileSync(join(tmp, "bad.json"), JSON.stringify({ hello: 1 }))
 await page.setInputFiles("#backup-file-input", join(tmp, "bad.json"))
 await page.waitForTimeout(500)
-check("non-backup file rejected", (await idb()).recs.length === 6)
+check("non-backup file rejected", (await idb()).recs.length === 3)
 
 // 8. Imported data survives a reload.
 await page.reload({ waitUntil: "domcontentloaded" })
-await page.waitForFunction(() => document.body.innerText.includes("(imported)"), null, { timeout: 15000 }).catch(() => {})
-check("imported collections survive reload", (await page.innerText("body")).includes("HSK1 Basics (imported)"))
+await page.waitForFunction(() => document.body.innerText.includes("HSK1 Basics"), null, { timeout: 15000 }).catch(() => {})
+db = await idb()
+check("imported cards survive reload", db.recs.find((r) => r.key === "active:HSK1 Basics")?.n === 2)
 
 check("no page errors", errors.length === 0, errors.join(" | "))
 await browser.close()

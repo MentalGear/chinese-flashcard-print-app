@@ -7,6 +7,8 @@ import type { PrintSize } from "./prefs.ts"
 export const app = {
     collections: Object.create(null) as Record<string, Collection>,
     archivedCollections: Object.create(null) as Record<string, Collection>,
+    /** Deleted collection id -> when (see changes.ts). */
+    removedCollections: {} as Record<string, number>,
     /** Name of the open collection, or "" on the start and archive pages. */
     currentCollection: "",
     currentView: "start" as "start" | "collection" | "archive",

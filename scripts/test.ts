@@ -31,6 +31,8 @@ const server = Bun.serve({
 const base = `http://127.0.0.1:${server.port}${prefix}`
 
 let failed = false
+console.log("\n▸ tests/*.test.ts")
+if ((await $`bun test tests/`.cwd(root).nothrow()).exitCode !== 0) failed = true
 for (const suite of ["tests/pwa-check.mjs", "tests/fixes-check.mjs"]) {
     console.log(`\n▸ ${suite}`)
     const run = await $`node ${suite} ${base}`.cwd(root).nothrow()
