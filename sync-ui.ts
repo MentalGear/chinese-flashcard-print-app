@@ -13,6 +13,7 @@ let error = ""
 let codeShownUntil = 0
 let codeTimer: ReturnType<typeof setInterval> | null = null
 let busy = false
+let relaysOpen = false // the relay list stays open while the status redraws
 
 const panel = () => document.getElementById("sync-panel")
 
@@ -88,7 +89,7 @@ function onHtml(info: SyncInfo): string {
           : `<div class="sync-actions"><button class="btn btn-secondary" onclick="window.syncShowCode()">Show pairing code</button></div>`
   }
 </div>
-<details class="sync-relays">
+<details class="sync-relays"${relaysOpen ? " open" : ""} ontoggle="window.syncRelaysToggle(this.open)">
   <summary>Relays: ${connected} of ${info.relays.length} connected</summary>
   <ul>${info.relays
       .map(
@@ -138,6 +139,8 @@ async function join(secret: Uint8Array, method: PairMethod) {
         renderSync()
     }
 }
+
+;(window as any).syncRelaysToggle = (open: boolean) => (relaysOpen = open)
 
 ;(window as any).syncStart = async () => {
     await join(newSecret(), "code")
