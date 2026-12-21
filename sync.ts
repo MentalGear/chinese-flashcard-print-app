@@ -74,6 +74,14 @@ const parts = new Map<string, Map<number, { at: number; part: Part }>>()
 const opened = new Map<string, string>() // label -> sealed text last read
 const onRelays = new Map<string, string>()
 const labels = new Map<string, string>() // collection id -> label
+// The newest signed event per d tag (received or published), and per relay
+// the event ids it is known to hold since it last connected. A relay missing
+// the newest event (it lost it, was offline, or refused it) is sent a copy:
+// one relay having it is not enough, as a device may reach only another.
+const latest = new Map<string, NostrEvent>()
+const seenOn = new Map<string, Set<string>>()
+const storedRelays = new Set<string>()
+const seen = (relay: string) => seenOn.get(relay) ?? (seenOn.set(relay, new Set()), seenOn.get(relay)!)
 
 const listeners = new Set<(info: SyncInfo) => void>()
 export function onSyncChange(f: (info: SyncInfo) => void): () => void {
@@ -141,6 +149,9 @@ function stop() {
     opened.clear()
     onRelays.clear()
     labels.clear()
+    latest.clear()
+    seenOn.clear()
+    storedRelays.clear()
 }
 
 async function start() {
@@ -150,33 +161,64 @@ async function start() {
     pubkey = nostr.getPublicKey(keys.signing)
     relays = new RelaySet(relayUrls(), { kinds: [KIND], authors: [pubkey] }, {
         onEvent: received,
-        onStored: () => {
+        onStored: (relay) => {
             stored = true
+            storedRelays.add(relay)
             scheduleRead()
         },
-        onStatus: () => notify(),
+        onStatus: (relay, status) => {
+            // A new connection sends everything again: start its record afresh.
+            if (status !== "connected") {
+                seenOn.delete(relay)
+                storedRelays.delete(relay)
+            }
+            notify()
+        },
     })
     notify()
 }
 
 // ── receiving ───────────────────────────────────────────────────────────────
 
-function received(ev: NostrEvent) {
+function received(ev: NostrEvent, relay: string) {
     if (!nostr || ev.pubkey !== pubkey || ev.kind !== KIND) return
     const d = ev.tags.find((t) => t[0] === "d")?.[1]
     const m = d?.match(/^([A-Za-z0-9_-]{22})\.(\d{1,4})$/)
     const part = parsePart(ev.content)
     if (!m || !part || part.index !== Number(m[2])) return
-    const byIndex = parts.get(m[1]!) ?? new Map()
-    const have = byIndex.get(part.index)
-    if (have && have.at >= ev.created_at) return
+    const known = latest.get(d!)
+    if (known?.id === ev.id) {
+        seen(relay).add(ev.id)
+        return
+    }
+    if (known && !newer(ev, known)) return
     if (!nostr.verifyEvent(ev)) {
         console.warn("Sync: dropped an event with a bad signature")
         return
     }
+    seen(relay).add(ev.id)
+    latest.set(d!, ev)
+    const byIndex = parts.get(m[1]!) ?? new Map()
     byIndex.set(part.index, { at: ev.created_at, part })
     parts.set(m[1]!, byIndex)
     if (stored) scheduleRead()
+}
+
+// Which of two versions of a replaceable event a relay keeps (NIP-01).
+const newer = (a: NostrEvent, b: NostrEvent) => a.created_at > b.created_at || (a.created_at === b.created_at && a.id < b.id)
+
+/** Sends each relay that has sent what it stores the newest events it lacks. */
+async function repair() {
+    if (!relays) return
+    const connected = new Set(relays.status().filter((r) => r.status === "connected").map((r) => r.url))
+    for (const relay of storedRelays) {
+        if (!connected.has(relay)) continue
+        for (const ev of latest.values()) {
+            if (!relays || seen(relay).has(ev.id)) continue
+            const ok = await relays.publish(ev, [relay])
+            if (ok.length) seen(relay).add(ev.id)
+        }
+    }
 }
 
 let readTimer: ReturnType<typeof setTimeout> | null = null
@@ -296,6 +338,8 @@ async function sendAll() {
     } finally {
         sending = false
     }
+    // Relays missing the newest version of anything get a copy.
+    await repair().catch((err) => console.error("Sync: repairing a relay failed", err))
     // Refused or not answered (rate limits, a dropped connection): try again later.
     if (waiting) scheduleSend(30000)
 }
@@ -311,7 +355,10 @@ async function publish(p: any): Promise<boolean> {
     let ok = true
     for (const [i, content] of splitSealed(sealed, gen).entries()) {
         const ev = nostr!.finalizeEvent({ kind: KIND, created_at: lastCreated, tags: [["d", `${label}.${i}`]], content }, k.signing)
-        if (!(await relays!.publish(ev as NostrEvent))) ok = false
+        latest.set(`${label}.${i}`, ev as NostrEvent)
+        const stored = await relays!.publish(ev as NostrEvent)
+        for (const url of stored) seen(url).add(ev.id)
+        if (!stored.length) ok = false
     }
     return ok
 }

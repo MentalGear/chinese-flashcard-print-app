@@ -1451,6 +1451,12 @@ back already landscape */
    same card can glide, fade in or fade out (and a row can open into its
    editor) in either view. */
 :root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
+/* The collection's sticky header stays above cards moving under it (as
+   part of the page it would be drawn beneath them). */
+:root:is([data-nav="cards"], [data-nav="edit"]) .collection-view-header { view-transition-name: collection-head; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-group(collection-head) { z-index: 99; animation: none; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-old(collection-head) { animation: none; opacity: 0; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-new(collection-head) { animation: none; }
 /* The list's frame resizes smoothly underneath its rows. */
 :root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .list-table { view-transition-name: card-list; }
 

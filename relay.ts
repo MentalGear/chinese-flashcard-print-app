@@ -164,13 +164,14 @@ export class RelaySet {
         return this.relays.map((r) => ({ url: r.url, status: r.status, detail: r.detail }))
     }
 
-    /** Sends to every connected relay; true if at least one stored it. */
-    async publish(event: NostrEvent): Promise<boolean> {
-        const results = await Promise.all(this.relays.map((r) => r.publish(event)))
+    /** Sends to every connected relay (or only `to`); returns the relays that stored it. */
+    async publish(event: NostrEvent, to?: string[]): Promise<string[]> {
+        const targets = to ? this.relays.filter((r) => to.includes(r.url)) : this.relays
+        const results = await Promise.all(targets.map((r) => r.publish(event)))
         results.forEach((r, i) => {
-            if (!r.ok && r.message !== "not connected") console.warn("Sync: relay refused an event:", this.relays[i]!.url, r.message)
+            if (!r.ok && r.message !== "not connected") console.warn("Sync: relay refused an event:", targets[i]!.url, r.message)
         })
-        return results.some((r) => r.ok)
+        return targets.filter((_, i) => results[i]!.ok).map((r) => r.url)
     }
 
     close() {

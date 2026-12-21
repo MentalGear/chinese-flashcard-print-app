@@ -41,8 +41,10 @@ for (const suite of ["tests/pwa-check.mjs", "tests/fixes-check.mjs"]) {
 }
 // Sync: two devices and a relay on this machine.
 const relay = startTestRelay()
+const relay2 = startTestRelay()
 console.log("\n▸ tests/sync-check.mjs")
-if ((await $`node tests/sync-check.mjs ${base} ${relay.url}`.cwd(root).nothrow()).exitCode !== 0) failed = true
+if ((await $`node tests/sync-check.mjs ${base} ${relay.url} ${relay2.url}`.cwd(root).nothrow()).exitCode !== 0) failed = true
 relay.stop()
+relay2.stop()
 server.stop(true)
 process.exit(failed ? 1 : 0)
