@@ -318863,6 +318863,10 @@ function renderCollectionGrid(containerId, map, isArchive) {
       return timeB - timeA;
     return a.localeCompare(b);
   });
+  if (collectionListView) {
+    grid.innerHTML = collectionListHtml(keys, map, isArchive);
+    return;
+  }
   let html = keys.map((k) => {
     const total = map[k].cards.length;
     const hidden = map[k].cards.filter((c) => c.hidden).length;
@@ -318890,6 +318894,41 @@ function renderCollectionGrid(containerId, map, isArchive) {
   }
   grid.innerHTML = html;
 }
+function formatChanged(ts) {
+  if (!ts)
+    return "—";
+  const d = new Date(ts);
+  const today = new Date;
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(today) - startOf(d)) / 86400000);
+  if (days === 0)
+    return "Today";
+  if (days === 1)
+    return "Yesterday";
+  return d.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}
+  });
+}
+function collectionListHtml(keys, map, isArchive) {
+  const rows = keys.map((k) => {
+    const col = map[k];
+    const total = col.cards.length;
+    const hidden = col.cards.filter((c) => c.hidden).length;
+    const open2 = isArchive ? `window.openArchivedCollectionOptions('${esc(k)}')` : `window.openCollection('${esc(k)}', this)`;
+    return `<div class="list-row coll-row" role="button" tabindex="0" onclick="${open2}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="coll-name">${esc(k)}</div>
+                <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
+                <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
+            </div>`;
+  }).join("");
+  const head = `<div class="list-row list-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`;
+  if (isArchive && keys.length === 0)
+    return `<div class="list-table"><div class="list-empty">No archived collections</div></div>`;
+  const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New Collection</button>`;
+  return `<div class="list-table">${keys.length ? head : ""}${rows}${add}</div>`;
+}
 function renderCollections() {
   renderCollectionGrid("collections-grid", collections, false);
 }
@@ -318900,7 +318939,7 @@ function cardListHtml(c) {
   const checkboxMode = printSelectionMode;
   const open2 = checkboxMode ? "" : `window.openEditModal('${cardId}')`;
   return `
-    <div class="cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
+    <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
          data-id="${cardId}" ${checkboxMode ? "" : `role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${open2}}"`}
          style="${isHidden && !showHiddenCards ? "display:none;" : ""}"
          onclick="${open2}">
@@ -318914,8 +318953,8 @@ function cardListHtml(c) {
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
     </div>`;
 }
-var LIST_HEAD = `<div class="cl-row cl-head" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`;
-var LIST_ADD = `<button type="button" class="cl-add" onclick="window.openAddModal()">＋ Add Card</button>`;
+var LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`;
+var LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Card</button>`;
 function listScale() {
   const v = Number(localStorage.getItem(PREF_KEYS.listScale));
   return v >= 70 && v <= 200 ? v : 100;
@@ -318938,6 +318977,7 @@ var listToolbar = () => `<div class="cl-toolbar">
 window.setCollectionView = (mode) => {
   collectionListView = mode === "list";
   syncViewSwitch();
+  rerenderCurrentView();
   localStorage.setItem(PREF_KEYS.listView, collectionListView ? "1" : "0");
   document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView);
   document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView);
@@ -318977,7 +319017,6 @@ function renderMyCards() {
             </div>
             <div class="ch-side ch-right">
                 ${hiddenToggle}
-                ${viewSwitchHtml()}
                 <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `;
@@ -319001,14 +319040,14 @@ function renderMyCards() {
     `;
   if (myCards.length === 0 && !showHiddenCards) {
     if (collectionListView) {
-      grid.innerHTML = `<div class="collection-list">${LIST_ADD}</div>`;
+      grid.innerHTML = `<div class="list-table">${LIST_ADD}</div>`;
     } else {
       grid.innerHTML = addBoxHtml;
     }
     return;
   }
   if (collectionListView) {
-    grid.innerHTML = `${listToolbar()}<div class="collection-list${printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : LIST_ADD}</div>`;
+    grid.innerHTML = `${listToolbar()}<div class="list-table${printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : LIST_ADD}</div>`;
   } else {
     grid.innerHTML = myCards.map((c, idx) => cardHtml(c, false, idx)).join("") + (showHiddenCards ? "" : addBoxHtml);
   }
@@ -319068,6 +319107,9 @@ async function init() {
   applyTheme();
   applyTextSizes();
   applyListScale();
+  const switchSlot = document.getElementById("topbar-view-switch");
+  if (switchSlot)
+    switchSlot.innerHTML = viewSwitchHtml();
   applyEnglishLayout();
   document.querySelectorAll("#print-size-select option").forEach((o) => {
     const size = o.value;
@@ -319161,6 +319203,14 @@ function viewSwitchHtml() {
         <button type="button" id="view-btn-card" aria-pressed="${!collectionListView}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}</button>
         <button type="button" id="view-btn-list" aria-pressed="${collectionListView}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}</button>
     </div>`;
+}
+function rerenderCurrentView() {
+  if (currentView === "collection")
+    renderMyCards();
+  else if (currentView === "archive")
+    renderCollectionGrid("archived-collections-grid", archivedCollections, true);
+  else
+    renderCollections();
 }
 function syncViewSwitch() {
   document.getElementById("view-btn-card")?.setAttribute("aria-pressed", String(!collectionListView));
