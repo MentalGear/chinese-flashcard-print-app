@@ -63,6 +63,7 @@
   --overlay:   rgba(42, 36, 32, 0.35);
 
   --bar-h:     68px;
+  --control-h: 40px;  /* buttons and segmented controls share this height */
   --radius:    8px;
   --font-head: 'Source Sans 3', 'Segoe UI', sans-serif;
   --head-weight: 600;
@@ -717,7 +718,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   view-transition-name: bottom-bar;
 }
 .btn {
-  display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: 40px;
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: var(--control-h);
   border: none; border-radius: var(--radius); font-family: var(--font-body);
   font-size: .95rem; font-weight: 600; cursor: pointer; letter-spacing: .03em;
   transition: filter .15s, transform .1s;
@@ -809,10 +810,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   outline: 2px solid var(--focus); outline-offset: 3px;
 }
 /* ── SEGMENTED CONTROL ───────────────────────── */
-.seg-control { display: inline-flex; gap: 2px; padding: 3px; background: var(--accent); border-radius: 8px; }
+.seg-control { display: inline-flex; align-items: stretch; gap: 2px; padding: 3px; height: var(--control-h); box-sizing: border-box; background: var(--accent); border-radius: var(--radius); }
 .seg-control button {
+  display: inline-flex; align-items: center; gap: 4px;
   border: none; background: transparent; color: var(--label); font: inherit; font-size: .9rem; font-weight: 600;
-  padding: 5px 12px; border-radius: 6px; cursor: pointer;
+  padding: 0 12px; border-radius: 6px; cursor: pointer;
 }
 .seg-control button:hover { color: var(--ink); }
 .seg-control button[aria-pressed="true"], .seg-control button[aria-selected="true"] {
@@ -871,13 +873,69 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ap-swatch[aria-checked="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 
 /* ── ENGLISH MEANINGS: ONE LINE ───────────────── */
-:root[data-english="inline"] .definition-list { display: block; }
-:root[data-english="inline"] .definition-item { display: inline; }
-:root[data-english="inline"] .definition-item::before { content: none; }
-:root[data-english="inline"] .definition-item:not(:last-child)::after { content: ";\00a0 "; color: var(--label); }
+:root[data-english="inline"] .definition-list, .cl-english .definition-list { display: block; }
+:root[data-english="inline"] .definition-item, .cl-english .definition-item { display: inline; }
+:root[data-english="inline"] .definition-item::before, .cl-english .definition-item::before { content: none; }
+:root[data-english="inline"] .definition-item:not(:last-child)::after, .cl-english .definition-item:not(:last-child)::after { content: ";\00a0 "; color: var(--label); }
 :root[data-english="inline"] .print-back .definition-item:not(:last-child)::after,
 :root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: #8b7a66; }
 .ui-card-combined .definition-item { font-size: inherit; }
+
+/* ── COLLECTION LIST VIEW ─────────────────────── */
+/* The collection area is a card grid; in list mode the list spans all of it. */
+.cards-grid > .cl-toolbar, .cards-grid > .collection-list { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+.cl-toolbar {
+  max-width: 1200px; margin: 0 auto 10px; display: flex; justify-content: flex-end; align-items: center; gap: 10px;
+  font-size: .9rem; color: var(--label); font-weight: 600;
+}
+.cl-toolbar input { width: 160px; accent-color: var(--focus); }
+.cl-toolbar output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.collection-list {
+  max-width: 1200px; margin: 0 auto 40px; background: var(--card-bg);
+  border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+}
+/* --list-scale comes from the "Row size" slider; --ui-* from Appearance. */
+.collection-list { --hanzi-col: calc(7.5rem * var(--list-scale, 1) * var(--ui-hanzi, 1)); }
+.cl-row {
+  display: grid; grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5em;
+  align-items: center; gap: 18px; padding: calc(12px * var(--list-scale, 1)) 20px; position: relative;
+  border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); cursor: pointer;
+}
+.cl-row:first-child { border-top: none; }
+.cl-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.cl-row.card-hidden { opacity: .5; }
+.cl-head { cursor: default; background: color-mix(in srgb, var(--accent) 45%, transparent); font-size: .85rem; font-weight: 600; color: var(--label); padding-top: 8px; padding-bottom: 8px; }
+.cl-head:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.cl-hanzi {
+  font-family: var(--font-chinese), var(--font-head); line-height: 1.15; color: var(--primary); white-space: nowrap;
+  /* 2.6rem at 100%; long words shrink to fit the column */
+  font-size: min(calc(2.6rem * var(--list-scale, 1) * var(--ui-hanzi, 1)), calc(var(--hanzi-col) / var(--char-count, 2)));
+}
+.cl-head .cl-hanzi { font-family: inherit; font-size: inherit; color: inherit; }
+.cl-pinyin { font-weight: 600; font-size: calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1)); color: var(--primary); }
+.cl-head .cl-pinyin { font-size: inherit; color: inherit; }
+.cl-english { font-size: calc(1.08rem * var(--list-scale, 1) * var(--ui-english, 1)); color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-english .definition-item { font-size: inherit; }
+.cl-english .definition-list { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-note { font-size: calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1)); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-head .cl-english, .cl-head .cl-note { font-size: inherit; color: inherit; }
+.cl-hsk { text-align: right; }
+.hsk-tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--tag-bg, var(--accent)); color: var(--tag-ink, var(--ink)); }
+.cl-add { display: block; width: 100%; padding: 12px; border: none; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: none; font: inherit; font-weight: 600; color: var(--focus); cursor: pointer; }
+.cl-add:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.collection-list.selecting .cl-row { padding-left: 64px; }
+.collection-list .print-checkbox-wrapper { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); }
+.cl-row:has(.print-checkbox-wrapper.show .print-checkbox:checked) { background: color-mix(in srgb, var(--focus) 12%, transparent); }
+@media (max-width: 700px) {
+  .cl-head { display: none; }
+  .cl-row {
+    grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 14px; padding: 10px 14px;
+    grid-template-areas: "hanzi pinyin hsk" "hanzi english english" "hanzi note note";
+  }
+  .cl-hanzi { grid-area: hanzi; } .cl-pinyin { grid-area: pinyin; } .cl-english { grid-area: english; }
+  .cl-note { grid-area: note; } .cl-hsk { grid-area: hsk; }
+  .cl-note:empty { display: none; }
+}
 
 /* ── COLLECTION HEADER ────────────────────────── */
 .collection-view-header.ch {
@@ -893,10 +951,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .ch-count { font-size: .9rem; color: var(--label); font-weight: 600; margin-top: 2px; }
-.ch-btn { height: 38px; padding: 0 14px; gap: 6px; }
+.ch-btn { padding: 0 14px; gap: 6px; }
+.view-switch button { padding: 0 10px; }
 .ch-btn svg { flex-shrink: 0; }
 @media (max-width: 600px) {
-  .collection-view-header.ch { gap: 8px; }
+  /* Phones: buttons on the first row, title and count centered below them */
+  .collection-view-header.ch { gap: 8px 8px; grid-template-columns: auto 1fr auto; grid-template-areas: "left . right" "mid mid mid"; }
+  .ch-left { grid-area: left; } .ch-right { grid-area: right; } .ch-mid { grid-area: mid; }
   .ch-btn { padding: 0 10px; }
   .ch-btn .btn-label { display: none; }
   .ch-title { font-size: 1.5rem; }
@@ -1494,28 +1555,7 @@ back already landscape */
   <!-- BOTTOM BAR -->
   <nav class="bottombar" id="bottombar">
     <!-- View Toggle (Left corner) — card vs list; shown only in collection view -->
-    <div id="view-toggle-container" style="position: absolute; left: 24px; display: none;">
-      <div class="view-toggle">
-        <button class="view-toggle-btn active" id="view-btn-card" onclick="window.setCollectionView('card')" title="Card View">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
-            <rect x="1" y="1" width="6" height="6" rx="1"/>
-            <rect x="9" y="1" width="6" height="6" rx="1"/>
-            <rect x="1" y="9" width="6" height="6" rx="1"/>
-            <rect x="9" y="9" width="6" height="6" rx="1"/>
-          </svg>
-        </button>
-        <button class="view-toggle-btn" id="view-btn-list" onclick="window.setCollectionView('list')" title="List View">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
-            <rect x="1" y="2" width="3" height="3" rx="0.5"/>
-            <rect x="6" y="2.5" width="9" height="2" rx="1"/>
-            <rect x="1" y="6.5" width="3" height="3" rx="0.5"/>
-            <rect x="6" y="7" width="9" height="2" rx="1"/>
-            <rect x="1" y="11" width="3" height="3" rx="0.5"/>
-            <rect x="6" y="11.5" width="9" height="2" rx="1"/>
-          </svg>
-        </button>
-      </div>
-    </div>
+    <!-- Card/list switch: in the collection header (app.ts viewSwitchHtml) -->
 
     <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
       <button class="btn btn-secondary btn-cta" onclick="window.newCollection()">
@@ -1547,31 +1587,6 @@ back already landscape */
     }
     .dropdown-menu.show { display: block; }
     .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
-
-    /* Card / List view toggle — segmented icon control in bottom bar */
-    .view-toggle {
-      display: flex; gap: 2px; padding: 3px;
-      background: var(--accent); border-radius: 8px;
-    }
-    .view-toggle-btn {
-      padding: 6px 9px; border: none; border-radius: 6px;
-      background: transparent; color: var(--label); cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      transition: background 0.15s, color 0.15s;
-    }
-    .view-toggle-btn:hover { color: var(--ink); }
-    .view-toggle-btn.active {
-      background: var(--card-bg); color: var(--ink);
-      box-shadow: 0 1px 2px var(--shadow), 0 0 0 1px color-mix(in srgb, var(--border) 35%, transparent);
-    }
-
-    /* Collection list view — dict-item rows with checkbox support */
-    .collection-list-view {
-      width: 90vw; max-width: 1000px; margin: 0 auto 40px;
-      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
-    }
-    .collection-list-item { position: relative; cursor: pointer; }
-    .collection-list-item.in-selection { padding-left: 60px; }
 
     /* Print/PDF mode toggle row — segmented control, no gap */
     .dropdown-mode-row {

@@ -83,6 +83,7 @@ const PREF_KEYS = {
     english: "chinese-flashcards-english",
     textSizes: "chinese-flashcards-sizes",
     listView: "chinese-flashcards-list-view",
+    listScale: "chinese-flashcards-list-scale",
     printNotes: "chinese-flashcards-print-notes",
     cutLines: "chinese-flashcards-cut-lines",
     printSize: "chinese-flashcards-print-size",
@@ -139,6 +140,8 @@ const ICON_EYE_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none
 const ICON_TRASH = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`
 const ICON_EDIT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`
 const ICON_ARROW_LEFT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>`
+const ICON_GRID = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>`
+const ICON_LIST = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="3" height="3" rx="0.5"/><rect x="6" y="2.5" width="9" height="2" rx="1"/><rect x="1" y="6.5" width="3" height="3" rx="0.5"/><rect x="6" y="7" width="9" height="2" rx="1"/><rect x="1" y="11" width="3" height="3" rx="0.5"/><rect x="6" y="11.5" width="9" height="2" rx="1"/></svg>`
 const ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`
 
 // Helpers
@@ -500,34 +503,52 @@ function renderCollections() {
 
 function cardListHtml(c: any): string {
     const cardId = c.id || ""
-    const pinyinToShow = c.customPinyin || c.pinyin
-    const englishToShow = c.customEnglish || c.english
-    const charCount = c.simp.length
     const isHidden = !!c.hidden
     const isSelected =
         (window as any).isCardSelectedForPrint &&
         (window as any).isCardSelectedForPrint(cardId)
     const checkboxMode = printSelectionMode
+    const open = checkboxMode ? "" : `window.openEditModal('${cardId}')`
     return `
-    <div class="dict-item collection-list-item${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
-         data-id="${cardId}"
-         style="${isHidden && !showHiddenCards ? "display:none;" : ""}${isHidden ? " opacity: 0.5;" : ""}"
-         onclick="${checkboxMode ? "" : `window.openEditModal('${cardId}')`}">
+    <div class="cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
+         data-id="${cardId}" ${checkboxMode ? "" : `role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${open}}"`}
+         style="${isHidden && !showHiddenCards ? "display:none;" : ""}"
+         onclick="${open}">
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
-            <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onchange="window.togglePrintSelection('${cardId}')">
+            <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onclick="event.stopPropagation()" onchange="window.togglePrintSelection('${cardId}')" aria-label="Select ${esc(c.simp)} for printing">
         </div>
-        <div class="dict-item-char" style="--char-count: ${charCount}">${esc(c.simp)}</div>
-        <div class="dict-item-details">
-            <div class="dict-item-pinyin">${esc(pinyinToShow)}</div>
-            <div class="dict-item-english">${formatEnglish(englishToShow, true)}</div>
-            ${c.notes ? `<div style="font-size: 0.8rem; color: var(--label); margin-top: 2px; font-style: italic;">${esc(c.notes)}</div>` : ""}
-        </div>
-        <div class="dict-item-hsk">HSK ${c.hsk || "?"}</div>
+        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div class="cl-english">${formatEnglish(c.customEnglish || c.english, true)}</div>
+        <div class="cl-note">${esc(c.notes || "")}</div>
+        <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
     </div>`
 }
+const LIST_HEAD = `<div class="cl-row cl-head" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
+const LIST_ADD = `<button type="button" class="cl-add" onclick="window.openAddModal()">＋ Add Card</button>`
+// Row size for the list view (percent), separate from the card text sizes.
+function listScale(): number {
+    const v = Number(localStorage.getItem(PREF_KEYS.listScale))
+    return v >= 70 && v <= 200 ? v : 100
+}
+function applyListScale() {
+    document.documentElement.style.setProperty("--list-scale", String(listScale() / 100))
+}
+;(window as any).setListScale = (value: string) => {
+    localStorage.setItem(PREF_KEYS.listScale, value)
+    applyListScale()
+    const out = document.getElementById("list-scale-out")
+    if (out) out.textContent = `${value}%`
+}
+const listToolbar = () => `<div class="cl-toolbar">
+    <label for="list-scale">Row size</label>
+    <input type="range" id="list-scale" min="70" max="160" step="10" value="${listScale()}" oninput="window.setListScale(this.value)">
+    <output id="list-scale-out" for="list-scale">${listScale()}%</output>
+</div>`
 
 ;(window as any).setCollectionView = (mode: "card" | "list") => {
     collectionListView = mode === "list"
+    syncViewSwitch()
     localStorage.setItem(
         PREF_KEYS.listView,
         collectionListView ? "1" : "0",
@@ -578,7 +599,7 @@ function renderMyCards() {
         header.classList.add("ch")
         const hiddenToggle =
             hiddenCardsCount > 0
-                ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", showHiddenCards ? "Hide hidden cards" : "Show hidden cards", showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: 38px; height: 38px;")
+                ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", showHiddenCards ? "Hide hidden cards" : "Show hidden cards", showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: var(--control-h); height: var(--control-h);")
                 : ""
         header.innerHTML = `
             <div class="ch-side ch-left">
@@ -590,6 +611,7 @@ function renderMyCards() {
             </div>
             <div class="ch-side ch-right">
                 ${hiddenToggle}
+                ${viewSwitchHtml()}
                 <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `
@@ -617,7 +639,7 @@ function renderMyCards() {
 
     if (myCards.length === 0 && !showHiddenCards) {
         if (collectionListView) {
-            grid.innerHTML = `<div class="dictionary-list-view collection-list-view"><div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div></div>`
+            grid.innerHTML = `<div class="collection-list">${LIST_ADD}</div>`
         } else {
             grid.innerHTML = addBoxHtml
         }
@@ -625,8 +647,7 @@ function renderMyCards() {
     }
 
     if (collectionListView) {
-        const addListItem = `<div class="dict-item" style="cursor:pointer;justify-content:center;color:var(--secondary);font-weight:700;" onclick="window.openAddModal()">＋ Add Card</div>`
-        grid.innerHTML = `<div class="dictionary-list-view collection-list-view">${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : addListItem}</div>`
+        grid.innerHTML = `${listToolbar()}<div class="collection-list${printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : LIST_ADD}</div>`
     } else {
         grid.innerHTML =
             myCards.map((c, idx) => cardHtml(c, false, idx)).join("") +
@@ -705,6 +726,7 @@ function updatePrintArea() {
 async function init() {
     applyTheme()
     applyTextSizes()
+    applyListScale()
     applyEnglishLayout()
     document
         .querySelectorAll<HTMLOptionElement>("#print-size-select option")
@@ -817,24 +839,20 @@ async function init() {
     }
 }
 
+function viewSwitchHtml(): string {
+    return `<div class="seg-control view-switch" role="group" aria-label="Show cards as">
+        <button type="button" id="view-btn-card" aria-pressed="${!collectionListView}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}</button>
+        <button type="button" id="view-btn-list" aria-pressed="${collectionListView}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}</button>
+    </div>`
+}
+function syncViewSwitch() {
+    document.getElementById("view-btn-card")?.setAttribute("aria-pressed", String(!collectionListView))
+    document.getElementById("view-btn-list")?.setAttribute("aria-pressed", String(collectionListView))
+}
+
 function updateToggles() {
     const bottomBar = document.getElementById("bottombar")
     if (bottomBar) {
-        // View toggle (left corner) — visible only in collection view
-        const viewToggleContainer = document.getElementById(
-            "view-toggle-container",
-        )
-        if (viewToggleContainer) {
-            viewToggleContainer.style.display =
-                currentView === "collection" ? "block" : "none"
-            document
-                .getElementById("view-btn-card")
-                ?.classList.toggle("active", !collectionListView)
-            document
-                .getElementById("view-btn-list")
-                ?.classList.toggle("active", collectionListView)
-        }
-
         // Right corner: font toggle (collection view only) + settings
         const label = "字"
         const settingsToggleContainer = document.getElementById(
