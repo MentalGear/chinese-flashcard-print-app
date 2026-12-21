@@ -1,7 +1,7 @@
 // Merging and change stamping, without a browser: bun test tests/
 import { describe, expect, test } from "bun:test"
-import { mergeStates } from "../merge.ts"
-import { rememberSaved, stampChanges, MARKER_DAYS } from "../changes.ts"
+import { mergeCard, mergeIncoming, mergeStates } from "../merge.ts"
+import { clock, observeTime, rememberSaved, stampChanges, MARKER_DAYS } from "../changes.ts"
 import type { AppState, Collection } from "../storage.ts"
 
 const DAY = 86400000
@@ -206,5 +206,63 @@ describe("stampChanges", () => {
         stampChanges(s, 500)
         expect(s.collections.L!.cards[0].updatedAt).toBe(500)
         expect(s.collections.L!.deleted).toEqual({})
+    })
+})
+
+describe("review fixes", () => {
+    test("studying a card on one device doesn't undo an edit on another", () => {
+        const laptop = card("k", 200, { notes: "typed on laptop", review: { reps: 1 }, reviewUpdatedAt: 100 })
+        const phone = card("k", 100, { notes: "", review: { reps: 2 }, reviewUpdatedAt: 300 })
+        const m = mergeCard(laptop, phone)
+        expect(m.notes).toBe("typed on laptop")
+        expect(m.review).toEqual({ reps: 2 })
+        expect(mergeCard(phone, laptop)).toEqual(m)
+    })
+
+    test("a tie between two different copies of a card resolves the same on both devices", () => {
+        const a = card("k", 1, { addedAt: 111 })
+        const b = card("k", 1, { addedAt: 222 })
+        expect(mergeCard(a, b)).toEqual(mergeCard(b, a))
+    })
+
+    test("equal rename times pick the same name on both devices", () => {
+        const a = state({ Alpha: col("c1", [], { metaUpdatedAt: 5 }) })
+        const b = state({ Beta: col("c1", [], { metaUpdatedAt: 5 }) })
+        expect(Object.keys(mergeStates(a, b).state.collections)).toEqual(["Alpha"])
+        expect(Object.keys(mergeStates(b, a).state.collections)).toEqual(["Alpha"])
+    })
+
+    test("incoming collections that share a name are not renamed on arrival", () => {
+        const local = state({})
+        const list = [
+            { name: "Vocab", archived: false, col: col("z", [card("a", 1)]) },
+            { name: "Vocab", archived: false, col: col("a", [card("b", 1)]) },
+        ]
+        const m = mergeIncoming(local, list, {}).state
+        expect(m.collections.Vocab!.id).toBe("a")
+        expect(m.collections["Vocab (2)"]!.id).toBe("z")
+    })
+
+    test("studying stamps the study time, not the text time", () => {
+        const s = state({ L: col("c1", [card("a", 10)]) })
+        rememberSaved(s)
+        s.collections.L!.cards[0].review = { reps: 1 }
+        stampChanges(s, 500)
+        expect(s.collections.L!.cards[0].updatedAt).toBe(10)
+        expect(s.collections.L!.cards[0].reviewUpdatedAt).toBe(500)
+    })
+
+    test("deleted starter cards stay deleted for good", () => {
+        const now = 2000 * DAY
+        const s = state({ G: col("starter-1", [], { deleted: { "starter-1-2": now - 900 * DAY, other: now - 900 * DAY } }) })
+        rememberSaved(s)
+        stampChanges(s, now)
+        expect(Object.keys(s.collections.G!.deleted!)).toEqual(["starter-1-2"])
+    })
+
+    test("the change clock never runs behind times seen from other devices", () => {
+        const ahead = Date.now() + 60000
+        observeTime(ahead)
+        expect(clock()).toBeGreaterThan(ahead)
     })
 })

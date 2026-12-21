@@ -27,6 +27,15 @@ export function startTestRelay(opts: { maxEventBytes?: number } = {}) {
         port: 0,
         hostname: "127.0.0.1",
         fetch(req, srv) {
+            // For tests: GET /count, POST /wipe (forget everything and drop
+            // every connection, like a relay that lost its data).
+            const path = new URL(req.url).pathname
+            if (path === "/count") return new Response(String(events.size))
+            if (path === "/wipe" && req.method === "POST") {
+                events.clear()
+                for (const ws of subs.keys()) ws.close()
+                return new Response("wiped")
+            }
             return srv.upgrade(req) ? undefined : new Response("relay", { status: 426 })
         },
         websocket: {

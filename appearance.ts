@@ -122,7 +122,7 @@ export function loadSizes() {
     return sizes
 }
 export let textSizes = loadSizes()
-const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Characters", pinyin: "Pinyin", english: "English", notes: "Notes" }
+const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Characters", pinyin: "Pinyin", english: "Translation", notes: "Notes" }
 
 // The sliders for one target, in a [data-size-group] element: Settings holds
 // the screen set, the Print dialog the print set. Written from SIZE_FIELDS,
@@ -163,9 +163,10 @@ export const THEMES: { id: string; name: string }[] = [
     { id: "warm-sepia", name: "Warm Sepia" },
 ]
 
-// Theme dropdown (index.html: #theme-button, #theme-list). Hovering or
-// arrowing onto a theme applies it to the whole app as a preview; choosing
-// keeps it; closing without choosing returns to the saved theme.
+// Theme buttons (index.html: #theme-swatches), a vertical list that
+// scrolls. Pointing at a theme (or moving to it with the arrow keys) shows
+// it on the whole app as a preview; choosing keeps it; leaving the list
+// without choosing returns to the saved theme.
 export function themeChip(id: string) {
     const { light, dark } = appearanceBoot.systemThemes
     return id === "system"
@@ -173,92 +174,64 @@ export function themeChip(id: string) {
         : `<i class="theme-chip" data-theme="${id}"></i>`
 }
 export function renderThemeSwatches() {
-    const button = document.getElementById("theme-button")
-    const list = document.getElementById("theme-list")
-    if (!button || !list) return
+    const list = document.getElementById("theme-swatches")
+    if (!list) return
     const current = themePref()
-    const t = THEMES.find((x) => x.id === current) ?? THEMES[0]!
-    button.innerHTML = `${themeChip(t.id)}<span>${t.name}</span>`
     list.innerHTML = THEMES.map(
-        (x) =>
-            `<li id="theme-opt-${x.id}" class="theme-option" role="option" data-theme-id="${x.id}" aria-selected="${x.id === current}">${themeChip(x.id)}${x.name}</li>`,
+        (t) =>
+            `<button type="button" class="ap-swatch" role="radio" data-theme-id="${t.id}" aria-checked="${t.id === current}" tabindex="${t.id === current ? 0 : -1}">${themeChip(t.id)}<span>${t.name}</span></button>`,
     ).join("")
 }
 export function setupThemePicker() {
-    const button = document.getElementById("theme-button")!
-    const list = document.getElementById("theme-list")!
-    const options = () => [...list.querySelectorAll<HTMLElement>(".theme-option")]
-    let activeIndex = -1
-    const isOpen = () => !list.hidden
-
-    const highlight = (i: number, preview = true) => {
-        const opts = options()
-        activeIndex = Math.max(0, Math.min(opts.length - 1, i))
-        opts.forEach((o, k) => o.classList.toggle("is-active", k === activeIndex))
-        const o = opts[activeIndex]
-        if (!o) return
-        list.setAttribute("aria-activedescendant", o.id)
-        o.scrollIntoView({ block: "nearest" })
-        if (preview) applyTheme(o.dataset.themeId)
+    const list = document.getElementById("theme-swatches")
+    if (!list) return
+    const buttons = () => [...list.querySelectorAll<HTMLButtonElement>(".ap-swatch")]
+    const choose = (id?: string) => {
+        if (!id) return
+        ;(window as any).setTheme(id)
+        list.querySelector<HTMLElement>(`[data-theme-id="${id}"]`)?.focus({ preventScroll: true })
     }
-    const open = () => {
-        list.hidden = false
-        button.setAttribute("aria-expanded", "true")
-        highlight(THEMES.findIndex((x) => x.id === themePref()), false)
-        list.focus()
-    }
-    const close = (choice?: string) => {
-        if (!isOpen()) return
-        list.hidden = true
-        button.setAttribute("aria-expanded", "false")
-        if (choice) (window as any).setTheme(choice)
-        else applyTheme() // back to the saved theme
-        button.focus()
-    }
-
-    button.addEventListener("click", () => (isOpen() ? close() : open()))
     // Follow the pointer only when it really moves: scrolling the list under
     // a resting pointer must not switch the preview.
     let lastPointer = ""
     list.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return
         const at = `${e.clientX},${e.clientY}`
         if (at === lastPointer) return
         lastPointer = at
-        const o = (e.target as HTMLElement).closest<HTMLElement>(".theme-option")
-        if (o && options().indexOf(o) !== activeIndex) highlight(options().indexOf(o))
+        const b = (e.target as HTMLElement).closest<HTMLElement>(".ap-swatch")
+        if (b) applyTheme(b.dataset.themeId)
     })
     list.addEventListener("mouseleave", () => {
         lastPointer = ""
-        // Back to the saved theme, highlighted as such.
-        highlight(THEMES.findIndex((x) => x.id === themePref()), false)
-        // As a preview of the saved theme, so the open list isn't rebuilt.
         applyTheme(themePref())
     })
-    list.addEventListener("click", (e) => {
-        const o = (e.target as HTMLElement).closest<HTMLElement>(".theme-option")
-        if (o) close(o.dataset.themeId)
-    })
+    list.addEventListener("click", (e) => choose((e.target as HTMLElement).closest<HTMLElement>(".ap-swatch")?.dataset.themeId))
     list.addEventListener("keydown", (e) => {
-        const last = options().length - 1
+        const all = buttons()
+        const at = all.indexOf(document.activeElement as HTMLButtonElement)
+        const go = (i: number) => {
+            const b = all[Math.max(0, Math.min(all.length - 1, i))]
+            if (!b) return
+            b.focus()
+            b.scrollIntoView({ block: "nearest" })
+            applyTheme(b.dataset.themeId)
+        }
         const keys: Record<string, () => void> = {
-            ArrowDown: () => highlight(activeIndex + 1),
-            ArrowUp: () => highlight(activeIndex - 1),
-            Home: () => highlight(0),
-            End: () => highlight(last),
-            Enter: () => close(options()[activeIndex]?.dataset.themeId),
-            " ": () => close(options()[activeIndex]?.dataset.themeId),
-            Escape: () => close(),
+            ArrowDown: () => go(at + 1),
+            ArrowUp: () => go(at - 1),
+            Home: () => go(0),
+            End: () => go(all.length - 1),
         }
         const run = keys[e.key]
         if (run) {
             e.preventDefault()
-            // Escape here closes the list, not the Settings dialog.
-            e.stopPropagation()
             run()
-        } else if (e.key === "Tab") close()
+        }
     })
-    document.addEventListener("pointerdown", (e) => {
-        if (isOpen() && !(e.target as HTMLElement).closest(".theme-picker")) close()
+    // Keyboard focus leaving without a choice: back to the saved theme.
+    list.addEventListener("focusout", (e) => {
+        if (!list.contains(e.relatedTarget as Node)) applyTheme(themePref())
     })
 }
 
@@ -332,15 +305,17 @@ export function updateSizeControls() {
     else fitPrintPreview()
 }
 
+// The previews always show a card with several meanings and a note, so
+// every option (translation layout, text sizes, notes on the back) makes a
+// visible difference: one of the user's own if one qualifies, else a sample.
+const SAMPLE_CARD = { id: "preview", simp: "学习", pinyin: "xuéxí", english: "to learn; to study; learning", hsk: 1, notes: "我在学习中文 — I'm learning Chinese" }
 export function previewCard(): any {
-    const fromCollection = getMyCards().find((c: any) => !c.hidden)
+    const shows = (c: any) => !c.hidden && !!c.notes && (c.customEnglish || c.english || "").split("; ").filter(Boolean).length >= 2
+    const fromCollection = getMyCards().find(shows)
     const anyCard = Object.values(app.collections)
         .flatMap((col) => col.cards)
-        .find((c: any) => !c.hidden)
-    return (
-        fromCollection ||
-        anyCard || { id: "preview", simp: "你好", pinyin: "nǐ hǎo", english: "hello; hi", hsk: 1, notes: "Most common greeting" }
-    )
+        .find(shows)
+    return fromCollection || anyCard || SAMPLE_CARD
 }
 
 // Previews are drawn at full size and scaled to fit: the screen card in

@@ -95,7 +95,7 @@ function cleanCard(c: any): any | null {
     }
     return card
 }
-function cleanCollection(value: any, report: { dropped: number }): Collection | null {
+export function cleanCollection(value: any, report = { dropped: 0 }): Collection | null {
     const cards = Array.isArray(value) ? value : Array.isArray(value?.cards) ? value.cards : null
     if (!cards) return null
     const clean = cards.map(cleanCard).filter(Boolean)

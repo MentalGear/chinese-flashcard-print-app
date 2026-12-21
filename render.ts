@@ -2,10 +2,10 @@ import { ICON_STUDY, studyBadge } from "./study.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, esc, formatEnglish, uiIconButton } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
-import { cardEditorHtml } from "./editor.ts"
+import { cardEditorHtml, rowEditorHtml } from "./editor.ts"
 
 // `preview` cards (in Settings) are not clickable and take no part in view
 // transitions, so their names never clash with the real card's.
@@ -41,7 +41,7 @@ export function cardHtml(
             </div>
             <div class="card-rule"></div>
             <div class="card-field">
-                <div class="card-field-label">English</div>
+                <div class="card-field-label">Translation</div>
                 <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow, !isPrint)}</div>
             </div>
             <div class="card-rule" ${side === "both" ? 'style="display:none"' : ""}></div>
@@ -119,6 +119,7 @@ export function cardHtml(
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
+            ${editable && !editing ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${editable || checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
@@ -126,13 +127,13 @@ export function cardHtml(
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
-                    <div class="card-field-value" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
+                    <div class="card-field-value" data-field="pinyin" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
-                    <div class="card-field-label">English</div>
-                    <div class="card-field-value english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
+                    <div class="card-field-label">Translation</div>
+                    <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
                 </div>
-                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
+                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
             </div>`}
         </div>`
     }
@@ -236,7 +237,7 @@ export function cardListHtml(c: any): string {
     const cardId = esc(c.id || "")
     // The row being edited opens the same card editor as the grid.
     if (c.id === app.editingCardId && !app.printSelectionMode)
-        return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${cardEditorHtml(c)}</div>`
+        return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${rowEditorHtml(c)}</div>`
     const isHidden = !!c.hidden
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = app.printSelectionMode
@@ -248,9 +249,9 @@ export function cardListHtml(c: any): string {
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
         <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english">${formatEnglish(c.customEnglish || c.english, true)}</div>
-        <div class="cl-note">${esc(c.notes || "")}</div>
+        <div class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true)}</div>
+        <div class="cl-note" data-field="note">${esc(c.notes || "")}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
     </div>`
 }
@@ -260,7 +261,7 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
     <p class="empty-note-title">Nothing archived</p>
     <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
 </div>`
-export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
+export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
 export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Cards</button>`
 // Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
 export function listScale(): number {

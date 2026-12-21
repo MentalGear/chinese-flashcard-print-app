@@ -12,20 +12,60 @@
 // construction.
 import type { AppState, Collection } from "./storage.ts"
 
-/** Deletion markers older than this are dropped (devices offline longer
- *  than this may bring a deleted card back). */
-export const MARKER_DAYS = 90
+/** Deletion markers older than this are dropped (a device offline longer
+ *  than this may bring a deleted card back). A marker is a few dozen bytes. */
+export const MARKER_DAYS = 365
+// Starter cards and collections exist, with the same ids, on every new
+// device: their markers are kept for good, or a device joining later would
+// bring a deleted starter back.
+const keepsForever = (id: string) => id.startsWith("starter-")
+
+// The clock for change times: the device's clock, but never behind the
+// newest change time seen from another device. A device whose clock is
+// slow still stamps its later edits later than the ones it has seen, so
+// "changed last wins" follows what the person did, not the clocks.
+let seen = 0
+export function observeTime(t: unknown) {
+    if (typeof t === "number" && isFinite(t) && t > seen) seen = Math.min(t, trueNow() + 7 * 86400000)
+}
+export function clock(): number {
+    return Math.max(trueNow(), seen + 1)
+}
+
+// A device clock that is far off is corrected by the web server's clock
+// (the Date header of a request to this site). Off by more than 30 s only:
+// the header has whole seconds. Relays refuse events dated too far ahead,
+// and a fast clock would otherwise win every "changed last" comparison.
+let offset = 0
+export const trueNow = () => Date.now() + offset
+export async function checkClock(url = globalThis.location?.href) {
+    if (!url) return
+    try {
+        const t0 = Date.now()
+        const res = await fetch(url, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(4000) })
+        const t1 = Date.now()
+        const server = Date.parse(res.headers.get("date") || "")
+        if (!isFinite(server)) return
+        const off = server - (t0 + t1) / 2
+        offset = Math.abs(off) > 30000 ? off : 0
+        if (offset) console.info(`Sync: this device's clock is ${Math.round(off / 1000)} s off; using the server's time.`)
+    } catch (err) {
+        console.warn("Sync: could not check the clock", err)
+    }
+}
 
 // What was last saved: per collection its name, archived state and meta time,
-// and per card its contents (without updatedAt) and updatedAt.
-type Snapshot = Map<string, { name: string; archived: boolean; meta?: number; cards: Map<string, { key: string; at?: number }> }>
+// and per card its text and its study progress, each with its change time.
+type CardSnap = { key: string; at?: number; review: string; reviewAt?: number }
+type Snapshot = Map<string, { name: string; archived: boolean; meta?: number; cards: Map<string, CardSnap> }>
 let last: Snapshot | null = null
 
-// A card as compared: everything but its own change time.
+// A card's text as compared: everything but change times and study progress.
 const cardKey = (c: any) => {
-    const { updatedAt, ...rest } = c
+    const { updatedAt, review, reviewUpdatedAt, ...rest } = c
     return JSON.stringify(rest)
 }
+const reviewKey = (c: any) => JSON.stringify(c.review ?? null)
 
 function eachCollection(state: AppState, f: (col: Collection, name: string, archived: boolean) => void) {
     for (const [name, col] of Object.entries(state.collections)) f(col, name, false)
@@ -41,7 +81,7 @@ export function rememberSaved(state: AppState) {
             name,
             archived,
             meta: col.metaUpdatedAt,
-            cards: new Map(col.cards.map((c) => [c.id, { key: cardKey(c), at: c.updatedAt }])),
+            cards: new Map(col.cards.map((c) => [c.id, { key: cardKey(c), at: c.updatedAt, review: reviewKey(c), reviewAt: c.reviewUpdatedAt }])),
         })
     })
     last = snap
@@ -52,21 +92,24 @@ export function rememberSaved(state: AppState) {
  * since the last save, and records deletions. Returns the ids of collections
  * that changed (for sync to publish) and whether any collection was removed.
  */
-export function stampChanges(state: AppState, now = Date.now()): { changed: Set<string>; removed: Set<string> } {
+export function stampChanges(state: AppState, now = clock()): { changed: Set<string>; removed: Set<string> } {
     const changed = new Set<string>()
     const removed = new Set<string>()
-    const seen = new Set<string>()
+    const present = new Set<string>()
     const cutoff = now - MARKER_DAYS * 86400000
     state.removedCollections ??= {}
     eachCollection(state, (col, name, archived) => {
         if (!col.id) col.id = crypto.randomUUID()
         col.deleted ??= {}
-        seen.add(col.id)
+        present.add(col.id)
         const prev = last?.get(col.id)
         if (!prev) {
             col.metaUpdatedAt ??= col.createdAt || now
             // Data from before change times: as old as the collection's last change.
-            for (const c of col.cards) c.updatedAt ??= col.lastModified || now
+            for (const c of col.cards) {
+                c.updatedAt ??= col.lastModified || now
+                if (c.review && c.reviewUpdatedAt == null) c.reviewUpdatedAt = c.updatedAt
+            }
             changed.add(col.id)
         } else {
             // A time that changed along with the contents came from a merge
@@ -82,9 +125,15 @@ export function stampChanges(state: AppState, now = Date.now()): { changed: Set<
                 if (!was) {
                     c.updatedAt ??= now
                     changed.add(col.id)
-                } else if (was.key !== cardKey(c)) {
-                    if (c.updatedAt === was.at) c.updatedAt = now
-                    changed.add(col.id)
+                } else {
+                    if (was.key !== cardKey(c)) {
+                        if (c.updatedAt === was.at) c.updatedAt = now
+                        changed.add(col.id)
+                    }
+                    if (was.review !== reviewKey(c)) {
+                        if (c.reviewUpdatedAt === was.reviewAt) c.reviewUpdatedAt = now
+                        changed.add(col.id)
+                    }
                 }
                 // A card that is back (re-added, merged in) is no longer deleted.
                 if (col.deleted[c.id] != null && col.deleted[c.id]! <= (c.updatedAt ?? 0)) delete col.deleted[c.id]
@@ -96,16 +145,16 @@ export function stampChanges(state: AppState, now = Date.now()): { changed: Set<
                 }
             }
         }
-        for (const [id, t] of Object.entries(col.deleted)) if (t < cutoff) delete col.deleted[id]
+        for (const [id, t] of Object.entries(col.deleted)) if (t < cutoff && !keepsForever(id)) delete col.deleted[id]
     })
     for (const id of last?.keys() ?? []) {
-        if (!seen.has(id)) {
+        if (!present.has(id)) {
             state.removedCollections[id] ??= now
             removed.add(id)
         }
     }
     for (const [id, t] of Object.entries(state.removedCollections)) {
-        if (t < cutoff || seen.has(id)) delete state.removedCollections[id]
+        if ((t < cutoff && !keepsForever(id)) || present.has(id)) delete state.removedCollections[id]
     }
     rememberSaved(state)
     return { changed, removed }

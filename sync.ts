@@ -11,6 +11,8 @@
 // Nothing is published until at least one relay has sent what it stores, so
 // a device never replaces a newer version it hasn't seen yet.
 import type { AppState, Collection } from "./storage.ts"
+import { mergeCollection, metaWins, stable, type Entry } from "./merge.ts"
+import { checkClock, observeTime, trueNow } from "./changes.ts"
 import * as storage from "./storage.ts"
 import { RelaySet, type NostrEvent, type RelayStatus } from "./relay.ts"
 import {
@@ -53,8 +55,12 @@ export interface SyncInfo {
 interface Hooks {
     /** The app's data now (read at the moment of use). */
     current(): AppState
-    /** Merges incoming collections into the app's data, saves and redraws. */
-    applyIncoming(incoming: AppState): void
+    /** Merges incoming collections into the app's data, saves and redraws
+     *  (or queues them, while a card is being edited). */
+    applyIncoming(incoming: Entry[], removed: Record<string, number>): void
+    /** True while incoming changes wait to be merged: nothing is published
+     *  then, or the unmerged copy would go out. */
+    pending(): boolean
 }
 
 let hooks: Hooks | null = null
@@ -63,17 +69,38 @@ let keys: SyncKeys | null = null
 let pubkey = ""
 let relays: RelaySet | null = null
 let nostr: typeof import("nostr-tools/pure") | null = null
+// Nothing is read or published until every relay that could be reached has
+// sent what it stores (or STORED_WAIT_MS has passed since the first did):
+// publishing after the first, fastest relay could replace a newer version
+// that a slower one holds and this device hasn't seen yet.
+const STORED_WAIT_MS = 5000
 let stored = false
+let storedTimer: ReturnType<typeof setTimeout> | null = null
 let lastSynced: number | undefined
 let waiting = 0
-let lastCreated = 0
+// Bumped when sync stops, so work begun for an earlier pairing ends.
+let epoch = 0
 
-// Parts received, per label and index; and per collection id, the canonical
-// text of the version the relays are known to hold (received or published).
-const parts = new Map<string, Map<number, { at: number; part: Part }>>()
-const opened = new Map<string, string>() // label -> sealed text last read
-const onRelays = new Map<string, string>()
+// Every version received, per collection label and generation (a version's
+// parts share a generation), so that every complete version any relay holds
+// is merged, not only the newest one.
+type Version = { at: number; count: number; data: Map<number, string> }
+const versions = new Map<string, Map<string, Version>>()
+const opened = new Set<string>() // label:gen already merged
+const verified = new Set<string>() // event ids whose signature checked out
+const labelAt = new Map<string, number>() // label -> newest created_at seen
+// Per collection id, the canonical text of the version the relays hold
+// (the newest received or published).
+const onRelays = new Map<string, { text: string; at: number }>()
 const labels = new Map<string, string>() // collection id -> label
+// The newest signed event per d tag (received or published), and per relay
+// the event ids it is known to hold since it last connected. A relay missing
+// the newest event (it lost it, was offline, or refused it) is sent a copy:
+// one relay having it is not enough, as a device may reach only another.
+const latest = new Map<string, NostrEvent>()
+const seenOn = new Map<string, Set<string>>()
+const storedRelays = new Set<string>()
+const seen = (relay: string) => seenOn.get(relay) ?? (seenOn.set(relay, new Set()), seenOn.get(relay)!)
 
 const listeners = new Set<(info: SyncInfo) => void>()
 export function onSyncChange(f: (info: SyncInfo) => void): () => void {
@@ -132,51 +159,116 @@ export function pairingSecret(): Uint8Array | null {
 }
 
 function stop() {
+    epoch++
     relays?.close()
     relays = null
     keys = null
     stored = false
+    if (storedTimer) clearTimeout(storedTimer)
+    storedTimer = null
+    if (sendTimer) clearTimeout(sendTimer)
+    sendTimer = null
+    if (readTimer) clearTimeout(readTimer)
+    readTimer = null
     waiting = 0
-    parts.clear()
+    versions.clear()
     opened.clear()
+    verified.clear()
+    labelAt.clear()
     onRelays.clear()
     labels.clear()
+    latest.clear()
+    seenOn.clear()
+    storedRelays.clear()
 }
 
 async function start() {
     if (!record) return
-    keys = await deriveKeys(fromBase64Url(record.secret))
+    const run = epoch
+    const [k] = await Promise.all([deriveKeys(fromBase64Url(record.secret)), checkClock()])
     nostr ??= await import("nostr-tools/pure")
-    pubkey = nostr.getPublicKey(keys.signing)
+    if (run !== epoch) return
+    keys = k
+    pubkey = nostr.getPublicKey(k.signing)
     relays = new RelaySet(relayUrls(), { kinds: [KIND], authors: [pubkey] }, {
         onEvent: received,
-        onStored: () => {
-            stored = true
-            scheduleRead()
+        onStored: (relay) => {
+            storedRelays.add(relay)
+            if (stored) return scheduleRead()
+            const pendingRelays = relays?.status().filter((r) => r.status !== "offline" && !storedRelays.has(r.url)) ?? []
+            if (pendingRelays.length === 0) return allStored()
+            storedTimer ??= setTimeout(allStored, STORED_WAIT_MS)
         },
-        onStatus: () => notify(),
+        onStatus: (relay, status) => {
+            // A new connection sends everything again: start its record afresh.
+            if (status !== "connected") {
+                seenOn.delete(relay)
+                storedRelays.delete(relay)
+                // A relay going offline may be the one everything waited for.
+                if (!stored && storedRelays.size && relays?.status().every((r) => r.status === "offline" || storedRelays.has(r.url))) allStored()
+            }
+            notify()
+        },
     })
     notify()
 }
 
+function allStored() {
+    if (storedTimer) clearTimeout(storedTimer)
+    storedTimer = null
+    if (stored) return
+    stored = true
+    scheduleRead()
+}
+
 // ── receiving ───────────────────────────────────────────────────────────────
 
-function received(ev: NostrEvent) {
+function received(ev: NostrEvent, relay: string) {
     if (!nostr || ev.pubkey !== pubkey || ev.kind !== KIND) return
     const d = ev.tags.find((t) => t[0] === "d")?.[1]
     const m = d?.match(/^([A-Za-z0-9_-]{22})\.(\d{1,4})$/)
     const part = parsePart(ev.content)
     if (!m || !part || part.index !== Number(m[2])) return
-    const byIndex = parts.get(m[1]!) ?? new Map()
-    const have = byIndex.get(part.index)
-    if (have && have.at >= ev.created_at) return
-    if (!nostr.verifyEvent(ev)) {
-        console.warn("Sync: dropped an event with a bad signature")
-        return
+    if (!verified.has(ev.id)) {
+        if (!nostr.verifyEvent(ev)) {
+            console.warn("Sync: dropped an event with a bad signature")
+            return
+        }
+        verified.add(ev.id)
     }
-    byIndex.set(part.index, { at: ev.created_at, part })
-    parts.set(m[1]!, byIndex)
+    seen(relay).add(ev.id)
+    const label = m[1]!
+    const known = latest.get(d!)
+    if (!known || newer(ev, known)) latest.set(d!, ev)
+    labelAt.set(label, Math.max(labelAt.get(label) ?? 0, ev.created_at))
+    if (opened.has(`${label}:${part.gen}`)) return
+    const gens = versions.get(label) ?? new Map<string, Version>()
+    const v = gens.get(part.gen) ?? { at: ev.created_at, count: part.count, data: new Map() }
+    if (v.count !== part.count) return
+    v.at = Math.max(v.at, ev.created_at)
+    v.data.set(part.index, part.data)
+    gens.set(part.gen, v)
+    versions.set(label, gens)
     if (stored) scheduleRead()
+}
+
+// Which of two versions of a replaceable event a relay keeps (NIP-01).
+const newer = (a: NostrEvent, b: NostrEvent) => a.created_at > b.created_at || (a.created_at === b.created_at && a.id < b.id)
+
+/** Sends each relay that has sent what it stores the newest events it lacks. */
+async function repair() {
+    if (!relays) return
+    const run = epoch
+    const connected = new Set(relays.status().filter((r) => r.status === "connected").map((r) => r.url))
+    for (const relay of storedRelays) {
+        if (!connected.has(relay)) continue
+        for (const ev of latest.values()) {
+            if (run !== epoch || !relays) return
+            if (seen(relay).has(ev.id)) continue
+            const ok = await relays.publish(ev, [relay])
+            if (ok.length) seen(relay).add(ev.id)
+        }
+    }
 }
 
 let readTimer: ReturnType<typeof setTimeout> | null = null
@@ -188,48 +280,72 @@ function scheduleRead() {
     }, 300)
 }
 
-/** Joins complete sets of parts, decrypts new versions and merges them. */
+/** Decrypts every complete version not read yet and merges them all. */
 async function readAll() {
     if (!keys || !hooks) return
     const k = keys
-    const incoming: AppState = { collections: Object.create(null), archivedCollections: Object.create(null), currentCollection: "", removedCollections: {} }
+    const run = epoch
+    const byId = new Map<string, Entry>()
+    const removed: Record<string, number> = {}
     let any = false
-    for (const [label, byIndex] of parts) {
-        // The newest part names the current version; its parts must all be here.
-        const newest = [...byIndex.values()].sort((a, b) => b.at - a.at)[0]!.part
-        const set = Array.from({ length: newest.count }, (_, i) => byIndex.get(i)?.part)
-        if (set.some((p) => !p || p.gen !== newest.gen || p.count !== newest.count)) continue
-        const sealed = set.map((p) => p!.data).join("")
-        if (opened.get(label) === sealed) continue
-        let payload: any
-        try {
-            payload = await unseal(k, sealed, label)
-        } catch (err) {
-            console.warn("Sync: could not decrypt a collection (made with another pairing?)", err)
-            opened.set(label, sealed)
-            continue
+    for (const [label, gens] of versions) {
+        // Oldest first, so the newest version decides what the relays hold.
+        for (const [gen, v] of [...gens].sort((a, b) => a[1].at - b[1].at)) {
+            if (v.data.size < v.count) continue
+            const sealed = Array.from({ length: v.count }, (_, i) => v.data.get(i)!).join("")
+            opened.add(`${label}:${gen}`)
+            gens.delete(gen)
+            let payload: any
+            try {
+                payload = await unseal(k, sealed, label)
+            } catch (err) {
+                console.warn("Sync: could not decrypt a collection (made with another pairing?)", err)
+                continue
+            }
+            if (run !== epoch) return
+            const parsed = readPayload(payload)
+            if (!parsed) continue
+            labels.set(parsed.id, label)
+            const held = onRelays.get(parsed.id)
+            if (!held || v.at >= held.at) onRelays.set(parsed.id, { text: parsed.canonical, at: v.at })
+            any = true
+            if (parsed.removed != null) {
+                removed[parsed.id] = Math.max(removed[parsed.id] ?? 0, parsed.removed)
+                observeTime(parsed.removed)
+                continue
+            }
+            // The stored data is cleaned the same way as a loaded backup.
+            const col = storage.cleanCollection(parsed.col)
+            if (!col) continue
+            col.id = parsed.id
+            observeTimes(col)
+            const e: Entry = { name: parsed.name, archived: parsed.archived, col }
+            const prev = byId.get(parsed.id)
+            if (!prev) byId.set(parsed.id, e)
+            else {
+                // Two versions of one collection: merged like any two copies.
+                const meta = metaWins(e, prev) ? e : prev
+                byId.set(parsed.id, { name: meta.name, archived: meta.archived, col: mergeCollection(prev.col, e.col).col })
+            }
         }
-        opened.set(label, sealed)
-        const parsed = readPayload(payload)
-        if (!parsed) continue
-        labels.set(parsed.id, label)
-        onRelays.set(parsed.id, parsed.canonical)
-        if (parsed.removed != null) incoming.removedCollections![parsed.id] = parsed.removed
-        else {
-            const map = parsed.archived ? incoming.archivedCollections : incoming.collections
-            let name = parsed.name
-            for (let n = 2; Object.hasOwn(map, name); n++) name = `${parsed.name} (${n})`
-            map[name] = parsed.col!
-        }
-        any = true
+        if (!gens.size) versions.delete(label)
     }
     if (any) {
         lastSynced = Date.now()
-        // The stored data is cleaned the same way as a loaded backup.
-        hooks.applyIncoming(storage.normalizeState(incoming))
+        hooks.applyIncoming([...byId.values()], removed)
     }
     notify()
     scheduleSend(0)
+}
+
+// Times from other devices move this device's change clock forward.
+function observeTimes(col: Collection) {
+    observeTime(col.metaUpdatedAt)
+    for (const c of col.cards) {
+        observeTime(c.updatedAt)
+        observeTime(c.reviewUpdatedAt)
+    }
+    for (const t of Object.values(col.deleted ?? {})) observeTime(t)
 }
 
 function readPayload(p: any): { id: string; canonical: string; removed?: number; name: string; archived: boolean; col?: Collection } | null {
@@ -241,12 +357,13 @@ function readPayload(p: any): { id: string; canonical: string; removed?: number;
 
 // ── publishing ──────────────────────────────────────────────────────────────
 
-/** The same text for the same content, whatever the order of cards. */
+/** The same text for the same content, whatever the order of cards or of
+ *  keys (merging rebuilds objects; two devices holding the same content
+ *  must agree that it is the same, or both republish it forever). */
 function canonical(p: any): string {
-    if (p.removed != null) return JSON.stringify({ id: p.id, removed: p.removed })
+    if (p.removed != null) return stable({ id: p.id, removed: p.removed })
     const cards = [...p.col.cards].sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    const deleted = Object.fromEntries(Object.entries(p.col.deleted ?? {}).sort())
-    return JSON.stringify({ id: p.id, name: p.name, archived: !!p.archived, col: { ...p.col, id: undefined, cards, deleted } })
+    return stable({ id: p.id, name: p.name, archived: !!p.archived, col: { ...p.col, id: undefined, cards } })
 }
 
 function payloads(state: AppState) {
@@ -265,11 +382,16 @@ function payloads(state: AppState) {
 }
 
 let sendTimer: ReturnType<typeof setTimeout> | null = null
+let sendAt = 0
 let sending = false
-/** Publishes what differs from the relays, `delay` ms from now. */
-export function scheduleSend(delay = 2000) {
+/** Publishes what differs from the relays, `delay` ms from now (or sooner,
+ *  if a publish is already due earlier: changes in a row wait at most the
+ *  first one's delay). */
+export function scheduleSend(delay = 3000) {
     if (!relays) return
+    if (sendTimer && sendAt <= Date.now() + delay) return
     if (sendTimer) clearTimeout(sendTimer)
+    sendAt = Date.now() + delay
     sendTimer = setTimeout(() => {
         sendTimer = null
         sendAll().catch((err) => console.error("Sync: publishing failed", err))
@@ -278,16 +400,22 @@ export function scheduleSend(delay = 2000) {
 
 async function sendAll() {
     if (!stored || !keys || !nostr || !relays || !hooks) return
-    if (sending) return scheduleSend(500)
+    if (sending || readTimer) return scheduleSend(500)
+    // Incoming changes not merged yet (a card is being edited): publishing
+    // now would send the copy without them.
+    if (hooks.pending()) return scheduleSend(2000)
+    const run = epoch
     sending = true
     try {
-        const todo = payloads(hooks.current()).filter((p) => onRelays.get(p.id) !== canonical(p))
+        const todo = payloads(hooks.current()).filter((p) => onRelays.get(p.id)?.text !== canonical(p))
         waiting = todo.length
         notify()
         for (const p of todo) {
-            if (!relays) return
-            if (await publish(p)) {
-                onRelays.set(p.id, canonical(p))
+            if (run !== epoch || !relays) return
+            const at = await publish(p)
+            if (run !== epoch) return
+            if (at) {
+                onRelays.set(p.id, { text: canonical(p), at })
                 waiting--
                 lastSynced = Date.now()
                 notify()
@@ -296,22 +424,33 @@ async function sendAll() {
     } finally {
         sending = false
     }
+    // Relays missing the newest version of anything get a copy.
+    await repair().catch((err) => console.error("Sync: repairing a relay failed", err))
     // Refused or not answered (rate limits, a dropped connection): try again later.
-    if (waiting) scheduleSend(30000)
+    if (waiting && run === epoch) scheduleSend(30000)
 }
 
-async function publish(p: any): Promise<boolean> {
+/** Publishes one collection; returns its created_at if every part was stored somewhere. */
+async function publish(p: any): Promise<number | 0> {
     const k = keys!
     const label = labels.get(p.id) ?? (await labelFor(k, p.id))
     labels.set(p.id, label)
     const sealed = await seal(k, p, label)
     const gen = toBase64Url(crypto.getRandomValues(new Uint8Array(6)))
-    // Replaceable events: a newer created_at replaces; never go back in time.
-    lastCreated = Math.max(Math.floor(Date.now() / 1000), lastCreated + 1)
+    // Replaceable events: the newer created_at stays. Above any version seen
+    // for this collection, so a device whose clock is behind (or another
+    // device's ahead) still replaces what it has merged.
+    const at = Math.max(Math.floor(trueNow() / 1000), (labelAt.get(label) ?? 0) + 1)
+    labelAt.set(label, at)
+    opened.add(`${label}:${gen}`)
     let ok = true
     for (const [i, content] of splitSealed(sealed, gen).entries()) {
-        const ev = nostr!.finalizeEvent({ kind: KIND, created_at: lastCreated, tags: [["d", `${label}.${i}`]], content }, k.signing)
-        if (!(await relays!.publish(ev as NostrEvent))) ok = false
+        const ev = nostr!.finalizeEvent({ kind: KIND, created_at: at, tags: [["d", `${label}.${i}`]], content }, k.signing) as NostrEvent
+        verified.add(ev.id)
+        latest.set(`${label}.${i}`, ev)
+        const storedOn = await relays!.publish(ev)
+        for (const url of storedOn) seen(url).add(ev.id)
+        if (!storedOn.length) ok = false
     }
-    return ok
+    return ok ? at : 0
 }

@@ -12,8 +12,24 @@
 // other windows and later sync carry it with the card.
 import { createEmptyCard, FSRS, generatorParameters, Rating, State, type Card, type Grade } from "ts-fsrs"
 
-export type Answer = "again" | "hard" | "good"
-const RATING: Record<Answer, Grade> = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good }
+export type Answer = "again" | "hard" | "good" | "easy"
+const RATING: Record<Answer, Grade> = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy }
+
+/** Thinking longer than this before the first tap (or the answer) counts as hard. */
+export const HARD_AFTER_MS = 10000
+/** Answering this fast without revealing anything counts as easy. */
+export const EASY_WITHIN_MS = 4000
+
+/**
+ * The grade for "I knew it", read from how the card was answered rather than
+ * asked for: `thinkMs` is the time from the card appearing to the first tap
+ * that revealed something, or to the answer if nothing was revealed.
+ */
+export function gradeKnown(thinkMs: number, revealed: boolean): Answer {
+    if (thinkMs >= HARD_AFTER_MS) return "hard"
+    if (!revealed && thinkMs < EASY_WITHIN_MS) return "easy"
+    return "good"
+}
 
 const fsrs = new FSRS(generatorParameters({ enable_fuzz: true }))
 

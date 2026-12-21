@@ -3,7 +3,9 @@
 // (scripts/test.ts starts the relay and passes both.)
 import { chromium } from "playwright-core"
 
-const [BASE, RELAY] = process.argv.slice(2)
+const [BASE, RELAY, RELAY2] = process.argv.slice(2)
+const RELAYS = [RELAY, RELAY2].filter(Boolean)
+const count = async (r) => Number(await (await fetch(r.replace("ws:", "http:") + "/count")).text())
 const results = []
 const check = (name, ok, extra = "") => {
     results.push({ name, ok })
@@ -14,7 +16,7 @@ const errors = []
 
 async function device(label) {
     const context = await browser.newContext({ serviceWorkers: "block" })
-    await context.addInitScript((relay) => localStorage.setItem("chinese-cards-sync-relays", JSON.stringify([relay])), RELAY)
+    await context.addInitScript((relays) => localStorage.setItem("chinese-cards-sync-relays", JSON.stringify(relays)), RELAYS)
     const page = await context.newPage()
     page.on("pageerror", (e) => errors.push(`${label}: ${e}`))
     page.on("console", (m) => {
@@ -115,7 +117,15 @@ const quiet = await new Promise((resolve) => {
 })
 check("devices go quiet once they agree", quiet === 0, `${quiet} events in 8 s`)
 
-// 4. B stops syncing: its cards stay, and changes no longer travel.
+// 4. A relay loses everything: the devices give it the newest versions again.
+if (RELAY2) {
+    const before = await count(RELAY)
+    await fetch(RELAY2.replace("ws:", "http:") + "/wipe", { method: "POST" })
+    const refilled = await until(async () => (await count(RELAY2)) >= before, 15000)
+    check("a relay that lost its data is refilled by the devices", refilled && before > 0, `${await count(RELAY2)} of ${before} events`)
+}
+
+// 5. B stops syncing: its cards stay, and changes no longer travel.
 await openSync(b)
 await b.click("text=Stop syncing on this device")
 await b.click("#btn-confirm-shared")
@@ -123,7 +133,7 @@ await b.waitForSelector("text=Start syncing")
 const keptOnB = Object.keys(await snapshot(b)).length
 check("stopping keeps the cards", keptOnB > 3, String(keptOnB))
 
-// 5. A passkey gives the same pairing each time it is used (Chrome's
+// 6. A passkey gives the same pairing each time it is used (Chrome's
 // virtual authenticator, with PRF). WebAuthn needs a host name: localhost.
 {
     const page = await device("P")

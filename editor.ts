@@ -57,11 +57,14 @@ import { renderMyCards } from "./render.ts"
 // Hide, Delete, Cancel and Done appear at its foot. In list view the row
 // opens the same card editor below it. Done, Back or a click elsewhere
 // keeps the changes; Cancel or Escape drops them.
-// Data saved in another window while this one was editing; applied after.
-export let pendingExternalState: (() => void) | null = null
+// Data saved in another window, or arriving from another device, while a
+// card is being edited: applied in order when the editor closes. A queue,
+// not a slot: an update arriving after another must not replace it.
+const pendingExternal: (() => void)[] = []
 export function deferUntilEditorCloses(apply: () => void) {
-    pendingExternalState = apply
+    pendingExternal.push(apply)
 }
+export const externalPending = () => pendingExternal.length > 0
 
 export function editingCard() {
     if (!app.editingCardId || !app.currentCollection || !Object.hasOwn(app.collections, app.currentCollection)) return null
@@ -71,12 +74,10 @@ export function dictionaryEntryFor(card: any) {
     return entries.find((x: any) => x.simp === card.simp && x.pinyin === card.pinyin)
 }
 
-// The card's editor: the same card, with its text fields editable.
-export function cardEditorHtml(c: any): string {
+// The meanings, as checkboxes (show on the card) with editable text.
+function meaningsEditorHtml(c: any): string {
     const entry = dictionaryEntryFor(c)
-    const charCount = c.simp.length
-    const fontSize = charCount > 4 ? "3.5rem" : charCount > 2 ? "5.5rem" : "7.5rem"
-    const meanings = entry
+    return entry
         ? `<ul class="definition-list ce-defs">${entry.definitions
               .map((d: string, i: number) => {
                   const on = c.selectedDefs ? c.selectedDefs.includes(i) : true
@@ -87,35 +88,62 @@ export function cardEditorHtml(c: any): string {
                   </li>`
               })
               .join("")}</ul>`
-        : `<div class="card-field-value english-ui ce-static" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(c.customEnglish || c.english, true)}</div>
+        : `<div class="card-field-value english-ui ce-static">${formatEnglish(c.customEnglish || c.english, true)}</div>
            <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
+}
+
+const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row">
+                    <input type="text" id="ce-pinyin" class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}" autocomplete="off" spellcheck="false" aria-label="Pinyin">
+                    <button type="button" class="ce-reset" data-ce="reset-pinyin" title="Back to the dictionary's pinyin" ${c.customPinyin ? "" : "hidden"}>↺</button>
+                </div>`
+
+const noteEditorHtml = (c: any, size: string) =>
+    `<textarea id="ce-note" class="ce-input ce-note" rows="2" placeholder="Add a note" aria-label="Note" style="font-size: ${size}">${esc(c.notes || "")}</textarea>`
+
+const actionsHtml = (c: any) => `<div class="ce-actions">
+                <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
+                <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
+                <span class="ce-spacer"></span>
+                <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>
+            </div>`
+
+// The card's editor: the same card, with its text fields editable.
+export function cardEditorHtml(c: any): string {
+    const charCount = c.simp.length
+    const fontSize = charCount > 4 ? "3.5rem" : charCount > 2 ? "5.5rem" : "7.5rem"
     return `
         <div class="card ui-card-combined is-editing" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
             <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
             <div class="card-rule"></div>
             <div class="card-field">
-                <label class="card-field-label" for="ce-pinyin">Pinyin</label>
-                <div class="ce-pinyin-row">
-                    <input type="text" id="ce-pinyin" class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: calc(2rem * var(--ui-pinyin, 1))" autocomplete="off" spellcheck="false">
-                    <button type="button" class="ce-reset" data-ce="reset-pinyin" title="Back to the dictionary's pinyin" ${c.customPinyin ? "" : "hidden"}>↺</button>
-                </div>
+                <div class="card-field-label">Pinyin</div>
+                ${pinyinEditorHtml(c, "calc(2rem * var(--ui-pinyin, 1))")}
             </div>
             <div class="card-field">
-                <div class="card-field-label">English</div>
-                <div class="english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meanings}</div>
+                <div class="card-field-label">Translation</div>
+                <div class="english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
             </div>
             <div class="card-field" style="margin-top:5px">
-                <label class="card-field-label" for="ce-note">Note</label>
-                <textarea id="ce-note" class="ce-input ce-note" rows="2" placeholder="Add a note" style="font-size: calc(1.1rem * var(--ui-notes, 1))">${esc(c.notes || "")}</textarea>
+                <div class="card-field-label">Note</div>
+                ${noteEditorHtml(c, "calc(1.1rem * var(--ui-notes, 1))")}
             </div>
-            <div class="ce-actions">
-                <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
-                <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
-                <span class="ce-spacer"></span>
-                <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
-                <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Done</button>
-            </div>
+            ${actionsHtml(c)}
+        </div>`
+}
+
+// In list view, the row itself becomes the editor: each column turns into
+// its field, in the same place and size, with the actions beneath.
+export function rowEditorHtml(c: any): string {
+    return `
+        <div class="ce-row is-editing" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
+            <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+            <div class="ce-cell ce-cell-pinyin">${pinyinEditorHtml(c, "calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1))")}</div>
+            <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
+            <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
+            <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+            ${actionsHtml(c)}
         </div>`
 }
 
@@ -124,7 +152,14 @@ export function rerenderCards() {
 }
 
 ;(window as any).openEditModal = (cardId: string) => startEditing(cardId)
-export async function startEditing(cardId: string) {
+/** Where to put the cursor when the editor opens: the clicked field and spot. */
+export interface FocusTarget {
+    field: "pinyin" | "translation" | "note"
+    /** For a translation: the meaning clicked, as shown. */
+    text?: string
+    offset: number
+}
+export async function startEditing(cardId: string, focus?: FocusTarget) {
     if (app.editingCardId === cardId) return
     if (app.editingCardId) finishEditing(true, false)
     if (!getMyCards().some((c) => c.id === cardId)) return
@@ -141,14 +176,32 @@ export async function startEditing(cardId: string) {
     document.body.classList.add("is-editing")
     pushDialogEntry("edit")
     runTransition(rerenderCards, "edit")
-    // After the transition has drawn the editor: bring it into view, and put
-    // the cursor in the pinyin where a keyboard won't pop up over it.
+    // After the transition has drawn the editor: bring it into view. The
+    // cursor goes where the card's text was clicked; otherwise in the pinyin
+    // where a keyboard won't pop up over it.
     setTimeout(() => {
         const ed = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
-        ed?.scrollIntoView({ block: "nearest", behavior: "smooth" })
-        if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>("#ce-pinyin")?.focus({ preventScroll: true })
+        // Scroll only if the editor's top is hidden (under the sticky header,
+        // or above the screen); a card tapped in view stays where it is.
+        const head = document.querySelector(".collection-view-header")?.getBoundingClientRect().bottom ?? 0
+        const top = ed?.getBoundingClientRect().top ?? 0
+        if (ed && top < head) window.scrollBy({ top: top - head - 12, behavior: "smooth" })
+        const field = focus && fieldFor(ed, focus)
+        if (field) {
+            field.focus({ preventScroll: true })
+            const at = Math.min(focus!.offset, field.value.length)
+            field.setSelectionRange(at, at)
+        } else if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>("#ce-pinyin")?.focus({ preventScroll: true })
         else ed?.focus({ preventScroll: true })
     }, 360)
+}
+
+function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLInputElement | HTMLTextAreaElement | null {
+    if (!ed) return null
+    if (f.field === "pinyin") return ed.querySelector("#ce-pinyin")
+    if (f.field === "note") return ed.querySelector("#ce-note")
+    const meanings = [...ed.querySelectorAll<HTMLInputElement>(".ce-def-text")]
+    return meanings.find((m) => m.value.trim() === f.text?.trim()) ?? meanings.find((m) => !m.closest(".is-off")) ?? null
 }
 
 // Ends editing. save: keep what was typed. rerender: redraw the cards now
@@ -159,11 +212,7 @@ export function finishEditing(save: boolean, rerender = true) {
     const id = app.editingCardId
     // Data another window saved meanwhile goes in first, so the edits land
     // on its copy and nothing it changed is written back over.
-    if (pendingExternalState) {
-        const apply = pendingExternalState
-        pendingExternalState = null
-        apply()
-    }
+    for (const apply of pendingExternal.splice(0)) apply()
     const card = id ? getMyCards().find((c) => c.id === id) : null
     if (card && edits) applyEdits(card, edits)
     // Keyboard focus was inside the editor: give it back to the card itself.
