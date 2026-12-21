@@ -12,11 +12,11 @@ import { join, relative } from "node:path"
 const root = join(import.meta.dir, "..")
 const outdir = join(root, process.env.OUTDIR || "docs")
 
-// Consistency check: every theme listed in app.ts must have its colors in
+// Consistency check: every theme listed in appearance.ts must have its colors in
 // index.html, and the "Automatic" themes named in index.html must exist.
 {
     const html = await readFile(join(root, "index.html"), "utf8")
-    const app = await readFile(join(root, "app.ts"), "utf8")
+    const app = await readFile(join(root, "appearance.ts"), "utf8")
     const start = app.indexOf("= [", app.indexOf("const THEMES"))
     const list = app.slice(start, app.indexOf("\n]", start))
     const ids = [...list.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]!).filter((id) => id !== "system")
