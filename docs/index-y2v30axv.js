@@ -318594,6 +318594,25 @@ function search(term, entries, limit = 100) {
   }).sort((a, b) => b.score - a.score);
   return results.slice(0, limit);
 }
+var appearanceBoot = window.__appearance;
+var PREF_KEYS = {
+  theme: appearanceBoot.themeKey,
+  hanzi: "chinese-flashcards-font",
+  english: "chinese-flashcards-english",
+  textSizes: "chinese-flashcards-sizes",
+  listView: "chinese-flashcards-list-view",
+  printNotes: "chinese-flashcards-print-notes",
+  cutLines: "chinese-flashcards-cut-lines",
+  printSize: "chinese-flashcards-print-size",
+  printOrientation: "chinese-flashcards-print-orientation",
+  printMode: "chinese-flashcards-print-mode",
+  printSession: "chinese-flashcards-print-session"
+};
+var PRINT_SIZES = {
+  a6: { label: "A6", perPage: 4, widthMm: 105, heightMm: 148.5 },
+  a8: { label: "A8", perPage: 16, widthMm: 52.5, heightMm: 74.25 }
+};
+var printSizeText = (size) => `${PRINT_SIZES[size].label}, ${PRINT_SIZES[size].perPage} per A4 page`;
 var collections = {};
 var archivedCollections = {};
 var currentCollection = "";
@@ -318605,7 +318624,7 @@ var printSelectionMode = false;
 var collectionListView = false;
 var selectedIndicesForPrint = new Set;
 var includeNotesInPrint = false;
-var PRINT_SESSION_KEY = "chinese-flashcards-print-session";
+var PRINT_SESSION_KEY = PREF_KEYS.printSession;
 var PRINT_SESSION_TTL = 30 * 60 * 1000;
 var showHiddenCards = false;
 var showCutLines = false;
@@ -318622,6 +318641,7 @@ var ICON_EYE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stro
 var ICON_EYE_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
 var ICON_TRASH = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
 var ICON_EDIT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+var ICON_ARROW_LEFT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>`;
 var ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`;
 function esc(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -318683,7 +318703,7 @@ function cardHtml(c, isDictionary, index, side = "both") {
             <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
                 <div class="card-sig" style="${isPrint && includeNotesInPrint && c.notes ? "" : "display:none"}">
                     <div class="card-sig-label">Notes</div>
-                    <div class="card-sig-value" style="font-size: 0.85rem; font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
+                    <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
                 </div>
             </div>
         </div>
@@ -318739,17 +318759,17 @@ function cardHtml(c, isDictionary, index, side = "both") {
             <div class="card ui-card-combined" onclick="${checkboxMode ? "" : `window.openEditModal('${cardId}')`}" style="${checkboxMode ? "" : "cursor: pointer;"} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${c.hsk || "?"}</div>
-                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
+                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
-                    <div class="card-field-value" style="font-size: 2rem; color: var(--primary)">${esc(pinyinToShow)}</div>
+                    <div class="card-field-value" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">English</div>
-                    <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow, true)}</div>
+                    <div class="card-field-value english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
                 </div>
-                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 1.2rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ""}
+                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
                 ${checkboxMode ? "" : actionButton}
                 ${checkboxMode ? "" : editButton}
             </div>
@@ -318897,7 +318917,7 @@ function cardListHtml(c) {
 }
 window.setCollectionView = (mode) => {
   collectionListView = mode === "list";
-  localStorage.setItem("chinese-flashcards-list-view", collectionListView ? "1" : "0");
+  localStorage.setItem(PREF_KEYS.listView, collectionListView ? "1" : "0");
   document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView);
   document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView);
   renderMyCards();
@@ -318924,15 +318944,19 @@ function renderMyCards() {
     if (showHiddenCards) {
       countText = "Show Active Cards";
     }
+    header.classList.add("ch");
+    const hiddenToggle = hiddenCardsCount > 0 ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", showHiddenCards ? "Hide hidden cards" : "Show hidden cards", showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: 38px; height: 38px;") : "";
     header.innerHTML = `
-            <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
-            <div class="collection-title-clickable section-title" onclick="window.editCurrentCollection()">
-                <span id="collection-title-text">${esc(currentCollection)}</span>
-                ${uiIconButton(ICON_EDIT, "window.editCurrentCollection()", "Edit Collection", "edit-icon-small")}
+            <div class="ch-side ch-left">
+                <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
             </div>
-            <div style="margin-left: auto; display: flex; align-items: center; gap: 15px;">
-                <div id="card-count" style="font-size: 0.9rem; color: var(--label); font-weight: 600;">${countText}</div>
-                ${hiddenCardsCount > 0 ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", showHiddenCards ? "Hide hidden cards" : "Show hidden cards", showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: 38px; height: 38px;") : ""}
+            <div class="ch-mid">
+                <h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(currentCollection)}</h2>
+                <div class="ch-count" id="card-count">${countText}</div>
+            </div>
+            <div class="ch-side ch-right">
+                ${hiddenToggle}
+                <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `;
   }
@@ -318985,7 +319009,7 @@ function updatePrintArea() {
     return;
   }
   const isA8 = printSize === "a8";
-  const cardsPerSheet = isA8 ? 16 : 4;
+  const cardsPerSheet = PRINT_SIZES[printSize].perPage;
   const padded = [...cardsToPrint];
   const numSheets = Math.ceil(padded.length / cardsPerSheet);
   while (padded.length < numSheets * cardsPerSheet)
@@ -319020,19 +319044,16 @@ function updatePrintArea() {
   printArea.innerHTML = html;
 }
 async function init() {
-  const savedTheme = localStorage.getItem("chinese-flashcards-theme") || "system";
-  window.setTheme(savedTheme);
-  const themeSelect = document.getElementById("theme-select");
-  if (themeSelect) {
-    themeSelect.value = document.documentElement.dataset.theme || "system";
-  }
-  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => window.setTheme(document.documentElement.dataset.theme || "system"));
-  const savedFont = localStorage.getItem("chinese-flashcards-font");
-  if (savedFont === "noto") {
-    window.toggleChineseFont(true);
-  } else {
-    window.toggleChineseFont(false);
-  }
+  applyTheme();
+  applyTextSizes();
+  applyEnglishLayout();
+  document.querySelectorAll("#print-size-select option").forEach((o) => {
+    const size = o.value;
+    if (PRINT_SIZES[size])
+      o.textContent = printSizeText(size);
+  });
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme);
+  applyHanziStyle();
   const loaded = await loadState();
   collections = loaded.collections;
   archivedCollections = loaded.archivedCollections;
@@ -319072,31 +319093,31 @@ async function init() {
       }
     }
   });
-  collectionListView = localStorage.getItem("chinese-flashcards-list-view") === "1";
+  collectionListView = localStorage.getItem(PREF_KEYS.listView) === "1";
   setupEventListeners();
   updateToggles();
   if (ensureIds())
     saveState2();
-  if (localStorage.getItem("chinese-flashcards-print-notes") === "1") {
+  if (localStorage.getItem(PREF_KEYS.printNotes) === "1") {
     includeNotesInPrint = true;
     const el = document.getElementById("print-notes-toggle");
     if (el)
       el.checked = true;
   }
-  if (localStorage.getItem("chinese-flashcards-cut-lines") === "1") {
+  if (localStorage.getItem(PREF_KEYS.cutLines) === "1") {
     showCutLines = true;
     const el = document.getElementById("print-cut-lines-toggle");
     if (el)
       el.checked = true;
   }
-  const savedPrintSize = localStorage.getItem("chinese-flashcards-print-size");
+  const savedPrintSize = localStorage.getItem(PREF_KEYS.printSize);
   if (savedPrintSize === "a8") {
     printSize = "a8";
     const el = document.getElementById("print-size-select");
     if (el)
       el.value = "a8";
   }
-  const savedOrientation = localStorage.getItem("chinese-flashcards-print-orientation");
+  const savedOrientation = localStorage.getItem(PREF_KEYS.printOrientation);
   if (savedOrientation === "landscape") {
     printOrientation = "landscape";
     const el = document.getElementById("print-orientation-select");
@@ -319107,7 +319128,7 @@ async function init() {
     document.body.classList.add("is-ios");
     pdfDownloadMode = true;
   } else {
-    const savedMode = localStorage.getItem("chinese-flashcards-print-mode");
+    const savedMode = localStorage.getItem(PREF_KEYS.printMode);
     if (savedMode === "pdf") {
       window.setDropdownMode("pdf");
     }
@@ -319122,12 +319143,11 @@ function updateToggles() {
       document.getElementById("view-btn-card")?.classList.toggle("active", !collectionListView);
       document.getElementById("view-btn-list")?.classList.toggle("active", collectionListView);
     }
-    const currentFont = localStorage.getItem("chinese-flashcards-font") || "default";
-    const label = currentFont === "noto" ? "字" : "A";
+    const label = "字";
     const settingsToggleContainer = document.getElementById("btn-settings-toggle-container");
     if (settingsToggleContainer) {
-      const fontHtml = currentView === "collection" ? uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, "window.cycleChineseFont()", "Toggle Chinese Font", "", "btn-font-toggle") : "";
-      settingsToggleContainer.innerHTML = fontHtml + uiIconButton(ICON_PALETTE, "window.toggleSettingsModal()", "Theme Colors", "", "btn-settings-toggle");
+      const fontHtml = currentView === "collection" ? uiIconButton(`<span style="font-size: 1.4rem;">${label}</span>`, "window.cycleChineseFont()", "Switch hanzi style (Clean / Book)", "", "btn-font-toggle") : "";
+      settingsToggleContainer.innerHTML = fontHtml + uiIconButton(ICON_PALETTE, "window.toggleSettingsModal()", "Appearance", "", "btn-settings-toggle");
     }
   }
 }
@@ -319871,7 +319891,7 @@ function showView(view) {
         topbarNavBtn.textContent = "Archive";
         topbarNavBtn.onclick = () => window.showArchiveView();
       } else {
-        topbarNavBtn.style.display = "block";
+        topbarNavBtn.style.display = view === "collection" ? "none" : "block";
         topbarNavBtn.textContent = "Collections";
         topbarNavBtn.onclick = () => window.showStartView();
       }
@@ -319970,22 +319990,22 @@ window.togglePrintSelection = (cardId) => {
 };
 window.togglePrintNotes = (val) => {
   includeNotesInPrint = val;
-  localStorage.setItem("chinese-flashcards-print-notes", val ? "1" : "0");
+  localStorage.setItem(PREF_KEYS.printNotes, val ? "1" : "0");
   updatePrintArea();
 };
 window.toggleCutLines = (val) => {
   showCutLines = val;
-  localStorage.setItem("chinese-flashcards-cut-lines", val ? "1" : "0");
+  localStorage.setItem(PREF_KEYS.cutLines, val ? "1" : "0");
   updatePrintArea();
 };
 window.togglePrintSize = (size) => {
   printSize = size;
-  localStorage.setItem("chinese-flashcards-print-size", size);
+  localStorage.setItem(PREF_KEYS.printSize, size);
   updatePrintArea();
 };
 window.togglePrintOrientation = (orientation) => {
   printOrientation = orientation;
-  localStorage.setItem("chinese-flashcards-print-orientation", orientation);
+  localStorage.setItem(PREF_KEYS.printOrientation, orientation);
   updatePrintArea();
 };
 window.toggleSettingsModal = () => {
@@ -319995,46 +320015,40 @@ window.toggleSettingsModal = () => {
   } else {
     modal?.classList.add("open");
     history.pushState({ modal: "settings" }, "", "#settings");
-    updateStorageStatus();
+    window.showSettingsTab("appearance");
   }
 };
-window.setTheme = (theme) => {
-  const known = [
-    "system",
-    "linen",
-    "linen-dark",
-    "aged-paper",
-    "antique",
-    "warm-sepia"
-  ];
-  if (!known.includes(theme))
-    theme = "system";
-  document.documentElement.dataset.theme = theme;
-  const bar = getComputedStyle(document.documentElement).getPropertyValue("--bar-bg").trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar || "#f1ebe2");
-  localStorage.setItem("chinese-flashcards-theme", theme);
+window.setTheme = (pref) => {
+  if (!THEMES.some((t) => t.id === pref))
+    pref = "system";
+  localStorage.setItem(PREF_KEYS.theme, pref);
+  applyTheme();
 };
+function themePref() {
+  return localStorage.getItem(PREF_KEYS.theme) || "system";
+}
+function applyTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = appearanceBoot.resolveTheme(themePref());
+  const css = getComputedStyle(root);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", css.getPropertyValue("--bar-bg").trim());
+  const dark = css.colorScheme.includes("dark");
+  for (const el of [document.getElementById("print-area"), document.getElementById("preview-print")]) {
+    if (!el)
+      continue;
+    if (dark)
+      el.dataset.theme = appearanceBoot.systemThemes.light;
+    else
+      delete el.dataset.theme;
+  }
+  applyHanziStyle();
+  renderThemeSwatches();
+}
 window.cycleChineseFont = () => {
-  const root = document.documentElement;
-  const current = localStorage.getItem("chinese-flashcards-font") || "default";
-  const next = current === "default" ? "noto" : "default";
-  if (next === "noto") {
-    root.style.setProperty("--font-chinese", "'Noto Sans SC', sans-serif");
-  } else {
-    root.style.removeProperty("--font-chinese");
-  }
-  localStorage.setItem("chinese-flashcards-font", next);
-  updateToggles();
+  window.setHanziStyle(effectiveHanziStyle() === "book" ? "clean" : "book");
 };
-window.toggleChineseFont = (useNoto) => {
-  const root = document.documentElement;
-  if (useNoto) {
-    root.style.setProperty("--font-chinese", "'Noto Sans SC', sans-serif");
-  } else {
-    root.style.removeProperty("--font-chinese");
-  }
-  localStorage.setItem("chinese-flashcards-font", useNoto ? "noto" : "default");
-  updateToggles();
+window.toggleChineseFont = (useClean) => {
+  window.setHanziStyle(useClean ? "clean" : "book");
 };
 async function downloadPdf() {
   updatePrintArea();
@@ -320140,7 +320154,7 @@ window.downloadPdfFromModal = () => {
 };
 window.setDropdownMode = (mode) => {
   pdfDownloadMode = mode === "pdf";
-  localStorage.setItem("chinese-flashcards-print-mode", mode);
+  localStorage.setItem(PREF_KEYS.printMode, mode);
   document.getElementById("mode-btn-print")?.classList.toggle("active", mode === "print");
   document.getElementById("mode-btn-pdf")?.classList.toggle("active", mode === "pdf");
 };
@@ -320258,6 +320272,193 @@ window.confirmPrintSelection = () => {
     printSelectionMode = false;
     selectedIndicesForPrint.clear();
     renderMyCards();
+  }
+};
+var SIZE_FIELDS = ["hanzi", "pinyin", "english", "notes"];
+var defaultSizes = () => ({
+  screen: { hanzi: 100, pinyin: 100, english: 100, notes: 100 },
+  print: { hanzi: 100, pinyin: 100, english: 100, notes: 100 }
+});
+function loadSizes() {
+  const sizes = defaultSizes();
+  try {
+    const saved = JSON.parse(localStorage.getItem(PREF_KEYS.textSizes) || "{}");
+    for (const t of ["screen", "print"])
+      for (const f of SIZE_FIELDS) {
+        const v = Number(saved?.[t]?.[f]);
+        if (v >= 50 && v <= 200)
+          sizes[t][f] = v;
+      }
+  } catch {}
+  return sizes;
+}
+var textSizes = loadSizes();
+var sizeTarget = "screen";
+function setPrintSizeVars(el) {
+  if (!el)
+    return;
+  for (const f of SIZE_FIELDS)
+    el.style.setProperty(`--p-${f}`, String(textSizes.print[f] / 100));
+}
+function applyTextSizes() {
+  const root = document.documentElement;
+  for (const f of SIZE_FIELDS)
+    root.style.setProperty(`--ui-${f}`, String(textSizes.screen[f] / 100));
+  setPrintSizeVars(document.getElementById("print-area"));
+  setPrintSizeVars(document.getElementById("preview-print"));
+}
+var THEMES = [
+  { id: "system", name: "Automatic" },
+  { id: "linen", name: "Linen" },
+  { id: "linen-dark", name: "Linen Dark" },
+  { id: "slate", name: "Slate" },
+  { id: "moss", name: "Moss" },
+  { id: "night-blue", name: "Night Blue" },
+  { id: "aged-paper", name: "Aged Paper" },
+  { id: "antique", name: "Antique" },
+  { id: "warm-sepia", name: "Warm Sepia" }
+];
+function renderThemeSwatches() {
+  const el = document.getElementById("theme-swatches");
+  if (!el)
+    return;
+  const current = themePref();
+  const { light, dark } = appearanceBoot.systemThemes;
+  el.innerHTML = THEMES.map((t) => {
+    const chip = t.id === "system" ? `<i><b data-theme="${light}"></b><b data-theme="${dark}"></b></i>` : `<i data-theme="${t.id}"></i>`;
+    return `<button type="button" class="ap-swatch" role="radio" aria-checked="${t.id === current}" onclick="window.setTheme('${t.id}')">${chip}${t.name}</button>`;
+  }).join("");
+}
+function effectiveHanziStyle() {
+  const v = localStorage.getItem(PREF_KEYS.hanzi);
+  return v === "book" || v === "song" ? "book" : "clean";
+}
+function applyHanziStyle() {
+  const style = effectiveHanziStyle();
+  for (const el of [document.documentElement, document.getElementById("print-area"), document.getElementById("preview-print")]) {
+    if (!el)
+      continue;
+    if (style === "book")
+      el.style.setProperty("--font-chinese", "var(--hanzi-book)");
+    else
+      el.style.removeProperty("--font-chinese");
+  }
+  document.getElementById("hanzi-clean")?.setAttribute("aria-pressed", String(style === "clean"));
+  document.getElementById("hanzi-book")?.setAttribute("aria-pressed", String(style === "book"));
+}
+window.setHanziStyle = (style) => {
+  localStorage.setItem(PREF_KEYS.hanzi, style);
+  applyHanziStyle();
+  updateToggles();
+};
+function englishLayout() {
+  return localStorage.getItem(PREF_KEYS.english) === "inline" ? "inline" : "list";
+}
+function applyEnglishLayout() {
+  const layout = englishLayout();
+  document.documentElement.dataset.english = layout;
+  document.getElementById("english-list")?.setAttribute("aria-pressed", String(layout === "list"));
+  document.getElementById("english-inline")?.setAttribute("aria-pressed", String(layout === "inline"));
+}
+window.setEnglishLayout = (layout) => {
+  localStorage.setItem(PREF_KEYS.english, layout);
+  applyEnglishLayout();
+  renderAppearancePreviews();
+};
+function updateSizeControls() {
+  document.querySelectorAll("[data-size-target]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sizeTarget === sizeTarget)));
+  for (const f of SIZE_FIELDS) {
+    const input = document.getElementById(`size-${f}`);
+    const out = document.getElementById(`size-${f}-out`);
+    if (input)
+      input.value = String(textSizes[sizeTarget][f]);
+    if (out)
+      out.textContent = `${textSizes[sizeTarget][f]}%`;
+  }
+  setPrintSizeVars(document.getElementById("preview-print"));
+  const cap = document.getElementById("preview-print-caption");
+  if (cap)
+    cap.textContent = `Print and PDF: ${printSizeText(printSize)} (front and back)`;
+  document.querySelectorAll(".ap-preview").forEach((p) => p.classList.toggle("is-active", p.dataset.preview === "screen" === (sizeTarget === "screen")));
+}
+window.setSizeTarget = (t) => {
+  sizeTarget = t;
+  updateSizeControls();
+};
+window.setTextSize = (field, value) => {
+  textSizes[sizeTarget][field] = Number(value);
+  localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes));
+  applyTextSizes();
+  updateSizeControls();
+  fitPreviewFrames();
+};
+window.resetTextSizes = () => {
+  textSizes[sizeTarget] = defaultSizes()[sizeTarget];
+  localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes));
+  applyTextSizes();
+  updateSizeControls();
+  fitPreviewFrames();
+};
+function previewCard() {
+  const fromCollection = getMyCards().find((c) => !c.hidden);
+  const anyCard = Object.values(collections).flatMap((col) => col.cards).find((c) => !c.hidden);
+  return fromCollection || anyCard || { id: "preview", simp: "你好", pinyin: "nǐ hǎo", english: "hello; hi", hsk: 1, notes: "Most common greeting" };
+}
+var SCREEN_PREVIEW_SCALE = 0.5;
+function renderAppearancePreviews() {
+  const card = previewCard();
+  const screen = document.getElementById("preview-screen");
+  if (screen) {
+    screen.innerHTML = `<span class="ap-scale" style="transform: scale(${SCREEN_PREVIEW_SCALE})">${cardHtml(card, false, 0, "both")}</span>`;
+  }
+  const print = document.getElementById("preview-print");
+  if (print) {
+    const isA8 = printSize === "a8";
+    const layout = isA8 ? "a8-layout" : "";
+    const orient = printOrientation === "landscape" ? "landscape-orientation" : "";
+    const side = (s) => `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, false, 0, s)}</div></div></span></span>`;
+    print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`;
+  }
+  fitPreviewFrames();
+}
+function fitPreviewFrames() {
+  const screen = document.getElementById("preview-screen");
+  const inner = screen?.querySelector(".ap-scale");
+  if (screen && inner) {
+    screen.style.width = `${inner.offsetWidth * SCREEN_PREVIEW_SCALE}px`;
+    screen.style.height = `${inner.offsetHeight * SCREEN_PREVIEW_SCALE}px`;
+  }
+  const pxPerMm = 96 / 25.4;
+  const w = PRINT_SIZES[printSize].widthMm * pxPerMm;
+  const h = PRINT_SIZES[printSize].heightMm * pxPerMm;
+  const targetH = screen ? Math.max(200, parseFloat(screen.style.height) || 260) : 260;
+  const scale = Math.min(targetH / h, 1.4);
+  document.querySelectorAll("#preview-print .pp-card").forEach((c) => {
+    c.style.width = `${w * scale}px`;
+    c.style.height = `${h * scale}px`;
+    const s = c.querySelector(".ap-scale");
+    if (s)
+      s.style.transform = `scale(${scale})`;
+  });
+}
+window.showSettingsTab = (tab) => {
+  const isAppearance = tab === "appearance";
+  document.getElementById("settings-tab-appearance")?.setAttribute("aria-selected", String(isAppearance));
+  document.getElementById("settings-tab-backup")?.setAttribute("aria-selected", String(!isAppearance));
+  const a = document.getElementById("settings-appearance");
+  const b = document.getElementById("settings-backup");
+  if (a)
+    a.hidden = !isAppearance;
+  if (b)
+    b.hidden = isAppearance;
+  if (isAppearance) {
+    renderThemeSwatches();
+    applyHanziStyle();
+    applyEnglishLayout();
+    renderAppearancePreviews();
+    updateSizeControls();
+  } else {
+    updateStorageStatus();
   }
 };
 async function updateStorageStatus() {
