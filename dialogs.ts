@@ -62,7 +62,7 @@ export const OVERLAY_CLOSERS: Record<string, () => void> = {
 // keeps the page's state and address, so reloading stays on the page.
 // Closing a dialog with its own button goes back over its entry, and any
 // navigation started meanwhile waits until that has happened.
-export type DialogName = "add" | "edit" | "collection" | "settings"
+export type DialogName = "add" | "edit" | "collection" | "settings" | "study"
 export let dialogPopPending = false
 export let afterDialogPop: (() => void)[] = []
 

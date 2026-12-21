@@ -25,6 +25,7 @@ import "./editor.ts"
 import "./collections.ts"
 import "./appearance.ts"
 import "./backup.ts"
+import "./study.ts"
 
 export async function init() {
     applyTheme()

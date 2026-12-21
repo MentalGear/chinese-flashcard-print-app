@@ -20,6 +20,7 @@
     "dependencies": {
         "@zumer/snapdom": "^2.8.0",
         "chinese-lexicon": "^1.0.43",
-        "jspdf": "^4.2.1"
+        "jspdf": "^4.2.1",
+        "ts-fsrs": "^5.4.1"
     }
 }

@@ -699,6 +699,103 @@ dialog.overlay::backdrop { background: transparent; }
 .card-wrapper:has(.print-checkbox-wrapper.show .print-checkbox:checked) .card {
   outline: 2px solid var(--focus); outline-offset: 3px;
 }
+/* ── STUDY MODE (study.ts) ──────────────────────── */
+/* A full-screen deck on the page's own paper. The top card follows the
+   finger; the two below wait, a little smaller, and move up when it goes. */
+dialog.overlay.study-overlay { background-color: var(--bg); background-image: var(--paper-texture); backdrop-filter: none; }
+.study {
+  height: var(--vvh, 100dvh); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box;
+  max-width: 720px; margin: 0 auto; position: relative;
+}
+.study-head { display: flex; align-items: center; gap: 14px; }
+.study-progress { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--border) 45%, transparent); overflow: hidden; }
+.study-progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--focus); border-radius: inherit; transition: width .45s var(--vt-ease, ease-out); }
+.study-count { font-size: .9rem; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }
+.study-stage { position: relative; display: grid; place-items: center; min-height: 0; }
+.study-card {
+  position: absolute; width: min(86vw, 380px); height: min(100%, 520px); box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 30px 26px 44px; border-radius: 18px; border: 1px solid var(--border);
+  background: var(--card-bg); color: var(--ink); box-shadow: 0 10px 30px var(--shadow);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.study-card.is-under {
+  transform: translateY(calc(var(--d) * 14px)) scale(calc(1 - var(--d) * .05));
+  opacity: calc(1 - var(--d) * .3); box-shadow: 0 4px 14px var(--shadow);
+  transition: transform .34s cubic-bezier(.34, 1.3, .64, 1), opacity .3s ease-out;
+}
+.study-card.is-under > * { opacity: .22; }
+.study-card.is-under :is(.sc-stamp, .sc-hint, .sc-speak) { visibility: hidden; }
+/* The new top card's face brightens from where the card under it was. */
+.study-card.is-top > :is(.sc-hanzi, .sc-hint) { animation: sc-face-in .22s ease-out both; }
+@keyframes sc-face-in { from { opacity: .22; } }
+.is-advancing .study-card.is-under { transform: translateY(calc((var(--d) - 1) * 14px)) scale(calc(1 - (var(--d) - 1) * .05)); opacity: calc(1 - (var(--d) - 1) * .3); }
+.study-card.is-top {
+  z-index: 3; cursor: grab; touch-action: none; outline: none;
+  /* Tinted toward the answer it is being dragged to. */
+  background: color-mix(in srgb, var(--focus) calc(var(--tint-good, 0) * 12%), color-mix(in srgb, var(--label) calc(var(--tint-again, 0) * 12%), var(--card-bg)));
+}
+.study-card.is-top:active { cursor: grabbing; }
+.study-card.is-top:focus-visible { box-shadow: 0 0 0 3px var(--focus), 0 10px 30px var(--shadow); }
+.sc-hanzi { font-family: var(--font-chinese), var(--font-head); color: var(--primary); line-height: 1.1; }
+.sc-pinyin { margin-top: 20px; font-size: calc(1.9rem * var(--ui-pinyin, 1)); font-weight: 700; color: var(--primary); min-height: 1.3em; }
+.sc-pinyin span, .sc-meaning li, .sc-note { display: inline-block; opacity: 0; transform: translateY(6px); transition: opacity .28s ease-out, transform .28s var(--vt-ease, ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
+.sc-meaning { list-style: none; margin: 14px 0 0; padding: 0; font-size: calc(1.15rem * var(--ui-english, 1)); font-weight: 500; line-height: 1.45; }
+.sc-meaning li { display: block; }
+.sc-note { margin: 12px 0 0; font-size: calc(.95rem * var(--ui-notes, 1)); color: var(--secondary); font-style: italic; }
+.show-1 .sc-pinyin span, .show-2 .sc-pinyin span, .show-2 .sc-meaning li, .show-2 .sc-note { opacity: 1; transform: none; }
+.sc-hint { position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; font-size: .85rem; color: var(--label); }
+.sc-stamp {
+  position: absolute; top: 22px; padding: 4px 12px; border: 2.5px solid currentColor; border-radius: 8px;
+  font-weight: 800; font-size: 1.05rem; letter-spacing: .03em; opacity: 0; pointer-events: none; background: var(--card-bg);
+}
+.sc-stamp[data-stamp="good"] { left: 20px; color: var(--focus); transform: rotate(-12deg); }
+.sc-stamp[data-stamp="again"] { right: 20px; color: var(--label); transform: rotate(12deg); }
+.sc-stamp[data-stamp="hard"] { left: 50%; color: var(--secondary); transform: translateX(-50%); }
+.sc-speak { position: absolute; top: 12px; left: 12px; width: 44px; height: 44px; border: none; border-radius: 50%; background: transparent; color: var(--label); cursor: pointer; display: none; align-items: center; justify-content: center; }
+.has-voice .sc-speak { display: flex; }
+.sc-speak:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.study-actions { display: flex; justify-content: center; gap: 12px; }
+.study-actions .btn { min-height: 48px; padding: 0 22px; font-size: 1rem; }
+.sa-again { color: var(--label); }
+.study-keys { margin: 0; text-align: center; font-size: .8rem; color: var(--label); }
+@media (pointer: coarse) { .study-keys { display: none; } }
+.is-finished .study-actions, .is-finished .study-keys, .is-empty .study-progress { visibility: hidden; }
+/* "Got it": a few sparks from the card's middle. */
+.study-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.study-burst i { position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--focus); animation: study-spark .6s cubic-bezier(.2, .7, .3, 1) forwards; }
+@keyframes study-spark { from { transform: rotate(var(--a)) translateX(30px) scale(1); opacity: .9; } to { transform: rotate(var(--a)) translateX(150px) scale(.3); opacity: 0; } }
+/* "5 in a row" */
+.study-cheer { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 5; pointer-events: none;
+  padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--focus) 16%, var(--card-bg)); color: var(--focus); font-weight: 700; opacity: 0; }
+.study-cheer.show { animation: study-cheer 1.6s ease-out forwards; }
+@keyframes study-cheer { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.85); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 25% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+/* The end of a session */
+.study-end { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; padding: 0 12px; color: var(--ink); }
+.study-end h3 { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.6rem; color: var(--primary); margin: 14px 0 6px; }
+.study-end p { margin: 4px 0; color: var(--secondary); line-height: 1.5; }
+.study-tally { display: flex; gap: 14px; justify-content: center; font-weight: 600; }
+.study-end-actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
+.study-end-actions .btn { min-height: 44px; }
+.study-done-icon { color: var(--focus); }
+.study-ring { transform: rotate(-90deg); }
+.study-ring circle { fill: none; stroke-width: 8; }
+.ring-track { stroke: color-mix(in srgb, var(--border) 50%, transparent); }
+.ring-fill { stroke: var(--focus); stroke-linecap: round; stroke-dasharray: var(--len); stroke-dashoffset: var(--off); animation: study-ring .9s var(--vt-ease, ease-out) both; }
+@keyframes study-ring { from { stroke-dashoffset: var(--len); } }
+/* The Study button's count */
+.ch-study { position: relative; }
+.study-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--focus); color: var(--on-action, #fff); font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; }
+@media (max-width: 600px) { .study-badge { position: absolute; top: -5px; right: -5px; margin: 0; } }
+:root[data-vp="short"] .study-card { width: min(70vw, 420px); padding: 16px 20px 30px; }
+:root[data-vp="short"] .study-card .sc-hanzi { font-size: 3.6rem !important; }
+:root[data-vp="short"] .sc-pinyin { margin-top: 8px; font-size: 1.4rem; }
+@media (prefers-reduced-motion: reduce) {
+  .study-card, .study-card.is-under, .sc-pinyin span, .sc-meaning li, .sc-note, .study-progress span { transition: none !important; }
+  .study-burst, .ring-fill, .study-cheer.show { animation: none !important; }
+}
+
 /* Empty archive */
 .empty-note { max-width: 420px; margin: 56px auto; text-align: center; color: var(--label); line-height: 1.5; }
 .empty-note svg { opacity: .7; margin-bottom: 8px; }
@@ -1746,6 +1843,25 @@ back already landscape */
 </dialog>
 
 <!-- PDF READY MODAL -->
+<!-- STUDY MODE (study.ts) -->
+<dialog class="overlay study-overlay" id="study-modal" aria-label="Study">
+  <div class="study">
+    <header class="study-head">
+      <button type="button" class="modal-close" onclick="window.closeStudy()" aria-label="Close study">✕</button>
+      <div class="study-progress" id="study-progress" aria-hidden="true"><span></span></div>
+      <span class="study-count" id="study-count" aria-live="polite"></span>
+    </header>
+    <div class="study-stage" id="study-stage"></div>
+    <div class="study-cheer" id="study-cheer" aria-live="polite"></div>
+    <div class="study-actions">
+      <button type="button" class="btn btn-secondary sa-again" data-study="again" title="Again (←)"><span aria-hidden="true">←</span> Again</button>
+      <button type="button" class="btn btn-secondary sa-hard" data-study="hard" title="Hard (↑)"><span aria-hidden="true">↑</span> Hard</button>
+      <button type="button" class="btn btn-primary btn-cta sa-good" data-study="good" title="Got it (→)">Got it <span aria-hidden="true">→</span></button>
+    </div>
+    <p class="study-keys">Swipe or use the arrow keys · tap or Space to reveal</p>
+  </div>
+</dialog>
+
 <dialog class="overlay" id="pdf-ready-modal" aria-labelledby="pdf-ready-title">
   <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">
     <h2 class="modal-title" id="pdf-ready-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
