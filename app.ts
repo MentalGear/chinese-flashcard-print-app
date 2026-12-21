@@ -812,6 +812,50 @@ function collectionFromHash(hash: string): string | null {
     }
 }
 
+// ── Dialogs ────────────────────────────────────────────────────────────
+// Every overlay in index.html is a <dialog class="overlay">. openOverlay
+// shows it as a modal (page behind inert, focus kept inside), then fades it
+// in; closeOverlay fades it out and closes it, which returns focus.
+const OVERLAY_FADE_MS = 180
+const closingTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const overlayStack: string[] = [] // open dialogs, last = on top
+function openOverlay(id: string) {
+    const el = document.getElementById(id) as HTMLDialogElement | null
+    if (!el) return
+    clearTimeout(closingTimers.get(id))
+    if (!el.open) {
+        el.showModal?.()
+        if (!el.dataset.cancelHandled) {
+            // Escape is handled by the app's own key handler (history, confirms).
+            el.addEventListener("cancel", (e) => e.preventDefault())
+            el.dataset.cancelHandled = "1"
+        }
+    }
+    const at = overlayStack.indexOf(id)
+    if (at !== -1) overlayStack.splice(at, 1)
+    overlayStack.push(id)
+    requestAnimationFrame(() => el.classList.add("open"))
+}
+function closeOverlay(id: string) {
+    const el = document.getElementById(id) as HTMLDialogElement | null
+    if (!el) return
+    if (overlayStack.includes(id)) overlayStack.splice(overlayStack.indexOf(id), 1)
+    el.classList.remove("open")
+    clearTimeout(closingTimers.get(id))
+    closingTimers.set(id, setTimeout(() => el.open && !el.classList.contains("open") && el.close(), OVERLAY_FADE_MS))
+}
+function topOverlay(): HTMLElement | null {
+    const id = overlayStack[overlayStack.length - 1]
+    return id ? document.getElementById(id) : null
+}
+// Dialogs without a history entry close with these on Escape.
+const OVERLAY_CLOSERS: Record<string, () => void> = {
+    "archived-collection-options-modal": () => (window as any).closeArchivedOptionsModal(),
+    "archive-collection-modal": () => (window as any).closeArchiveConfirmModal(),
+    "delete-collection-modal": () => window.closeDeleteCollectionModal(),
+    "pdf-ready-modal": () => (window as any).closePdfReadyModal(),
+}
+
 // ── History ────────────────────────────────────────────────────────────
 // Pages (start, collection, archive) each get a history entry with their own
 // address. An open dialog gets an entry too, so Back closes it; that entry
@@ -944,8 +988,8 @@ async function init() {
         // Close all modals first
         const hadDialog = !!document.querySelector(".overlay.open")
         document
-            .querySelectorAll(".overlay.open")
-            .forEach((el) => el.classList.remove("open"))
+            .querySelectorAll<HTMLElement>(".overlay.open")
+            .forEach((el) => closeOverlay(el.id))
 
         // Back from a dialog to the page it was opened on: nothing else changes.
         const st = event.state
@@ -1182,14 +1226,16 @@ function setupEventListeners() {
 
     document.getElementById("modal-body-scroll")?.addEventListener("scroll", updateSearchMore, { passive: true })
 
-    // Escape closes the top dialog the same way Back does.
+    // Escape closes the top dialog: the same way Back does when the dialog
+    // has a history entry, otherwise with its own close function.
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return
-        if (document.getElementById("shared-confirm-modal")?.classList.contains("open")) {
-            ;(window as any).closeConfirmModal()
-            return
-        }
-        if (document.querySelector(".overlay.open") && history.state?.modal) history.back()
+        if (e.key !== "Escape" || e.defaultPrevented) return
+        const top = topOverlay()
+        if (!top) return
+        e.preventDefault()
+        if (top.id === "shared-confirm-modal") (window as any).closeConfirmModal()
+        else if (history.state?.modal) history.back()
+        else (OVERLAY_CLOSERS[top.id] ?? (() => closeOverlay(top.id)))()
     })
 
     const hsk = document.getElementById("hsk-filter-modal") as HTMLSelectElement
@@ -1286,7 +1332,7 @@ let sharedConfirmAction: (() => void) | null = null
         }
     }
 
-    document.getElementById("shared-confirm-modal")?.classList.add("open")
+    openOverlay("shared-confirm-modal")
 }
 // General confirmation using the shared confirm dialog.
 function confirmDialog(o: { title: string; desc: string; confirmLabel: string; onConfirm: () => void }) {
@@ -1302,10 +1348,10 @@ function confirmDialog(o: { title: string; desc: string; confirmLabel: string; o
     if (hint) hint.style.display = "none"
     set("btn-confirm-shared", o.confirmLabel)
     sharedConfirmAction = o.onConfirm
-    document.getElementById("shared-confirm-modal")?.classList.add("open")
+    openOverlay("shared-confirm-modal")
 }
 ;(window as any).closeConfirmModal = () => {
-    document.getElementById("shared-confirm-modal")?.classList.remove("open")
+    closeOverlay("shared-confirm-modal")
     sharedConfirmAction = null
 }
 
@@ -1337,7 +1383,7 @@ let isRenameMode = false
     if (archiveBtn) archiveBtn.style.display = "none"
     if (duplicateBtn) duplicateBtn.style.display = "none"
     ;(document.getElementById("col-name-input") as HTMLInputElement).value = ""
-    document.getElementById("collection-name-modal")?.classList.add("open")
+    openOverlay("collection-name-modal")
     pushDialogEntry("collection")
     setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
 }
@@ -1364,7 +1410,7 @@ let isRenameMode = false
 
     ;(document.getElementById("col-name-input") as HTMLInputElement).value =
         oldName
-    document.getElementById("collection-name-modal")?.classList.add("open")
+    openOverlay("collection-name-modal")
     pushDialogEntry("collection")
     setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
 }
@@ -1408,7 +1454,7 @@ let isRenameMode = false
 
     // Close original modal to prevent intercepting pointer events during confirmation
     window.closeCollectionNameModal()
-    document.getElementById("shared-confirm-modal")?.classList.add("open")
+    openOverlay("shared-confirm-modal")
 }
 ;(window as any).editCurrentCollection = () => {
     if (currentCollection) {
@@ -1416,7 +1462,7 @@ let isRenameMode = false
     }
 }
 ;(window as any).closeCollectionNameModal = () => {
-    document.getElementById("collection-name-modal")?.classList.remove("open")
+    closeOverlay("collection-name-modal")
     popDialogEntry("collection")
 }
 
@@ -1508,26 +1554,22 @@ let collectionPendingDelete: { name: string; archived: boolean } | null = null
     selectedCollectionName = name
     const label = document.getElementById("archived-col-name-label")
     if (label) label.textContent = name
-    document
-        .getElementById("archived-collection-options-modal")
-        ?.classList.add("open")
+    openOverlay("archived-collection-options-modal")
 }
 ;(window as any).closeArchivedOptionsModal = () => {
-    document
-        .getElementById("archived-collection-options-modal")
-        ?.classList.remove("open")
+    closeOverlay("archived-collection-options-modal")
     selectedCollectionName = null
 }
 function askDeleteCollection(name: string, archived: boolean) {
     collectionPendingDelete = { name, archived }
     const label = document.getElementById("delete-col-name")
     if (label) label.textContent = name
-    document.getElementById("delete-collection-modal")?.classList.add("open")
+    openOverlay("delete-collection-modal")
 }
 ;(window as any).deleteArchivedCollection = (name: string) => askDeleteCollection(name, true)
 ;(window as any).deleteCollection = (name: string) => askDeleteCollection(name, false)
 ;(window as any).closeDeleteCollectionModal = () => {
-    document.getElementById("delete-collection-modal")?.classList.remove("open")
+    closeOverlay("delete-collection-modal")
 }
 
 document
@@ -1548,9 +1590,7 @@ document
                 (window as any).renderArchivedCollections()
             window.closeDeleteCollectionModal()
             window.closeCollectionNameModal()
-            document
-                .getElementById("archived-collection-options-modal")
-                ?.classList.remove("open")
+            closeOverlay("archived-collection-options-modal")
         }
     })
 
@@ -1570,9 +1610,7 @@ document
         }
     })
 ;(window as any).closeArchiveConfirmModal = () => {
-    document
-        .getElementById("archive-collection-modal")
-        ?.classList.remove("open")
+    closeOverlay("archive-collection-modal")
 }
 
 document
@@ -1581,9 +1619,7 @@ document
         if (selectedCollectionName) {
             const label = document.getElementById("archive-col-name")
             if (label) label.textContent = selectedCollectionName
-            document
-                .getElementById("archive-collection-modal")
-                ?.classList.add("open")
+            openOverlay("archive-collection-modal")
         }
     })
 
@@ -1629,7 +1665,7 @@ document
     loadDictionary().catch(() => {})
     stagedCards = JSON.parse(JSON.stringify(getMyCards()))
     updateSearchDone()
-    document.getElementById("add-card-modal")?.classList.add("open")
+    openOverlay("add-card-modal")
     pushDialogEntry("add")
     setTimeout(() => {
         const si = document.getElementById("search-input-modal")
@@ -1672,7 +1708,7 @@ document
 }
 ;(window as any).closeAddModal = () => {
     cancelPendingSearch()
-    document.getElementById("add-card-modal")?.classList.remove("open")
+    closeOverlay("add-card-modal")
     popDialogEntry("add")
     searchTerm = ""
     const si = document.getElementById("search-input-modal") as HTMLInputElement
@@ -2091,10 +2127,10 @@ function togglePrintSelection(cardId: string) {
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
     if (modal?.classList.contains("open")) {
-        modal.classList.remove("open")
+        closeOverlay("settings-modal")
         popDialogEntry("settings")
     } else {
-        modal?.classList.add("open")
+        openOverlay("settings-modal")
         pushDialogEntry("settings")
         ;(window as any).showSettingsTab("appearance")
     }
@@ -2214,7 +2250,7 @@ function showPdfReadyModal(url: string): void {
     if (iosNote) iosNote.style.display = ios ? "block" : "none"
     const shareBtn = document.getElementById("pdf-ready-share-btn")
     if (shareBtn) shareBtn.style.display = "share" in navigator ? "block" : "none"
-    modal.classList.add("open")
+    openOverlay("pdf-ready-modal")
 }
 
 ;(window as any).sharePdfFromModal = async () => {
@@ -2232,7 +2268,7 @@ function showPdfReadyModal(url: string): void {
     }
 }
 ;(window as any).closePdfReadyModal = () => {
-    document.getElementById("pdf-ready-modal")?.classList.remove("open")
+    closeOverlay("pdf-ready-modal")
     pdfReadyBlobUrl = null
 }
 ;(window as any).openPdfFromModal = () => {

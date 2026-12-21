@@ -641,6 +641,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   visibility: hidden; transition: opacity .18s ease-out, visibility 0s linear .18s;
 }
 .overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity .18s ease-out, visibility 0s; }
+/* Overlays are native <dialog>s opened with showModal(): the page behind is
+   inert, Tab stays inside, and focus returns to where it was on close.
+   They fill the viewport; the .dialog box inside is the visible window. */
+dialog.overlay { max-width: none; max-height: none; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; color: inherit; }
+dialog.overlay:not([open]) { display: none; }
+dialog.overlay::backdrop { background: transparent; }
 
 .dialog {
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
@@ -1675,7 +1681,7 @@ back already landscape */
 </div>
 
 <!-- ADD CARD MODAL -->
-<div class="overlay" id="add-card-modal">
+<dialog class="overlay" id="add-card-modal">
   <div class="dialog modal-large dialog-sheet search-dialog" role="dialog" aria-label="Add cards">
     <header class="search-head">
       <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
@@ -1698,10 +1704,10 @@ back already landscape */
       <button type="button" class="search-count" id="search-count" onclick="window.scrollSearchResults()"></button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- EDIT CARD MODAL -->
-<div class="overlay" id="shared-confirm-modal">
+<dialog class="overlay" id="shared-confirm-modal">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" id="confirm-modal-title" style="margin-bottom: 20px;">Confirm Action</h2>
     <div style="margin-bottom: 30px;">
@@ -1715,10 +1721,10 @@ back already landscape */
       <button class="btn btn-primary" id="btn-confirm-shared">Confirm</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- COLLECTION NAME MODAL (New & Rename) -->
-<div class="overlay" id="collection-name-modal">
+<dialog class="overlay" id="collection-name-modal">
   <div class="dialog modal-medium dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row">
@@ -1744,10 +1750,10 @@ back already landscape */
       </div>
     </footer>
   </div>
-</div>
+</dialog>
 
 <!-- ARCHIVED COLLECTION OPTIONS MODAL -->
-<div class="overlay" id="archived-collection-options-modal">
+<dialog class="overlay" id="archived-collection-options-modal">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" style="margin-bottom: 20px;">Archived Collection</h2>
     <p style="margin-bottom: 30px;"><strong id="archived-col-name-label"></strong></p>
@@ -1757,10 +1763,10 @@ back already landscape */
       <button class="btn btn-secondary" id="btn-delete-archived" style="color: var(--secondary);">Delete</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- ARCHIVE COLLECTION CONFIRM MODAL -->
-<div class="overlay" id="archive-collection-modal">
+<dialog class="overlay" id="archive-collection-modal">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" style="margin-bottom: 20px;">Archive Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to archive <strong id="archive-col-name"></strong>?</p>
@@ -1769,10 +1775,10 @@ back already landscape */
       <button class="btn btn-primary" id="btn-confirm-archive">Archive</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- DELETE COLLECTION CONFIRM MODAL -->
-<div class="overlay" id="delete-collection-modal">
+<dialog class="overlay" id="delete-collection-modal">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" style="margin-bottom: 20px;">Delete Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to delete <strong id="delete-col-name"></strong>? This cannot be undone.</p>
@@ -1781,10 +1787,10 @@ back already landscape */
       <button class="btn btn-primary" id="btn-confirm-delete-col">Delete</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- SETTINGS MODAL -->
-<div class="overlay" id="settings-modal">
+<dialog class="overlay" id="settings-modal">
   <div class="dialog modal-medium modal-settings dialog-sheet" role="dialog" aria-labelledby="settings-title">
     <header class="modal-header">
       <div class="modal-header-row settings-header-row">
@@ -1878,10 +1884,10 @@ back already landscape */
       <button class="btn btn-primary" onclick="window.toggleSettingsModal()">Done</button>
     </footer>
   </div>
-</div>
+</dialog>
 
 <!-- PDF READY MODAL -->
-<div class="overlay" id="pdf-ready-modal">
+<dialog class="overlay" id="pdf-ready-modal">
   <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">
     <h2 class="modal-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
     <p id="pdf-ready-ios-note" style="display:none; margin: 14px 0 0; font-size: 14px; color: var(--muted); line-height: 1.55; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
@@ -1894,7 +1900,7 @@ back already landscape */
     </div>
     <button class="btn btn-secondary" onclick="window.closePdfReadyModal()" style="margin-top: 18px; width: 100%; justify-content: center;">Done</button>
   </div>
-</div>
+</dialog>
 
 <!-- Backdrop shown while print dropdown is open -->
 <div id="print-dropdown-backdrop"></div>
