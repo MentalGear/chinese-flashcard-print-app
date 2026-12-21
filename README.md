@@ -74,3 +74,11 @@ This produces a single portable file that works without a server or additional a
 - `scripts/build.ts`, `scripts/dev.ts`: Build and development server.
 - `docs/`: Built site for GitHub Pages (generated, do not edit).
 - `ROADMAP.md`: Prioritized list of future features and improvements.
+
+## Credits and licenses
+
+- Dictionary data comes from [chinese-lexicon](https://github.com/peterolson/chinese-lexicon) by Peter Olson (ISC license), which includes:
+  - definitions from [CC-CEDICT](https://cc-cedict.org/wiki/), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The built site in `docs/` contains this data; it is redistributed under the same license.
+  - word frequencies from [SUBTLEX-CH](https://www.ugent.be/pp/experimentele-psychologie/en/research/documents/subtlexch/overview.htm)
+  - pronunciation frequencies from the [Unicode Unihan database](https://unicode.org/charts/unihan.html)
+- Fonts: Playfair Display, Source Sans 3 and Noto Sans SC via Google Fonts (SIL Open Font License).
