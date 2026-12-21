@@ -526,7 +526,7 @@ function cardListHtml(c: any): string {
 }
 const LIST_HEAD = `<div class="cl-row cl-head" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
 const LIST_ADD = `<button type="button" class="cl-add" onclick="window.openAddModal()">＋ Add Card</button>`
-// Row size for the list view (percent), separate from the card text sizes.
+// Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
 function listScale(): number {
     const v = Number(localStorage.getItem(PREF_KEYS.listScale))
     return v >= 70 && v <= 200 ? v : 100
@@ -541,7 +541,7 @@ function applyListScale() {
     if (out) out.textContent = `${value}%`
 }
 const listToolbar = () => `<div class="cl-toolbar">
-    <label for="list-scale">Row size</label>
+    <label for="list-scale">Hanzi size</label>
     <input type="range" id="list-scale" min="70" max="160" step="10" value="${listScale()}" oninput="window.setListScale(this.value)">
     <output id="list-scale-out" for="list-scale">${listScale()}%</output>
 </div>`
