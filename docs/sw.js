@@ -1,0 +1,104 @@
+// Service worker: makes the app open offline.
+//
+// scripts/build.ts replaces the two lines below in the built copy with a
+// content hash and the real list of built files. In development (VERSION
+// "dev") every request goes to the network first, so code changes show up
+// on reload.
+const VERSION = "d1a0032eff69";
+const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-1ttq87ck.png","./favicon-wt5c7sys.ico","./index-9fd9rm0d.js","./index.html","./manifest-43njmrej.json","./manifest.json"];
+
+const CACHE_NAME = `chinese-cards-${VERSION}`;
+const FONT_CACHE = "chinese-cards-fonts";
+const FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&display=swap";
+const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      // Own files must all be cached, or the install fails and the old
+      // version stays in charge.
+      await cache.addAll(PRECACHE);
+      // Fonts are optional: the app still works offline with fallback fonts.
+      try {
+        const fonts = await caches.open(FONT_CACHE);
+        const res = await fetch(FONTS_CSS, { mode: "cors" });
+        if (res.ok) await fonts.put(FONTS_CSS, res);
+      } catch {}
+      await self.skipWaiting();
+    })()
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE)
+          .map((key) => caches.delete(key))
+      );
+      await self.clients.claim();
+    })()
+  );
+});
+
+async function networkFirst(request, cacheKey) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const res = await fetch(request);
+    if (res.ok) cache.put(cacheKey || request, res.clone());
+    return res;
+  } catch (err) {
+    const cached = await cache.match(cacheKey || request);
+    if (cached) return cached;
+    throw err;
+  }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const res = await fetch(request);
+  if (res.ok) cache.put(request, res.clone());
+  return res;
+}
+
+async function fontRequest(request) {
+  const cache = await caches.open(FONT_CACHE);
+  const cached = await cache.match(request);
+  const update = fetch(request)
+    .then((res) => {
+      // Only keep real responses; opaque ones can't be checked.
+      if (res.ok) cache.put(request, res.clone());
+      return res;
+    })
+    .catch(() => cached);
+  return cached || update;
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+
+  if (FONT_HOSTS.includes(url.hostname)) {
+    event.respondWith(fontRequest(request));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+
+  // Pages: always try for the newest version, fall back to the cached app.
+  if (request.mode === "navigate") {
+    event.respondWith(networkFirst(request, "./"));
+    return;
+  }
+  // Built files have content hashes in their names, so a cached copy is
+  // always the right one. In development, prefer the network.
+  event.respondWith(
+    VERSION === "dev" ? networkFirst(request) : cacheFirst(request)
+  );
+});

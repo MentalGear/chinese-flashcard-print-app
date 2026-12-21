@@ -3,8 +3,9 @@
     "type": "module",
     "private": true,
     "scripts": {
-        "dev": "bun index.html",
-        "build:static": "bun build index.html --outdir dist/static && cp manifest.json dist/static/ && cp -r app-icons dist/static/"
+        "dev": "bun scripts/dev.ts",
+        "build": "bun scripts/build.ts",
+        "build:static": "OUTDIR=dist/static bun scripts/build.ts"
     },
     "devDependencies": {
         "@types/bun": "latest"
