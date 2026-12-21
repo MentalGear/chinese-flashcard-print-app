@@ -41,30 +41,59 @@ interface CollectionRecord {
 
 let db: IDBDatabase | null = null
 let backend: StorageBackend | null = null
-let resolveReady!: () => void
-const ready = new Promise<void>((r) => (resolveReady = r))
+// Set when stored data could not be read, or another tab upgraded the
+// database: saving would then overwrite data we never loaded, so it stops.
+let saveBlockedReason: string | null = null
 
 export function getBackend(): StorageBackend | null {
     return backend
 }
 
+// Maps without a prototype, so collection names like "constructor" or
+// "__proto__" are ordinary keys.
+const emptyMap = (): Record<string, Collection> => Object.create(null)
 export function emptyState(): AppState {
-    return { collections: {}, archivedCollections: {}, currentCollection: "" }
+    return { collections: emptyMap(), archivedCollections: emptyMap(), currentCollection: "" }
+}
+
+// Card ids end up in HTML attributes and selectors: only simple ids are kept.
+const CARD_ID = /^[A-Za-z0-9_-]{1,64}$/
+const TEXT_FIELDS = ["pinyin", "english", "notes", "customPinyin", "customEnglish"]
+function cleanCard(c: any): any | null {
+    if (!c || typeof c !== "object" || typeof c.simp !== "string" || !c.simp.trim()) return null
+    const card = { ...c }
+    if (typeof card.id !== "string" || !CARD_ID.test(card.id)) card.id = crypto.randomUUID()
+    const hsk = Number(card.hsk)
+    if (Number.isInteger(hsk) && hsk >= 1 && hsk <= 9) card.hsk = hsk
+    else delete card.hsk
+    for (const k of TEXT_FIELDS) if (card[k] != null && typeof card[k] !== "string") delete card[k]
+    return card
+}
+function cleanCollection(value: any, report: { dropped: number }): Collection | null {
+    const cards = Array.isArray(value) ? value : Array.isArray(value?.cards) ? value.cards : null
+    if (!cards) return null
+    const clean = cards.map(cleanCard).filter(Boolean)
+    report.dropped += cards.length - clean.length
+    const num = (v: any) => (typeof v === "number" && isFinite(v) ? v : 0)
+    return {
+        ...(Array.isArray(value) ? {} : value),
+        cards: clean,
+        lastModified: num(value?.lastModified),
+        ...(value?.createdAt ? { createdAt: num(value.createdAt) } : {}),
+    }
 }
 
 // Accepts every shape this app has saved over time: collections as plain
 // card arrays (oldest), or as { cards, lastModified, createdAt } objects.
-export function normalizeState(raw: any): AppState {
+// Every card is checked; ones that can't be used are dropped and counted.
+export function normalizeState(raw: any, report = { dropped: 0 }): AppState {
     const state = emptyState()
     const convert = (src: any, dest: Record<string, Collection>) => {
         if (!src || typeof src !== "object") return
         for (const name of Object.keys(src)) {
-            const value = src[name]
-            if (Array.isArray(value)) {
-                dest[name] = { cards: value, lastModified: 0 }
-            } else if (value && Array.isArray(value.cards)) {
-                dest[name] = value
-            }
+            if (!name.trim()) continue
+            const col = cleanCollection(src[name], report)
+            if (col) dest[name] = col
         }
     }
     convert(raw?.collections, state.collections)
@@ -113,7 +142,11 @@ function openDb(): Promise<IDBDatabase> {
         req.onsuccess = () => {
             const d = req.result
             // Let a newer version of the app (in another tab) upgrade the DB.
-            d.onversionchange = () => d.close()
+            d.onversionchange = () => {
+                d.close()
+                db = null
+                saveBlockedReason = "The app was updated in another tab. Reload this page to keep saving."
+            }
             resolve(d)
         }
         req.onerror = () => reject(req.error)
@@ -131,15 +164,11 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
                 resolve(null) // never written: first run with IndexedDB
                 return
             }
-            const state = emptyState()
-            state.currentCollection = meta.currentCollection || ""
+            const raw: any = { collections: {}, archivedCollections: {}, currentCollection: meta.currentCollection || "" }
             for (const rec of allReq.result as CollectionRecord[]) {
-                const target = rec.archived
-                    ? state.archivedCollections
-                    : state.collections
-                target[rec.name] = rec.data
+                ;(rec.archived ? raw.archivedCollections : raw.collections)[rec.name] = rec.data
             }
-            resolve(state)
+            resolve(normalizeState(raw))
         }
         tx.onerror = () => reject(tx.error)
         tx.onabort = () => reject(tx.error)
@@ -182,48 +211,50 @@ function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
 
 export async function loadState(): Promise<AppState> {
     try {
-        try {
-            db = await openDb()
-        } catch (e) {
-            console.warn("IndexedDB unavailable, using localStorage", e)
-            backend = "localstorage"
-            return readLegacy() ?? emptyState()
-        }
-        backend = "indexeddb"
-
-        const stored = await readFromDb(db)
-        if (stored) return stored
-
-        // First run with IndexedDB: bring over anything saved in localStorage.
-        const legacy = readLegacy()
-        const state = legacy ?? emptyState()
-        try {
-            await writeToDb(db, state)
-            if (legacy) {
-                const raw = localStorage.getItem(LEGACY_KEY)
-                if (raw) {
-                    localStorage.setItem(LEGACY_BACKUP_KEY, raw)
-                    localStorage.removeItem(LEGACY_KEY)
-                }
-                localStorage.removeItem(LEGACY_KEY_V1)
-            }
-        } catch (e) {
-            // Keep the localStorage copy; migration is retried on next load.
-            console.error("Could not move saved cards to IndexedDB", e)
-        }
-        return state
-    } finally {
-        resolveReady()
+        db = await openDb()
+    } catch (e) {
+        console.warn("IndexedDB unavailable, using localStorage", e)
+        backend = "localstorage"
+        return readLegacy() ?? emptyState()
     }
+    backend = "indexeddb"
+
+    let stored: AppState | null
+    try {
+        stored = await readFromDb(db)
+    } catch (e) {
+        saveBlockedReason = "Your saved cards could not be read, so saving is paused to protect them. Reload the page to try again."
+        throw e
+    }
+    if (stored) return stored
+
+    // First run with IndexedDB: bring over anything saved in localStorage.
+    const legacy = readLegacy()
+    const state = legacy ?? emptyState()
+    try {
+        await writeToDb(db, state)
+        if (legacy) {
+            const raw = localStorage.getItem(LEGACY_KEY)
+            if (raw) {
+                localStorage.setItem(LEGACY_BACKUP_KEY, raw)
+                localStorage.removeItem(LEGACY_KEY)
+            }
+            localStorage.removeItem(LEGACY_KEY_V1)
+        }
+    } catch (e) {
+        // Keep the localStorage copy; migration is retried on next load.
+        console.error("Could not move saved cards to IndexedDB", e)
+    }
+    return state
 }
 
+export class SaveBlockedError extends Error {}
+
 export async function saveState(state: AppState): Promise<void> {
-    if (!backend) {
-        // Called before loadState() finished: snapshot now, write once ready.
-        const snapshot = structuredClone(state)
-        await ready
-        return saveState(snapshot)
-    }
+    // Saving before the stored data is loaded would replace it with an
+    // incomplete copy, so it is refused (the app is not usable until then).
+    if (!backend) throw new SaveBlockedError("Not loaded yet")
+    if (saveBlockedReason) throw new SaveBlockedError(saveBlockedReason)
     if (backend === "indexeddb" && db) {
         return writeToDb(db, state)
     }
@@ -274,14 +305,18 @@ export function buildBackup(state: AppState): string {
     )
 }
 
-export function parseBackup(text: string): AppState {
+export function parseBackup(text: string): { state: AppState; dropped: number } {
     const raw = JSON.parse(text)
     if (raw?.format !== BACKUP_FORMAT && !raw?.collections) {
         throw new Error("This file is not a Chinese Cards backup.")
     }
-    const state = normalizeState(raw)
+    if (typeof raw.version === "number" && raw.version > 1) {
+        throw new Error("This backup was made by a newer version of the app. Update the app first.")
+    }
+    const report = { dropped: 0 }
+    const state = normalizeState(raw, report)
     state.currentCollection = ""
-    return state
+    return { state, dropped: report.dropped }
 }
 
 // Adds imported collections next to existing ones. A name that already
@@ -289,7 +324,7 @@ export function parseBackup(text: string): AppState {
 export function mergeInto(target: AppState, incoming: AppState): number {
     let count = 0
     const taken = (name: string) =>
-        name in target.collections || name in target.archivedCollections
+        Object.hasOwn(target.collections, name) || Object.hasOwn(target.archivedCollections, name)
     const uniqueName = (name: string) => {
         if (!taken(name)) return name
         let candidate = `${name} (imported)`

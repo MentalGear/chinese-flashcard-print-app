@@ -4,18 +4,20 @@
     "private": true,
     "scripts": {
         "dev": "bun scripts/dev.ts",
-        "build": "bun scripts/build.ts",
-        "build:static": "OUTDIR=dist/static bun scripts/build.ts"
+        "typecheck": "tsc --noEmit",
+        "build": "tsc --noEmit && bun scripts/build.ts",
+        "build:static": "tsc --noEmit && OUTDIR=dist/static bun scripts/build.ts",
+        "test": "bun scripts/test.ts"
     },
     "devDependencies": {
+        "@playwright/browser-chromium": "^1.59.1",
+        "@playwright/test": "^1.59.1",
         "@types/bun": "latest"
     },
     "peerDependencies": {
         "typescript": "^5"
     },
     "dependencies": {
-        "@playwright/browser-chromium": "^1.59.1",
-        "@playwright/test": "^1.59.1",
         "@zumer/snapdom": "^2.8.0",
         "chinese-lexicon": "^1.0.43",
         "jspdf": "^4.2.1"

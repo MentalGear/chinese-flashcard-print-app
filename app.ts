@@ -103,8 +103,8 @@ const printSizeText = (size: keyof typeof PRINT_SIZES) =>
     `${PRINT_SIZES[size].label}, ${PRINT_SIZES[size].perPage} per A4 page`
 
 // Minimal state
-let collections: Record<string, Collection> = {}
-let archivedCollections: Record<string, Collection> = {}
+let collections: Record<string, Collection> = Object.create(null)
+let archivedCollections: Record<string, Collection> = Object.create(null)
 let currentCollection = ""
 let currentFilterHsk: number | "all" = "all"
 let searchTerm = ""
@@ -193,22 +193,6 @@ function uiInput(
     return `<input type="${type}" ${id ? `id="${id}"` : ""} class="ui-input ${extraClass}" value="${esc(value)}" placeholder="${esc(placeholder)}" style="${extraStyle}" ${dataAttributes}>`
 }
 
-function uiSelect(
-    options: { value: string; label: string }[],
-    selectedValue: string,
-    id = "",
-    onchange = "",
-    extraStyle = "",
-) {
-    const optsHtml = options
-        .map(
-            (o) =>
-                `<option value="${o.value}" ${o.value === selectedValue ? "selected" : ""}>${esc(o.label)}</option>`,
-        )
-        .join("")
-    return `<select ${id ? `id="${id}"` : ""} class="ui-input" onchange="${onchange}" style="${extraStyle}">${optsHtml}</select>`
-}
-
 function formatEnglish(eng: string, isUI: boolean): string {
     let cleanEng = eng || ""
     const hasMore = cleanEng.endsWith(" (...)")
@@ -223,21 +207,14 @@ function formatEnglish(eng: string, isUI: boolean): string {
     return `<ul class="definition-list">${listHtml}</ul>`
 }
 
+// `preview` cards (in Settings) are not clickable and take no part in view
+// transitions, so their names never clash with the real card's.
 function cardHtml(
     c: any,
-    isDictionary: boolean,
-    index?: number,
     side: "front" | "back" | "both" = "both",
+    { preview = false } = {},
 ) {
-    const cardId = c.id || ""
-    const actionButton = isDictionary
-        ? `<button class="card-action-btn card-add" onclick="window.addCard('${esc(c.simp)}')" title="Add">＋</button>`
-        : `<!-- <button class="card-action-btn card-delete" onclick="window.removeCard('${cardId}')" title="Remove">✕</button> -->`
-
-    const editButton =
-        !isDictionary && (side === "both" || side === "front")
-            ? `<!-- <button class="card-edit-btn" onclick="window.openEditModal('${cardId}')" title="Edit">✎</button> -->`
-            : ""
+    const cardId = esc(c.id || "")
 
     const charCount = c.simp.length
     let fontSize = "7.5rem"
@@ -331,20 +308,19 @@ function cardHtml(
         </div>`
     } else {
         // UI Single Card Combined View
-        const isSelected =
-            (window as any).isCardSelectedForPrint &&
-            (window as any).isCardSelectedForPrint(cardId)
-        const checkboxMode = printSelectionMode
+        const isSelected = isCardSelectedForPrint(c.id)
+        const checkboxMode = printSelectionMode && !preview
+        const editable = !checkboxMode && !preview
 
         const isHidden = !!c.hidden
         return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""}; --vt-name: card-${cardId}">
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
-                <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onchange="window.togglePrintSelection('${cardId}')">
+                <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
-            <div class="card ui-card-combined" onclick="${checkboxMode ? "" : `window.openEditModal('${cardId}')`}" style="${checkboxMode ? "" : "cursor: pointer;"} ${isHidden ? "opacity: 0.5;" : ""}">
+            <div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : ""} style="${editable ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
-                <div class="hsk-badge">HSK ${c.hsk || "?"}</div>
+                <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
                 <div class="card-field">
@@ -356,14 +332,22 @@ function cardHtml(
                     <div class="card-field-value english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
-                ${checkboxMode ? "" : actionButton}
-                ${checkboxMode ? "" : editButton}
             </div>
         </div>`
     }
 }
 
-// Logic
+// Search runs once typing pauses (SEARCH_DELAY_MS), then once more after
+// a frame so the spinner can show. Both timers are cancelled when the dialog
+// closes, and the term is read when the search runs, not when it was typed.
+const SEARCH_DELAY_MS = 250
+let searchInputTimer: ReturnType<typeof setTimeout> | undefined
+let searchRunTimer: ReturnType<typeof setTimeout> | undefined
+function cancelPendingSearch() {
+    clearTimeout(searchInputTimer)
+    clearTimeout(searchRunTimer)
+}
+
 function renderDictionary() {
     const list = document.getElementById("dictionary-list")
     const scroller = document.getElementById("modal-body-scroll")
@@ -379,9 +363,15 @@ function renderDictionary() {
 
     const latinRegex = /[a-zA-Z]/
     if (loading) loading.classList.add("show")
-    // Small delay to allow spinner to show
-    setTimeout(() => {
-        const filtered = search(searchTerm, entries, 100).filter((e) => {
+    clearTimeout(searchRunTimer)
+    searchRunTimer = setTimeout(() => {
+        const term = searchTerm
+        const open = document.getElementById("add-card-modal")?.classList.contains("open")
+        if (!term.trim() || !open) {
+            if (loading) loading.classList.remove("show")
+            return
+        }
+        const filtered = search(term, entries, 100).filter((e) => {
             if (latinRegex.test(e.simp)) return false
             const stats = getStatistics(e)
             if (!stats || stats.hskLevel > 6) return false
@@ -392,7 +382,7 @@ function renderDictionary() {
         renderDictionaryItems(filtered)
         if (scroller) scroller.scrollTop = 0
         updateSearchCount(filtered.length)
-    }, 300)
+    }, 16)
 }
 
 const ICON_PLUS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`
@@ -429,8 +419,8 @@ function renderDictionaryItems(filtered: any[]) {
             const defs = e.definitions.slice(0, 5).join("; ") + (e.definitions.length > 5 ? "; …" : "")
             const label = `${staged ? "Remove" : "Add"} ${esc(e.simp)} (${esc(e.pinyin)})`
             return `
-        <div class="sr-row${staged ? " is-staged" : ""}" data-simp="${esc(e.simp)}" data-pinyin="${esc(e.pinyin)}" onclick="window.toggleCard('${esc(e.simp)}', this)">
-            <button type="button" class="sr-add" aria-pressed="${staged}" aria-label="${label}" onclick="event.stopPropagation(); window.toggleCard('${esc(e.simp)}', this.closest('.sr-row'))">${staged ? ICON_CHECK : ICON_PLUS}</button>
+        <div class="sr-row${staged ? " is-staged" : ""}" data-simp="${esc(e.simp)}" data-pinyin="${esc(e.pinyin)}" data-action="toggle-result">
+            <button type="button" class="sr-add" aria-pressed="${staged}" aria-label="${label}">${staged ? ICON_CHECK : ICON_PLUS}</button>
             <div class="sr-hanzi">${esc(e.simp)}</div>
             <div class="sr-text">
                 <span class="sr-pinyin">${esc(e.pinyin)}</span>
@@ -491,8 +481,8 @@ function renderCollectionGrid(
     if (!grid) return
 
     const keys = Object.keys(map).sort((a, b) => {
-        const timeA = map[a].createdAt || 0
-        const timeB = map[b].createdAt || 0
+        const timeA = map[a]!.createdAt || 0
+        const timeB = map[b]!.createdAt || 0
         if (timeA !== timeB) return timeB - timeA
         return a.localeCompare(b)
     })
@@ -504,8 +494,8 @@ function renderCollectionGrid(
 
     let html = keys
         .map((k) => {
-            const total = map[k].cards.length
-            const hidden = map[k].cards.filter((c) => c.hidden).length
+            const total = map[k]!.cards.length
+            const hidden = map[k]!.cards.filter((c) => c.hidden).length
             let countStr =
                 hidden > 0
                     ? `${total} cards (${hidden} hidden)`
@@ -515,12 +505,8 @@ function renderCollectionGrid(
                 countStr = `${total} archived Cards`
             }
 
-            const onClick = isArchive
-                ? `window.openArchivedCollectionOptions('${esc(k)}')`
-                : `window.openCollection('${esc(k)}')`
-
             return `
-            <div class="collection-card" onclick="${onClick}">
+            <div class="collection-card" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
                 ${isArchive ? `<div class="card-archived-banner">archived</div>` : ""}
@@ -562,10 +548,7 @@ function collectionListHtml(keys: string[], map: Record<string, Collection>, isA
             const col = map[k]!
             const total = col.cards.length
             const hidden = col.cards.filter((c) => c.hidden).length
-            const open = isArchive
-                ? `window.openArchivedCollectionOptions('${esc(k)}')`
-                : `window.openCollection('${esc(k)}')`
-            return `<div class="list-row coll-row" role="button" tabindex="0" onclick="${open}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+            return `<div class="list-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="coll-name" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
@@ -583,20 +566,16 @@ function renderCollections() {
 }
 
 function cardListHtml(c: any): string {
-    const cardId = c.id || ""
+    const cardId = esc(c.id || "")
     const isHidden = !!c.hidden
-    const isSelected =
-        (window as any).isCardSelectedForPrint &&
-        (window as any).isCardSelectedForPrint(cardId)
+    const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = printSelectionMode
-    const open = checkboxMode ? "" : `window.openEditModal('${cardId}')`
     return `
     <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
-         data-id="${cardId}" ${checkboxMode ? "" : `role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${open}}"`}
-         style="${isHidden && !showHiddenCards ? "display:none;" : ""}"
-         onclick="${open}">
+         data-id="${cardId}" ${checkboxMode ? "" : `role="button" tabindex="0" data-action="edit-card"`}
+         style="${isHidden && !showHiddenCards ? "display:none;" : ""}">
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
-            <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} onclick="event.stopPropagation()" onchange="window.togglePrintSelection('${cardId}')" aria-label="Select ${esc(c.simp)} for printing">
+            <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
         <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
@@ -732,7 +711,7 @@ function renderMyCards() {
         grid.innerHTML = `${listToolbar()}<div class="list-table${printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${showHiddenCards ? "" : LIST_ADD}</div>`
     } else {
         grid.innerHTML =
-            myCards.map((c, idx) => cardHtml(c, false, idx)).join("") +
+            myCards.map((c) => cardHtml(c)).join("") +
             (showHiddenCards ? "" : addBoxHtml)
     }
 }
@@ -786,7 +765,7 @@ function updatePrintArea() {
         for (let j = 0; j < cardsPerSheet; j++) {
             const c = padded[startIdx + j]
             html += c
-                ? `<div class="print-card-outer">${cardHtml(c, false, startIdx + j, "front")}</div>`
+                ? `<div class="print-card-outer">${cardHtml(c, "front")}</div>`
                 : `<div class="print-card-outer empty" style="visibility:hidden"></div>`
         }
         html += "</div>"
@@ -796,7 +775,7 @@ function updatePrintArea() {
         for (const offset of mirroredOffsets) {
             const c = padded[startIdx + offset]
             html += c
-                ? `<div class="print-card-outer">${cardHtml(c, false, startIdx + offset, "back")}</div>`
+                ? `<div class="print-card-outer">${cardHtml(c, "back")}</div>`
                 : `<div class="print-card-outer empty" style="visibility:hidden"></div>`
         }
         html += "</div>"
@@ -805,6 +784,45 @@ function updatePrintArea() {
 }
 
 // App lifecycle
+// The collection named in a "#collection=…" address, or null.
+function collectionFromHash(hash: string): string | null {
+    if (!hash.startsWith("#collection=")) return null
+    try {
+        return decodeURIComponent(hash.substring(12))
+    } catch {
+        return null
+    }
+}
+
+// ── History ────────────────────────────────────────────────────────────
+// Pages (start, collection, archive) each get a history entry with their own
+// address. An open dialog gets an entry too, so Back closes it; that entry
+// keeps the page's state and address, so reloading stays on the page.
+// Closing a dialog with its own button goes back over its entry, and any
+// navigation started meanwhile waits until that has happened.
+type DialogName = "add" | "edit" | "collection" | "settings"
+let dialogPopPending = false
+let afterDialogPop: (() => void)[] = []
+
+function pushHistory(state: any, url?: string) {
+    const push = () => history.pushState(state, "", url)
+    if (dialogPopPending) afterDialogPop.push(push)
+    else push()
+}
+function pageState() {
+    return currentView === "collection"
+        ? { view: "collection", name: currentCollection }
+        : { view: currentView }
+}
+function pushDialogEntry(dialog: DialogName, extra: Record<string, unknown> = {}) {
+    pushHistory({ ...pageState(), ...extra, modal: dialog })
+}
+function popDialogEntry(dialog: DialogName) {
+    if (dialogPopPending || history.state?.modal !== dialog) return
+    dialogPopPending = true
+    history.back()
+}
+
 async function init() {
     applyTheme()
     trackViewport()
@@ -825,15 +843,22 @@ async function init() {
         .addEventListener?.("change", applyTheme)
     applyHanziStyle()
 
-    const loaded = await storage.loadState()
+    // Nothing can be changed until the saved cards are loaded; a change made
+    // earlier would be saved over them.
+    document.body.inert = true
+    let loaded: storage.AppState
+    try {
+        loaded = await storage.loadState()
+    } finally {
+        document.body.inert = false
+    }
     collections = loaded.collections
     archivedCollections = loaded.archivedCollections
     storage.requestPersistence().then(() => updateStorageStatus())
 
-    const hash = window.location.hash
-    if (hash.startsWith("#collection=")) {
-        const name = decodeURIComponent(hash.substring(12))
-        if (collections[name]) {
+    const name = collectionFromHash(window.location.hash)
+    if (name !== null) {
+        if (Object.hasOwn(collections, name)) {
             currentCollection = name
             showView("collection")
         } else {
@@ -842,14 +867,24 @@ async function init() {
     } else {
         showView("start")
     }
+    // Give the first entry its page state, so Back to it restores correctly.
+    history.replaceState(pageState(), "")
 
     window.addEventListener("popstate", (event) => {
+        // A dialog closed itself: its entry is gone and the page is unchanged.
+        if (dialogPopPending) {
+            dialogPopPending = false
+            const queued = afterDialogPop
+            afterDialogPop = []
+            queued.forEach((f) => f())
+            return
+        }
         // Leaving the search dialog with unsaved picks: ask before dropping them.
         const addOpen = document.getElementById("add-card-modal")?.classList.contains("open")
         if (addOpen) {
             const { added, removed } = searchChanges()
             if (added || removed) {
-                history.pushState({ modal: "add" }, "", "#add-card")
+                pushDialogEntry("add")
                 confirmDialog({
                     title: "Discard changes?",
                     desc: [added && `${added} card${added === 1 ? "" : "s"} to add`, removed && `${removed} to remove`].filter(Boolean).join(" and ") + " will not be saved.",
@@ -864,12 +899,28 @@ async function init() {
             ;(window as any).closeAddModal()
         }
         // Close all modals first
+        const hadDialog = !!document.querySelector(".overlay.open")
         document
             .querySelectorAll(".overlay.open")
             .forEach((el) => el.classList.remove("open"))
+        currentEditingCardId = null
+
+        // Back from a dialog to the page it was opened on: nothing else changes.
+        const st = event.state
+        const samePage =
+            st?.view === currentView &&
+            (st.view !== "collection" || st.name === currentCollection)
+        if (hadDialog && samePage) return
 
         if (event.state && event.state.view) {
             if (event.state.view === "collection") {
+                // The collection may have been renamed, archived or deleted
+                // since this history entry was made.
+                if (!Object.hasOwn(collections, event.state.name || "")) {
+                    history.replaceState({ view: "start" }, "", "#start")
+                    showView("start")
+                    return
+                }
                 currentCollection = event.state.name
                 showView("collection")
             } else if (event.state.view === "archive") {
@@ -879,8 +930,9 @@ async function init() {
             }
         } else {
             const h = window.location.hash
-            if (h.startsWith("#collection=")) {
-                currentCollection = decodeURIComponent(h.substring(12))
+            const fromHash = collectionFromHash(h)
+            if (fromHash !== null && Object.hasOwn(collections, fromHash)) {
+                currentCollection = fromHash
                 showView("collection")
             } else if (h === "#archive") {
                 showView("archive")
@@ -1027,23 +1079,60 @@ function saveState() {
             saveErrorShown = true
             const full = (err as Error)?.name === "QuotaExceededError"
             alert(
-                full
-                    ? "Your cards could not be saved because storage is full. Export a backup from Settings, then free up disk space."
-                    : "Your latest changes could not be saved. Export a backup from Settings to keep a copy.",
+                err instanceof storage.SaveBlockedError
+                    ? err.message
+                    : full
+                      ? "Your cards could not be saved because storage is full. Export a backup from Settings, then free up disk space."
+                      : "Your latest changes could not be saved. Export a backup from Settings to keep a copy.",
             )
         })
 }
 
+// Clicks on content built from user data (collection names, card ids,
+// dictionary entries) are handled here, reading data-* attributes, so no
+// user text ever becomes JavaScript.
+function setupDelegatedActions() {
+    const actions: Record<string, (el: HTMLElement) => void> = {
+        "open-collection": (el) => window.openCollection(el.dataset.name || ""),
+        "archived-options": (el) => (window as any).openArchivedCollectionOptions(el.dataset.name || ""),
+        "edit-card": (el) => {
+            const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
+            if (id) (window as any).openEditModal(id)
+        },
+        "toggle-result": (el) => (window as any).toggleCard(el.dataset.simp || "", el),
+    }
+    document.addEventListener("click", (e) => {
+        const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")
+        const run = el && actions[el.dataset.action || ""]
+        if (run) run(el)
+    })
+    document.addEventListener("change", (e) => {
+        const el = e.target as HTMLElement
+        if (el.dataset?.action !== "toggle-print") return
+        const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
+        if (id) togglePrintSelection(id)
+    })
+    // Enter or Space on a focusable row or tile acts as a click.
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return
+        const el = e.target as HTMLElement
+        if (el.getAttribute?.("role") === "button" && el.dataset.action) {
+            e.preventDefault()
+            el.click()
+        }
+    })
+}
+
 function setupEventListeners() {
+    setupDelegatedActions()
     const si = document.getElementById("search-input-modal") as HTMLInputElement
     if (si) {
-        let db: any
-        si.addEventListener("input", (e) => {
-            clearTimeout(db)
-            db = setTimeout(() => {
-                searchTerm = (e.target as HTMLInputElement).value
+        si.addEventListener("input", () => {
+            clearTimeout(searchInputTimer)
+            searchInputTimer = setTimeout(() => {
+                searchTerm = si.value
                 renderDictionary()
-            }, 300)
+            }, SEARCH_DELAY_MS)
         })
     }
 
@@ -1074,10 +1163,10 @@ function setupEventListeners() {
     if (el) {
         const pinyin = el.dataset.pinyin
         clickedEntry = entries.find(
-            (x) => x.simp === simp && x.pinyin === pinyin,
+            (x: any) => x.simp === simp && x.pinyin === pinyin,
         )
     }
-    if (!clickedEntry) clickedEntry = entries.find((x) => x.simp === simp)
+    if (!clickedEntry) clickedEntry = entries.find((x: any) => x.simp === simp)
 
     const idx = stagedCards.findIndex(
         (x) => x.simp === clickedEntry.simp && x.pinyin === clickedEntry.pinyin,
@@ -1112,7 +1201,6 @@ function setupEventListeners() {
     }
     updateSearchDone()
 }
-;(window as any).addCard = (simp: string) => (window as any).toggleCard(simp)
 
 let sharedConfirmAction: (() => void) | null = null
 
@@ -1138,21 +1226,26 @@ let sharedConfirmAction: (() => void) | null = null
     if (confirmBtn) confirmBtn.textContent = "Remove"
 
     sharedConfirmAction = () => {
-        if (currentCollection && collections[currentCollection]) {
-            const cards = collections[currentCollection].cards
-            const idx = cards.findIndex((c) => c.id === cardId)
+        const colName = currentCollection
+        if (colName && Object.hasOwn(collections, colName)) {
+            const idx = collections[colName]!.cards.findIndex((c) => c.id === cardId)
             if (idx !== -1) {
                 window.closeEditModal()
                 const el = document.querySelector(
-                    `.card-wrapper[data-id="${cardId}"]`,
+                    `.card-wrapper[data-id="${CSS.escape(cardId)}"]`,
                 )
 
                 const executeRemoval = () => {
+                    // Look the card up again: the list can change during the
+                    // fade-out (another edit, or leaving the collection).
                     const update = () => {
-                        cards.splice(idx, 1)
-                        collections[currentCollection].lastModified = Date.now()
+                        const col = Object.hasOwn(collections, colName) ? collections[colName] : null
+                        const at = col ? col.cards.findIndex((c) => c.id === cardId) : -1
+                        if (!col || at === -1) return
+                        col.cards.splice(at, 1)
+                        col.lastModified = Date.now()
                         saveState()
-                        renderMyCards()
+                        if (currentCollection === colName) renderMyCards()
                     }
 
                     runTransition(update, "cards")
@@ -1222,7 +1315,7 @@ let isRenameMode = false
     if (duplicateBtn) duplicateBtn.style.display = "none"
     ;(document.getElementById("col-name-input") as HTMLInputElement).value = ""
     document.getElementById("collection-name-modal")?.classList.add("open")
-    history.pushState({ modal: "collection" }, "", "#new-collection")
+    pushDialogEntry("collection")
     setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
 }
 ;(window as any).renameCollection = (oldName: string) => {
@@ -1249,11 +1342,7 @@ let isRenameMode = false
     ;(document.getElementById("col-name-input") as HTMLInputElement).value =
         oldName
     document.getElementById("collection-name-modal")?.classList.add("open")
-    history.pushState(
-        { modal: "collection", rename: oldName },
-        "",
-        `#rename-collection-${encodeURIComponent(oldName)}`,
-    )
+    pushDialogEntry("collection")
     setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
 }
 ;(window as any).duplicateCollection = (name: string) => {
@@ -1278,8 +1367,8 @@ let isRenameMode = false
             newName = name + " (Copy " + ++i + ")"
         }
         collections[newName] = JSON.parse(JSON.stringify(collections[name]))
-        collections[newName].lastModified = Date.now()
-        collections[newName].createdAt = Date.now()
+        collections[newName]!.lastModified = Date.now()
+        collections[newName]!.createdAt = Date.now()
         saveState()
 
         // Close the rename modal of the ORIGINAL collection if it's open
@@ -1305,6 +1394,7 @@ let isRenameMode = false
 }
 ;(window as any).closeCollectionNameModal = () => {
     document.getElementById("collection-name-modal")?.classList.remove("open")
+    popDialogEntry("collection")
 }
 
 document
@@ -1318,12 +1408,12 @@ document
 
         if (isRenameMode && selectedCollectionName) {
             if (name !== selectedCollectionName) {
-                if (collections[name]) {
-                    alert("A collection with that name already exists.")
+                if (nameTaken(name)) {
+                    alert(nameTakenMessage(name))
                     return
                 }
-                collections[name] = collections[selectedCollectionName]
-                collections[name].lastModified = Date.now()
+                collections[name] = collections[selectedCollectionName]!
+                collections[name]!.lastModified = Date.now()
                 delete collections[selectedCollectionName]
                 if (currentCollection === selectedCollectionName)
                     currentCollection = name
@@ -1332,7 +1422,11 @@ document
                 if (currentView === "collection") renderMyCards()
             }
         } else {
-            if (!collections[name]) {
+            if (Object.hasOwn(archivedCollections, name)) {
+                alert(nameTakenMessage(name))
+                return
+            }
+            if (!Object.hasOwn(collections, name)) {
                 collections[name] = {
                     cards: [],
                     lastModified: Date.now(),
@@ -1347,12 +1441,27 @@ document
         window.closeCollectionNameModal()
     })
 
-let collectionNamePendingDelete: string | null = null
+// A name may be used once, across active and archived collections, so
+// archiving, restoring and renaming never overwrite another collection.
+function nameTaken(name: string) {
+    return Object.hasOwn(collections, name) || Object.hasOwn(archivedCollections, name)
+}
+function nameTakenMessage(name: string) {
+    return Object.hasOwn(archivedCollections, name)
+        ? `An archived collection is already called "${name}". Choose another name, or restore that one from the archive.`
+        : `A collection called "${name}" already exists. Choose another name.`
+}
+
+let collectionPendingDelete: { name: string; archived: boolean } | null = null
 
 ;(window as any).archiveCollection = (name: string) => {
-    if (collections[name]) {
-        archivedCollections[name] = collections[name]
-        archivedCollections[name].lastModified = Date.now()
+    if (Object.hasOwn(collections, name)) {
+        if (Object.hasOwn(archivedCollections, name)) {
+            alert(`An archived collection is already called "${name}". Rename this one before archiving it.`)
+            return
+        }
+        archivedCollections[name] = collections[name]!
+        archivedCollections[name]!.lastModified = Date.now()
         delete collections[name]
         if (currentCollection === name) currentCollection = ""
         saveState()
@@ -1360,9 +1469,13 @@ let collectionNamePendingDelete: string | null = null
     }
 }
 ;(window as any).restoreCollection = (name: string) => {
-    if (archivedCollections[name]) {
-        collections[name] = archivedCollections[name]
-        collections[name].lastModified = Date.now()
+    if (Object.hasOwn(archivedCollections, name)) {
+        if (Object.hasOwn(collections, name)) {
+            alert(`A collection called "${name}" already exists. Rename it before restoring this one.`)
+            return
+        }
+        collections[name] = archivedCollections[name]!
+        collections[name]!.lastModified = Date.now()
         delete archivedCollections[name]
         saveState()
         ;(window as any).showArchiveView()
@@ -1382,18 +1495,14 @@ let collectionNamePendingDelete: string | null = null
         ?.classList.remove("open")
     selectedCollectionName = null
 }
-;(window as any).deleteArchivedCollection = (name: string) => {
-    collectionNamePendingDelete = name
+function askDeleteCollection(name: string, archived: boolean) {
+    collectionPendingDelete = { name, archived }
     const label = document.getElementById("delete-col-name")
     if (label) label.textContent = name
     document.getElementById("delete-collection-modal")?.classList.add("open")
 }
-;(window as any).deleteCollection = (name: string) => {
-    collectionNamePendingDelete = name
-    const label = document.getElementById("delete-col-name")
-    if (label) label.textContent = name
-    document.getElementById("delete-collection-modal")?.classList.add("open")
-}
+;(window as any).deleteArchivedCollection = (name: string) => askDeleteCollection(name, true)
+;(window as any).deleteCollection = (name: string) => askDeleteCollection(name, false)
 ;(window as any).closeDeleteCollectionModal = () => {
     document.getElementById("delete-collection-modal")?.classList.remove("open")
 }
@@ -1401,14 +1510,12 @@ let collectionNamePendingDelete: string | null = null
 document
     .getElementById("btn-confirm-delete-col")
     ?.addEventListener("click", () => {
-        if (collectionNamePendingDelete) {
-            if (collections[collectionNamePendingDelete]) {
-                delete collections[collectionNamePendingDelete]
-            } else if (archivedCollections[collectionNamePendingDelete]) {
-                delete archivedCollections[collectionNamePendingDelete]
-            }
+        const pending = collectionPendingDelete
+        if (pending) {
+            collectionPendingDelete = null
+            delete (pending.archived ? archivedCollections : collections)[pending.name]
 
-            if (currentCollection === collectionNamePendingDelete) {
+            if (!pending.archived && currentCollection === pending.name) {
                 currentCollection = ""
                 ;(window as any).showStartView()
             }
@@ -1485,7 +1592,7 @@ document
     })
 ;(window as any).showStartView = () => {
     showHiddenCards = false
-    history.pushState({ view: "start" }, "", "#start")
+    pushHistory({ view: "start" }, "#start")
     showView("start")
 }
 ;(window as any).openCollection = (name: string) => {
@@ -1493,14 +1600,14 @@ document
     currentCollection = name
     printSelectionMode = false
     selectedIndicesForPrint.clear()
-    history.pushState({ view: "collection", name: name }, "", `#collection=${encodeURIComponent(name)}`)
+    pushHistory({ view: "collection", name }, `#collection=${encodeURIComponent(name)}`)
     showView("collection")
 }
 ;(window as any).openAddModal = () => {
     stagedCards = JSON.parse(JSON.stringify(getMyCards()))
     updateSearchDone()
     document.getElementById("add-card-modal")?.classList.add("open")
-    history.pushState({ modal: "add" }, "", "#add-card")
+    pushDialogEntry("add")
     setTimeout(() => {
         const si = document.getElementById("search-input-modal")
         if (si) si.focus()
@@ -1509,7 +1616,7 @@ document
 }
 ;(window as any).commitAddModal = () => {
     if (currentCollection) {
-        const oldCards = collections[currentCollection].cards
+        const oldCards = collections[currentCollection]!.cards
         const oldIds = new Set(oldCards.map((c) => c.id))
 
         const addedCards = stagedCards.filter((c) => !oldIds.has(c.id))
@@ -1524,16 +1631,16 @@ document
         }
 
         const update = () => {
-            collections[currentCollection].cards = stagedCards
-            collections[currentCollection].lastModified = Date.now()
+            collections[currentCollection]!.cards = stagedCards
+            collections[currentCollection]!.lastModified = Date.now()
             saveState()
             renderMyCards()
 
             if (addedCards.length > 0) {
                 const addedIds = addedCards.map((c) => c.id)
                 addedIds.forEach((id) => {
-                    const el = document.querySelector(
-                        `.card-wrapper[data-id="${id}"]`,
+                    const el = document.querySelector<HTMLElement>(
+                        `.card-wrapper[data-id="${CSS.escape(id)}"]`,
                     )
                     if (el) el.style.opacity = "0"
                 })
@@ -1564,7 +1671,9 @@ document
     window.closeAddModal()
 }
 ;(window as any).closeAddModal = () => {
+    cancelPendingSearch()
     document.getElementById("add-card-modal")?.classList.remove("open")
+    popDialogEntry("add")
     searchTerm = ""
     const si = document.getElementById("search-input-modal") as HTMLInputElement
     if (si) si.value = ""
@@ -1574,14 +1683,20 @@ document
 }
 
 let currentEditingCardId: string | null = null
+;(window as any).removeEditedCard = () => {
+    const id = currentEditingCardId
+    if (!id) return
+    ;(window as any).removeCard(id)
+    window.closeEditModal()
+}
 
 ;(window as any).openEditModal = (cardId: string) => {
-    currentEditingCardId = cardId
-    history.pushState({ modal: "edit", id: cardId }, "", `#edit-card-${cardId}`)
     const card = getMyCards().find((c) => c.id === cardId)
     if (!card) return
+    currentEditingCardId = cardId
+    pushDialogEntry("edit")
     const entry = entries.find(
-        (x) => x.simp === card.simp && x.pinyin === card.pinyin,
+        (x: any) => x.simp === card.simp && x.pinyin === card.pinyin,
     )
 
     const titleEl = document.getElementById("edit-card-modal-title")
@@ -1606,7 +1721,7 @@ let currentEditingCardId: string | null = null
         footer.innerHTML = `
             <div style="display: flex; gap: 10px; align-items: center;">
                 ${uiButton(`${card.hidden ? ICON_EYE : ICON_EYE_OFF} ${card.hidden ? "Show" : "Hide"} Card`, `window.toggleCardHiddenInModal()`, "secondary", "", "btn-hide-toggle-modal")}
-                ${uiIconButton(ICON_TRASH, `window.removeCard('${cardId}'); window.closeEditModal();`, "Delete Card", "btn-delete-icon-modal")}
+                ${uiIconButton(ICON_TRASH, `window.removeEditedCard()`, "Delete Card", "btn-delete-icon-modal")}
             </div>
             <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
         `
@@ -1678,7 +1793,7 @@ let currentEditingCardId: string | null = null
 
 document.getElementById("reset-pinyin")?.addEventListener("click", () => {
     if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection].cards.find(
+        const card = collections[currentCollection]!.cards.find(
             (c) => c.id === currentEditingCardId,
         )
         if (!card) return
@@ -1694,7 +1809,7 @@ document.getElementById("reset-pinyin")?.addEventListener("click", () => {
 
 document.getElementById("edit-pinyin")?.addEventListener("input", (e) => {
     if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection].cards.find(
+        const card = collections[currentCollection]!.cards.find(
             (c) => c.id === currentEditingCardId,
         )
         if (!card) return
@@ -1708,19 +1823,12 @@ document.getElementById("edit-pinyin")?.addEventListener("input", (e) => {
 ;(window as any).closeEditModal = () => {
     document.getElementById("edit-card-modal")?.classList.remove("open")
     currentEditingCardId = null
+    popDialogEntry("edit")
 }
 
-document
-    .getElementById("btn-delete-card-from-edit")
-    ?.addEventListener("click", () => {
-        if (currentEditingCardId !== null && currentCollection) {
-            window.removeCard(currentEditingCardId)
-            window.closeEditModal()
-        }
-    })
 ;(window as any).toggleCardHiddenInModal = () => {
     if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection].cards.find(
+        const card = collections[currentCollection]!.cards.find(
             (c) => c.id === currentEditingCardId,
         )
         if (!card) return
@@ -1810,12 +1918,12 @@ document
 }
 ;(window as any).saveCardEdit = () => {
     if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection].cards.find(
+        const card = collections[currentCollection]!.cards.find(
             (c) => c.id === currentEditingCardId,
         )
         if (!card) return
         const entry = entries.find(
-            (x) => x.simp === card.simp && x.pinyin === card.pinyin,
+            (x: any) => x.simp === card.simp && x.pinyin === card.pinyin,
         )
 
         const newPinyin = (
@@ -1847,7 +1955,7 @@ document
 
         if (entry) {
             card.english = card.selectedDefs
-                .map((i) => card.definitionOverrides[i] || entry.definitions[i])
+                .map((i: number) => card.definitionOverrides[i] || entry.definitions[i])
                 .join("; ")
             if (entry.definitions.length > card.selectedDefs.length) {
                 let allSelected = true
@@ -1861,7 +1969,7 @@ document
             }
         }
 
-        collections[currentCollection].lastModified = Date.now()
+        collections[currentCollection]!.lastModified = Date.now()
         saveState()
         renderMyCards()
         window.closeEditModal()
@@ -1991,7 +2099,7 @@ function showView(view: "start" | "collection" | "archive") {
 }
 
 ;(window as any).showArchiveView = () => {
-    history.pushState({ view: "archive" }, "", "#archive")
+    pushHistory({ view: "archive" }, "#archive")
     showView("archive")
 }
 ;(window as any).toggleShowHidden = () => {
@@ -2029,11 +2137,11 @@ document.addEventListener("click", (e) => {
         closePrintDropdown()
     }
 })
-;(window as any).isCardSelectedForPrint = (cardId: string) => {
+function isCardSelectedForPrint(cardId: string) {
     if (!printSelectionMode) return true
     return selectedIndicesForPrint.has(cardId)
 }
-;(window as any).togglePrintSelection = (cardId: string) => {
+function togglePrintSelection(cardId: string) {
     if (selectedIndicesForPrint.has(cardId)) {
         selectedIndicesForPrint.delete(cardId)
     } else {
@@ -2066,9 +2174,10 @@ document.addEventListener("click", (e) => {
     const modal = document.getElementById("settings-modal")
     if (modal?.classList.contains("open")) {
         modal.classList.remove("open")
+        popDialogEntry("settings")
     } else {
         modal?.classList.add("open")
-        history.pushState({ modal: "settings" }, "", "#settings")
+        pushDialogEntry("settings")
         ;(window as any).showSettingsTab("appearance")
     }
 }
@@ -2104,10 +2213,6 @@ function applyTheme() {
         effectiveHanziStyle() === "book" ? "clean" : "book",
     )
 }
-// Kept for older callers: true = Clean, false = Book.
-;(window as any).toggleChineseFont = (useClean: boolean) => {
-    ;(window as any).setHanziStyle(useClean ? "clean" : "book")
-}
 async function downloadPdf(): Promise<void> {
     updatePrintArea()
     const printArea = document.getElementById("print-area")
@@ -2131,7 +2236,7 @@ async function downloadPdf(): Promise<void> {
         document.documentElement.classList.add("pdf-rendering")
         // Two rAF ticks so the browser recalculates layout before capture
         await new Promise<void>((r) =>
-            requestAnimationFrame(() => requestAnimationFrame(r)),
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
         )
 
         const [{ snapdom }, { jsPDF }] = await Promise.all([
@@ -2146,7 +2251,7 @@ async function downloadPdf(): Promise<void> {
         })
 
         for (let i = 0; i < sheets.length; i++) {
-            const canvas = await snapdom.toCanvas(sheets[i], {
+            const canvas = await snapdom.toCanvas(sheets[i]!, {
                 scale: 2,
                 backgroundColor: "#ffffff",
                 embedFonts: true,
@@ -2177,7 +2282,6 @@ async function downloadPdf(): Promise<void> {
         renderMyCards()
     }
 }
-;(window as any).downloadPdf = downloadPdf
 
 // ── PDF Ready Modal ─────────────────────────────────────────────────────────
 let pdfReadyBlobUrl: string | null = null
@@ -2190,7 +2294,7 @@ function showPdfReadyModal(url: string): void {
     const iosNote = document.getElementById("pdf-ready-ios-note")
     if (iosNote) iosNote.style.display = ios ? "block" : "none"
     const shareBtn = document.getElementById("pdf-ready-share-btn")
-    if (shareBtn) shareBtn.style.display = navigator.share ? "block" : "none"
+    if (shareBtn) shareBtn.style.display = "share" in navigator ? "block" : "none"
     modal.classList.add("open")
 }
 
@@ -2576,7 +2680,7 @@ function renderAppearancePreviews() {
     const card = previewCard()
     const screen = document.getElementById("preview-screen")
     if (screen) {
-        screen.innerHTML = `<span class="ap-scale">${cardHtml(card, false, 0, "both")}</span>`
+        screen.innerHTML = `<span class="ap-scale">${cardHtml(card, "both", { preview: true })}</span>`
     }
     const print = document.getElementById("preview-print")
     if (print) {
@@ -2584,7 +2688,7 @@ function renderAppearancePreviews() {
         const layout = isA8 ? "a8-layout" : ""
         const orient = printOrientation === "landscape" ? "landscape-orientation" : ""
         const side = (s: "front" | "back") =>
-            `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, false, 0, s)}</div></div></span></span>`
+            `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, s, { preview: true })}</div></div></span></span>`
         print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
     }
     fitPreviewFrames()
@@ -2699,12 +2803,15 @@ async function updateStorageStatus() {
     const file = input.files?.[0]
     if (!file) return
     let incoming: storage.AppState
+    let dropped = 0
     try {
-        incoming = storage.parseBackup(await file.text())
+        const parsed = storage.parseBackup(await file.text())
+        incoming = parsed.state
+        dropped = parsed.dropped
     } catch (err) {
         console.error(err)
         alert(
-            (err as Error).message.startsWith("This file")
+            /^This (file|backup)/.test((err as Error).message)
                 ? (err as Error).message
                 : "This file could not be read as a backup.",
         )
@@ -2724,7 +2831,8 @@ async function updateStorageStatus() {
     saveState()
     showView(currentView === "archive" ? "archive" : "start")
     alert(
-        `Imported ${count} collection${count === 1 ? "" : "s"}. Existing collections were kept; any with the same name were imported with "(imported)" added.`,
+        `Imported ${count} collection${count === 1 ? "" : "s"}. Existing collections were kept; any with the same name were imported with "(imported)" added.` +
+            (dropped ? ` ${dropped} card${dropped === 1 ? " was" : "s were"} left out because they had no characters.` : ""),
     )
 }
 
