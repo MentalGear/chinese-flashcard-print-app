@@ -18,7 +18,6 @@ export const PREF_KEYS = {
     cutLines: "chinese-flashcards-cut-lines",
     printSize: "chinese-flashcards-print-size",
     printOrientation: "chinese-flashcards-print-orientation",
-    printMode: "chinese-flashcards-print-mode",
     printSession: "chinese-flashcards-print-session",
 } as const
 

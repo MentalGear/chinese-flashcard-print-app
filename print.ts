@@ -1,8 +1,9 @@
 import { app, getMyCards } from "./state.ts"
-import { PREF_KEYS, PRINT_SESSION_KEY, PRINT_SESSION_TTL, PRINT_SIZES } from "./prefs.ts"
+import { PREF_KEYS, PRINT_SESSION_KEY, PRINT_SESSION_TTL, PRINT_SIZES, printSizeText, type PrintSize } from "./prefs.ts"
 import { isIOS } from "./ui.ts"
 import { saveState } from "./persist.ts"
-import { closeOverlay, openOverlay } from "./dialogs.ts"
+import { closeOverlay, openOverlay, OVERLAY_FADE_MS, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { fitPrintPreview, renderPrintPreview, updateSizeControls } from "./appearance.ts"
 import { cardHtml, renderMyCards } from "./render.ts"
 
 export function updatePrintArea() {
@@ -72,30 +73,65 @@ export function updatePrintArea() {
     printArea.innerHTML = html
 }
 
-;(window as any).togglePrintDropdown = () => {
-    const dropdown = document.getElementById("print-dropdown")
-    const backdrop = document.getElementById("print-dropdown-backdrop")
-    const open = dropdown?.classList.toggle("show")
-    backdrop?.classList.toggle("show", !!open)
+// ── The Print & PDF dialog ──────────────────────────────────────────────
+// The print preview, the options that change it, and what to print. Every
+// option redraws the preview at once.
+;(window as any).openPrintDialog = () => {
+    if (!app.currentCollection) return
+    openOverlay("print-modal")
+    pushDialogEntry("print")
+    updatePrintDialog()
+    // Measured once visible (the dialog shows a frame after opening).
+    requestAnimationFrame(() => requestAnimationFrame(() => fitPrintPreview()))
 }
-
-export function closePrintDropdown() {
-    document.getElementById("print-dropdown")?.classList.remove("show")
-    document.getElementById("print-dropdown-backdrop")?.classList.remove("show")
+;(window as any).closePrintDialog = () => {
+    closeOverlay("print-modal")
+    popDialogEntry("print")
 }
-
-document.addEventListener("click", (e) => {
-    const btn = document.getElementById("btn-print-main")
-    const dropdown = document.getElementById("print-dropdown")
-    if (
-        btn &&
-        dropdown &&
-        !btn.contains(e.target as Node) &&
-        !dropdown.contains(e.target as Node)
-    ) {
-        closePrintDropdown()
+export function updatePrintDialog() {
+    const sizes = document.getElementById("pd-size")
+    if (sizes && !sizes.firstElementChild) {
+        sizes.innerHTML = (Object.keys(PRINT_SIZES) as PrintSize[])
+            .map((k) => `<button data-print-size="${k}" onclick="window.togglePrintSize('${k}')">${printSizeText(k)}</button>`)
+            .join("")
     }
-})
+    document.querySelectorAll<HTMLElement>("[data-print-size]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.printSize === app.printSize)))
+    document.querySelectorAll<HTMLElement>("[data-print-orientation]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.printOrientation === app.printOrientation)))
+    const notes = document.getElementById("pd-notes") as HTMLInputElement | null
+    const cuts = document.getElementById("pd-cuts") as HTMLInputElement | null
+    if (notes) notes.checked = app.includeNotesInPrint
+    if (cuts) cuts.checked = app.showCutLines
+    const n = getMyCards().filter((c: any) => !c.hidden).length
+    const what = `${n} card${n === 1 ? "" : "s"}`
+    const print = document.getElementById("pd-print") as HTMLButtonElement | null
+    const pdf = document.getElementById("pd-pdf") as HTMLButtonElement | null
+    if (print) {
+        print.textContent = `Print ${what}`
+        print.disabled = n === 0
+    }
+    if (pdf) {
+        pdf.textContent = isIOS() ? `Save ${what} as PDF` : "Save PDF"
+        pdf.disabled = n === 0
+        // Where printing isn't offered (iOS), the PDF is the main action.
+        pdf.classList.toggle("btn-cta", isIOS())
+        pdf.classList.toggle("btn-primary", isIOS())
+    }
+    updateSizeControls()
+    renderPrintPreview()
+}
+// Print or save every card in the collection (hidden cards stay out).
+;(window as any).printAll = (kind: "print" | "pdf") => {
+    ;(window as any).closePrintDialog()
+    app.pdfDownloadMode = kind === "pdf" || isIOS()
+    // After the dialog has faded, so it isn't in the printout or the capture.
+    setTimeout(() => (window as any).setPrintSelection("all"), OVERLAY_FADE_MS + 20)
+}
+// Pick cards on the page; the selection bar then prints or saves them.
+;(window as any).printChoose = () => {
+    ;(window as any).closePrintDialog()
+    ;(window as any).setPrintSelection("manual")
+}
+
 export function isCardSelectedForPrint(cardId: string) {
     if (!app.printSelectionMode) return true
     return app.selectedForPrint.has(cardId)
@@ -117,32 +153,43 @@ export function togglePrintSelection(cardId: string) {
 // The selection bar's button says what it will do: "Print 3 cards" (or
 // "Save 3 cards as PDF"), and is off until a card is chosen.
 export function updatePrintSelectionButton() {
-    const btn = document.getElementById("btn-confirm-print") as HTMLButtonElement | null
-    if (!btn) return
     const n = app.selectedForPrint.size
     const what = `${n} card${n === 1 ? "" : "s"}`
-    btn.disabled = n === 0
-    btn.textContent = n === 0 ? "Choose cards to print" : app.pdfDownloadMode ? `Save ${what} as PDF` : `Print ${what}`
+    const print = document.getElementById("btn-confirm-print") as HTMLButtonElement | null
+    const pdf = document.getElementById("btn-confirm-pdf") as HTMLButtonElement | null
+    if (print) {
+        print.disabled = n === 0
+        print.textContent = n === 0 ? "Choose cards to print" : `Print ${what}`
+    }
+    if (pdf) {
+        pdf.disabled = n === 0
+        pdf.textContent = isIOS() ? (n === 0 ? "Choose cards" : `Save ${what} as PDF`) : "Save PDF"
+        pdf.classList.toggle("btn-cta", isIOS())
+    }
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
     app.includeNotesInPrint = val
     localStorage.setItem(PREF_KEYS.printNotes, val ? "1" : "0")
     updatePrintArea()
+    updatePrintDialog()
 }
 ;(window as any).toggleCutLines = (val: boolean) => {
     app.showCutLines = val
     localStorage.setItem(PREF_KEYS.cutLines, val ? "1" : "0")
     updatePrintArea()
+    updatePrintDialog()
 }
 ;(window as any).togglePrintSize = (size: string) => {
     app.printSize = size as "a6" | "a8"
     localStorage.setItem(PREF_KEYS.printSize, size)
     updatePrintArea()
+    updatePrintDialog()
 }
 ;(window as any).togglePrintOrientation = (orientation: string) => {
     app.printOrientation = orientation as "portrait" | "landscape"
     localStorage.setItem(PREF_KEYS.printOrientation, orientation)
     updatePrintArea()
+    updatePrintDialog()
 }
 
 export async function downloadPdf(): Promise<void> {
@@ -260,12 +307,6 @@ export function showPdfReadyModal(url: string): void {
     a.click()
     ;(window as any).closePdfReadyModal()
 }
-;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
-    app.pdfDownloadMode = mode === "pdf"
-    localStorage.setItem(PREF_KEYS.printMode, mode)
-    document.getElementById("mode-btn-print")?.setAttribute("aria-pressed", String(mode === "print"))
-    document.getElementById("mode-btn-pdf")?.setAttribute("aria-pressed", String(mode === "pdf"))
-}
 
 export function startPrintSession() {
     const existing = localStorage.getItem(PRINT_SESSION_KEY)
@@ -331,8 +372,7 @@ export function stampPrintedCards() {
 }
 
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
-    const myCards = getMyCards()
-    closePrintDropdown()
+    const myCards = getMyCards().filter((c: any) => !c.hidden)
 
     // iOS always uses PDF regardless of toggle
     if (isIOS()) app.pdfDownloadMode = true
@@ -376,11 +416,9 @@ export function stampPrintedCards() {
     app.selectedForPrint.clear()
     renderMyCards()
 }
-;(window as any).confirmPrintSelection = () => {
-    if (app.selectedForPrint.size === 0) {
-        alert("Please select at least one card to print.")
-        return
-    }
+;(window as any).confirmPrintSelection = (kind: "print" | "pdf") => {
+    if (app.selectedForPrint.size === 0) return
+    app.pdfDownloadMode = kind === "pdf" || isIOS()
     if (app.pdfDownloadMode) {
         downloadPdf()
     } else {
