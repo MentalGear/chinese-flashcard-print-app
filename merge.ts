@@ -57,16 +57,11 @@ export function mergeCollection(local: Collection, incoming: Collection, restore
     const theirs = new Map(incoming.cards.map((c) => [c.id, c]))
     const mine = new Set(local.cards.map((c) => c.id))
     const blocked = (c: any) => deleted[c.id] != null && deleted[c.id]! >= (c.updatedAt ?? 0)
-    let changed = false
     const cards: any[] = []
     for (const c of local.cards) {
         const t = theirs.get(c.id)
         const pick = t && (t.updatedAt ?? 0) > (c.updatedAt ?? 0) ? t : c
-        if (blocked(pick)) {
-            changed = true
-            continue
-        }
-        if (pick !== c && JSON.stringify(pick) !== JSON.stringify(c)) changed = true
+        if (blocked(pick)) continue
         cards.push(pick)
     }
     for (const c of incoming.cards) {
@@ -75,23 +70,21 @@ export function mergeCollection(local: Collection, incoming: Collection, restore
             if (!restoreAt) continue
             cards.push({ ...c, updatedAt: restoreAt })
         } else cards.push(c)
-        changed = true
     }
     // A card that is back is no longer deleted.
     for (const c of cards) delete deleted[c.id]
-    const metaFromThem = (incoming.metaUpdatedAt ?? 0) > (local.metaUpdatedAt ?? 0)
-    return {
-        col: {
-            ...local,
-            id: local.id ?? incoming.id,
-            cards,
-            deleted,
-            lastModified: Math.max(local.lastModified || 0, incoming.lastModified || 0),
-            createdAt: earliest(local.createdAt, incoming.createdAt),
-            metaUpdatedAt: Math.max(local.metaUpdatedAt ?? 0, incoming.metaUpdatedAt ?? 0) || undefined,
-        },
-        changed: changed || metaFromThem,
+    const col: Collection = {
+        ...local,
+        id: local.id ?? incoming.id,
+        cards,
+        deleted,
+        lastModified: Math.max(local.lastModified || 0, incoming.lastModified || 0),
+        createdAt: earliest(local.createdAt, incoming.createdAt),
+        metaUpdatedAt: Math.max(local.metaUpdatedAt ?? 0, incoming.metaUpdatedAt ?? 0) || undefined,
     }
+    // Anything at all that differs counts (a deletion marker too): sync
+    // republishes whatever differs, so a change not kept here would bounce.
+    return { col, changed: JSON.stringify(col) !== JSON.stringify(local) }
 }
 
 /**
@@ -160,22 +153,34 @@ export function mergeStates(local: AppState, incoming: AppState, restoreAt?: num
         removedCollections,
     }
     const taken = (name: string) => Object.hasOwn(state.collections, name) || Object.hasOwn(state.archivedCollections, name)
-    const place = (e: Entry) => {
+    const put = (e: Entry, name: string) => ((e.archived ? state.archivedCollections : state.collections)[name] = e.col)
+    // Two collections with one name: the one with the smaller id keeps it,
+    // the other gets " (2)". Decided by ids alone, so every device that
+    // merges the same collections picks the same names (else each would
+    // republish its own choice, forever).
+    const all = [...result, ...fresh]
+    const idOrder = (a: Entry, b: Entry) => ((a.col.id ?? "") < (b.col.id ?? "") ? -1 : (a.col.id ?? "") > (b.col.id ?? "") ? 1 : 0)
+    const winners = new Map<string, Entry>()
+    for (const e of [...all].sort(idOrder)) if (!winners.has(e.name)) winners.set(e.name, e)
+    const names = new Map<Entry, string>()
+    for (const [name, e] of winners) {
+        put(e, name)
+        names.set(e, name)
+    }
+    for (const e of [...all].sort(idOrder)) {
+        if (names.has(e)) continue
         let name = e.name
         for (let n = 2; taken(name); n++) name = `${e.name} (${n})`
-        ;(e.archived ? state.archivedCollections : state.collections)[name] = e.col
-        return name
+        put(e, name)
+        names.set(e, name)
     }
-    // A renamed current collection is followed.
-    for (const e of result) {
-        const name = place(e)
-        const was = mine.find((m) => m.col === e.col || merged.get(m) === e)
-        if (was && was.name === local.currentCollection) state.currentCollection = name
+    // The open collection is followed through a rename.
+    const open = mine.find((m) => m.name === local.currentCollection)
+    if (open) {
+        const now = merged.get(open) ?? (result.includes(open) ? open : undefined)
+        state.currentCollection = now ? names.get(now)! : ""
     }
-    for (const e of fresh) {
-        place(e)
-        report.added++
-    }
+    report.added = fresh.length
     // Ids stay attached to the collection they were given to.
     for (const id of Object.keys(removedCollections)) {
         if (entries(state).some((e) => e.col.id === id)) delete removedCollections[id]

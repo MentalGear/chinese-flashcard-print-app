@@ -332,10 +332,16 @@ export function starterState(now = Date.now()): AppState {
     STARTER_COLLECTIONS.forEach(({ name, cards }, i) => {
         // The start page lists newest first, so later ones get earlier times.
         const created = now - i
+        // Fixed ids and an early change time: every device starts with the
+        // same starters, so sync merges them instead of doubling them, and
+        // any change made to them wins.
         state.collections[name] = {
-            cards: cards.map((c) => ({ ...c, id: crypto.randomUUID(), addedAt: created })),
+            id: `starter-${i + 1}`,
+            cards: cards.map((c, j) => ({ ...c, id: `starter-${i + 1}-${j + 1}`, addedAt: created, updatedAt: 1 })),
             lastModified: created,
             createdAt: created,
+            metaUpdatedAt: 1,
+            deleted: {},
         }
     })
     return state
@@ -352,6 +358,41 @@ export async function saveState(state: AppState): Promise<void> {
         return writeToDb(db, state)
     }
     localStorage.setItem(LEGACY_KEY, JSON.stringify(state))
+}
+
+// Small records beside the cards (sync's pairing). In the meta store, so
+// they live and go with the cards; in localStorage where IndexedDB isn't used.
+export function readRecord<T>(key: string): Promise<T | undefined> {
+    if (backend !== "indexeddb" || !db) {
+        const raw = localStorage.getItem("chinese-cards-" + key)
+        return Promise.resolve(raw ? JSON.parse(raw) : undefined)
+    }
+    const d = db
+    return new Promise((resolve, reject) => {
+        const req = d.transaction(STORE_META, "readonly").objectStore(STORE_META).get(key)
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+    })
+}
+
+/** Writes a record; undefined deletes it. */
+export function writeRecord(key: string, value: unknown): Promise<void> {
+    if (key === META_KEY) return Promise.reject(new Error("Reserved key"))
+    if (backend !== "indexeddb" || !db) {
+        if (value === undefined) localStorage.removeItem("chinese-cards-" + key)
+        else localStorage.setItem("chinese-cards-" + key, JSON.stringify(value))
+        return Promise.resolve()
+    }
+    const d = db
+    return new Promise((resolve, reject) => {
+        const tx = d.transaction(STORE_META, "readwrite")
+        const store = tx.objectStore(STORE_META)
+        if (value === undefined) store.delete(key)
+        else store.put(value, key)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error)
+    })
 }
 
 // Asks the browser not to clear this site's data when disk space runs low.

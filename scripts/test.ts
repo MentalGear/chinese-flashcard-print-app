@@ -8,6 +8,7 @@
 // CHROME_PATH if that is set.
 import { $ } from "bun"
 import { join } from "node:path"
+import { startTestRelay } from "../tests/test-relay.ts"
 
 const root = join(import.meta.dir, "..")
 const outdir = join(root, "dist/test")
@@ -38,5 +39,10 @@ for (const suite of ["tests/pwa-check.mjs", "tests/fixes-check.mjs"]) {
     const run = await $`node ${suite} ${base}`.cwd(root).nothrow()
     if (run.exitCode !== 0) failed = true
 }
+// Sync: two devices and a relay on this machine.
+const relay = startTestRelay()
+console.log("\n▸ tests/sync-check.mjs")
+if ((await $`node tests/sync-check.mjs ${base} ${relay.url}`.cwd(root).nothrow()).exitCode !== 0) failed = true
+relay.stop()
 server.stop(true)
 process.exit(failed ? 1 : 0)

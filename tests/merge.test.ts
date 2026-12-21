@@ -83,9 +83,17 @@ describe("mergeStates", () => {
         const a = state({ Verbs: col("c1", [card("a", 1)]) })
         const b = state({ Verbs: col("c2", [card("b", 1)]) })
         const { state: m, report } = mergeStates(a, b)
-        expect(ids(m.collections.Verbs)).toEqual(["a"])
+        expect(ids(m.collections.Verbs)).toEqual(["a"]) // c1 < c2: keeps the name
         expect(ids(m.collections["Verbs (2)"])).toEqual(["b"])
         expect(report.added).toBe(1)
+    })
+
+    test("a name clash resolves the same way on both devices", () => {
+        const a = state({ Verbs: col("c2", [card("a", 1)]) })
+        const b = state({ Verbs: col("c1", [card("b", 1)]) })
+        const names = (s: AppState) => Object.fromEntries(Object.entries(s.collections).map(([n, c]) => [n, c.id]))
+        expect(names(mergeStates(a, b).state)).toEqual({ Verbs: "c1", "Verbs (2)": "c2" })
+        expect(names(mergeStates(b, a).state)).toEqual({ Verbs: "c1", "Verbs (2)": "c2" })
     })
 
     test("a collection removed on one side goes, unless changed after", () => {
