@@ -70,6 +70,36 @@ function search(term: string, entries: any[], limit = 100) {
     return results.slice(0, limit)
 }
 
+// Every preference this app keeps in localStorage, in one place. The theme key
+// is defined in index.html (it is needed before first paint) and read here.
+const appearanceBoot = (window as any).__appearance as {
+    themeKey: string
+    systemThemes: { light: string; dark: string }
+    resolveTheme: (pref: string) => string
+}
+const PREF_KEYS = {
+    theme: appearanceBoot.themeKey,
+    hanzi: "chinese-flashcards-font",
+    english: "chinese-flashcards-english",
+    textSizes: "chinese-flashcards-sizes",
+    listView: "chinese-flashcards-list-view",
+    printNotes: "chinese-flashcards-print-notes",
+    cutLines: "chinese-flashcards-cut-lines",
+    printSize: "chinese-flashcards-print-size",
+    printOrientation: "chinese-flashcards-print-orientation",
+    printMode: "chinese-flashcards-print-mode",
+    printSession: "chinese-flashcards-print-session",
+} as const
+
+// Card sizes on an A4 page: the one definition used by the print layout, the
+// print menu labels and the Appearance preview.
+const PRINT_SIZES = {
+    a6: { label: "A6", perPage: 4, widthMm: 105, heightMm: 148.5 },
+    a8: { label: "A8", perPage: 16, widthMm: 52.5, heightMm: 74.25 },
+} as const
+const printSizeText = (size: keyof typeof PRINT_SIZES) =>
+    `${PRINT_SIZES[size].label}, ${PRINT_SIZES[size].perPage} per A4 page`
+
 // Minimal state
 let collections: Record<string, Collection> = {}
 let archivedCollections: Record<string, Collection> = {}
@@ -82,12 +112,12 @@ let printSelectionMode = false
 let collectionListView = false
 let selectedIndicesForPrint: Set<string> = new Set()
 let includeNotesInPrint = false
-const PRINT_SESSION_KEY = "chinese-flashcards-print-session"
+const PRINT_SESSION_KEY = PREF_KEYS.printSession
 const PRINT_SESSION_TTL = 30 * 60 * 1000 // 30 minutes
 let showHiddenCards = false
 let showCutLines = false
 let pdfDownloadMode = false
-let printSize: "a6" | "a8" = "a6"
+let printSize: keyof typeof PRINT_SIZES = "a6"
 let printOrientation: "portrait" | "landscape" = "portrait"
 
 function getMyCards() {
@@ -108,6 +138,7 @@ const ICON_EYE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" st
 const ICON_EYE_OFF = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`
 const ICON_TRASH = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`
 const ICON_EDIT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`
+const ICON_ARROW_LEFT = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>`
 const ICON_PALETTE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>`
 
 // Helpers
@@ -236,7 +267,7 @@ function cardHtml(
             <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
                 <div class="card-sig" style="${isPrint && includeNotesInPrint && c.notes ? "" : "display:none"}">
                     <div class="card-sig-label">Notes</div>
-                    <div class="card-sig-value" style="font-size: 0.85rem; font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
+                    <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
                 </div>
             </div>
         </div>
@@ -310,17 +341,17 @@ function cardHtml(
             <div class="card ui-card-combined" onclick="${checkboxMode ? "" : `window.openEditModal('${cardId}')`}" style="${checkboxMode ? "" : "cursor: pointer;"} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${c.hsk || "?"}</div>
-                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8)">${esc(c.simp)}</div>
+                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
-                    <div class="card-field-value" style="font-size: 2rem; color: var(--primary)">${esc(pinyinToShow)}</div>
+                    <div class="card-field-value" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">English</div>
-                    <div class="card-field-value" style="font-size: 1.2rem; font-style: italic">${formatEnglish(englishToShow, true)}</div>
+                    <div class="card-field-value english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
                 </div>
-                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: 1.2rem; font-weight: normal; opacity: 0.8;">${esc(c.notes)}</div></div>` : ""}
+                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
                 ${checkboxMode ? "" : actionButton}
                 ${checkboxMode ? "" : editButton}
             </div>
@@ -498,7 +529,7 @@ function cardListHtml(c: any): string {
 ;(window as any).setCollectionView = (mode: "card" | "list") => {
     collectionListView = mode === "list"
     localStorage.setItem(
-        "chinese-flashcards-list-view",
+        PREF_KEYS.listView,
         collectionListView ? "1" : "0",
     )
     document
@@ -544,15 +575,22 @@ function renderMyCards() {
             countText = "Show Active Cards"
         }
 
+        header.classList.add("ch")
+        const hiddenToggle =
+            hiddenCardsCount > 0
+                ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", showHiddenCards ? "Hide hidden cards" : "Show hidden cards", showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: 38px; height: 38px;")
+                : ""
         header.innerHTML = `
-            <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
-            <div class="collection-title-clickable section-title" onclick="window.editCurrentCollection()">
-                <span id="collection-title-text">${esc(currentCollection)}</span>
-                ${uiIconButton(ICON_EDIT, "window.editCurrentCollection()", "Edit Collection", "edit-icon-small")}
+            <div class="ch-side ch-left">
+                <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
             </div>
-            <div style="margin-left: auto; display: flex; align-items: center; gap: 15px;">
-                <div id="card-count" style="font-size: 0.9rem; color: var(--label); font-weight: 600;">${countText}</div>
-                ${hiddenCardsCount > 0 ? uiIconButton(showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", showHiddenCards ? "Hide hidden cards" : "Show hidden cards", showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: 38px; height: 38px;") : ""}
+            <div class="ch-mid">
+                <h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(currentCollection)}</h2>
+                <div class="ch-count" id="card-count">${countText}</div>
+            </div>
+            <div class="ch-side ch-right">
+                ${hiddenToggle}
+                <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `
     }
@@ -612,7 +650,7 @@ function updatePrintArea() {
     }
 
     const isA8 = printSize === "a8"
-    const cardsPerSheet = isA8 ? 16 : 4
+    const cardsPerSheet = PRINT_SIZES[printSize].perPage
     const padded = [...cardsToPrint]
     const numSheets = Math.ceil(padded.length / cardsPerSheet)
     while (padded.length < numSheets * cardsPerSheet) padded.push(null)
@@ -665,28 +703,19 @@ function updatePrintArea() {
 
 // App lifecycle
 async function init() {
-    const savedTheme =
-        localStorage.getItem("chinese-flashcards-theme") || "system"
-    ;(window as any).setTheme(savedTheme)
-    const themeSelect = document.getElementById(
-        "theme-select",
-    ) as HTMLSelectElement | null
-    if (themeSelect) {
-        themeSelect.value = document.documentElement.dataset.theme || "system"
-    }
+    applyTheme()
+    applyTextSizes()
+    applyEnglishLayout()
+    document
+        .querySelectorAll<HTMLOptionElement>("#print-size-select option")
+        .forEach((o) => {
+            const size = o.value as keyof typeof PRINT_SIZES
+            if (PRINT_SIZES[size]) o.textContent = printSizeText(size)
+        })
     window
         .matchMedia?.("(prefers-color-scheme: dark)")
-        .addEventListener?.("change", () =>
-            (window as any).setTheme(
-                document.documentElement.dataset.theme || "system",
-            ),
-        )
-    const savedFont = localStorage.getItem("chinese-flashcards-font")
-    if (savedFont === "noto") {
-        ;(window as any).toggleChineseFont(true)
-    } else {
-        ;(window as any).toggleChineseFont(false)
-    }
+        .addEventListener?.("change", applyTheme)
+    applyHanziStyle()
 
     const loaded = await storage.loadState()
     collections = loaded.collections
@@ -735,7 +764,7 @@ async function init() {
     })
 
     collectionListView =
-        localStorage.getItem("chinese-flashcards-list-view") === "1"
+        localStorage.getItem(PREF_KEYS.listView) === "1"
     setupEventListeners()
     updateToggles()
 
@@ -743,21 +772,21 @@ async function init() {
 
     // iOS: swap print button label and hide print-only dropdown items
     // Restore print option toggles
-    if (localStorage.getItem("chinese-flashcards-print-notes") === "1") {
+    if (localStorage.getItem(PREF_KEYS.printNotes) === "1") {
         includeNotesInPrint = true
         const el = document.getElementById(
             "print-notes-toggle",
         ) as HTMLInputElement | null
         if (el) el.checked = true
     }
-    if (localStorage.getItem("chinese-flashcards-cut-lines") === "1") {
+    if (localStorage.getItem(PREF_KEYS.cutLines) === "1") {
         showCutLines = true
         const el = document.getElementById(
             "print-cut-lines-toggle",
         ) as HTMLInputElement | null
         if (el) el.checked = true
     }
-    const savedPrintSize = localStorage.getItem("chinese-flashcards-print-size")
+    const savedPrintSize = localStorage.getItem(PREF_KEYS.printSize)
     if (savedPrintSize === "a8") {
         printSize = "a8"
         const el = document.getElementById(
@@ -766,7 +795,7 @@ async function init() {
         if (el) el.value = "a8"
     }
     const savedOrientation = localStorage.getItem(
-        "chinese-flashcards-print-orientation",
+        PREF_KEYS.printOrientation,
     )
     if (savedOrientation === "landscape") {
         printOrientation = "landscape"
@@ -781,7 +810,7 @@ async function init() {
         pdfDownloadMode = true
     } else {
         // Restore saved Print / PDF preference on desktop
-        const savedMode = localStorage.getItem("chinese-flashcards-print-mode")
+        const savedMode = localStorage.getItem(PREF_KEYS.printMode)
         if (savedMode === "pdf") {
             ;(window as any).setDropdownMode("pdf")
         }
@@ -807,9 +836,7 @@ function updateToggles() {
         }
 
         // Right corner: font toggle (collection view only) + settings
-        const currentFont =
-            localStorage.getItem("chinese-flashcards-font") || "default"
-        const label = currentFont === "noto" ? "字" : "A"
+        const label = "字"
         const settingsToggleContainer = document.getElementById(
             "btn-settings-toggle-container",
         )
@@ -819,7 +846,7 @@ function updateToggles() {
                     ? uiIconButton(
                           `<span style="font-size: 1.4rem;">${label}</span>`,
                           "window.cycleChineseFont()",
-                          "Toggle Chinese Font",
+                          "Switch hanzi style (Clean / Book)",
                           "",
                           "btn-font-toggle",
                       )
@@ -829,7 +856,7 @@ function updateToggles() {
                 uiIconButton(
                     ICON_PALETTE,
                     "window.toggleSettingsModal()",
-                    "Theme Colors",
+                    "Appearance",
                     "",
                     "btn-settings-toggle",
                 )
@@ -1761,7 +1788,9 @@ function showView(view: "start" | "collection" | "archive") {
                 topbarNavBtn.textContent = "Archive"
                 topbarNavBtn.onclick = () => (window as any).showArchiveView()
             } else {
-                topbarNavBtn.style.display = "block"
+                // In a collection, the header has its own "Collections" button.
+                topbarNavBtn.style.display =
+                    view === "collection" ? "none" : "block"
                 topbarNavBtn.textContent = "Collections"
                 topbarNavBtn.onclick = () => (window as any).showStartView()
             }
@@ -1881,22 +1910,22 @@ document.addEventListener("click", (e) => {
 }
 ;(window as any).togglePrintNotes = (val: boolean) => {
     includeNotesInPrint = val
-    localStorage.setItem("chinese-flashcards-print-notes", val ? "1" : "0")
+    localStorage.setItem(PREF_KEYS.printNotes, val ? "1" : "0")
     updatePrintArea()
 }
 ;(window as any).toggleCutLines = (val: boolean) => {
     showCutLines = val
-    localStorage.setItem("chinese-flashcards-cut-lines", val ? "1" : "0")
+    localStorage.setItem(PREF_KEYS.cutLines, val ? "1" : "0")
     updatePrintArea()
 }
 ;(window as any).togglePrintSize = (size: string) => {
     printSize = size as "a6" | "a8"
-    localStorage.setItem("chinese-flashcards-print-size", size)
+    localStorage.setItem(PREF_KEYS.printSize, size)
     updatePrintArea()
 }
 ;(window as any).togglePrintOrientation = (orientation: string) => {
     printOrientation = orientation as "portrait" | "landscape"
-    localStorage.setItem("chinese-flashcards-print-orientation", orientation)
+    localStorage.setItem(PREF_KEYS.printOrientation, orientation)
     updatePrintArea()
 }
 ;(window as any).toggleSettingsModal = () => {
@@ -1906,55 +1935,44 @@ document.addEventListener("click", (e) => {
     } else {
         modal?.classList.add("open")
         history.pushState({ modal: "settings" }, "", "#settings")
-        updateStorageStatus()
+        ;(window as any).showSettingsTab("appearance")
     }
 }
-;(window as any).setTheme = (theme: string) => {
-    // Colors live in index.html under :root[data-theme="…"].
-    const known = [
-        "system",
-        "linen",
-        "linen-dark",
-        "aged-paper",
-        "antique",
-        "warm-sepia",
-    ]
-    if (!known.includes(theme)) theme = "system"
-    document.documentElement.dataset.theme = theme
-    const bar = getComputedStyle(document.documentElement)
-        .getPropertyValue("--bar-bg")
-        .trim()
+;(window as any).setTheme = (pref: string) => {
+    // Colors live only in index.html under [data-theme="…"].
+    if (!THEMES.some((t) => t.id === pref)) pref = "system"
+    localStorage.setItem(PREF_KEYS.theme, pref)
+    applyTheme()
+}
+function themePref(): string {
+    return localStorage.getItem(PREF_KEYS.theme) || "system"
+}
+function applyTheme() {
+    const root = document.documentElement
+    root.dataset.theme = appearanceBoot.resolveTheme(themePref())
+    const css = getComputedStyle(root)
     document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", bar || "#f1ebe2")
-    localStorage.setItem("chinese-flashcards-theme", theme)
+        ?.setAttribute("content", css.getPropertyValue("--bar-bg").trim())
+    // Printed cards always use light colors: in a dark theme, give the print
+    // area and its preview the light theme's colors.
+    const dark = css.colorScheme.includes("dark")
+    for (const el of [document.getElementById("print-area"), document.getElementById("preview-print")]) {
+        if (!el) continue
+        if (dark) el.dataset.theme = appearanceBoot.systemThemes.light
+        else delete el.dataset.theme
+    }
+    applyHanziStyle()
+    renderThemeSwatches()
 }
 ;(window as any).cycleChineseFont = () => {
-    const root = document.documentElement
-    const current = localStorage.getItem("chinese-flashcards-font") || "default"
-    const next = current === "default" ? "noto" : "default"
-
-    if (next === "noto") {
-        root.style.setProperty("--font-chinese", "'Noto Sans SC', sans-serif")
-    } else {
-        root.style.removeProperty("--font-chinese")
-    }
-    localStorage.setItem("chinese-flashcards-font", next)
-    updateToggles()
-}
-;(window as any).toggleChineseFont = (useNoto: boolean) => {
-    // Default: the theme's hanzi face (Song style in Linen / Linen Dark).
-    const root = document.documentElement
-    if (useNoto) {
-        root.style.setProperty("--font-chinese", "'Noto Sans SC', sans-serif")
-    } else {
-        root.style.removeProperty("--font-chinese")
-    }
-    localStorage.setItem(
-        "chinese-flashcards-font",
-        useNoto ? "noto" : "default",
+    ;(window as any).setHanziStyle(
+        effectiveHanziStyle() === "book" ? "clean" : "book",
     )
-    updateToggles()
+}
+// Kept for older callers: true = Clean, false = Book.
+;(window as any).toggleChineseFont = (useClean: boolean) => {
+    ;(window as any).setHanziStyle(useClean ? "clean" : "book")
 }
 async function downloadPdf(): Promise<void> {
     updatePrintArea()
@@ -2074,7 +2092,7 @@ function showPdfReadyModal(url: string): void {
 }
 ;(window as any).setDropdownMode = (mode: "print" | "pdf") => {
     pdfDownloadMode = mode === "pdf"
-    localStorage.setItem("chinese-flashcards-print-mode", mode)
+    localStorage.setItem(PREF_KEYS.printMode, mode)
     document
         .getElementById("mode-btn-print")
         ?.classList.toggle("active", mode === "print")
@@ -2211,6 +2229,219 @@ function stampPrintedCards() {
         printSelectionMode = false
         selectedIndicesForPrint.clear()
         renderMyCards()
+    }
+}
+
+// ── Appearance ──────────────────────────────────────────────────────────────
+
+type SizeTarget = "screen" | "print" // "print" covers both printing and PDF
+type SizeField = "hanzi" | "pinyin" | "english" | "notes"
+const SIZE_FIELDS: SizeField[] = ["hanzi", "pinyin", "english", "notes"]
+const defaultSizes = (): Record<SizeTarget, Record<SizeField, number>> => ({
+    screen: { hanzi: 100, pinyin: 100, english: 100, notes: 100 },
+    print: { hanzi: 100, pinyin: 100, english: 100, notes: 100 },
+})
+function loadSizes() {
+    const sizes = defaultSizes()
+    try {
+        const saved = JSON.parse(localStorage.getItem(PREF_KEYS.textSizes) || "{}")
+        for (const t of ["screen", "print"] as SizeTarget[])
+            for (const f of SIZE_FIELDS) {
+                const v = Number(saved?.[t]?.[f])
+                if (v >= 50 && v <= 200) sizes[t][f] = v
+            }
+    } catch {}
+    return sizes
+}
+let textSizes = loadSizes()
+let sizeTarget: SizeTarget = "screen"
+
+// Sizes are percentages in one object (textSizes). Screen sizes go on :root as
+// --ui-*; printed and PDF cards read --p-*, set on #print-area and its preview.
+function setPrintSizeVars(el: HTMLElement | null) {
+    if (!el) return
+    for (const f of SIZE_FIELDS) el.style.setProperty(`--p-${f}`, String(textSizes.print[f] / 100))
+}
+function applyTextSizes() {
+    const root = document.documentElement
+    for (const f of SIZE_FIELDS) root.style.setProperty(`--ui-${f}`, String(textSizes.screen[f] / 100))
+    setPrintSizeVars(document.getElementById("print-area"))
+    setPrintSizeVars(document.getElementById("preview-print"))
+}
+
+// Theme ids and names. Each id has a [data-theme="id"] block in index.html
+// (scripts/build.ts checks this); swatches show that block's --bg.
+const THEMES: { id: string; name: string }[] = [
+    { id: "system", name: "Automatic" },
+    { id: "linen", name: "Linen" },
+    { id: "linen-dark", name: "Linen Dark" },
+    { id: "slate", name: "Slate" },
+    { id: "moss", name: "Moss" },
+    { id: "night-blue", name: "Night Blue" },
+    { id: "aged-paper", name: "Aged Paper" },
+    { id: "antique", name: "Antique" },
+    { id: "warm-sepia", name: "Warm Sepia" },
+]
+
+function renderThemeSwatches() {
+    const el = document.getElementById("theme-swatches")
+    if (!el) return
+    const current = themePref()
+    const { light, dark } = appearanceBoot.systemThemes
+    el.innerHTML = THEMES.map((t) => {
+        const chip =
+            t.id === "system"
+                ? `<i><b data-theme="${light}"></b><b data-theme="${dark}"></b></i>`
+                : `<i data-theme="${t.id}"></i>`
+        return `<button type="button" class="ap-swatch" role="radio" aria-checked="${t.id === current}" onclick="window.setTheme('${t.id}')">${chip}${t.name}</button>`
+    }).join("")
+}
+
+// Hanzi style: "clean" (sans, the default) or "book" (Song). The typefaces
+// themselves are defined once in index.html (--hanzi-clean, --hanzi-book).
+type HanziStyle = "clean" | "book"
+function effectiveHanziStyle(): HanziStyle {
+    // "song" is how earlier versions stored Book; anything else means Clean.
+    const v = localStorage.getItem(PREF_KEYS.hanzi)
+    return v === "book" || v === "song" ? "book" : "clean"
+}
+function applyHanziStyle() {
+    const style = effectiveHanziStyle()
+    // The print area and preview may carry their own data-theme, so set it there too.
+    for (const el of [document.documentElement, document.getElementById("print-area"), document.getElementById("preview-print")]) {
+        if (!el) continue
+        if (style === "book") el.style.setProperty("--font-chinese", "var(--hanzi-book)")
+        else el.style.removeProperty("--font-chinese")
+    }
+    document.getElementById("hanzi-clean")?.setAttribute("aria-pressed", String(style === "clean"))
+    document.getElementById("hanzi-book")?.setAttribute("aria-pressed", String(style === "book"))
+}
+;(window as any).setHanziStyle = (style: HanziStyle) => {
+    localStorage.setItem(PREF_KEYS.hanzi, style)
+    applyHanziStyle()
+    updateToggles()
+}
+
+function englishLayout(): "list" | "inline" {
+    return localStorage.getItem(PREF_KEYS.english) === "inline" ? "inline" : "list"
+}
+function applyEnglishLayout() {
+    const layout = englishLayout()
+    document.documentElement.dataset.english = layout
+    document.getElementById("english-list")?.setAttribute("aria-pressed", String(layout === "list"))
+    document.getElementById("english-inline")?.setAttribute("aria-pressed", String(layout === "inline"))
+}
+;(window as any).setEnglishLayout = (layout: "list" | "inline") => {
+    localStorage.setItem(PREF_KEYS.english, layout)
+    applyEnglishLayout()
+    renderAppearancePreviews()
+}
+
+function updateSizeControls() {
+    document.querySelectorAll<HTMLButtonElement>("[data-size-target]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.sizeTarget === sizeTarget)),
+    )
+    for (const f of SIZE_FIELDS) {
+        const input = document.getElementById(`size-${f}`) as HTMLInputElement | null
+        const out = document.getElementById(`size-${f}-out`)
+        if (input) input.value = String(textSizes[sizeTarget][f])
+        if (out) out.textContent = `${textSizes[sizeTarget][f]}%`
+    }
+    setPrintSizeVars(document.getElementById("preview-print"))
+    const cap = document.getElementById("preview-print-caption")
+    if (cap) cap.textContent = `Print and PDF: ${printSizeText(printSize)} (front and back)`
+    document.querySelectorAll<HTMLElement>(".ap-preview").forEach((p) =>
+        p.classList.toggle(
+            "is-active",
+            (p.dataset.preview === "screen") === (sizeTarget === "screen"),
+        ),
+    )
+}
+;(window as any).setSizeTarget = (t: SizeTarget) => {
+    sizeTarget = t
+    updateSizeControls()
+}
+;(window as any).setTextSize = (field: SizeField, value: string) => {
+    textSizes[sizeTarget][field] = Number(value)
+    localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
+    applyTextSizes()
+    updateSizeControls()
+    fitPreviewFrames()
+}
+;(window as any).resetTextSizes = () => {
+    textSizes[sizeTarget] = defaultSizes()[sizeTarget]
+    localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
+    applyTextSizes()
+    updateSizeControls()
+    fitPreviewFrames()
+}
+
+function previewCard(): any {
+    const fromCollection = getMyCards().find((c: any) => !c.hidden)
+    const anyCard = Object.values(collections)
+        .flatMap((col) => col.cards)
+        .find((c: any) => !c.hidden)
+    return (
+        fromCollection ||
+        anyCard || { id: "preview", simp: "你好", pinyin: "nǐ hǎo", english: "hello; hi", hsk: 1, notes: "Most common greeting" }
+    )
+}
+
+// Previews are drawn at full size and scaled down to fit the dialog.
+const SCREEN_PREVIEW_SCALE = 0.5
+function renderAppearancePreviews() {
+    const card = previewCard()
+    const screen = document.getElementById("preview-screen")
+    if (screen) {
+        screen.innerHTML = `<span class="ap-scale" style="transform: scale(${SCREEN_PREVIEW_SCALE})">${cardHtml(card, false, 0, "both")}</span>`
+    }
+    const print = document.getElementById("preview-print")
+    if (print) {
+        const isA8 = printSize === "a8"
+        const layout = isA8 ? "a8-layout" : ""
+        const orient = printOrientation === "landscape" ? "landscape-orientation" : ""
+        const side = (s: "front" | "back") =>
+            `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, false, 0, s)}</div></div></span></span>`
+        print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
+    }
+    fitPreviewFrames()
+}
+function fitPreviewFrames() {
+    const screen = document.getElementById("preview-screen")
+    const inner = screen?.querySelector<HTMLElement>(".ap-scale")
+    if (screen && inner) {
+        screen.style.width = `${inner.offsetWidth * SCREEN_PREVIEW_SCALE}px`
+        screen.style.height = `${inner.offsetHeight * SCREEN_PREVIEW_SCALE}px`
+    }
+    const pxPerMm = 96 / 25.4
+    const w = PRINT_SIZES[printSize].widthMm * pxPerMm
+    const h = PRINT_SIZES[printSize].heightMm * pxPerMm
+    const targetH = screen ? Math.max(200, parseFloat(screen.style.height) || 260) : 260
+    const scale = Math.min(targetH / h, 1.4)
+    document.querySelectorAll<HTMLElement>("#preview-print .pp-card").forEach((c) => {
+        c.style.width = `${w * scale}px`
+        c.style.height = `${h * scale}px`
+        const s = c.querySelector<HTMLElement>(".ap-scale")
+        if (s) s.style.transform = `scale(${scale})`
+    })
+}
+
+;(window as any).showSettingsTab = (tab: "appearance" | "backup") => {
+    const isAppearance = tab === "appearance"
+    document.getElementById("settings-tab-appearance")?.setAttribute("aria-selected", String(isAppearance))
+    document.getElementById("settings-tab-backup")?.setAttribute("aria-selected", String(!isAppearance))
+    const a = document.getElementById("settings-appearance")
+    const b = document.getElementById("settings-backup")
+    if (a) a.hidden = !isAppearance
+    if (b) b.hidden = isAppearance
+    if (isAppearance) {
+        renderThemeSwatches()
+        applyHanziStyle()
+        applyEnglishLayout()
+        renderAppearancePreviews()
+        updateSizeControls()
+    } else {
+        updateStorageStatus()
     }
 }
 

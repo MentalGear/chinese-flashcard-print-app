@@ -10,8 +10,21 @@
 
 <title>Chinese Cards</title>
 <script>
-  try { document.documentElement.dataset.theme = localStorage.getItem("chinese-flashcards-theme") || "system" }
-  catch (e) { document.documentElement.dataset.theme = "system" }
+  // Theme setup that must run before first paint. app.ts reads themeKey and
+  // resolveTheme from here, so they are defined only once.
+  window.__appearance = {
+    themeKey: "chinese-flashcards-theme",
+    systemThemes: { light: "linen", dark: "linen-dark" },
+    resolveTheme: function (pref) {
+      if (pref !== "system") return pref
+      var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      return dark ? this.systemThemes.dark : this.systemThemes.light
+    },
+  }
+  try {
+    document.documentElement.dataset.theme = window.__appearance.resolveTheme(
+      localStorage.getItem(window.__appearance.themeKey) || "system")
+  } catch (e) { document.documentElement.dataset.theme = "linen" }
 </script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,11 +34,12 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 /* ── THEMES ──────────────────────────────────────
-   Set by data-theme on <html> (see the inline script below and setTheme in
-   app.ts). Every text/background pair here meets WCAG AA (4.5:1 for text,
-   3:1 for borders on cards). "system" = Linen, or Linen Dark when
-   the OS is in dark mode. */
-:root {
+   The only definition of each theme's colors. data-theme is set on <html> by
+   the inline script above and setTheme in app.ts; "Automatic" resolves to
+   Linen or Linen Dark there. Swatches and the print area reuse these blocks
+   by carrying their own data-theme. Every text/background pair meets WCAG AA
+   (4.5:1 for text, 3:1 for borders on cards). */
+:root, [data-theme="linen"] {
   /* Linen (default): calm and low-colour; slate teal marks main actions and selection */
   --bg:        #f1ebe2;
   --card-bg:   #fbf9f5;
@@ -53,12 +67,15 @@
   --font-head: 'Source Sans 3', 'Segoe UI', sans-serif;
   --head-weight: 600;
   --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
-  /* Hanzi in a Song (Ming) face, as in printed textbooks: shows how strokes start and end. */
-  --font-chinese: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif;
+  /* Hanzi typefaces, defined once. "Clean" (sans) is the default; "Book" is the
+     Song/Ming face of printed textbooks. app.ts switches --font-chinese between them. */
+  --hanzi-clean: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --hanzi-book: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif;
+  --font-chinese: var(--hanzi-clean);
   color-scheme: light;
 }
 /* The classic themes keep the serif headings and dark bars. */
-:root[data-theme="aged-paper"], :root[data-theme="antique"], :root[data-theme="warm-sepia"] {
+[data-theme="aged-paper"], [data-theme="antique"], [data-theme="warm-sepia"] {
   --font-head: 'Playfair Display', Georgia, serif;
   --head-weight: 700;
   --bar-border: transparent;
@@ -67,9 +84,8 @@
   --cta-bg: var(--accent);
   --on-cta: var(--primary);
   --overlay: rgba(40, 30, 25, 0.6);
-  --font-chinese: inherit;
 }
-:root[data-theme="aged-paper"] {
+[data-theme="aged-paper"] {
   --bg:        #e7dfcc;
   --card-bg:   #f4efe3;
   --primary:   #4f3f33;
@@ -85,7 +101,7 @@
   --on-bar:    #f4efe3;
   --focus:     #4f3f33;
 }
-:root[data-theme="antique"] {
+[data-theme="antique"] {
   --bg:        #f5f2e8;
   --card-bg:   #fdfaf0;
   --primary:   #5d4037;
@@ -101,7 +117,7 @@
   --on-bar:    #fdfaf0;
   --focus:     #8a4b20;
 }
-:root[data-theme="warm-sepia"] {
+[data-theme="warm-sepia"] {
   --bg:        #f2ece0;
   --card-bg:   #f9f5ed;
   --primary:   #5d4037;
@@ -117,53 +133,97 @@
   --on-bar:    #f9f5ed;
   --focus:     #795548;
 }
-:root[data-theme="linen-dark"] {
-  --bg:        #262320;
-  --card-bg:   #3a3530;
-  --primary:   #eee8df;
-  --secondary: #cbc3b7;
-  --accent:    #4a443e;
-  --border:    #91877b;
-  --ink:       #f5f0e9;
-  --label:     #c2bab0;
-  --shadow:    rgba(0, 0, 0, 0.4);
-  --action:    #93b7ba;
-  --on-action: #12201f;
-  --cta-bg:    #93b7ba;
-  --on-cta:    #12201f;
-  --bar-bg:    #262320;
-  --on-bar:    #f5f0e9;
-  --bar-border: #47413b;
-  --focus:     #93b7ba;
-  --tag-bg:    #4a443e;
-  --tag-ink:   #e2dbd0;
-  --overlay:   rgba(0, 0, 0, 0.6);
+[data-theme="linen-dark"] {
+  --bg:         #302c28;
+  --card-bg:    #45403a;
+  --primary:    #f0eae1;
+  --secondary:  #d3cbc0;
+  --accent:     #554f48;
+  --border:     #9b9184;
+  --ink:        #f6f1ea;
+  --label:      #cbc3b8;
+  --shadow:     rgba(0, 0, 0, 0.35);
+  --action:     #9cc0c2;
+  --on-action:  #132322;
+  --cta-bg:     #9cc0c2;
+  --on-cta:     #132322;
+  --bar-bg:     #302c28;
+  --on-bar:     #f6f1ea;
+  --bar-border: #4a443e;
+  --focus:      #9cc0c2;
+  --tag-bg:     #554f48;
+  --tag-ink:    #ebe4da;
+  --overlay:    rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] {
-    --bg:        #262320;
-    --card-bg:   #3a3530;
-    --primary:   #eee8df;
-    --secondary: #cbc3b7;
-    --accent:    #4a443e;
-    --border:    #91877b;
-    --ink:       #f5f0e9;
-    --label:     #c2bab0;
-    --shadow:    rgba(0, 0, 0, 0.4);
-    --action:    #93b7ba;
-    --on-action: #12201f;
-    --cta-bg:    #93b7ba;
-    --on-cta:    #12201f;
-    --bar-bg:    #262320;
-    --on-bar:    #f5f0e9;
-    --bar-border: #47413b;
-    --focus:     #93b7ba;
-    --tag-bg:    #4a443e;
-    --tag-ink:   #e2dbd0;
-    --overlay:   rgba(0, 0, 0, 0.6);
-    color-scheme: dark;
-  }
+[data-theme="slate"] {
+  --bg:         #2b3335;
+  --card-bg:    #3d4749;
+  --primary:    #edf0ef;
+  --secondary:  #cdd5d3;
+  --accent:     #4b5658;
+  --border:     #94a09f;
+  --ink:        #f1f3f1;
+  --label:      #c4cdcb;
+  --shadow:     rgba(0, 0, 0, 0.35);
+  --action:     #a3c7c8;
+  --on-action:  #122324;
+  --cta-bg:     #a3c7c8;
+  --on-cta:     #122324;
+  --bar-bg:     #2b3335;
+  --on-bar:     #f1f3f1;
+  --bar-border: #445052;
+  --focus:      #a3c7c8;
+  --tag-bg:     #4b5658;
+  --tag-ink:    #e6ecea;
+  --overlay:    rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+[data-theme="moss"] {
+  --bg:         #2e312b;
+  --card-bg:    #41453d;
+  --primary:    #efeee6;
+  --secondary:  #d0d1c5;
+  --accent:     #50544b;
+  --border:     #9a9e90;
+  --ink:        #f3f2ea;
+  --label:      #c8c9bc;
+  --shadow:     rgba(0, 0, 0, 0.35);
+  --action:     #a0c4c3;
+  --on-action:  #132322;
+  --cta-bg:     #a0c4c3;
+  --on-cta:     #132322;
+  --bar-bg:     #2e312b;
+  --on-bar:     #f3f2ea;
+  --bar-border: #464a42;
+  --focus:      #a0c4c3;
+  --tag-bg:     #50544b;
+  --tag-ink:    #e8e8de;
+  --overlay:    rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+[data-theme="night-blue"] {
+  --bg:         #272d37;
+  --card-bg:    #38404d;
+  --primary:    #edeff3;
+  --secondary:  #ccd2db;
+  --accent:     #465061;
+  --border:     #959eac;
+  --ink:        #f1f2f5;
+  --label:      #c3c9d3;
+  --shadow:     rgba(0, 0, 0, 0.35);
+  --action:     #a2c6c8;
+  --on-action:  #122324;
+  --cta-bg:     #a2c6c8;
+  --on-cta:     #122324;
+  --bar-bg:     #272d37;
+  --on-bar:     #f1f2f5;
+  --bar-border: #3f4757;
+  --focus:      #a2c6c8;
+  --tag-bg:     #465061;
+  --tag-ink:    #e4e8ee;
+  --overlay:    rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
 }
 
 html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
@@ -485,7 +545,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 
 @media screen {
-  .canvas .card {
+  .canvas .card, #preview-screen .card {
     width: 100%;
     min-height: calc(340px * (148.5 / 105)); /* Minimum height based on aspect ratio */
     height: auto;
@@ -748,6 +808,100 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-wrapper:has(.print-checkbox-wrapper.show .print-checkbox:checked) .card {
   outline: 2px solid var(--focus); outline-offset: 3px;
 }
+/* ── SEGMENTED CONTROL ───────────────────────── */
+.seg-control { display: inline-flex; gap: 2px; padding: 3px; background: var(--accent); border-radius: 8px; }
+.seg-control button {
+  border: none; background: transparent; color: var(--label); font: inherit; font-size: .9rem; font-weight: 600;
+  padding: 5px 12px; border-radius: 6px; cursor: pointer;
+}
+.seg-control button:hover { color: var(--ink); }
+.seg-control button[aria-pressed="true"], .seg-control button[aria-selected="true"] {
+  background: var(--card-bg); color: var(--ink);
+  box-shadow: 0 1px 2px var(--shadow), 0 0 0 1px color-mix(in srgb, var(--border) 35%, transparent);
+}
+.hanzi-sample { font-size: 1.05rem; margin-right: 3px; }
+.btn-link { background: none; border: none; color: var(--focus); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; padding: 6px 0; }
+.btn-link:hover { text-decoration: underline; }
+
+/* ── SETTINGS: APPEARANCE ─────────────────────── */
+.modal-settings { max-width: 860px; width: 94vw; height: min(92vh, 790px); max-height: 92vh; }
+.modal-settings .settings-body { flex: 1; }
+.settings-header-row { display: flex; align-items: center; gap: 16px; }
+.settings-tabs { margin: 0 auto; }
+.settings-body { padding: 0 !important; overflow-y: auto; }
+#settings-backup { padding: 24px 25px; }
+.ap-note { font-size: .9rem; color: var(--label); margin: 0 0 12px; }
+.ap-stage {
+  display: flex; justify-content: center; align-items: flex-start; gap: 28px; flex-wrap: wrap;
+  padding: 14px 16px 10px; background: var(--bg); border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+.ap-preview {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: none; border: none; padding: 6px; border-radius: 12px; cursor: pointer; font: inherit; color: inherit;
+}
+.ap-frame { display: block; position: relative; overflow: hidden; border-radius: 8px; pointer-events: none; text-align: left; }
+.ap-preview.is-active .ap-frame { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
+.ap-caption { font-size: .85rem; font-weight: 600; color: var(--label); }
+.ap-preview.is-active .ap-caption { color: var(--ink); }
+.ap-scale { position: absolute; top: 0; left: 0; transform-origin: top left; }
+#preview-screen .card-wrapper { width: 340px; margin: 0; }
+#preview-screen .print-checkbox-wrapper { display: none !important; }
+.print-preview { background: transparent; }
+.print-preview .pp-pair { display: flex; gap: 10px; }
+.print-preview .pp-card { position: relative; overflow: hidden; background: #fff; border: 1px dashed #b8ae9f; border-radius: 3px; }
+.ap-controls { padding: 14px 25px 6px; display: flex; flex-direction: column; gap: 14px; }
+.ap-row { display: flex; gap: 32px; flex-wrap: wrap; }
+.ap-label { font-size: .9rem; font-weight: 600; color: var(--secondary); margin: 0 0 8px; }
+.ap-size-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.ap-size-head .ap-label { margin: 0; }
+.ap-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 32px; }
+@media (max-width: 640px) { .ap-sliders { grid-template-columns: 1fr; } }
+.ap-slider { display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; align-items: center; gap: 10px; padding: 6px 0; }
+.ap-slider label { font-size: .95rem; color: var(--ink); }
+.ap-slider input { width: 100%; accent-color: var(--focus); }
+.ap-slider output { font-size: .85rem; color: var(--label); text-align: right; font-variant-numeric: tabular-nums; }
+.ap-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap-swatch {
+  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: .88rem; color: var(--ink);
+  background: var(--card-bg); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 8px; padding: 4px 9px 4px 4px; cursor: pointer;
+}
+.ap-swatch i { width: 18px; height: 18px; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.18); background: var(--bg); }
+.ap-swatch i b { flex: 1; background: var(--bg); }
+.ap-swatch[aria-checked="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+
+/* ── ENGLISH MEANINGS: ONE LINE ───────────────── */
+:root[data-english="inline"] .definition-list { display: block; }
+:root[data-english="inline"] .definition-item { display: inline; }
+:root[data-english="inline"] .definition-item::before { content: none; }
+:root[data-english="inline"] .definition-item:not(:last-child)::after { content: ";\00a0 "; color: var(--label); }
+:root[data-english="inline"] .print-back .definition-item:not(:last-child)::after,
+:root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: #8b7a66; }
+.ui-card-combined .definition-item { font-size: inherit; }
+
+/* ── COLLECTION HEADER ────────────────────────── */
+.collection-view-header.ch {
+  display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; gap: 16px;
+  border-bottom: 1px solid var(--border); padding: 16px 0 14px;
+}
+.ch-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ch-right { justify-content: flex-end; }
+.ch-mid { text-align: center; min-width: 0; }
+.ch-title {
+  font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 2rem; line-height: 1.15;
+  color: var(--primary); margin: 0; cursor: pointer; letter-spacing: -0.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ch-count { font-size: .9rem; color: var(--label); font-weight: 600; margin-top: 2px; }
+.ch-btn { height: 38px; padding: 0 14px; gap: 6px; }
+.ch-btn svg { flex-shrink: 0; }
+@media (max-width: 600px) {
+  .collection-view-header.ch { gap: 8px; }
+  .ch-btn { padding: 0 10px; }
+  .ch-btn .btn-label { display: none; }
+  .ch-title { font-size: 1.5rem; }
+}
+
 /* ── KEYBOARD FOCUS ──────────────────────────── */
 :where(button, a, select, input, [tabindex]):focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
@@ -755,17 +909,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .topbar :focus-visible, .bottombar :focus-visible { outline-color: var(--on-bar); }
 
 /* ── PRINT COLORS ──────────────────────────────── */
-/* Printed cards and PDFs always use light paper colors, even in a dark theme. */
-:root[data-theme="linen-dark"] #print-area {
-  --card-bg: #ffffff; --primary: #2a2420; --secondary: #5c534b; --accent: #e5ded3;
-  --border: #968c80; --ink: #221d19; --label: #675e55; --tag-bg: #e5ded3; --tag-ink: #3f3731; color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] #print-area {
-    --card-bg: #ffffff; --primary: #2a2420; --secondary: #5c534b; --accent: #e5ded3;
-    --border: #968c80; --ink: #221d19; --label: #675e55; --tag-bg: #e5ded3; --tag-ink: #3f3731; color-scheme: light;
-  }
-}
+/* In dark themes app.ts gives #print-area and the preview data-theme="linen",
+   so printed cards and PDFs use the light Linen colors from the block above. */
 
 /* ══════════════════════════════════════════════════
    PRINT
@@ -778,15 +923,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* Applied to <html> while Snapdom captures each sheet.
    Mirrors @media print so Snapdom reads real computed styles.
    Snapdom handles ::before/::after natively — no DOM injection needed. */
-html.pdf-rendering #print-area {
+:is(html.pdf-rendering, .print-preview) #print-area {
   display: block !important; position: fixed !important;
   left: -9999px !important; top: 0 !important;
   background: white !important; padding: 0 !important;
   pointer-events: none !important;
 }
+.print-preview, .print-preview * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-html.pdf-rendering .card-action-btn, html.pdf-rendering .card-edit-btn { display: none !important; }
-html.pdf-rendering .print-sheet {
+:is(html.pdf-rendering, .print-preview) .card-action-btn,
+:is(html.pdf-rendering, .print-preview) .card-edit-btn { display: none !important; }
+:is(html.pdf-rendering, .print-preview) .print-sheet {
   display: grid !important;
   grid-template-columns: 105mm 105mm !important;
   grid-template-rows: 148.5mm 148.5mm !important;
@@ -794,169 +941,172 @@ html.pdf-rendering .print-sheet {
   margin: 0 !important; padding: 0 !important;
   background: white !important; overflow: hidden !important;
 }
-html.pdf-rendering .print-card-outer {
+:is(html.pdf-rendering, .print-preview) .print-card-outer {
   width: 105mm !important; height: 148.5mm !important;
   box-sizing: border-box !important; border: none !important;
   background: white !important; overflow: hidden !important;
 }
-html.pdf-rendering .print-card-outer .card {
+:is(html.pdf-rendering, .print-preview) .print-card-outer .card {
   border: none !important; box-shadow: none !important;
   width: 100% !important; height: 100% !important;
   background: transparent !important; padding: 24px !important;
   box-sizing: border-box !important;
   display: flex !important; flex-direction: column !important;
 }
-html.pdf-rendering .print-front .print-card-outer {
+:is(html.pdf-rendering, .print-preview) .print-front .print-card-outer {
   display: flex !important; align-items: center !important;
   justify-content: center !important; align-content: center !important;
 }
-html.pdf-rendering .print-back .card {
+:is(html.pdf-rendering, .print-preview) .print-back .card {
   align-content: initial !important; color: #5d4b3e !important; position: relative !important;
 }
-html.pdf-rendering .print-hsk-badge {
+:is(html.pdf-rendering, .print-preview) .print-hsk-badge {
   position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: #8b7a66 !important;
 }
-html.pdf-rendering .print-front .big-char {
+:is(html.pdf-rendering, .print-preview) .print-front .big-char {
   --calculated-size: calc(105mm * 0.8 / var(--char-count));
-  font-size: min(10rem, var(--calculated-size)) !important;
+  font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   color: #5d4b3e !important; margin: 0 !important;
   line-height: 1 !important; white-space: nowrap !important; margin-bottom: 20px !important;
 }
-html.pdf-rendering .print-back .card-field-value { color: #5d4b3e !important; font-size: 2.2rem !important; }
-html.pdf-rendering .print-back .card-sig-line,
-html.pdf-rendering .print-back .card-rule { background: #bdb29a !important; }
-html.pdf-rendering .show-cut-lines { position: relative !important; }
-html.pdf-rendering .cut-line-h {
+:is(html.pdf-rendering, .print-preview) .print-back .card-field-value { color: #5d4b3e !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
+:is(html.pdf-rendering, .print-preview) .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
+:is(html.pdf-rendering, .print-preview) .print-back .definition-item { font-size: inherit !important; }
+:is(html.pdf-rendering, .print-preview) .print-back .card-sig-line,
+:is(html.pdf-rendering, .print-preview) .print-back .card-rule { background: #bdb29a !important; }
+:is(html.pdf-rendering, .print-preview) .show-cut-lines { position: relative !important; }
+:is(html.pdf-rendering, .print-preview) .cut-line-h {
   position: absolute !important; top: 50%; left: 0 !important; right: 0 !important; height: 0 !important;
   border-top: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
 }
-html.pdf-rendering .cut-line-v {
+:is(html.pdf-rendering, .print-preview) .cut-line-v {
   position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50%; width: 0 !important;
   border-left: 1px dashed #ccc !important; z-index: 100 !important; pointer-events: none !important;
 }
 /* ── A8 LAYOUT (pdf-rendering) ──────────────────────────────────────────── */
-html.pdf-rendering .a8-layout.print-sheet {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-sheet {
   grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
   grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
 }
-html.pdf-rendering .a8-layout .print-card-outer {
+:is(html.pdf-rendering, .print-preview) .a8-layout .print-card-outer {
   width: 52.5mm !important; height: 74.25mm !important;
 }
-html.pdf-rendering .a8-layout.print-front .big-char {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-front .big-char {
   --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
-  font-size: min(10rem, var(--calculated-size)) !important;
+  font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   margin-bottom: 6px !important;
 }
-html.pdf-rendering .a8-layout.print-back .print-card-outer {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-wrapper {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-wrapper {
   width: 100% !important; height: 100% !important;
   /* Portrait: no rotation — card fills cell naturally */
 }
 /* Landscape mode: rotate A8 back as before */
-html.pdf-rendering .landscape-orientation.a8-layout.print-back .card-wrapper {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-back .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
   transform: rotate(90deg) !important;
   transform-origin: center center !important;
 }
-html.pdf-rendering .a8-layout.print-back .card {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
   color: #5d4b3e !important; position: relative !important; align-content: initial !important;
 }
-html.pdf-rendering .a8-layout .print-hsk-badge {
+:is(html.pdf-rendering, .print-preview) .a8-layout .print-hsk-badge {
   top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-field-label {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-label {
   font-size: 0.5rem !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-field-value {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-value {
   color: #5d4b3e !important; font-size: 0.85rem !important;
 }
-html.pdf-rendering .a8-layout.print-back .pinyin-value {
-  font-size: 1rem !important;
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .pinyin-value {
+  font-size: calc(1rem * var(--p-pinyin, 1)) !important;
 }
-html.pdf-rendering .a8-layout.print-back .english-value {
-  font-size: 0.65rem !important;
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .english-value {
+  font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-rule {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-rule {
   background: #bdb29a !important; margin: 3px 0 !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-sig-line {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-sig-line {
   background: #bdb29a !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-sig-value {
-  font-size: 0.6rem !important;
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-sig-value {
+  font-size: calc(0.6rem * var(--p-notes, 1)) !important;
 }
-html.pdf-rendering .a8-layout.print-back .card-field {
+:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field {
   margin-bottom: 4px !important;
 }
 /* A8 back compact layout */
-html.pdf-rendering .a8-flashcard-back {
+:is(html.pdf-rendering, .print-preview) .a8-flashcard-back {
   display: flex !important; flex-direction: column !important;
   flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
 }
-html.pdf-rendering .a8-def-wrapper {
+:is(html.pdf-rendering, .print-preview) .a8-def-wrapper {
   flex: 1 !important; min-height: 0 !important;
   overflow: hidden !important; position: relative !important;
 }
-html.pdf-rendering .a8-def-text {
-  font-size: 0.65rem !important; line-height: 1.5 !important; color: #5d4b3e !important;
+:is(html.pdf-rendering, .print-preview) .a8-def-text {
+  font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: #5d4b3e !important;
 }
-html.pdf-rendering .a8-def-fade {
+:is(html.pdf-rendering, .print-preview) .a8-def-fade {
   position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
   height: 14px !important;
   background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
   pointer-events: none !important;
 }
-html.pdf-rendering .a8-notes {
+:is(html.pdf-rendering, .print-preview) .a8-notes {
   flex-shrink: 0 !important; padding-top: 3px !important;
 }
-html.pdf-rendering .a8-notes-rule {
+:is(html.pdf-rendering, .print-preview) .a8-notes-rule {
   border: none !important; border-top: 1px solid #bdb29a !important;
   margin: 3px 0 4px 0 !important; height: 0 !important;
 }
-html.pdf-rendering .a8-notes-value {
-  font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
+:is(html.pdf-rendering, .print-preview) .a8-notes-value {
+  font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: #5d4b3e !important;
   line-height: 1.3 !important; overflow: hidden !important;
-  max-height: calc(0.6rem * 1.3 * 4) !important;
+  max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
 }
-html.pdf-rendering .a8-def-item {
-  display: inline !important; font-size: 0.65rem !important; color: #5d4b3e !important;
+:is(html.pdf-rendering, .print-preview) .a8-def-item {
+  display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: #5d4b3e !important;
 }
-html.pdf-rendering .a8-def-bullet {
-  color: #bdb29a !important; margin: 0 2px !important; font-size: 0.65rem !important;
+:is(html.pdf-rendering, .print-preview) .a8-def-bullet {
+  color: #bdb29a !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
 /* A6 landscape orientation */
-html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
   position: absolute !important;
   width: 148.5mm !important; height: 105mm !important;
   top: 21.75mm !important; left: -21.75mm !important;
   transform: rotate(90deg) !important; transform-origin: center center !important;
 }
-html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card {
   width: 100% !important; height: 100% !important;
 }
-html.pdf-rendering .landscape-orientation:not(.a8-layout) .print-front .big-char {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-front .big-char {
   --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
-  font-size: min(10rem, var(--calculated-size)) !important;
+  font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
 }
-/* A8 landscape orientation — front rotated, back already landscape */
-html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer {
+/* A8 landscape orientation — front rotated,
+back already landscape */
+:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
   transform: rotate(90deg) !important; transform-origin: center center !important;
 }
-html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
 }
 
@@ -1010,7 +1160,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
   }
   .print-front .big-char {
     --calculated-size: calc(105mm * 0.8 / var(--char-count));
-    font-size: min(10rem, var(--calculated-size)) !important;
+    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
     color: #5d4b3e !important; /* Aged Paper primary color */
     margin: 0 !important;
     line-height: 1 !important;
@@ -1031,8 +1181,10 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
   }
   .print-back .card-field-value {
     color: #5d4b3e !important;
-    font-size: 2.2rem !important;
+    font-size: calc(2.2rem * var(--p-pinyin, 1)) !important;
   }
+  .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
+  .print-back .definition-item { font-size: inherit !important; }
   .print-back .card-sig-line, .print-back .card-rule {
     background: #bdb29a !important; /* Aged Paper border color */
   }
@@ -1058,7 +1210,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
   }
   .a8-layout.print-front .big-char {
     --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
-    font-size: min(10rem, var(--calculated-size)) !important;
+    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
     margin-bottom: 6px !important;
   }
   .a8-layout.print-back .print-card-outer {
@@ -1090,10 +1242,10 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     color: #5d4b3e !important; font-size: 0.85rem !important;
   }
   .a8-layout.print-back .pinyin-value {
-    font-size: 1rem !important;
+    font-size: calc(1rem * var(--p-pinyin, 1)) !important;
   }
   .a8-layout.print-back .english-value {
-    font-size: 0.65rem !important;
+    font-size: calc(0.65rem * var(--p-english, 1)) !important;
   }
   .a8-layout.print-back .card-rule {
     background: #bdb29a !important; margin: 3px 0 !important;
@@ -1102,7 +1254,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     background: #bdb29a !important;
   }
   .a8-layout.print-back .card-sig-value {
-    font-size: 0.6rem !important;
+    font-size: calc(0.6rem * var(--p-notes, 1)) !important;
   }
   .a8-layout.print-back .card-field {
     margin-bottom: 4px !important;
@@ -1117,7 +1269,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     overflow: hidden !important; position: relative !important;
   }
   .a8-def-text {
-    font-size: 0.65rem !important; line-height: 1.5 !important; color: #5d4b3e !important;
+    font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: #5d4b3e !important;
   }
   .a8-def-fade {
     position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
@@ -1133,15 +1285,15 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     margin: 3px 0 4px 0 !important; height: 0 !important;
   }
   .a8-notes-value {
-    font-size: 0.6rem !important; font-style: italic !important; color: #5d4b3e !important;
+    font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: #5d4b3e !important;
     line-height: 1.3 !important; overflow: hidden !important;
-    max-height: calc(0.6rem * 1.3 * 4) !important;
+    max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
   }
   .a8-def-item {
-    display: inline !important; font-size: 0.65rem !important; color: #5d4b3e !important;
+    display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: #5d4b3e !important;
   }
   .a8-def-bullet {
-    color: #bdb29a !important; margin: 0 2px !important; font-size: 0.65rem !important;
+    color: #bdb29a !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
   }
   /* A6 landscape orientation */
   .landscape-orientation:not(.a8-layout) .print-card-outer {
@@ -1158,7 +1310,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
   }
   .landscape-orientation:not(.a8-layout) .print-front .big-char {
     --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
-    font-size: min(10rem, var(--calculated-size)) !important;
+    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   }
   /* A8 landscape orientation — rotate front cards */
   .landscape-orientation.a8-layout.print-front .print-card-outer {
@@ -1227,7 +1379,7 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
 }
 .card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
 </style>
-<script type="module" crossorigin src="./index-8z8wp2f6.js"></script></head>
+<script type="module" crossorigin src="./index-y2v30axv.js"></script></head>
 <body>
 <div class="app">
   <!-- TOP BAR -->
@@ -1266,8 +1418,8 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
             <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
               Layout
               <select id="print-size-select" onchange="window.togglePrintSize(this.value)" style="margin-left: auto; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: 0.8rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; font-family: var(--font-body);">
-                <option value="a6">A6 — 4 / page</option>
-                <option value="a8">A8 — 16 / page</option>
+                <option value="a6">A6</option>
+                <option value="a8">A8</option>
               </select>
             </label>
             <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
@@ -1644,40 +1796,84 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
 
 <!-- SETTINGS MODAL -->
 <div class="overlay" id="settings-modal">
-  <div class="dialog modal-medium">
+  <div class="dialog modal-medium modal-settings" role="dialog" aria-labelledby="settings-title">
     <header class="modal-header">
-      <div class="modal-header-row">
-        <h2 class="modal-title">Settings</h2>
-        <button class="modal-close" onclick="window.toggleSettingsModal()">✕</button>
+      <div class="modal-header-row settings-header-row">
+        <h2 class="modal-title" id="settings-title">Settings</h2>
+        <div class="seg-control settings-tabs" role="tablist" aria-label="Settings sections">
+          <button role="tab" id="settings-tab-appearance" aria-selected="true" aria-controls="settings-appearance" onclick="window.showSettingsTab('appearance')">Appearance</button>
+          <button role="tab" id="settings-tab-backup" aria-selected="false" aria-controls="settings-backup" onclick="window.showSettingsTab('backup')">Backup</button>
+        </div>
+        <button class="modal-close" onclick="window.toggleSettingsModal()" aria-label="Close settings">✕</button>
       </div>
     </header>
-    <div class="modal-body" style="padding: 25px;">
-      <div class="form-row">
-        <label>Color theme</label>
-        <select id="theme-select" class="ui-input" onchange="window.setTheme(this.value)">
-          <option value="system">Automatic (Linen / Linen Dark)</option>
-          <option value="linen">Linen</option>
-          <option value="linen-dark">Linen Dark</option>
-          <option value="aged-paper">Aged Paper</option>
-          <option value="antique">Antique Paper</option>
-          <option value="warm-sepia">Warm Sepia</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <label>Backup</label>
-        <p id="storage-status" style="font-size: 0.85rem; color: var(--label); margin: 0 0 8px;"></p>
+    <div class="modal-body settings-body">
+      <section id="settings-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance">
+        <div class="ap-stage">
+          <button type="button" class="ap-preview" data-preview="screen" onclick="window.setSizeTarget('screen')" aria-label="Adjust text size on screen">
+            <span class="ap-frame" id="preview-screen"></span>
+            <span class="ap-caption">On screen</span>
+          </button>
+          <button type="button" class="ap-preview" data-preview="print" onclick="window.setSizeTarget('print')" aria-label="Adjust text size for printed cards and PDF">
+            <span class="ap-frame print-preview" id="preview-print"></span>
+            <span class="ap-caption" id="preview-print-caption">Print and PDF</span>
+          </button>
+        </div>
+
+        <div class="ap-controls">
+          <div class="ap-group">
+            <p class="ap-label" id="ap-theme-label">Theme</p>
+            <div class="ap-swatches" id="theme-swatches" role="radiogroup" aria-labelledby="ap-theme-label"></div>
+          </div>
+          <div class="ap-row">
+            <div class="ap-group">
+              <p class="ap-label" id="ap-hanzi-label">Hanzi style</p>
+              <div class="seg-control" role="group" aria-labelledby="ap-hanzi-label">
+                <button id="hanzi-clean" aria-pressed="false" onclick="window.setHanziStyle('clean')" title="Clean: plain strokes of even width"><span class="hanzi-sample" style="font-family: var(--hanzi-clean)">字</span> Clean</button>
+                <button id="hanzi-book" aria-pressed="false" onclick="window.setHanziStyle('book')" title="Book: the Song style of printed textbooks"><span class="hanzi-sample" style="font-family: var(--hanzi-book)">字</span> Book</button>
+              </div>
+            </div>
+            <div class="ap-group">
+              <p class="ap-label" id="ap-english-label">English meanings</p>
+              <div class="seg-control" role="group" aria-labelledby="ap-english-label">
+                <button id="english-list" aria-pressed="false" onclick="window.setEnglishLayout('list')">List</button>
+                <button id="english-inline" aria-pressed="false" onclick="window.setEnglishLayout('inline')">One line</button>
+              </div>
+            </div>
+          </div>
+          <div class="ap-group">
+            <div class="ap-size-head">
+              <p class="ap-label" id="ap-size-label">Text size for</p>
+              <div class="seg-control" role="group" aria-labelledby="ap-size-label">
+                <button data-size-target="screen" aria-pressed="true" onclick="window.setSizeTarget('screen')">On screen</button>
+                <button data-size-target="print" aria-pressed="false" onclick="window.setSizeTarget('print')">Print &amp; PDF</button>
+              </div>
+            </div>
+            <div class="ap-sliders">
+              <div class="ap-slider"><label for="size-hanzi">Characters</label><input type="range" id="size-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('hanzi', this.value)"><output id="size-hanzi-out" for="size-hanzi"></output></div>
+              <div class="ap-slider"><label for="size-pinyin">Pinyin</label><input type="range" id="size-pinyin" min="70" max="150" step="5" oninput="window.setTextSize('pinyin', this.value)"><output id="size-pinyin-out" for="size-pinyin"></output></div>
+              <div class="ap-slider"><label for="size-english">English</label><input type="range" id="size-english" min="70" max="150" step="5" oninput="window.setTextSize('english', this.value)"><output id="size-english-out" for="size-english"></output></div>
+              <div class="ap-slider"><label for="size-notes">Notes</label><input type="range" id="size-notes" min="70" max="150" step="5" oninput="window.setTextSize('notes', this.value)"><output id="size-notes-out" for="size-notes"></output></div>
+            </div>
+            <button class="btn-link" onclick="window.resetTextSizes()">Reset sizes</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings-backup" role="tabpanel" aria-labelledby="settings-tab-backup" hidden>
+        <p id="storage-status" class="ap-note"></p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="btn btn-secondary" onclick="window.exportBackup()">Export backup</button>
           <button class="btn btn-secondary" onclick="window.chooseBackupFile()">Import backup</button>
         </div>
         <input type="file" id="backup-file-input" accept="application/json,.json" style="display: none;" onchange="window.importBackupFile(this)">
-      </div>
-      <p style="font-size: 0.8rem; color: var(--label); margin: 8px 0 0;">
-        Dictionary: <a href="https://cc-cedict.org/wiki/" target="_blank" rel="noopener" style="color: inherit;">CC-CEDICT</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" style="color: inherit;">CC BY-SA 4.0</a>) via <a href="https://github.com/peterolson/chinese-lexicon" target="_blank" rel="noopener" style="color: inherit;">chinese-lexicon</a>.
-      </p>
+        <p class="ap-note" style="margin-top: 24px;">
+          Dictionary: <a href="https://cc-cedict.org/wiki/" target="_blank" rel="noopener" style="color: inherit;">CC-CEDICT</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" style="color: inherit;">CC BY-SA 4.0</a>) via <a href="https://github.com/peterolson/chinese-lexicon" target="_blank" rel="noopener" style="color: inherit;">chinese-lexicon</a>.
+        </p>
+      </section>
     </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
-      <button class="btn btn-primary" onclick="window.toggleSettingsModal()">Close</button>
+    <footer class="modal-footer" style="padding: 12px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
+      <button class="btn btn-primary" onclick="window.toggleSettingsModal()">Done</button>
     </footer>
   </div>
 </div>
