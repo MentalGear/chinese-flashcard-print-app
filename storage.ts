@@ -167,8 +167,10 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
                 return
             }
             const raw: any = { collections: {}, archivedCollections: {}, currentCollection: meta.currentCollection || "" }
+            written = new Map()
             for (const rec of allReq.result as CollectionRecord[]) {
                 ;(rec.archived ? raw.archivedCollections : raw.collections)[rec.name] = rec.data
+                written.set(rec.key, JSON.stringify(rec.data))
             }
             resolve(normalizeState(raw))
         }
@@ -179,24 +181,29 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
 
 // Writes the whole state in one transaction. The value is copied when put()
 // is called, so later changes to the in-memory objects don't leak in.
+// What each stored record held when last read or written (key -> JSON), so
+// a save writes only the collections that changed and deletes the ones that
+// are gone, still in one transaction.
+let written = new Map<string, string>()
+
 function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
     return new Promise((resolve, reject) => {
         const tx = d.transaction([STORE_COLLECTIONS, STORE_META], "readwrite")
         const store = tx.objectStore(STORE_COLLECTIONS)
-        store.clear()
+        const next = new Map<string, string>()
         const add = (map: Record<string, Collection>, archived: boolean) => {
             for (const name of Object.keys(map)) {
-                const record: CollectionRecord = {
-                    key: (archived ? "archived:" : "active:") + name,
-                    name,
-                    archived,
-                    data: map[name]!,
-                }
+                const key = (archived ? "archived:" : "active:") + name
+                const json = JSON.stringify(map[name])
+                next.set(key, json)
+                if (written.get(key) === json) continue
+                const record: CollectionRecord = { key, name, archived, data: map[name]! }
                 store.put(record)
             }
         }
         add(state.collections, false)
         add(state.archivedCollections, true)
+        for (const key of written.keys()) if (!next.has(key)) store.delete(key)
         tx.objectStore(STORE_META).put(
             {
                 schema: 1,
@@ -205,9 +212,28 @@ function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
             },
             META_KEY,
         )
-        tx.oncomplete = () => resolve()
+        tx.oncomplete = () => {
+            written = next
+            announceSave()
+            resolve()
+        }
         tx.onerror = () => reject(tx.error)
         tx.onabort = () => reject(tx.error)
+    })
+}
+
+// ── Several windows at once ─────────────────────────────────────────────
+// The installed app and a browser tab can be open together. After each
+// save the others are told, and reload from the database.
+const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("chinese-cards-data") : null
+function announceSave() {
+    channel?.postMessage({ type: "saved" })
+}
+export function onOtherWindowSaved(apply: (state: AppState) => void) {
+    channel?.addEventListener("message", async (e) => {
+        if (e.data?.type !== "saved" || !db) return
+        const state = await readFromDb(db).catch(() => null)
+        if (state) apply(state)
     })
 }
 

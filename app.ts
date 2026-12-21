@@ -312,12 +312,13 @@ function cardHtml(
         const editable = !checkboxMode && !preview
 
         const isHidden = !!c.hidden
+        const editing = !preview && c.id === currentEditingCardId
         return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}" data-id="${cardId}" style="${isHidden && !showHiddenCards ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
-            <div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : ""} style="${editable ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : ""} style="${editable ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
@@ -331,7 +332,7 @@ function cardHtml(
                     <div class="card-field-value english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
-            </div>
+            </div>`}
         </div>`
     }
 }
@@ -581,6 +582,9 @@ function renderCollections() {
 
 function cardListHtml(c: any): string {
     const cardId = esc(c.id || "")
+    // The row being edited opens the same card editor as the grid.
+    if (c.id === currentEditingCardId && !printSelectionMode)
+        return `<div class="cl-editor is-editing-row" data-id="${cardId}">${cardEditorHtml(c)}</div>`
     const isHidden = !!c.hidden
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = printSelectionMode
@@ -870,6 +874,21 @@ async function init() {
     archivedCollections = loaded.archivedCollections
     storage.requestPersistence().then(() => updateStorageStatus())
 
+    // Another window (installed app or browser tab) saved: take its data.
+    // While a card is being edited, wait until the editor closes.
+    storage.onOtherWindowSaved((state) => {
+        const apply = () => {
+            collections = state.collections
+            archivedCollections = state.archivedCollections
+            if (currentView === "collection" && !Object.hasOwn(collections, currentCollection)) {
+                pushHistory({ view: "start" }, "#start")
+                showView("start")
+            } else rerenderCurrentView()
+        }
+        if (currentEditingCardId) pendingExternalState = apply
+        else apply()
+    })
+
     const name = collectionFromHash(window.location.hash)
     if (name !== null) {
         if (Object.hasOwn(collections, name)) {
@@ -890,6 +909,11 @@ async function init() {
     idle(() => loadDictionary().catch(() => {}))
 
     window.addEventListener("popstate", (event) => {
+        // Back while editing a card keeps the edits and closes the editor.
+        if (currentEditingCardId && !dialogPopPending) {
+            finishEditing(true)
+            return
+        }
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (dialogPopPending) {
             dialogPopPending = false
@@ -922,7 +946,6 @@ async function init() {
         document
             .querySelectorAll(".overlay.open")
             .forEach((el) => el.classList.remove("open"))
-        currentEditingCardId = null
 
         // Back from a dialog to the page it was opened on: nothing else changes.
         const st = event.state
@@ -1144,6 +1167,7 @@ function setupDelegatedActions() {
 
 function setupEventListeners() {
     setupDelegatedActions()
+    setupCardEditor()
     setupThemePicker()
     const si = document.getElementById("search-input-modal") as HTMLInputElement
     if (si) {
@@ -1658,262 +1682,224 @@ document
     currentFilterHsk = "all"
 }
 
+// ── EDITING A CARD IN PLACE ─────────────────────────────────────────────
+// Tapping a card turns that same card into its editor, where it is: the
+// pinyin, meanings and note become editable in the card's own type, and
+// Hide, Delete, Cancel and Done appear at its foot. In list view the row
+// opens the same card editor below it. Done, Back or a click elsewhere
+// keeps the changes; Cancel or Escape drops them.
 let currentEditingCardId: string | null = null
-;(window as any).removeEditedCard = () => {
-    const id = currentEditingCardId
-    if (!id) return
-    ;(window as any).removeCard(id)
-    window.closeEditModal()
+// Data saved in another window while this one was editing; applied after.
+let pendingExternalState: (() => void) | null = null
+
+function editingCard() {
+    if (!currentEditingCardId || !currentCollection || !Object.hasOwn(collections, currentCollection)) return null
+    return collections[currentCollection]!.cards.find((c) => c.id === currentEditingCardId) ?? null
+}
+function dictionaryEntryFor(card: any) {
+    return entries.find((x: any) => x.simp === card.simp && x.pinyin === card.pinyin)
+}
+
+// The card's editor: the same card, with its text fields editable.
+function cardEditorHtml(c: any): string {
+    const entry = dictionaryEntryFor(c)
+    const charCount = c.simp.length
+    const fontSize = charCount > 4 ? "3.5rem" : charCount > 2 ? "5.5rem" : "7.5rem"
+    const meanings = entry
+        ? `<ul class="definition-list ce-defs">${entry.definitions
+              .map((d: string, i: number) => {
+                  const on = c.selectedDefs ? c.selectedDefs.includes(i) : true
+                  const text = c.definitionOverrides?.[i] || d
+                  return `<li class="definition-item ce-def${on ? "" : " is-off"}">
+                    <input type="checkbox" class="ce-def-check" data-index="${i}" ${on ? "checked" : ""} aria-label="Show this meaning on the card">
+                    <input type="text" class="ce-input ce-def-text" data-index="${i}" data-original="${esc(d)}" value="${esc(text)}" aria-label="Meaning ${i + 1}">
+                  </li>`
+              })
+              .join("")}</ul>`
+        : `<div class="card-field-value english-ui ce-static" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(c.customEnglish || c.english, true)}</div>
+           <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
+    return `
+        <div class="card ui-card-combined is-editing" role="group" aria-label="Editing ${esc(c.simp)}">
+            <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+            <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+            <div class="card-rule"></div>
+            <div class="card-field">
+                <label class="card-field-label" for="ce-pinyin">Pinyin</label>
+                <div class="ce-pinyin-row">
+                    <input type="text" id="ce-pinyin" class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: calc(2rem * var(--ui-pinyin, 1))" autocomplete="off" spellcheck="false">
+                    <button type="button" class="ce-reset" data-ce="reset-pinyin" title="Back to the dictionary's pinyin" ${c.customPinyin ? "" : "hidden"}>↺</button>
+                </div>
+            </div>
+            <div class="card-field">
+                <div class="card-field-label">English</div>
+                <div class="english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meanings}</div>
+            </div>
+            <div class="card-field" style="margin-top:5px">
+                <label class="card-field-label" for="ce-note">Note</label>
+                <textarea id="ce-note" class="ce-input ce-note" rows="2" placeholder="Add a note" style="font-size: calc(1.1rem * var(--ui-notes, 1))">${esc(c.notes || "")}</textarea>
+            </div>
+            <div class="ce-actions">
+                <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
+                <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
+                <span class="ce-spacer"></span>
+                <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Done</button>
+            </div>
+        </div>`
+}
+
+function rerenderCards() {
+    if (currentView === "collection") renderMyCards()
 }
 
 ;(window as any).openEditModal = async (cardId: string) => {
+    if (currentEditingCardId === cardId) return
+    if (currentEditingCardId) finishEditing(true, false)
     const card = getMyCards().find((c) => c.id === cardId)
     if (!card) return
     // The editor lists the word's dictionary meanings; usually already loaded.
     if (!dictionaryReady()) await loadDictionary().catch(() => {})
     currentEditingCardId = cardId
     pushDialogEntry("edit")
-    const entry = entries.find(
-        (x: any) => x.simp === card.simp && x.pinyin === card.pinyin,
-    )
-
-    const titleEl = document.getElementById("edit-card-modal-title")
-    if (titleEl) titleEl.textContent = `Edit Card`
-
-    const hanziTitleEl = document.getElementById("edit-modal-hanzi-title")
-    if (hanziTitleEl) hanziTitleEl.textContent = card.simp
-
-    const pinyinInput = document.getElementById(
-        "edit-pinyin",
-    ) as HTMLInputElement
-    const notesInput = document.getElementById(
-        "edit-notes",
-    ) as HTMLTextAreaElement
-    const resetPinyin = document.getElementById("reset-pinyin")
-    const footer = document.querySelector("#edit-card-modal .modal-footer")
-
-    pinyinInput.value = card.customPinyin || card.pinyin || ""
-    notesInput.value = card.notes || ""
-
-    if (footer) {
-        footer.innerHTML = `
-            <div style="display: flex; gap: 10px; align-items: center;">
-                ${uiButton(`${card.hidden ? ICON_EYE : ICON_EYE_OFF} ${card.hidden ? "Show" : "Hide"} Card`, `window.toggleCardHiddenInModal()`, "secondary", "", "btn-hide-toggle-modal")}
-                ${uiIconButton(ICON_TRASH, `window.removeEditedCard()`, "Delete Card", "btn-delete-icon-modal")}
-            </div>
-            <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
-        `
-        document
-            .getElementById("btn-save-card-edit")
-            ?.addEventListener("click", (window as any).saveCardEdit)
-    }
-
-    if (resetPinyin)
-        resetPinyin.style.display = card.customPinyin ? "block" : "none"
-
-    const list = document.getElementById("edit-definitions-list")
-    if (list && !entry) {
-        // Clear what the previous card showed.
-        list.innerHTML = `<p style="font-size: .9rem; color: var(--label);">This word isn't in the dictionary with this pinyin, so its meanings can't be picked here. The card keeps its saved meanings.</p>`
-    }
-    if (list && entry) {
-        list.innerHTML = entry.definitions
-            .map((d: string, i: number) => {
-                const checked = card.selectedDefs
-                    ? card.selectedDefs.includes(i)
-                    : true
-                const override = card.definitionOverrides
-                    ? card.definitionOverrides[i] || ""
-                    : ""
-
-                return `
-            <div style="display: flex; gap: 12px; align-items: center;">
-                <input type="checkbox" class="def-checkbox" value="${i}" ${checked ? "checked" : ""} style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--secondary);">
-                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; position: relative;">
-                    ${uiInput(override || d, d, "", "width: 100%; padding-right: 36px;", "text", `data-index="${i}" data-original="${esc(d)}"`, "def-override-input")}
-                    <button class="reset-btn-label def-reset-btn" data-index="${i}" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: ${override ? "flex" : "none"};" title="Reset to original">↺</button>
-                </div>
-            </div>`
-            })
-            .join("")
-    }
-
-    document.getElementById("edit-card-modal")?.classList.add("open")
-
-    document.querySelectorAll(".def-reset-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-            const index = (btn as HTMLElement).dataset.index
-            const input = document.querySelector(
-                `.def-override-input[data-index="${index}"]`,
-            ) as HTMLInputElement
-            if (input) {
-                input.value = input.dataset.original || ""
-                ;(btn as HTMLElement).style.display = "none"
-            }
-        })
-    })
-
-    document.querySelectorAll(".def-override-input").forEach((input) => {
-        input.addEventListener("input", (e) => {
-            const val = (e.target as HTMLInputElement).value.trim()
-            const original = (e.target as HTMLInputElement).dataset.original
-            const index = (e.target as HTMLInputElement).dataset.index
-            const resetBtn = document.querySelector(
-                `.def-reset-btn[data-index="${index}"]`,
-            ) as HTMLElement
-            if (resetBtn) {
-                resetBtn.style.display =
-                    val && val !== original ? "flex" : "none"
-            }
-        })
-    })
+    runTransition(rerenderCards, "cards")
+    // After the transition has drawn the editor: bring it into view, and put
+    // the cursor in the pinyin where a keyboard won't pop up over it.
+    setTimeout(() => {
+        const ed = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
+        ed?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+        if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>("#ce-pinyin")?.focus()
+        else ed?.focus()
+    }, 360)
 }
 
-document.getElementById("reset-pinyin")?.addEventListener("click", () => {
-    if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection]!.cards.find(
-            (c) => c.id === currentEditingCardId,
-        )
-        if (!card) return
-        const pinyinInput = document.getElementById(
-            "edit-pinyin",
-        ) as HTMLInputElement
-        pinyinInput.value = card.pinyin
-        ;(
-            document.getElementById("reset-pinyin") as HTMLElement
-        ).style.display = "none"
+// Ends editing. save: keep what was typed. rerender: redraw the cards now
+// (callers that redraw in their own transition pass false).
+function finishEditing(save: boolean, rerender = true) {
+    const ed = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
+    const edits = save && ed ? readEdits(ed) : null
+    const id = currentEditingCardId
+    // Data another window saved meanwhile goes in first, so the edits land
+    // on its copy and nothing it changed is written back over.
+    if (pendingExternalState) {
+        const apply = pendingExternalState
+        pendingExternalState = null
+        apply()
     }
-})
-
-document.getElementById("edit-pinyin")?.addEventListener("input", (e) => {
-    if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection]!.cards.find(
-            (c) => c.id === currentEditingCardId,
-        )
-        if (!card) return
-        const val = (e.target as HTMLInputElement).value.trim()
-        const resetBtn = document.getElementById("reset-pinyin")
-        if (resetBtn)
-            resetBtn.style.display =
-                val && val !== card.pinyin ? "block" : "none"
-    }
-})
-;(window as any).closeEditModal = () => {
-    document.getElementById("edit-card-modal")?.classList.remove("open")
+    const card = id ? getMyCards().find((c) => c.id === id) : null
+    if (card && edits) applyEdits(card, edits)
     currentEditingCardId = null
     popDialogEntry("edit")
+    if (rerender) runTransition(rerenderCards, "cards")
 }
+;(window as any).closeEditModal = () => finishEditing(false, false)
+;(window as any).saveCardEdit = () => finishEditing(true)
 
-;(window as any).toggleCardHiddenInModal = () => {
-    if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection]!.cards.find(
-            (c) => c.id === currentEditingCardId,
-        )
-        if (!card) return
-
-        if (!card.hidden) {
-            // Confirm hiding
-            const titleEl = document.getElementById("confirm-modal-title")
-            const descEl = document.getElementById("confirm-modal-desc")
-            const hanziEl = document.getElementById("confirm-card-hanzi")
-            const englishEl = document.getElementById("confirm-card-english")
-            const hintEl = document.getElementById("confirm-modal-hint")
-            const confirmBtn = document.getElementById("btn-confirm-shared")
-
-            if (titleEl) titleEl.textContent = "Hide Card?"
-            if (descEl)
-                descEl.textContent = "Are you sure you want to hide this card?"
-            if (hanziEl) hanziEl.textContent = card.simp
-            if (englishEl)
-                englishEl.textContent = card.customEnglish || card.english
-            if (hintEl) {
-                hintEl.textContent =
-                    "You can view hidden cards later by clicking the Eye icon in the top right of the collection view."
-                hintEl.style.display = "block"
-            }
-            if (confirmBtn) confirmBtn.textContent = "Hide Card"
-
-            sharedConfirmAction = () => {
-                window.closeEditModal()
-                animateCards(() => {
-                    card.hidden = true
-                    saveState()
-                    renderMyCards()
-                })
-            }
-
-            document
-                .getElementById("shared-confirm-modal")
-                ?.classList.add("open")
-        } else {
-            // Unhide directly
-            window.closeEditModal()
-            animateCards(() => {
-                card.hidden = false
-                saveState()
-                renderMyCards()
-            })
-        }
+type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[] }
+function readEdits(ed: HTMLElement): CardEdits {
+    const texts = ed.querySelectorAll<HTMLInputElement>(".ce-def-text")
+    return {
+        pinyin: ed.querySelector<HTMLInputElement>("#ce-pinyin")?.value.trim() ?? "",
+        notes: ed.querySelector<HTMLTextAreaElement>("#ce-note")?.value.trim() ?? "",
+        defs: [...ed.querySelectorAll<HTMLInputElement>(".ce-def-check")].map((c, k) => ({
+            index: Number(c.dataset.index),
+            on: c.checked,
+            text: texts[k]?.value.trim() ?? "",
+        })),
     }
 }
-;(window as any).saveCardEdit = () => {
-    if (currentEditingCardId !== null && currentCollection) {
-        const card = collections[currentCollection]!.cards.find(
-            (c) => c.id === currentEditingCardId,
-        )
-        if (!card) return
-        const entry = entries.find(
-            (x: any) => x.simp === card.simp && x.pinyin === card.pinyin,
-        )
-
-        const newPinyin = (
-            document.getElementById("edit-pinyin") as HTMLInputElement
-        ).value.trim()
-        card.customPinyin = newPinyin === card.pinyin ? "" : newPinyin
-        card.notes = (
-            document.getElementById("edit-notes") as HTMLTextAreaElement
-        ).value.trim()
-
-        const checkboxes = document.querySelectorAll(
-            ".def-checkbox:checked",
-        ) as NodeListOf<HTMLInputElement>
-        card.selectedDefs = Array.from(checkboxes).map((cb) =>
-            parseInt(cb.value, 10),
-        )
-
-        const overrideInputs = document.querySelectorAll(
-            ".def-override-input",
-        ) as NodeListOf<HTMLInputElement>
+function applyEdits(card: any, edits: CardEdits) {
+    const entry = dictionaryEntryFor(card)
+    const { pinyin, notes } = edits
+    const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.english])
+    card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
+    card.notes = notes
+    if (entry && edits.defs.length) {
+        card.selectedDefs = edits.defs.filter((d) => d.on).map((d) => d.index)
         card.definitionOverrides = {}
-        overrideInputs.forEach((input) => {
-            const idx = parseInt(input.dataset.index || "0", 10)
-            const val = input.value.trim()
-            if (val && entry && val !== entry.definitions[idx]) {
-                card.definitionOverrides[idx] = val
-            }
-        })
-
-        if (entry) {
-            card.english = card.selectedDefs
-                .map((i: number) => card.definitionOverrides[i] || entry.definitions[i])
-                .join("; ")
-            if (entry.definitions.length > card.selectedDefs.length) {
-                let allSelected = true
-                for (let i = 0; i < entry.definitions.length; i++) {
-                    if (!card.selectedDefs.includes(i)) {
-                        allSelected = false
-                        break
-                    }
-                }
-                if (!allSelected) card.english += " (...)"
-            }
+        for (const d of edits.defs) {
+            if (d.text && d.text !== entry.definitions[d.index]) card.definitionOverrides[d.index] = d.text
         }
-
+        card.english = card.selectedDefs.map((i: number) => card.definitionOverrides[i] || entry.definitions[i]).join("; ")
+        if (card.selectedDefs.length < entry.definitions.length) card.english += " (...)"
+    }
+    const after = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.english])
+    if (before !== after) {
         collections[currentCollection]!.lastModified = Date.now()
         saveState()
-        renderMyCards()
-        window.closeEditModal()
     }
+}
+
+;(window as any).removeEditedCard = () => {
+    const id = currentEditingCardId
+    if (id) (window as any).removeCard(id)
+}
+
+// Hiding asks first (hidden cards leave the grid); showing doesn't.
+;(window as any).toggleCardHiddenInModal = () => {
+    const card = editingCard()
+    if (!card) return
+    const setHidden = (hidden: boolean) => {
+        finishEditing(true, false)
+        animateCards(() => {
+            card.hidden = hidden
+            collections[currentCollection]!.lastModified = Date.now()
+            saveState()
+            renderMyCards()
+        })
+    }
+    if (card.hidden) return setHidden(false)
+    confirmDialog({
+        title: "Hide card?",
+        desc: `${card.simp} leaves the grid and isn't printed. You can show hidden cards again with the eye button at the top.`,
+        confirmLabel: "Hide card",
+        onConfirm: () => setHidden(true),
+    })
+}
+
+function setupCardEditor() {
+    const grid = document.getElementById("my-cards-grid")!
+    grid.addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-ce]")
+        if (!btn) return
+        const action = btn.dataset.ce
+        if (action === "done") finishEditing(true)
+        else if (action === "cancel") finishEditing(false)
+        else if (action === "hide") (window as any).toggleCardHiddenInModal()
+        else if (action === "delete") (window as any).removeEditedCard()
+        else if (action === "reset-pinyin") {
+            const input = document.querySelector<HTMLInputElement>("#ce-pinyin")
+            if (input) input.value = input.dataset.original || ""
+            btn.hidden = true
+        }
+    })
+    grid.addEventListener("input", (e) => {
+        const t = e.target as HTMLInputElement
+        if (t.id === "ce-pinyin") {
+            const reset = grid.querySelector<HTMLElement>('[data-ce="reset-pinyin"]')
+            if (reset) reset.hidden = !t.value.trim() || t.value.trim() === t.dataset.original
+        }
+        if (t.classList.contains("ce-def-check")) t.closest(".ce-def")?.classList.toggle("is-off", !t.checked)
+    })
+    grid.addEventListener("keydown", (e) => {
+        if (!currentEditingCardId) return
+        const inEditor = (e.target as HTMLElement).closest(".is-editing")
+        if (!inEditor) return
+        if (e.key === "Escape") {
+            e.preventDefault()
+            e.stopPropagation()
+            finishEditing(false)
+        } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type === "text") {
+            e.preventDefault()
+            finishEditing(true)
+        }
+    })
+    // A click anywhere outside the card (but not in a dialog) keeps the edits.
+    document.addEventListener("pointerdown", (e) => {
+        if (!currentEditingCardId) return
+        const t = e.target as HTMLElement
+        if (t.closest(".is-editing, .overlay, .cl-row.is-editing-row")) return
+        finishEditing(true)
+    })
 }
 
 // ── Transitions ─────────────────────────────────────────────────────────────

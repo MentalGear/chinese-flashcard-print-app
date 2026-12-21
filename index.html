@@ -397,7 +397,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .modal-header-row.edit-header { display: grid; grid-template-columns: 1fr auto 1fr; }
 .modal-title-centered { text-align: center; white-space: nowrap; }
 @media (max-width: 600px) {
-  #edit-card-modal-title { display: none; }
   .modal-header-row.edit-header { grid-template-columns: 1fr 1fr; }
 }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: var(--head-weight, 700); }
@@ -785,6 +784,36 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-english="inline"] .print-back .definition-item:not(:last-child)::after,
 :root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: var(--print-label); }
 .ui-card-combined .definition-item { font-size: inherit; }
+
+/* ── EDITING A CARD IN PLACE ───────────────────── */
+/* The editor is the card itself: fields keep the card's type and colors and
+   only gain a dotted underline, solid when focused. */
+.ui-card-combined.is-editing { box-shadow: 0 0 0 2px var(--focus), 0 12px 32px var(--shadow); cursor: default; }
+.ce-input {
+  font: inherit; color: inherit; background: transparent; border: none; border-radius: 0; padding: 2px 0; width: 100%;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border) 80%, transparent); outline: none;
+}
+.ce-input:focus, .ce-input:focus-visible { outline: none; box-shadow: none; border-bottom: 2px solid var(--focus); padding-bottom: 1px; }
+/* Keep the whole editor clear of the top and bottom bars when scrolled to. */
+.ui-card-combined.is-editing { scroll-margin: 90px 0 96px; }
+.ce-input::placeholder { color: var(--label); opacity: .8; }
+.ce-pinyin { font-weight: 700; color: var(--primary); line-height: 1.2; }
+.ce-pinyin-row { display: flex; align-items: center; gap: 6px; }
+.ce-reset { flex: none; background: none; border: none; color: var(--focus); font-size: 1.1rem; cursor: pointer; padding: 2px 4px; }
+.ce-defs { gap: 2px; }
+.ce-def { align-items: center; }
+.ce-def::before { content: none; }
+.ce-def-check { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--focus); cursor: pointer; }
+.ce-def.is-off .ce-def-text { color: var(--label); text-decoration: line-through; }
+.ce-note { resize: vertical; min-height: 2.4em; color: var(--secondary); line-height: 1.35; }
+.ce-hint { font-size: .8rem; color: var(--label); margin: 6px 0 0; }
+.ce-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent); }
+.ce-actions .btn { height: var(--control-h); }
+.ce-icon { width: var(--control-h); padding: 0; justify-content: center; }
+.ce-spacer { flex: 1; }
+/* In list view the editor opens in the row's place. */
+.cl-editor { padding: 14px 20px; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: color-mix(in srgb, var(--focus) 6%, transparent); }
+.cl-editor .ui-card-combined { max-width: 560px; margin: 0 auto; }
 
 /* ── LIST VIEW (collections and cards) ─────────── */
 /* Shared table: .list-table / .list-row / .list-head. Each kind of row only
@@ -1672,43 +1701,6 @@ back already landscape */
 </div>
 
 <!-- EDIT CARD MODAL -->
-<div class="overlay" id="edit-card-modal">
-  <div class="dialog modal-medium dialog-sheet">
-    <header class="modal-header">
-      <div class="modal-header-row edit-header">
-        <div id="edit-modal-hanzi-title" style="font-size: 1.3rem; font-weight: 700; color: var(--primary); font-family: var(--font-head);"></div>
-        <h2 class="modal-title modal-title-centered" id="edit-card-modal-title">Edit Card</h2>
-        <div style="display: flex; justify-content: flex-end;">
-          <button class="modal-close" onclick="window.closeEditModal()">✕</button>
-        </div>
-      </div>
-    </header>
-    <div class="modal-body" style="padding: 25px;">
-      <div class="form-row">
-        <label>Pinyin</label>
-        <div style="position: relative;">
-          <input type="text" id="edit-pinyin" class="ui-input" placeholder="Pinyin..." style="padding-right: 36px; font-size: 1.5rem;">
-          <button id="reset-pinyin" class="reset-btn-label" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: none;" title="Reset to original">↺</button>
-        </div>
-      </div>
-
-      <div class="form-row" style="margin-top: 15px;">
-        <label style="margin-bottom: 10px; display: block;">Definitions</label>
-        <div id="edit-definitions-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
-      </div>
-
-      <div class="form-row" style="margin-top: 25px;">
-        <label>Personal Notes</label>
-        <textarea id="edit-notes" class="ui-input" placeholder="Write your notes here ..." style="min-height: 80px; resize: vertical;"></textarea>
-      </div>
-    </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
-      <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
-    </footer>
-  </div>
-</div>
-
-<!-- SHARED CONFIRM MODAL (Delete / Hide) -->
 <div class="overlay" id="shared-confirm-modal">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" id="confirm-modal-title" style="margin-bottom: 20px;">Confirm Action</h2>

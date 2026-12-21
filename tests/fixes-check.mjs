@@ -143,6 +143,27 @@ await page.evaluate(() => window.setCollectionView("card")); await page.waitForT
 const vtErrors = errors.filter((e) => /view.?transition|duplicate/i.test(e))
 check("no view-transition errors after Settings", vtErrors.length === 0, vtErrors.join(" | "))
 
+// 12. Two windows: a collection made in one shows up in the other.
+const page2 = await context.newPage()
+await page2.goto(BASE, { waitUntil: "domcontentloaded" })
+await page2.waitForSelector(".collection-card, .coll-row")
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(300)
+await page.evaluate(() => window.newCollection()); await page.waitForTimeout(200)
+await page.fill("#col-name-input", "From the other window")
+await page.click("#btn-save-collection"); await page.waitForTimeout(300)
+const seen = await page2.waitForFunction(() => document.body.innerText.includes("From the other window"), null, { timeout: 5000 }).then(() => true, () => false)
+check("a change in one window shows in the other", seen)
+await page2.close()
+
+// 13. Editing in place: the card becomes its own editor, Escape drops changes.
+await page.evaluate(() => window.openCollection("Broken")); await page.waitForTimeout(500)
+await page.click("#collection-view [data-action=edit-card]"); await page.waitForTimeout(500)
+const inPlace = await page.evaluate(() => !!document.querySelector("#my-cards-grid .is-editing #ce-pinyin") && !document.querySelector(".overlay.open"))
+check("tapping a card edits it in place", inPlace)
+await page.fill("#ce-note", "temporary"); await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+const noteAfterEsc = await page.evaluate(() => document.querySelector("#my-cards-grid")?.innerText.includes("temporary"))
+check("Escape drops the edits", noteAfterEsc === false)
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
