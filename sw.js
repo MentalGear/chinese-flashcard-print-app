@@ -10,7 +10,7 @@ const PRECACHE = ["./"];
 const CACHE_NAME = `chinese-cards-${VERSION}`;
 const FONT_CACHE = "chinese-cards-fonts";
 const FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&family=Noto+Serif+SC:wght@500&display=swap";
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {

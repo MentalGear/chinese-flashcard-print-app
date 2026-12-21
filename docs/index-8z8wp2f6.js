@@ -319020,13 +319020,13 @@ function updatePrintArea() {
   printArea.innerHTML = html;
 }
 async function init() {
-  const savedTheme = localStorage.getItem("chinese-flashcards-theme");
-  if (savedTheme) {
-    window.setTheme(savedTheme);
-    const themeSelect = document.getElementById("theme-select");
-    if (themeSelect)
-      themeSelect.value = savedTheme;
+  const savedTheme = localStorage.getItem("chinese-flashcards-theme") || "system";
+  window.setTheme(savedTheme);
+  const themeSelect = document.getElementById("theme-select");
+  if (themeSelect) {
+    themeSelect.value = document.documentElement.dataset.theme || "system";
   }
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => window.setTheme(document.documentElement.dataset.theme || "system"));
   const savedFont = localStorage.getItem("chinese-flashcards-font");
   if (savedFont === "noto") {
     window.toggleChineseFont(true);
@@ -319999,56 +319999,40 @@ window.toggleSettingsModal = () => {
   }
 };
 window.setTheme = (theme) => {
-  const root = document.documentElement;
-  const hexToRgba = (hex, alpha) => {
-    let r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  };
-  if (theme === "warm-sepia") {
-    root.style.setProperty("--bg", "#f2ece0");
-    root.style.setProperty("--card-bg", "#f9f5ed");
-    root.style.setProperty("--primary", "#5d4037");
-    root.style.setProperty("--secondary", "#795548");
-    root.style.setProperty("--accent", "#d7ccc8");
-    root.style.setProperty("--border", "#c7b7a7");
-    root.style.setProperty("--ink", "#3e2723");
-    root.style.setProperty("--label", "#8d6e63");
-    root.style.setProperty("--shadow", hexToRgba("#3e2723", 0.12));
-  } else if (theme === "antique") {
-    root.style.setProperty("--bg", "#f5f2e8");
-    root.style.setProperty("--card-bg", "#fdfaf0");
-    root.style.setProperty("--primary", "#5d4037");
-    root.style.setProperty("--secondary", "#8d6e63");
-    root.style.setProperty("--accent", "#e1daca");
-    root.style.setProperty("--border", "#d7ccc8;");
-    root.style.setProperty("--ink", "#432818");
-    root.style.setProperty("--label", "#99582a");
-    root.style.setProperty("--shadow", hexToRgba("#43281814", 0.1));
-  } else {
-    root.style.removeProperty("--bg");
-    root.style.removeProperty("--card-bg");
-    root.style.removeProperty("--primary");
-    root.style.removeProperty("--secondary");
-    root.style.removeProperty("--accent");
-    root.style.removeProperty("--border");
-    root.style.removeProperty("--ink");
-    root.style.removeProperty("--label");
-  }
+  const known = [
+    "system",
+    "linen",
+    "linen-dark",
+    "aged-paper",
+    "antique",
+    "warm-sepia"
+  ];
+  if (!known.includes(theme))
+    theme = "system";
+  document.documentElement.dataset.theme = theme;
+  const bar = getComputedStyle(document.documentElement).getPropertyValue("--bar-bg").trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar || "#f1ebe2");
   localStorage.setItem("chinese-flashcards-theme", theme);
 };
 window.cycleChineseFont = () => {
   const root = document.documentElement;
   const current = localStorage.getItem("chinese-flashcards-font") || "default";
   const next = current === "default" ? "noto" : "default";
-  const fontValue = next === "noto" ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
-  root.style.setProperty("--font-chinese", fontValue);
+  if (next === "noto") {
+    root.style.setProperty("--font-chinese", "'Noto Sans SC', sans-serif");
+  } else {
+    root.style.removeProperty("--font-chinese");
+  }
   localStorage.setItem("chinese-flashcards-font", next);
   updateToggles();
 };
 window.toggleChineseFont = (useNoto) => {
   const root = document.documentElement;
-  const fontValue = useNoto ? "'Noto Sans SC', sans-serif" : "'Playfair Display', Georgia, serif";
-  root.style.setProperty("--font-chinese", fontValue);
+  if (useNoto) {
+    root.style.setProperty("--font-chinese", "'Noto Sans SC', sans-serif");
+  } else {
+    root.style.removeProperty("--font-chinese");
+  }
   localStorage.setItem("chinese-flashcards-font", useNoto ? "noto" : "default");
   updateToggles();
 };

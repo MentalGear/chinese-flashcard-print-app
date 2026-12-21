@@ -3,36 +3,167 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#5d4037">
+<meta name="theme-color" content="#f1ebe2">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="./app-icons/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="./app-icons/apple-touch-icon.png">
 
 <title>Chinese Cards</title>
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem("chinese-flashcards-theme") || "system" }
+  catch (e) { document.documentElement.dataset.theme = "system" }
+</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&family=Noto+Serif+SC:wght@500&display=swap" rel="stylesheet">
 <style>
 /* ── RESET ─────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* use beige colorset */
-/* aged-paper default */
+/* ── THEMES ──────────────────────────────────────
+   Set by data-theme on <html> (see the inline script below and setTheme in
+   app.ts). Every text/background pair here meets WCAG AA (4.5:1 for text,
+   3:1 for borders on cards). "system" = Linen, or Linen Dark when
+   the OS is in dark mode. */
 :root {
-  --bg:        #e7dfcc; 
-  --card-bg:   #efe9db;
-  --primary:   #5d4b3e; 
-  --secondary: #7a6755; 
-  --accent:    #cfc4ac;
-  --border:    #bdb29a; 
-  --ink:       #2c2520;
-  --label:     #8b7a66;
-  --shadow:    rgba(44, 37, 32,0.08);
+  /* Linen (default): calm and low-colour; slate teal marks main actions and selection */
+  --bg:        #f1ebe2;
+  --card-bg:   #fbf9f5;
+  --primary:   #2a2420;
+  --secondary: #5c534b;
+  --accent:    #e5ded3;
+  --border:    #968c80;
+  --ink:       #221d19;
+  --label:     #675e55;
+  --shadow:    rgba(42, 36, 32, 0.07);
+  --action:    #4a6f73;   /* slate teal: main buttons and selection */
+  --on-action: #ffffff;
+  --cta-bg:    #4a6f73;
+  --on-cta:    #ffffff;
+  --bar-bg:    #f1ebe2;
+  --on-bar:    #221d19;
+  --bar-border: #ddd5c9;
+  --focus:     #4a6f73;
+  --tag-bg:    #e5ded3;
+  --tag-ink:   #3f3731;
+  --overlay:   rgba(42, 36, 32, 0.35);
+
   --bar-h:     68px;
   --radius:    8px;
-  --font-head: 'Playfair Display', Georgia, serif;
+  --font-head: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --head-weight: 600;
   --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
+  /* Hanzi in a Song (Ming) face, as in printed textbooks: shows how strokes start and end. */
+  --font-chinese: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif;
+  color-scheme: light;
+}
+/* The classic themes keep the serif headings and dark bars. */
+:root[data-theme="aged-paper"], :root[data-theme="antique"], :root[data-theme="warm-sepia"] {
+  --font-head: 'Playfair Display', Georgia, serif;
+  --head-weight: 700;
+  --bar-border: transparent;
+  --tag-bg: var(--accent);
+  --tag-ink: var(--ink);
+  --cta-bg: var(--accent);
+  --on-cta: var(--primary);
+  --overlay: rgba(40, 30, 25, 0.6);
   --font-chinese: inherit;
+}
+:root[data-theme="aged-paper"] {
+  --bg:        #e7dfcc;
+  --card-bg:   #f4efe3;
+  --primary:   #4f3f33;
+  --secondary: #6b5848;
+  --accent:    #d3c8b0;
+  --border:    #978871;
+  --ink:       #2c2520;
+  --label:     #67563f;
+  --shadow:    rgba(44, 37, 32, 0.08);
+  --action:    #4f3f33;
+  --on-action: #f4efe3;
+  --bar-bg:    #5d4b3e;
+  --on-bar:    #f4efe3;
+  --focus:     #4f3f33;
+}
+:root[data-theme="antique"] {
+  --bg:        #f5f2e8;
+  --card-bg:   #fdfaf0;
+  --primary:   #5d4037;
+  --secondary: #7a5a4f;
+  --accent:    #e1daca;
+  --border:    #94877b;
+  --ink:       #432818;
+  --label:     #8a4b20;
+  --shadow:    rgba(67, 40, 24, 0.08);
+  --action:    #5d4037;
+  --on-action: #fdfaf0;
+  --bar-bg:    #5d4037;
+  --on-bar:    #fdfaf0;
+  --focus:     #8a4b20;
+}
+:root[data-theme="warm-sepia"] {
+  --bg:        #f2ece0;
+  --card-bg:   #f9f5ed;
+  --primary:   #5d4037;
+  --secondary: #795548;
+  --accent:    #d7ccc8;
+  --border:    #95837a;
+  --ink:       #3e2723;
+  --label:     #74574d;
+  --shadow:    rgba(62, 39, 35, 0.12);
+  --action:    #5d4037;
+  --on-action: #f9f5ed;
+  --bar-bg:    #5d4037;
+  --on-bar:    #f9f5ed;
+  --focus:     #795548;
+}
+:root[data-theme="linen-dark"] {
+  --bg:        #262320;
+  --card-bg:   #3a3530;
+  --primary:   #eee8df;
+  --secondary: #cbc3b7;
+  --accent:    #4a443e;
+  --border:    #91877b;
+  --ink:       #f5f0e9;
+  --label:     #c2bab0;
+  --shadow:    rgba(0, 0, 0, 0.4);
+  --action:    #93b7ba;
+  --on-action: #12201f;
+  --cta-bg:    #93b7ba;
+  --on-cta:    #12201f;
+  --bar-bg:    #262320;
+  --on-bar:    #f5f0e9;
+  --bar-border: #47413b;
+  --focus:     #93b7ba;
+  --tag-bg:    #4a443e;
+  --tag-ink:   #e2dbd0;
+  --overlay:   rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg:        #262320;
+    --card-bg:   #3a3530;
+    --primary:   #eee8df;
+    --secondary: #cbc3b7;
+    --accent:    #4a443e;
+    --border:    #91877b;
+    --ink:       #f5f0e9;
+    --label:     #c2bab0;
+    --shadow:    rgba(0, 0, 0, 0.4);
+    --action:    #93b7ba;
+    --on-action: #12201f;
+    --cta-bg:    #93b7ba;
+    --on-cta:    #12201f;
+    --bar-bg:    #262320;
+    --on-bar:    #f5f0e9;
+    --bar-border: #47413b;
+    --focus:     #93b7ba;
+    --tag-bg:    #4a443e;
+    --tag-ink:   #e2dbd0;
+    --overlay:   rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
 }
 
 html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
@@ -44,7 +175,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .app { display: flex; flex-direction: column; height: 100vh; }
 
 .topbar {
-  color: var(--card-bg); padding: 0 28px; min-height: 60px;
+  color: var(--on-bar); padding: 0 28px; min-height: 60px;
   display: flex; align-items: center; gap: 12px; flex-shrink: 0;
   box-shadow: 0 2px 6px var(--shadow); z-index: 210;
   position: sticky; top: 0;
@@ -55,7 +186,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .topbar { padding: 0 12px; gap: 8px; min-height: 52px; }
   #btn-print-main .btn-label { display: none; }
 }
-.topbar-logo { font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; color: var(--card-bg); }
+.topbar-logo { font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em; }
 .topbar-sub {
   font-size: .78rem; color: var(--accent); font-weight: 300;
   letter-spacing: .06em; text-transform: uppercase;
@@ -70,11 +201,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .section-title {
   max-width: 1100px; margin: 0 auto 20px;
   font-family: var(--font-head);
-  font-size: 2.5rem;
+  font-size: 2.25rem;
   color: var(--primary);
-  border-bottom: 2px solid var(--border);
-  font-weight: 800;
-  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: var(--head-weight, 700);
+  letter-spacing: -0.01em;
+  padding: 28px 0 12px;
+  line-height: 1.15;
   z-index: 100;
 }
 
@@ -196,10 +329,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .collection-action-btn:hover { background: var(--border); }
 .collection-action-btn.delete { background: var(--accent); color: var(--secondary); }
 .collection-action-btn.delete:hover { background: var(--secondary); color: var(--card-bg); }
-.collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; }
-.collection-card.dashed:hover { background: rgba(0,0,0,0.02); }
-.collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--primary); text-align: center; }
-.collection-card-count { font-size: 0.9rem; color: var(--label); margin-top: 8px; }
+.collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; color: var(--secondary); }
+.collection-card.dashed:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: var(--head-weight, 700); color: var(--primary); text-align: center; line-height: 1.25; }
+.collection-card-count { font-size: 0.95rem; color: var(--label); margin-top: 8px; font-weight: 600; }
 .card-archived-banner {
     position: absolute;
     bottom: 0;
@@ -227,7 +360,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   #edit-card-modal-title { display: none; }
   .modal-header-row.edit-header { grid-template-columns: 1fr 1fr; }
 }
-.modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: 700; }
+.modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: var(--head-weight, 700); }
 .modal-search-row { display: flex; gap: 12px; padding: 10px 25px 20px; align-items: stretch; }
 .modal-search-row .ui-input { font-size: 1.1rem; padding: 12px 18px; height: 50px; font-weight: bold; color: var(--ink); }
 
@@ -250,18 +383,18 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   box-shadow: 0 0 0 2px rgba(141, 110, 99, 0.2);
 } */
 
-.ui-input:focus { outline: 2px solid var(--label); box-shadow: 0 0 0 2px rgba(212, 195, 179, 0.1); }
+.ui-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; box-shadow: none; }
 
 .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); padding: 5px; line-height: 1; }
 .modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
 
 .dictionary-list-view { display: flex; flex-direction: column; user-select: none; position: relative; min-height: 200px; }
 .dict-item {
-    display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid rgba(0,0,0,0.05);
+    display: flex; align-items: center; padding: 12px 25px; border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
     cursor: pointer; transition: background 0.15s; gap: 20px;
 }
-.dict-item:hover { background: rgba(0,0,0,0.03); }
-.dict-item.in-collection { background: rgba(93, 64, 55, 0.12); }
+.dict-item:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.dict-item.in-collection { background: color-mix(in srgb, var(--focus) 14%, transparent); }
 .dict-item.in-collection .dict-item-char { color: var(--secondary); }
 
 @keyframes cardPop {
@@ -438,10 +571,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     position: absolute;
     top: 15px;
     right: 15px;
-    background: var(--accent);
-    color: var(--label);
-    font-size: 0.7rem;
+    background: var(--tag-bg, var(--accent));
+    color: var(--tag-ink, var(--ink));
+    font-size: 0.75rem;
     font-weight: 700;
+    letter-spacing: .03em;
     padding: 3px 8px;
     border-radius: 4px;
 }
@@ -473,15 +607,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-subtitle { font-size: .72rem; color: var(--label); margin-top: 2px; }
 
 .card-field { margin-bottom: 10px; }
-.card-field-label { font-size: .65rem; color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; margin-bottom: 1px; }
+.card-field-label { font-size: .75rem; color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; margin-bottom: 4px; }
 .card-field-value { font-size: 0.9rem; font-weight: 700; color: var(--ink); line-height: 1.2; }
 .card-field-value.large { font-size: 1.2rem; }
 
-.card-rule { height: 1px; background: var(--accent); opacity: 0.5; margin: 20px 0px; }
+.card-rule { height: 1px; background: var(--border); opacity: 0.45; margin: 20px 0px; }
 
 .card-sigs { display: flex; gap: 12px; margin-top: auto; padding-top: 14px; }
 .card-sig { flex: 1; }
-.card-sig-label { font-size: .62rem; color: var(--label); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
+.card-sig-label { font-size: .72rem; color: var(--label); text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
 .card-sig-role { font-size: .8rem; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
 .card-sig-president { font-size: .7rem; color: var(--label); font-style: italic; margin-bottom: 18px; min-height: 18px; }
 .card-sig-line { height: 1px; background: var(--border); }
@@ -525,14 +659,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn {
   display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: 40px;
   border: none; border-radius: var(--radius); font-family: var(--font-body);
-  font-size: .9rem; font-weight: 600; cursor: pointer; letter-spacing: .04em;
+  font-size: .95rem; font-weight: 600; cursor: pointer; letter-spacing: .03em;
   transition: filter .15s, transform .1s;
 }
 .btn:active { transform: scale(.97); }
-.btn-primary { background: var(--primary); color: var(--card-bg); box-shadow: 0 2px 4px var(--shadow); transition: all 0.2s; }
+.btn-primary { background: var(--action); color: var(--on-action); box-shadow: 0 2px 4px var(--shadow); transition: all 0.2s; }
 .btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
-.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; }
+.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; outline: 1px solid color-mix(in srgb, var(--border) 70%, transparent); outline-offset: -1px; }
 .btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 
 .btn-icon-filled {
@@ -556,11 +690,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   display: flex; align-items: center; justify-content: center;
   padding: 4px; border-radius: 4px; transition: color .15s, background .15s;
 }
-.btn-subtle-icon:hover { color: var(--card-bg); background: rgba(255,255,255,0.1); }
+.btn-subtle-icon:hover { color: var(--on-bar); background: color-mix(in srgb, var(--on-bar) 12%, transparent); }
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
 .overlay {
-  position: fixed; inset: 0; background: rgba(40, 30, 25, 0.65);
+  position: fixed; inset: 0; background: var(--overlay);
   backdrop-filter: blur(4px); display: flex; align-items: center;
   justify-content: center; z-index: 300; opacity: 0; pointer-events: none; transition: opacity .25s ease-out;
 }
@@ -586,40 +720,51 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .reset-btn-label:hover { color: var(--secondary); }
 
 .topbar, .bottombar {
-  background: color-mix(in srgb, var(--primary) 85%, transparent);
-  backdrop-filter: blur(4px);
+  background: var(--bar-bg);
+  color: var(--on-bar);
 }
 
-/* ── DARK MODE ─────────────────────────────────── */
+/* ── MAIN ACTION IN THE BOTTOM BAR ─────────────── */
+.btn-cta { background: var(--cta-bg); color: var(--on-cta); outline: none; }
+
+/* ── LIGHT BARS (Linen, Linen Dark) ─────────────── */
+.topbar { border-bottom: 1px solid var(--bar-border); box-shadow: none; }
+.bottombar { border-top: 1px solid var(--bar-border); box-shadow: 0 -4px 16px var(--shadow); }
+
+/* ── LABELS ──────────────────────────────────── */
+/* Plain sentence-case labels in the app. Printed cards are unchanged. */
+@media screen {
+  html:not(.pdf-rendering) .card-field-label,
+  html:not(.pdf-rendering) .card-sig-label {
+    text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 600; margin-bottom: 2px;
+  }
+  .form-row label, .dropdown-header {
+    text-transform: none; letter-spacing: 0; font-size: .9rem; font-weight: 600; color: var(--secondary);
+  }
+}
+
+/* ── SELECTION STATE (slate teal = selected / belongs) ── */
+.print-checkbox, input[type="checkbox"] { accent-color: var(--focus); }
+.card-wrapper:has(.print-checkbox-wrapper.show .print-checkbox:checked) .card {
+  outline: 2px solid var(--focus); outline-offset: 3px;
+}
+/* ── KEYBOARD FOCUS ──────────────────────────── */
+:where(button, a, select, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+.topbar :focus-visible, .bottombar :focus-visible { outline-color: var(--on-bar); }
+
+/* ── PRINT COLORS ──────────────────────────────── */
+/* Printed cards and PDFs always use light paper colors, even in a dark theme. */
+:root[data-theme="linen-dark"] #print-area {
+  --card-bg: #ffffff; --primary: #2a2420; --secondary: #5c534b; --accent: #e5ded3;
+  --border: #968c80; --ink: #221d19; --label: #675e55; --tag-bg: #e5ded3; --tag-ink: #3f3731; color-scheme: light;
+}
 @media (prefers-color-scheme: dark) {
-  /* :root {
-    --bg:        #12100e;
-    --card-bg:   #1c1816;
-    --primary:   #d4c3b3;
-    --secondary: #a68b7c;
-    --accent:    #2a2420;
-    --border:    #3d342f;
-    --ink:       #f2ece4;
-    --label:     #8c7a6b;
-    --shadow:    rgba(0,0,0,0.6);
+  :root[data-theme="system"] #print-area {
+    --card-bg: #ffffff; --primary: #2a2420; --secondary: #5c534b; --accent: #e5ded3;
+    --border: #968c80; --ink: #221d19; --label: #675e55; --tag-bg: #e5ded3; --tag-ink: #3f3731; color-scheme: light;
   }
-
-  .topbar, .bottombar {
-    background: color-mix(in srgb, var(--bg) 92%, transparent);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    color: var(--ink);
-    border-bottom: 1px solid var(--border);
-  }
-  .bottombar { border-bottom: none; border-top: 1px solid var(--border); }
-  .topbar-logo { color: var(--primary); }
-  .topbar-sub { border-left-color: var(--border); color: var(--label); }
-  .topbar-count { color: var(--label); }
-
-  .btn-primary { background: var(--primary); color: var(--bg); }
-  .btn-secondary { background: var(--accent); color: var(--primary); } */
-
-  .overlay { background: rgba(0,0,0,0.8); }
-  .dialog { background: var(--card-bg); border-color: var(--border); }
 }
 
 /* ══════════════════════════════════════════════════
@@ -1111,11 +1256,11 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
 
           <div style="border-bottom: 1px solid var(--border); padding: 10px 15px; display: flex; flex-direction: column; gap: 8px;">
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
-              <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--secondary);">
+              <input type="checkbox" id="print-notes-toggle" onchange="window.togglePrintNotes(this.checked)" style="accent-color: var(--focus);">
               Add Personal Note
             </label>
             <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.85rem; color: var(--ink);">
-              <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--secondary);">
+              <input type="checkbox" id="print-cut-lines-toggle" onchange="window.toggleCutLines(this.checked)" style="accent-color: var(--focus);">
               Show Cut Lines
             </label>
             <label style="display: flex; align-items: center; gap: 8px; cursor: default; font-size: 0.85rem; color: var(--ink);">
@@ -1221,19 +1366,19 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     </div>
 
     <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
-      <button class="btn btn-secondary" onclick="window.newCollection()">
+      <button class="btn btn-secondary btn-cta" onclick="window.newCollection()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Collection
       </button>
     </div>
 
     <div id="bottombar-default" style="display: none; gap: 16px; align-items: center;">
-      <button class="btn btn-secondary" onclick="window.openAddModal()">
+      <button class="btn btn-secondary btn-cta" onclick="window.openAddModal()">
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
       </button>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
-        <button class="btn btn-primary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-secondary" id="btn-confirm-print" onclick="window.confirmPrintSelection()">Print Selection</button>
+        <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
+        <button class="btn btn-secondary btn-cta" id="btn-confirm-print" onclick="window.confirmPrintSelection()">Print Selection</button>
     </div>
 
     <!-- Font + Theme (Right corner) -->
@@ -1252,18 +1397,20 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     .dropdown-header { padding: 10px 15px; font-size: 0.75rem; color: var(--label); text-transform: uppercase; border-bottom: 1px solid var(--border); }
 
     /* Card / List view toggle — segmented icon control in bottom bar */
-    .view-toggle { display: flex; }
+    .view-toggle {
+      display: flex; gap: 2px; padding: 3px;
+      background: var(--accent); border-radius: 8px;
+    }
     .view-toggle-btn {
-      padding: 7px 9px; border: 1px solid var(--border); border-radius: 0;
-      background: var(--accent); color: var(--primary); cursor: pointer;
+      padding: 6px 9px; border: none; border-radius: 6px;
+      background: transparent; color: var(--label); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       transition: background 0.15s, color 0.15s;
     }
-    .view-toggle-btn:first-child { border-radius: 6px 0 0 6px; }
-    .view-toggle-btn:last-child  { border-radius: 0 6px 6px 0; margin-left: -1px; }
+    .view-toggle-btn:hover { color: var(--ink); }
     .view-toggle-btn.active {
-      background: var(--secondary); color: #fff; border-color: var(--secondary);
-      position: relative; z-index: 1;
+      background: var(--card-bg); color: var(--ink);
+      box-shadow: 0 1px 2px var(--shadow), 0 0 0 1px color-mix(in srgb, var(--border) 35%, transparent);
     }
 
     /* Collection list view — dict-item rows with checkbox support */
@@ -1506,8 +1653,11 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
     </header>
     <div class="modal-body" style="padding: 25px;">
       <div class="form-row">
-        <label>Color Theme</label>
+        <label>Color theme</label>
         <select id="theme-select" class="ui-input" onchange="window.setTheme(this.value)">
+          <option value="system">Automatic (Linen / Linen Dark)</option>
+          <option value="linen">Linen</option>
+          <option value="linen-dark">Linen Dark</option>
           <option value="aged-paper">Aged Paper</option>
           <option value="antique">Antique Paper</option>
           <option value="warm-sepia">Warm Sepia</option>
