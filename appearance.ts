@@ -121,7 +121,19 @@ export function loadSizes() {
     return sizes
 }
 export let textSizes = loadSizes()
-export let sizeTarget: SizeTarget = "screen"
+const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Characters", pinyin: "Pinyin", english: "English", notes: "Notes" }
+
+// The sliders for one target, in a [data-size-group] element: Settings holds
+// the screen set, the Print dialog the print set. Written from SIZE_FIELDS,
+// so both sets always have the same fields.
+export function sizeControlsHtml(t: SizeTarget): string {
+    const id = (f: SizeField) => `size-${t}-${f}`
+    return `<p class="ap-label" id="size-${t}-label">${t === "screen" ? "Text size on screen" : "Text size on printed cards and PDF"}</p>
+        <div class="ap-sliders">${SIZE_FIELDS.map(
+            (f) => `<div class="ap-slider"><label for="${id(f)}">${SIZE_LABELS[f]}</label><input type="range" id="${id(f)}" min="70" max="150" step="5" value="${textSizes[t][f]}" oninput="window.setTextSize('${t}', '${f}', this.value)"><output id="${id(f)}-out" for="${id(f)}">${textSizes[t][f]}%</output></div>`,
+        ).join("")}</div>
+        <button class="btn-link" onclick="window.resetTextSizes('${t}')">Reset sizes</button>`
+}
 
 // Sizes are percentages in one object (textSizes). Screen sizes go on :root as
 // --ui-*; printed and PDF cards read --p-*, set on #print-area and its preview.
@@ -290,45 +302,33 @@ export function applyEnglishLayout() {
 }
 
 export function updateSizeControls() {
-    document.querySelectorAll<HTMLButtonElement>("[data-size-target]").forEach((b) =>
-        b.setAttribute("aria-pressed", String(b.dataset.sizeTarget === sizeTarget)),
-    )
-    for (const f of SIZE_FIELDS) {
-        const input = document.getElementById(`size-${f}`) as HTMLInputElement | null
-        const out = document.getElementById(`size-${f}-out`)
-        if (input) input.value = String(textSizes[sizeTarget][f])
-        if (out) out.textContent = `${textSizes[sizeTarget][f]}%`
+    for (const group of document.querySelectorAll<HTMLElement>("[data-size-group]")) {
+        const t = group.dataset.sizeGroup as SizeTarget
+        if (!group.firstElementChild) group.innerHTML = sizeControlsHtml(t)
+        for (const f of SIZE_FIELDS) {
+            const input = document.getElementById(`size-${t}-${f}`) as HTMLInputElement | null
+            const out = document.getElementById(`size-${t}-${f}-out`)
+            if (input) input.value = String(textSizes[t][f])
+            if (out) out.textContent = `${textSizes[t][f]}%`
+        }
     }
     setPrintSizeVars(document.getElementById("preview-print"))
-    const sizeLabel = document.getElementById("ap-size-label")
-    if (sizeLabel) sizeLabel.textContent = sizeTarget === "screen" ? "Text size on screen" : "Text size for print and PDF"
-    const cap = document.getElementById("preview-print-caption")
-    if (cap) cap.textContent = `Print and PDF: ${printSizeText(app.printSize)} (front and back)`
-    document.querySelectorAll<HTMLElement>(".ap-preview").forEach((p) =>
-        p.classList.toggle(
-            "is-active",
-            (p.dataset.preview === "screen") === (sizeTarget === "screen"),
-        ),
-    )
 }
-;(window as any).setSizeTarget = (t: SizeTarget) => {
-    sizeTarget = t
-    updateSizeControls()
-    fitPreviewFrames() // on small screens only the selected preview shows
-}
-;(window as any).setTextSize = (field: SizeField, value: string) => {
-    textSizes[sizeTarget][field] = Number(value)
+;(window as any).setTextSize = (t: SizeTarget, field: SizeField, value: string) => {
+    textSizes[t][field] = Number(value)
     localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
     applyTextSizes()
     updateSizeControls()
-    fitPreviewFrames()
+    if (t === "screen") fitScreenPreview()
+    else fitPrintPreview()
 }
-;(window as any).resetTextSizes = () => {
-    textSizes[sizeTarget] = defaultSizes()[sizeTarget]
+;(window as any).resetTextSizes = (t: SizeTarget) => {
+    textSizes[t] = defaultSizes()[t]
     localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
     applyTextSizes()
     updateSizeControls()
-    fitPreviewFrames()
+    if (t === "screen") fitScreenPreview()
+    else fitPrintPreview()
 }
 
 export function previewCard(): any {
@@ -342,57 +342,68 @@ export function previewCard(): any {
     )
 }
 
-// Previews are drawn at full size and scaled down so the screen card and the
-// printed front and back fit side by side in the dialog.
-export const SCREEN_PREVIEW_SCALE = 0.5 // at most
+// Previews are drawn at full size and scaled to fit: the screen card in
+// Settings, the printed front and back in the Print dialog.
 export function renderAppearancePreviews() {
-    const card = previewCard()
-    const screen = document.getElementById("preview-screen")
-    if (screen) {
-        screen.innerHTML = `<span class="ap-scale">${cardHtml(card, "both", { preview: true })}</span>`
-    }
-    const print = document.getElementById("preview-print")
-    if (print) {
-        const isA8 = app.printSize === "a8"
-        const layout = isA8 ? "a8-layout" : ""
-        const orient = app.printOrientation === "landscape" ? "landscape-orientation" : ""
-        const side = (s: "front" | "back") =>
-            `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, s, { preview: true })}</div></div></span></span>`
-        print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
-    }
-    fitPreviewFrames()
+    renderScreenPreview()
+    renderPrintPreview()
 }
-export function fitPreviewFrames() {
+export function renderScreenPreview() {
+    const screen = document.getElementById("preview-screen")
+    if (!screen) return
+    screen.innerHTML = `<span class="ap-scale">${cardHtml(previewCard(), "both", { preview: true })}</span>`
+    fitScreenPreview()
+}
+export function renderPrintPreview() {
+    const print = document.getElementById("preview-print")
+    if (!print) return
+    const card = previewCard()
+    const layout = app.printSize === "a8" ? "a8-layout" : ""
+    const orient = app.printOrientation === "landscape" ? "landscape-orientation" : ""
+    const side = (s: "front" | "back") =>
+        `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, s, { preview: true })}</div></div></span></span>`
+    print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
+    const cap = document.getElementById("preview-print-caption")
+    if (cap) cap.textContent = `Front and back, ${printSizeText(app.printSize)}`
+    fitPrintPreview()
+}
+// Room to fit in: the frame's container width, and a height that leaves the
+// controls reachable (less on short screens).
+const maxPreviewH = () => (document.documentElement.dataset.vp === "short" ? 200 : 300)
+export function fitScreenPreview() {
     const screen = document.getElementById("preview-screen")
     const inner = screen?.querySelector<HTMLElement>(".ap-scale")
-    const stage = document.querySelector<HTMLElement>(".ap-stage")
-    if (!screen || !inner || !stage) return
-    const pxPerMm = 96 / 25.4
-    const pw = PRINT_SIZES[app.printSize].widthMm * pxPerMm
-    const ph = PRINT_SIZES[app.printSize].heightMm * pxPerMm
-    const sw = inner.offsetWidth
-    const sh = inner.offsetHeight
-    const room = stage.clientWidth - 32 /* stage padding */ - 34 /* gaps and frame padding */
-    if (room <= 0 || sw === 0) return // dialog not visible yet
-    // Print cards are drawn as tall as the screen card: width per print card = sh * pw / ph.
-    const printPairWidth = 2 * sh * (pw / ph) + 10
-    const vp = document.documentElement.dataset.vp
-    const single = vp === "narrow" || vp === "short" // only the selected preview shows
-    const maxH = vp === "short" ? 220 : 340 // keep the controls reachable
-    let scale: number
-    if (!single) scale = Math.min(SCREEN_PREVIEW_SCALE, room / (sw + printPairWidth))
-    else if (sizeTarget === "screen") scale = Math.min(room / sw, maxH / sh)
-    else scale = Math.min(room / printPairWidth, maxH / sh)
+    const room = (screen?.parentElement?.clientWidth ?? 0) - 24
+    if (!screen || !inner || room <= 0 || inner.offsetWidth === 0) return // not visible yet
+    const scale = Math.min(0.62, room / inner.offsetWidth, maxPreviewH() / inner.offsetHeight)
     inner.style.transform = `scale(${scale})`
-    screen.style.width = `${sw * scale}px`
-    screen.style.height = `${sh * scale}px`
-    const printScale = (sh * scale) / ph
-    document.querySelectorAll<HTMLElement>("#preview-print .pp-card").forEach((c) => {
-        c.style.width = `${pw * printScale}px`
-        c.style.height = `${ph * printScale}px`
+    screen.style.width = `${inner.offsetWidth * scale}px`
+    screen.style.height = `${inner.offsetHeight * scale}px`
+}
+export function fitPrintPreview() {
+    const print = document.getElementById("preview-print")
+    const room = (print?.parentElement?.clientWidth ?? 0) - 24
+    if (!print || room <= 0) return
+    const pxPerMm = 96 / 25.4
+    const size = PRINT_SIZES[app.printSize]
+    const pw = size.widthMm * pxPerMm // the card's slot on the A4 sheet
+    const ph = size.heightMm * pxPerMm
+    // Landscape cards are printed turned a quarter in their portrait slot;
+    // the preview turns them back, so they read as they will once cut.
+    const landscape = app.printOrientation === "landscape"
+    const [w, h] = landscape ? [ph, pw] : [pw, ph]
+    // Two cards side by side with a 10px gap, as large as there is room for.
+    const scale = Math.min((room - 10) / (2 * w), maxPreviewH() / h, 0.9)
+    print.querySelectorAll<HTMLElement>(".pp-card").forEach((c) => {
+        c.style.width = `${w * scale}px`
+        c.style.height = `${h * scale}px`
         const s = c.querySelector<HTMLElement>(".ap-scale")
-        if (s) s.style.transform = `scale(${printScale})`
+        if (s) s.style.transform = landscape ? `translateY(${pw * scale}px) rotate(-90deg) scale(${scale})` : `scale(${scale})`
     })
+}
+export function fitPreviewFrames() {
+    fitScreenPreview()
+    fitPrintPreview()
 }
 
 ;(window as any).showSettingsTab = (tab: "appearance" | "backup") => {
@@ -408,8 +419,8 @@ export function fitPreviewFrames() {
         renderThemeSwatches()
         applyHanziStyle()
         applyEnglishLayout()
-        renderAppearancePreviews()
         updateSizeControls()
+        renderScreenPreview()
     } else {
         updateStorageStatus()
     }

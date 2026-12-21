@@ -1,4 +1,4 @@
-import{e}from"./index-4q41f69v.js";var GQ=e(function(at,it){/*!
+import{e}from"./index-avxc7b2z.js";var GQ=e(function(at,it){/*!
  * html2canvas 1.4.1 <https://html2canvas.hertzen.com>
  * Copyright (c) 2022 Niklas von Hertzen <https://hertzen.com>
  * Released under MIT License

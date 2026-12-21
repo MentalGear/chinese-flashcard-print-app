@@ -36,12 +36,6 @@ export async function init() {
     const switchSlot = document.getElementById("topbar-view-switch")
     if (switchSlot) switchSlot.innerHTML = viewSwitchHtml()
     applyEnglishLayout()
-    document
-        .querySelectorAll<HTMLOptionElement>("#print-size-select option")
-        .forEach((o) => {
-            const size = o.value as keyof typeof PRINT_SIZES
-            if (PRINT_SIZES[size]) o.textContent = printSizeText(size)
-        })
     window
         .matchMedia?.("(prefers-color-scheme: dark)")
         .addEventListener?.("change", () => applyTheme())
@@ -174,50 +168,15 @@ export async function init() {
 
     if (ensureIds()) saveState()
 
-    // iOS: swap print button label and hide print-only dropdown items
-    // Restore print option toggles
-    if (localStorage.getItem(PREF_KEYS.printNotes) === "1") {
-        app.includeNotesInPrint = true
-        const el = document.getElementById(
-            "print-notes-toggle",
-        ) as HTMLInputElement | null
-        if (el) el.checked = true
-    }
-    if (localStorage.getItem(PREF_KEYS.cutLines) === "1") {
-        app.showCutLines = true
-        const el = document.getElementById(
-            "print-cut-lines-toggle",
-        ) as HTMLInputElement | null
-        if (el) el.checked = true
-    }
-    const savedPrintSize = localStorage.getItem(PREF_KEYS.printSize)
-    if (savedPrintSize === "a8") {
-        app.printSize = "a8"
-        const el = document.getElementById(
-            "print-size-select",
-        ) as HTMLSelectElement | null
-        if (el) el.value = "a8"
-    }
-    const savedOrientation = localStorage.getItem(
-        PREF_KEYS.printOrientation,
-    )
-    if (savedOrientation === "landscape") {
-        app.printOrientation = "landscape"
-        const el = document.getElementById(
-            "print-orientation-select",
-        ) as HTMLSelectElement | null
-        if (el) el.value = "landscape"
-    }
-
+    // Print options, restored (the Print dialog shows them when opened).
+    app.includeNotesInPrint = localStorage.getItem(PREF_KEYS.printNotes) === "1"
+    app.showCutLines = localStorage.getItem(PREF_KEYS.cutLines) === "1"
+    if (localStorage.getItem(PREF_KEYS.printSize) === "a8") app.printSize = "a8"
+    if (localStorage.getItem(PREF_KEYS.printOrientation) === "landscape") app.printOrientation = "landscape"
+    // iOS can't print from a web app: PDF only, Print buttons hidden.
     if (isIOS()) {
         document.body.classList.add("is-ios")
         app.pdfDownloadMode = true
-    } else {
-        // Restore saved Print / PDF preference on desktop
-        const savedMode = localStorage.getItem(PREF_KEYS.printMode)
-        if (savedMode === "pdf") {
-            ;(window as any).setDropdownMode("pdf")
-        }
     }
 }
 

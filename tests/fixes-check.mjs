@@ -230,6 +230,20 @@ const reviewed = await page.evaluate(() => new Promise((r) => { const q = indexe
 check("study: each answer is saved with its next due date", reviewed === total, `${reviewed}/${total}`)
 check("study: Escape leaves and the collection shows again", await page.evaluate(() => !document.getElementById("study-modal").open && document.getElementById("collection-view").style.display !== "none"))
 
+// 20. Print dialog: options stick and redraw the preview; Choose cards picks on the page.
+await page.click("#btn-print-main"); await page.waitForTimeout(500)
+await page.click("[data-print-size=a8]"); await page.waitForTimeout(200)
+const a8 = await page.evaluate(() => !!document.querySelector("#preview-print .a8-layout"))
+await page.keyboard.press("Escape"); await page.waitForTimeout(400)
+await page.click("#btn-print-main"); await page.waitForTimeout(500)
+const a8Kept = await page.evaluate(() => document.querySelector("[data-print-size=a8]").getAttribute("aria-pressed") === "true")
+check("print dialog: card size redraws the preview and is kept", a8 && a8Kept)
+await page.click("[data-print-size=a6]")
+await page.click("text=Choose cards…"); await page.waitForTimeout(500)
+await page.locator("[data-action=select-card]").first().click(); await page.waitForTimeout(200)
+check("print dialog: Choose cards… picks on the page", (await page.textContent("#btn-confirm-print")) === "Print 1 card")
+await page.evaluate(() => window.cancelPrintSelection()); await page.waitForTimeout(300)
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
