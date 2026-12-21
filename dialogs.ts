@@ -15,7 +15,8 @@ export function collectionFromHash(hash: string): string | null {
 // Every overlay in index.html is a <dialog class="overlay">. openOverlay
 // shows it as a modal (page behind inert, focus kept inside), then fades it
 // in; closeOverlay fades it out and closes it, which returns focus.
-export const OVERLAY_FADE_MS = 180
+// The fade length is set once, in CSS (--dialog-fade in index.html).
+export const OVERLAY_FADE_MS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dialog-fade")) || 180
 export const closingTimers = new Map<string, ReturnType<typeof setTimeout>>()
 export const overlayStack: string[] = [] // open dialogs, last = on top
 export function openOverlay(id: string) {
@@ -69,6 +70,11 @@ export function pushHistory(state: any, url?: string) {
     const push = () => history.pushState(state, "", url)
     if (dialogPopPending) afterDialogPop.push(push)
     else push()
+}
+export function replaceHistory(state: any, url?: string) {
+    const replace = () => history.replaceState(state, "", url)
+    if (dialogPopPending) afterDialogPop.push(replace)
+    else replace()
 }
 export function pageState() {
     return app.currentView === "collection"

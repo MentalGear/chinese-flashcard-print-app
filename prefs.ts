@@ -1,6 +1,3 @@
-import { app } from "./state.ts"
-import { listScale } from "./render.ts"
-import { textSizes } from "./appearance.ts"
 
 // Every preference this app keeps in localStorage, in one place. The theme key
 // is defined in index.html (it is needed before first paint) and read here.

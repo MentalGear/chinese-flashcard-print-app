@@ -1,7 +1,7 @@
 import { app } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { saveState } from "./persist.ts"
-import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry, setConfirmAction } from "./dialogs.ts"
+import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry, replaceHistory, setConfirmAction } from "./dialogs.ts"
 import { renderCollections, renderMyCards } from "./render.ts"
 
 export let selectedCollectionName: string | null = null
@@ -126,8 +126,13 @@ document
                 app.collections[name] = app.collections[selectedCollectionName]!
                 app.collections[name]!.lastModified = Date.now()
                 delete app.collections[selectedCollectionName]
-                if (app.currentCollection === selectedCollectionName)
+                if (app.currentCollection === selectedCollectionName) {
                     app.currentCollection = name
+                    // The address follows the new name, once the dialog's own
+                    // history entry is gone (closing it starts that).
+                    window.closeCollectionNameModal()
+                    replaceHistory({ view: "collection", name }, `#collection=${encodeURIComponent(name)}`)
+                }
                 saveState()
                 renderCollections()
                 if (app.currentView === "collection") renderMyCards()
@@ -269,9 +274,12 @@ document
     .getElementById("btn-confirm-archive")
     ?.addEventListener("click", () => {
         if (selectedCollectionName) {
-            ;(window as any).archiveCollection(selectedCollectionName)
+            const name = selectedCollectionName
+            // Close the dialogs first: their history entry goes, and the move
+            // to the start page waits for that (pushHistory).
             ;(window as any).closeArchiveConfirmModal()
             window.closeCollectionNameModal()
+            ;(window as any).archiveCollection(name)
         }
     })
 

@@ -148,12 +148,17 @@ export function updateSearchMore() {
 }
 
 // The search dialog's one button says what it will do: Done, Add 2, Remove 1, or Save (+2 −1).
+// The search dialog works on a copy of the collection's cards; stagedFrom
+// remembers which ids were there when it opened, so the changes are exact.
+export function startStaging() {
+    const cards = getMyCards()
+    app.stagedCards = JSON.parse(JSON.stringify(cards))
+    app.stagedFrom = new Set(cards.map((c: any) => c.id))
+}
 export function searchChanges() {
-    const old = getMyCards()
-    const oldIds = new Set(old.map((c: any) => c.id))
     const stagedIds = new Set(app.stagedCards.map((c) => c.id))
-    const added = app.stagedCards.filter((c) => !oldIds.has(c.id)).length
-    const removed = old.filter((c: any) => !stagedIds.has(c.id)).length
+    const added = app.stagedCards.filter((c) => !app.stagedFrom.has(c.id)).length
+    const removed = [...app.stagedFrom].filter((id) => !stagedIds.has(id)).length
     return { added, removed }
 }
 export function updateSearchDone() {
@@ -206,7 +211,7 @@ export function updateSearchDone() {
 
 ;(window as any).openAddModal = () => {
     loadDictionary().catch(() => {})
-    app.stagedCards = JSON.parse(JSON.stringify(getMyCards()))
+    startStaging()
     updateSearchDone()
     openOverlay("add-card-modal")
     pushDialogEntry("add")
@@ -217,37 +222,29 @@ export function updateSearchDone() {
     renderDictionary()
 }
 ;(window as any).commitAddModal = () => {
-    if (app.currentCollection) {
-        const oldCards = app.collections[app.currentCollection]!.cards
-        const oldIds = new Set(oldCards.map((c) => c.id))
-
-        const addedCards = app.stagedCards.filter((c) => !oldIds.has(c.id))
-        const isModified =
-            app.stagedCards.length !== oldCards.length ||
-            addedCards.length > 0 ||
-            app.stagedCards.some((c, i) => oldCards[i] && c.id !== oldCards[i].id)
-
-        if (!isModified) {
-            window.closeAddModal()
-            return
-        }
-
-        const name = app.currentCollection
-        const cards = app.stagedCards
-        window.closeAddModal()
-        // Under the fading dialog, jump to the top where new cards appear,
-        // then let them fade in while the others move along.
-        document.getElementById("main-canvas")?.scrollTo(0, 0)
-        animateCards(() => {
-            if (!Object.hasOwn(app.collections, name)) return
-            app.collections[name]!.cards = cards
-            app.collections[name]!.lastModified = Date.now()
-            saveState()
-            if (app.currentCollection === name) renderMyCards()
-        })
-        return
-    }
+    const name = app.currentCollection
+    if (!name || !Object.hasOwn(app.collections, name)) return window.closeAddModal()
+    // Only the difference is applied, to the collection as it is now (another
+    // window may have changed it while the dialog was open): words added and
+    // words removed here. Everything else stays as stored.
+    const live = app.collections[name]!.cards
+    const liveIds = new Set(live.map((c) => c.id))
+    const stagedIds = new Set(app.stagedCards.map((c) => c.id))
+    const added = app.stagedCards.filter((c) => !liveIds.has(c.id) && !app.stagedFrom.has(c.id))
+    const removed = new Set([...app.stagedFrom].filter((id) => !stagedIds.has(id)))
     window.closeAddModal()
+    if (!added.length && !removed.size) return
+    // Under the fading dialog, jump to the top where new cards appear,
+    // then let them fade in while the others move along.
+    document.getElementById("main-canvas")?.scrollTo(0, 0)
+    animateCards(() => {
+        if (!Object.hasOwn(app.collections, name)) return
+        const col = app.collections[name]!
+        col.cards = [...added, ...col.cards.filter((c) => !removed.has(c.id))]
+        col.lastModified = Date.now()
+        saveState()
+        if (app.currentCollection === name) renderMyCards()
+    })
 }
 ;(window as any).closeAddModal = () => {
     cancelPendingSearch()

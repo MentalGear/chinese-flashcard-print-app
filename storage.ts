@@ -69,6 +69,14 @@ function cleanCard(c: any): any | null {
     if (Number.isInteger(hsk) && hsk >= 1 && hsk <= 9) card.hsk = hsk
     else delete card.hsk
     for (const k of TEXT_FIELDS) if (card[k] != null && typeof card[k] !== "string") delete card[k]
+    // Which dictionary meanings show, and reworded ones: kept only in the
+    // shapes the editor reads (a list of indexes; index -> text).
+    if (card.selectedDefs != null && !(Array.isArray(card.selectedDefs) && card.selectedDefs.every((i: any) => Number.isInteger(i) && i >= 0))) delete card.selectedDefs
+    const o = card.definitionOverrides
+    if (o != null) {
+        if (typeof o !== "object" || Array.isArray(o)) delete card.definitionOverrides
+        else card.definitionOverrides = Object.fromEntries(Object.entries(o).filter(([k, v]) => /^\d+$/.test(k) && typeof v === "string"))
+    }
     return card
 }
 function cleanCollection(value: any, report: { dropped: number }): Collection | null {
@@ -155,7 +163,10 @@ function openDb(): Promise<IDBDatabase> {
     })
 }
 
-function readFromDb(d: IDBDatabase): Promise<AppState | null> {
+// Reads everything stored. `track` (the default) also records it as what
+// is stored, for the next save's comparison; a read whose data may be
+// applied later passes false and calls adoptRead() when it applies it.
+function readFromDb(d: IDBDatabase, track = true): Promise<AppState | null> {
     return new Promise((resolve, reject) => {
         const tx = d.transaction([STORE_COLLECTIONS, STORE_META], "readonly")
         const metaReq = tx.objectStore(STORE_META).get(META_KEY)
@@ -167,11 +178,13 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
                 return
             }
             const raw: any = { collections: {}, archivedCollections: {}, currentCollection: meta.currentCollection || "" }
-            written = new Map()
+            const seen = new Map<string, string>()
             for (const rec of allReq.result as CollectionRecord[]) {
                 ;(rec.archived ? raw.archivedCollections : raw.collections)[rec.name] = rec.data
-                written.set(rec.key, JSON.stringify(rec.data))
+                seen.set(rec.key, JSON.stringify(rec.data))
             }
+            if (track) written = seen
+            else lastRead = seen
             resolve(normalizeState(raw))
         }
         tx.onerror = () => reject(tx.error)
@@ -185,6 +198,7 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
 // a save writes only the collections that changed and deletes the ones that
 // are gone, still in one transaction.
 let written = new Map<string, string>()
+let lastRead = new Map<string, string>()
 
 function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -229,11 +243,18 @@ const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("
 function announceSave() {
     channel?.postMessage({ type: "saved" })
 }
-export function onOtherWindowSaved(apply: (state: AppState) => void) {
+// apply() may run later (after an edit in progress); it must call adopt()
+// when it swaps the data in, so the next save compares against that data.
+// Until then this window still saves against what it had loaded itself.
+export function onOtherWindowSaved(apply: (state: AppState, adopt: () => void) => void) {
     channel?.addEventListener("message", async (e) => {
         if (e.data?.type !== "saved" || !db) return
-        const state = await readFromDb(db).catch(() => null)
-        if (state) apply(state)
+        const state = await readFromDb(db, false).catch(() => null)
+        if (!state) return
+        const seen = lastRead
+        apply(state, () => {
+            written = seen
+        })
     })
 }
 

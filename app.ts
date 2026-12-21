@@ -1,15 +1,14 @@
-import { entries, loadDictionary } from "./dictionary.ts"
-import { app, getMyCards } from "./state.ts"
+import { loadDictionary } from "./dictionary.ts"
+import { app } from "./state.ts"
 import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS } from "./ui.ts"
-import { search } from "./search.ts"
 import { PAGE_DEPTH, runTransition, type TransitionKind } from "./transitions.ts"
 import { ensureIds, saveState } from "./persist.ts"
 import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, pushHistory, topOverlay } from "./dialogs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
-import { renderDictionary, scheduleSearch, searchChanges, updateSearchMore } from "./search-dialog.ts"
+import { renderDictionary, scheduleSearch, searchChanges, startStaging, updateSearchMore } from "./search-dialog.ts"
 import { deferUntilEditorCloses, finishEditing, setupCardEditor } from "./editor.ts"
 import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, applyTheme, setupThemePicker, trackViewport } from "./appearance.ts"
 import { updateStorageStatus } from "./backup.ts"
@@ -62,8 +61,9 @@ export async function init() {
 
     // Another window (installed app or browser tab) saved: take its data.
     // While a card is being edited, wait until the editor closes.
-    storage.onOtherWindowSaved((state) => {
+    storage.onOtherWindowSaved((state, adopt) => {
         const apply = () => {
+            adopt()
             app.collections = state.collections
             app.archivedCollections = state.archivedCollections
             if (app.currentView === "collection" && !Object.hasOwn(app.collections, app.currentCollection)) {
@@ -99,6 +99,8 @@ export async function init() {
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
         if (app.editingCardId) {
+            // A dialog the editor opened (Hide or Delete) closes with it.
+            document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
             finishEditing(true)
             return
         }
@@ -113,7 +115,7 @@ export async function init() {
                     desc: [added && `${added} card${added === 1 ? "" : "s"} to add`, removed && `${removed} to remove`].filter(Boolean).join(" and ") + " will not be saved.",
                     confirmLabel: "Discard",
                     onConfirm: () => {
-                        app.stagedCards = JSON.parse(JSON.stringify(getMyCards()))
+                        startStaging()
                         history.back()
                     },
                 })
@@ -301,6 +303,9 @@ export function setupEventListeners() {
 
 export let firstViewShown = false
 export function showView(view: "start" | "collection" | "archive") {
+    // Leaving the page (by any route: button, keyboard, Back) keeps the edits
+    // of a card being edited, before the collection is closed.
+    if (app.editingCardId) finishEditing(true, false)
     const update = () => {
         app.currentView = view
         if (view === "start" || view === "archive") {

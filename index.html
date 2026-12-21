@@ -633,14 +633,16 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
+/* How long a dialog fades in and out; dialogs.ts reads the same value. */
+:root { --dialog-fade: 180ms; }
 .overlay {
   position: fixed; inset: 0; background: var(--overlay);
   backdrop-filter: blur(4px); display: flex; align-items: center;
   justify-content: center; z-index: 300; opacity: 0; pointer-events: none;
   /* Closed dialogs are hidden from keyboard and screen readers once faded. */
-  visibility: hidden; transition: opacity .18s ease-out, visibility 0s linear .18s;
+  visibility: hidden; transition: opacity var(--dialog-fade) ease-out, visibility 0s linear var(--dialog-fade);
 }
-.overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity .18s ease-out, visibility 0s; }
+.overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity var(--dialog-fade) ease-out, visibility 0s; }
 /* Overlays are native <dialog>s opened with showModal(): the page behind is
    inert, Tab stays inside, and focus returns to where it was on close.
    They fill the viewport; the .dialog box inside is the visible window. */
@@ -1283,9 +1285,9 @@ back already landscape */
 /* Cards and list rows carry their card's name during card changes, so the
    same card can glide, fade in or fade out (and a row can open into its
    editor) in either view. */
-:root[data-nav="cards"] :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
+:root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
 /* The list's frame resizes smoothly underneath its rows. */
-:root[data-nav="cards"] #my-cards-grid .list-table { view-transition-name: card-list; }
+:root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .list-table { view-transition-name: card-list; }
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
@@ -1297,14 +1299,26 @@ back already landscape */
    the rest glide on a gentle ease with no overshoot. */
 @keyframes vt-card-out { to { opacity: 0; transform: scale(.96); } }
 @keyframes vt-card-in { from { opacity: 0; transform: scale(.96); } }
-:root[data-nav="cards"]::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
 /* The page itself doesn't fade during card changes; only cards move. */
-:root[data-nav="cards"]::view-transition-old(root) { animation: none; opacity: 0; }
-:root[data-nav="cards"]::view-transition-new(root) { animation: none; }
-:root[data-nav="cards"]::view-transition-old(bar-action) { animation: none; opacity: 0; }
-:root[data-nav="cards"]::view-transition-new(bar-action) { animation: none; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-old(root) { animation: none; opacity: 0; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-new(root) { animation: none; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-old(bar-action) { animation: none; opacity: 0; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-new(bar-action) { animation: none; }
 :root[data-nav="cards"]::view-transition-old(*):only-child { animation: vt-card-out 200ms ease-out both; }
 :root[data-nav="cards"]::view-transition-new(*):only-child { animation: vt-card-in 240ms 80ms ease-out both; }
+/* Opening or closing the editor: no crossfade (old and new text would show
+   on top of each other). The card simply resizes into its new form while
+   the cards around it move. */
+:root[data-nav="edit"]::view-transition-old(*) { animation: none; opacity: 0; }
+:root[data-nav="edit"]::view-transition-new(*) { animation: none; }
+:root[data-nav="edit"]::view-transition-group(*) { animation-duration: 260ms; }
+/* The new form is revealed as its card grows (clipped to the moving frame),
+   rather than spilling over the cards below for the length of the move. */
+:root[data-nav="edit"]::view-transition-image-pair(*) { overflow: hidden; border-radius: var(--radius); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
 </style>
 </head>
 <body>
@@ -1491,8 +1505,8 @@ back already landscape */
 </div>
 
 <!-- ADD CARD MODAL -->
-<dialog class="overlay" id="add-card-modal">
-  <div class="dialog modal-large dialog-sheet search-dialog" role="dialog" aria-label="Add cards">
+<dialog class="overlay" id="add-card-modal" aria-label="Add cards">
+  <div class="dialog modal-large dialog-sheet search-dialog">
     <header class="search-head">
       <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
       <input type="search" id="search-input-modal" class="ui-input search-input" placeholder="Search English or pinyin" aria-label="Search the dictionary" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -1516,8 +1530,8 @@ back already landscape */
   </div>
 </dialog>
 
-<!-- EDIT CARD MODAL -->
-<dialog class="overlay" id="shared-confirm-modal">
+<!-- CONFIRM DIALOG (remove card, hide card, duplicate, discard) -->
+<dialog class="overlay" id="shared-confirm-modal" aria-labelledby="confirm-modal-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" id="confirm-modal-title" style="margin-bottom: 20px;">Confirm Action</h2>
     <div style="margin-bottom: 30px;">
@@ -1534,12 +1548,12 @@ back already landscape */
 </dialog>
 
 <!-- COLLECTION NAME MODAL (New & Rename) -->
-<dialog class="overlay" id="collection-name-modal">
+<dialog class="overlay" id="collection-name-modal" aria-labelledby="col-modal-title">
   <div class="dialog modal-medium dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row">
         <h2 class="modal-title" id="col-modal-title">Collection</h2>
-        <button class="modal-close" onclick="window.closeCollectionNameModal()">✕</button>
+        <button class="modal-close" onclick="window.closeCollectionNameModal()" aria-label="Close">✕</button>
       </div>
     </header>
     <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
@@ -1563,9 +1577,9 @@ back already landscape */
 </dialog>
 
 <!-- ARCHIVED COLLECTION OPTIONS MODAL -->
-<dialog class="overlay" id="archived-collection-options-modal">
+<dialog class="overlay" id="archived-collection-options-modal" aria-labelledby="archived-options-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Archived Collection</h2>
+    <h2 class="modal-title" id="archived-options-title" style="margin-bottom: 20px;">Archived Collection</h2>
     <p style="margin-bottom: 30px;"><strong id="archived-col-name-label"></strong></p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeArchivedOptionsModal()">Cancel</button>
@@ -1576,9 +1590,9 @@ back already landscape */
 </dialog>
 
 <!-- ARCHIVE COLLECTION CONFIRM MODAL -->
-<dialog class="overlay" id="archive-collection-modal">
+<dialog class="overlay" id="archive-collection-modal" aria-labelledby="archive-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Archive Collection?</h2>
+    <h2 class="modal-title" id="archive-title" style="margin-bottom: 20px;">Archive Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to archive <strong id="archive-col-name"></strong>?</p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeArchiveConfirmModal()">Cancel</button>
@@ -1588,9 +1602,9 @@ back already landscape */
 </dialog>
 
 <!-- DELETE COLLECTION CONFIRM MODAL -->
-<dialog class="overlay" id="delete-collection-modal">
+<dialog class="overlay" id="delete-collection-modal" aria-labelledby="delete-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Delete Collection?</h2>
+    <h2 class="modal-title" id="delete-title" style="margin-bottom: 20px;">Delete Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to delete <strong id="delete-col-name"></strong>? This cannot be undone.</p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeDeleteCollectionModal()">Cancel</button>
@@ -1600,8 +1614,8 @@ back already landscape */
 </dialog>
 
 <!-- SETTINGS MODAL -->
-<dialog class="overlay" id="settings-modal">
-  <div class="dialog modal-medium modal-settings dialog-sheet" role="dialog" aria-labelledby="settings-title">
+<dialog class="overlay" id="settings-modal" aria-labelledby="settings-title">
+  <div class="dialog modal-medium modal-settings dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row settings-header-row">
         <h2 class="modal-title" id="settings-title">Settings</h2>
@@ -1697,9 +1711,9 @@ back already landscape */
 </dialog>
 
 <!-- PDF READY MODAL -->
-<dialog class="overlay" id="pdf-ready-modal">
+<dialog class="overlay" id="pdf-ready-modal" aria-labelledby="pdf-ready-title">
   <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">
-    <h2 class="modal-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
+    <h2 class="modal-title" id="pdf-ready-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
     <p id="pdf-ready-ios-note" style="display:none; margin: 14px 0 0; font-size: 14px; color: var(--label); line-height: 1.55; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
       For Printing on iOS: Select <strong>"Send PDF …"</strong> and scroll down to the <strong>"Print"</strong> action.
     </p>

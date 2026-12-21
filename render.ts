@@ -278,18 +278,8 @@ export const listToolbar = () => `<div class="cl-toolbar">
     if (app.collectionListView === (mode === "list")) return
     app.collectionListView = mode === "list"
     syncViewSwitch()
+    localStorage.setItem(PREF_KEYS.listView, app.collectionListView ? "1" : "0")
     runTransition(rerenderCurrentView, "swap")
-    localStorage.setItem(
-        PREF_KEYS.listView,
-        app.collectionListView ? "1" : "0",
-    )
-    document
-        .getElementById("view-btn-card")
-        ?.classList.toggle("active", !app.collectionListView)
-    document
-        .getElementById("view-btn-list")
-        ?.classList.toggle("active", app.collectionListView)
-    renderMyCards()
 }
 
 export function renderMyCards() {
@@ -333,7 +323,7 @@ export function renderMyCards() {
                 : ""
         header.innerHTML = `
             <div class="ch-side ch-left">
-                <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to app.collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
+                <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
             </div>
             <div class="ch-mid">
                 <h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h2>

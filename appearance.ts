@@ -218,7 +218,8 @@ export function setupThemePicker() {
         lastPointer = ""
         // Back to the saved theme, highlighted as such.
         highlight(THEMES.findIndex((x) => x.id === themePref()), false)
-        applyTheme()
+        // As a preview of the saved theme, so the open list isn't rebuilt.
+        applyTheme(themePref())
     })
     list.addEventListener("click", (e) => {
         const o = (e.target as HTMLElement).closest<HTMLElement>(".theme-option")

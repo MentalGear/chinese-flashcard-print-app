@@ -12,6 +12,8 @@ export const app = {
     currentView: "start" as "start" | "collection" | "archive",
     /** Cards as picked in the search dialog, saved when it closes. */
     stagedCards: [] as any[],
+    /** Ids of the collection's cards when the search dialog opened. */
+    stagedFrom: new Set<string>(),
     searchTerm: "",
     currentFilterHsk: "all" as number | "all",
     /** Card being edited in place, if any. */

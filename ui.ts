@@ -29,20 +29,6 @@ export function esc(s: string) {
         .replace(/'/g, "&#39;")
 }
 
-/**
- * Shared UI Components for consistent styling
- */
-export function uiButton(
-    label: string,
-    onClick: string,
-    type: "primary" | "secondary" = "primary",
-    extraStyle = "",
-    extraClass = "",
-    id = "",
-) {
-    const baseClass = type === "primary" ? "btn-primary" : "btn-secondary"
-    return `<button ${id ? `id="${id}"` : ""} class="btn ${baseClass} ${extraClass}" onclick="${onClick}" style="${extraStyle}">${label}</button>`
-}
 
 export function uiIconButton(
     icon: string,
@@ -55,17 +41,6 @@ export function uiIconButton(
     return `<button ${id ? `id="${id}"` : ""} class="btn-icon-filled ${extraClass}" onclick="${onClick}" title="${esc(title)}" style="${style}">${icon}</button>`
 }
 
-export function uiInput(
-    value: string,
-    placeholder: string,
-    id = "",
-    extraStyle = "",
-    type = "text",
-    dataAttributes = "",
-    extraClass = "",
-) {
-    return `<input type="${type}" ${id ? `id="${id}"` : ""} class="ui-input ${extraClass}" value="${esc(value)}" placeholder="${esc(placeholder)}" style="${extraStyle}" ${dataAttributes}>`
-}
 
 export function formatEnglish(eng: string, isUI: boolean): string {
     let cleanEng = eng || ""

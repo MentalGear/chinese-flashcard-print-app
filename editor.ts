@@ -90,7 +90,7 @@ export function cardEditorHtml(c: any): string {
         : `<div class="card-field-value english-ui ce-static" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(c.customEnglish || c.english, true)}</div>
            <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
     return `
-        <div class="card ui-card-combined is-editing" role="group" aria-label="Editing ${esc(c.simp)}">
+        <div class="card ui-card-combined is-editing" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
             <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
             <div class="card-rule"></div>
@@ -123,23 +123,30 @@ export function rerenderCards() {
     if (app.currentView === "collection") renderMyCards()
 }
 
-;(window as any).openEditModal = async (cardId: string) => {
+;(window as any).openEditModal = (cardId: string) => startEditing(cardId)
+export async function startEditing(cardId: string) {
     if (app.editingCardId === cardId) return
     if (app.editingCardId) finishEditing(true, false)
-    const card = getMyCards().find((c) => c.id === cardId)
-    if (!card) return
+    if (!getMyCards().some((c) => c.id === cardId)) return
     // The editor lists the word's dictionary meanings; usually already loaded.
-    if (!dictionaryReady()) await loadDictionary().catch(() => {})
+    if (!dictionaryReady()) {
+        const collection = app.currentCollection
+        await loadDictionary().catch(() => {})
+        // While it loaded, the user may have left, opened another card, or
+        // the card may have gone: then this request is stale.
+        if (app.editingCardId || app.currentView !== "collection" || app.currentCollection !== collection) return
+        if (!getMyCards().some((c) => c.id === cardId)) return
+    }
     app.editingCardId = cardId
     pushDialogEntry("edit")
-    runTransition(rerenderCards, "cards")
+    runTransition(rerenderCards, "edit")
     // After the transition has drawn the editor: bring it into view, and put
     // the cursor in the pinyin where a keyboard won't pop up over it.
     setTimeout(() => {
         const ed = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
         ed?.scrollIntoView({ block: "nearest", behavior: "smooth" })
-        if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>("#ce-pinyin")?.focus()
-        else ed?.focus()
+        if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>("#ce-pinyin")?.focus({ preventScroll: true })
+        else ed?.focus({ preventScroll: true })
     }, 360)
 }
 
@@ -158,12 +165,20 @@ export function finishEditing(save: boolean, rerender = true) {
     }
     const card = id ? getMyCards().find((c) => c.id === id) : null
     if (card && edits) applyEdits(card, edits)
+    // Keyboard focus was inside the editor: give it back to the card itself.
+    const hadFocus = !!ed?.contains(document.activeElement)
     app.editingCardId = null
     popDialogEntry("edit")
-    if (rerender) runTransition(rerenderCards, "cards")
+    if (rerender) runTransition(rerenderCards, "edit")
+    if (hadFocus && id) {
+        setTimeout(() => {
+            document
+                .querySelector<HTMLElement>(`#my-cards-grid [data-id="${CSS.escape(id)}"] [data-action="edit-card"], #my-cards-grid [data-id="${CSS.escape(id)}"][data-action="edit-card"]`)
+                ?.focus({ preventScroll: true })
+        }, 360)
+    }
 }
 ;(window as any).closeEditModal = () => finishEditing(false, false)
-;(window as any).saveCardEdit = () => finishEditing(true)
 
 export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[] }
 export function readEdits(ed: HTMLElement): CardEdits {
@@ -209,13 +224,15 @@ export function applyEdits(card: any, edits: CardEdits) {
 ;(window as any).toggleCardHiddenInModal = () => {
     const card = editingCard()
     if (!card) return
+    const name = app.currentCollection
     const setHidden = (hidden: boolean) => {
         finishEditing(true, false)
         animateCards(() => {
+            if (!Object.hasOwn(app.collections, name)) return
             card.hidden = hidden
-            app.collections[app.currentCollection]!.lastModified = Date.now()
+            app.collections[name]!.lastModified = Date.now()
             saveState()
-            renderMyCards()
+            if (app.currentCollection === name) renderMyCards()
         })
     }
     if (card.hidden) return setHidden(false)
@@ -268,7 +285,18 @@ export function setupCardEditor() {
     document.addEventListener("pointerdown", (e) => {
         if (!app.editingCardId) return
         const t = e.target as HTMLElement
-        if (t.closest(".is-editing, .overlay, .cl-row.is-editing-row")) return
+        // Inside the editor or a dialog: nothing to do. On another card or an
+        // add button: its own click finishes this edit (a redraw here would
+        // swallow that click).
+        if (t.closest(".is-editing, .is-editing-row, .overlay, [data-action='edit-card'], .dashed-add-card, .list-add")) return
+        finishEditing(true)
+    })
+    // Keyboard: when focus leaves the editor for something outside it (not a
+    // dialog it opened), the edits are kept the same way.
+    grid.addEventListener("focusout", (e) => {
+        if (!app.editingCardId) return
+        const next = e.relatedTarget as HTMLElement | null
+        if (!next || next.closest(".is-editing, .is-editing-row, .overlay, [data-action='edit-card']")) return
         finishEditing(true)
     })
 }
