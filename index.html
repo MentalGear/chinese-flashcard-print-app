@@ -427,12 +427,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
 
 
-@keyframes cardPop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.02); background: var(--accent); }
-  100% { transform: scale(1); }
-}
-.animate-pop { animation: cardPop 0.2s ease-out; }
 
 @keyframes bounce {
   0%, 100% { transform: scale(1); }
@@ -733,6 +727,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ap-preview.is-active .ap-frame { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .ap-caption { font-size: .85rem; font-weight: 600; color: var(--label); }
 .ap-preview.is-active .ap-caption { color: var(--ink); }
+/* The preview being edited is full size; the other steps back (smaller and
+   faded) but stays clickable, and comes forward a little on hover. */
+.ap-preview { transform-origin: 50% 0; transition: opacity .2s ease-out, transform .2s var(--vt-ease, ease-out); }
+.ap-preview:not(.is-active) { opacity: .45; transform: scale(.9); }
+.ap-preview:not(.is-active):hover, .ap-preview:not(.is-active):focus-visible { opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .ap-preview { transition: none; } }
 .ap-scale { position: absolute; top: 0; left: 0; transform-origin: top left; }
 #preview-screen .card-wrapper { width: 340px; margin: 0; }
 #preview-screen .print-checkbox-wrapper { display: none !important; }
@@ -755,15 +755,27 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ap-slider label { font-size: .95rem; color: var(--ink); }
 .ap-slider input { width: 100%; accent-color: var(--focus); }
 .ap-slider output { font-size: .85rem; color: var(--label); text-align: right; font-variant-numeric: tabular-nums; }
-.ap-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.ap-swatch {
-  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: .88rem; color: var(--ink);
-  background: var(--card-bg); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  border-radius: 8px; padding: 4px 9px 4px 4px; cursor: pointer;
+/* Theme dropdown. Each chip shows the theme's own background and card. */
+.theme-picker { position: relative; display: inline-block; }
+.theme-button {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 220px; height: var(--control-h);
+  font: inherit; font-size: .95rem; color: var(--ink); text-align: left; cursor: pointer;
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 34px 0 8px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
 }
-.ap-swatch i { width: 18px; height: 18px; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.18); background: var(--bg); }
-.ap-swatch i b { flex: 1; background: var(--bg); }
-.ap-swatch[aria-checked="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.theme-list {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none; background: var(--card-bg); color: var(--ink);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 28px var(--shadow);
+}
+.theme-list[hidden] { display: none; }
+.theme-option { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 8px; border-radius: 6px; cursor: pointer; font-size: .95rem; }
+.theme-option.is-active { background: color-mix(in srgb, var(--focus) 14%, transparent); }
+.theme-option[aria-selected="true"]::after { content: ""; margin-left: auto; width: 10px; height: 6px; border: solid var(--focus); border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px); }
+.theme-chip { width: 26px; height: 20px; flex: none; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.2); background: var(--bg); position: relative; }
+.theme-chip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 11px; height: 8px; border-radius: 2px; background: var(--card-bg); }
+.theme-chip b { flex: 1; background: var(--bg); }
 
 /* ── ENGLISH MEANINGS: ONE LINE ───────────────── */
 :root[data-english="inline"] .definition-list, .cl-english .definition-list { display: block; }
@@ -915,7 +927,18 @@ body, .topbar, .bottombar { background-image: var(--paper-texture, none); backgr
 }
 .sr-row:first-child { border-top: none; }
 .sr-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sr-row { transition: background-color .22s ease-out; }
 .sr-row.is-staged { background: color-mix(in srgb, var(--focus) 12%, transparent); }
+/* Picking a word: the button grows into its check. Removing it: the button
+   dips and comes back as a plus. Same length, mirrored movement. */
+@keyframes srAdd { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes srRemove { 0% { transform: scale(1.1); } 45% { transform: scale(.78); } 100% { transform: scale(1); } }
+.sr-row.sr-anim-add .sr-add { animation: srAdd .26s var(--vt-ease, ease-out); }
+.sr-row.sr-anim-remove .sr-add { animation: srRemove .26s var(--vt-ease, ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .sr-row { transition: none; }
+  .sr-row.sr-anim-add .sr-add, .sr-row.sr-anim-remove .sr-add { animation: none; }
+}
 .sr-add {
   width: 36px; height: 36px; border-radius: var(--radius); border: none; flex-shrink: 0; cursor: pointer;
   display: flex; align-items: center; justify-content: center; background: var(--action); color: var(--on-action);
@@ -1420,33 +1443,23 @@ back already landscape */
 ::view-transition-old(bar-action) { animation: var(--vt-out) ease-in both vt-fade-out; }
 ::view-transition-new(bar-action) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
 
-/* The collection name moves between its tile or row and the header. */
-.ch-title { view-transition-name: collection-title; }
-::view-transition-group(collection-title) { z-index: 102; animation-duration: calc(var(--vt-out) + var(--vt-in)); animation-timing-function: var(--vt-ease); }
 
 /* Cards get their own names only while cards change inside a collection. */
 :root[data-nav="cards"] .card-wrapper { view-transition-name: var(--vt-name, none); }
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
-@keyframes vt-rise-in { from { opacity: 0; transform: translateY(12px); } }
-@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-6px); } }
 
-/* Item Transitions */
-.card-wrapper { transition: opacity 0.5s ease, transform 0.5s ease; }
-@keyframes cardDelete {
-  0%   { transform: translateY(0) scale(1); opacity: 1; }
-  100% { transform: translateY(80px) scale(0.95); opacity: 0; }
-}
-.card-deleting { animation: cardDelete 0.25s ease-in both; }
-.card-hiding { opacity: 0; transform: scale(0.92) translateY(-8px); }
-.card-unhiding { transform: scale(1.1); opacity: 0; }
-
-@keyframes cardPopIn {
-  from { transform: scale(0.8); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-.card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
+/* Card changes (add, remove, hide, show): one transition. The card that
+   leaves fades and shrinks a little where it was; a new one does the reverse;
+   the rest glide on a gentle ease with no overshoot. */
+@keyframes vt-card-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes vt-card-in { from { opacity: 0; transform: scale(.96); } }
+:root[data-nav="cards"]::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+:root[data-nav="cards"]::view-transition-old(*):only-child { animation: vt-card-out 200ms ease-out both; }
+:root[data-nav="cards"]::view-transition-new(*):only-child { animation: vt-card-in 240ms 80ms ease-out both; }
 </style>
 </head>
 <body>
@@ -1812,8 +1825,23 @@ back already landscape */
 
         <div class="ap-controls">
           <div class="ap-group">
+            <p class="ap-label" id="ap-size-label">Text size on screen</p>
+            <div class="ap-sliders">
+              <div class="ap-slider"><label for="size-hanzi">Characters</label><input type="range" id="size-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('hanzi', this.value)"><output id="size-hanzi-out" for="size-hanzi"></output></div>
+              <div class="ap-slider"><label for="size-pinyin">Pinyin</label><input type="range" id="size-pinyin" min="70" max="150" step="5" oninput="window.setTextSize('pinyin', this.value)"><output id="size-pinyin-out" for="size-pinyin"></output></div>
+              <div class="ap-slider"><label for="size-english">English</label><input type="range" id="size-english" min="70" max="150" step="5" oninput="window.setTextSize('english', this.value)"><output id="size-english-out" for="size-english"></output></div>
+              <div class="ap-slider"><label for="size-notes">Notes</label><input type="range" id="size-notes" min="70" max="150" step="5" oninput="window.setTextSize('notes', this.value)"><output id="size-notes-out" for="size-notes"></output></div>
+            </div>
+            <button class="btn-link" onclick="window.resetTextSizes()">Reset sizes</button>
+          </div>
+          <div class="ap-group">
             <p class="ap-label" id="ap-theme-label">Theme</p>
-            <div class="ap-swatches" id="theme-swatches" role="radiogroup" aria-labelledby="ap-theme-label"></div>
+            <!-- Pointing at a theme (or moving to it with the arrow keys) shows it
+                 at once; leaving the list without choosing puts the old one back. -->
+            <div class="theme-picker">
+              <button type="button" id="theme-button" class="theme-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ap-theme-label theme-button"></button>
+              <ul id="theme-list" class="theme-list" role="listbox" aria-labelledby="ap-theme-label" tabindex="-1" hidden></ul>
+            </div>
           </div>
           <div class="ap-row">
             <div class="ap-group">
@@ -1838,16 +1866,6 @@ back already landscape */
                 <button id="english-inline" aria-pressed="false" onclick="window.setEnglishLayout('inline')">One line</button>
               </div>
             </div>
-          </div>
-          <div class="ap-group">
-            <p class="ap-label" id="ap-size-label">Text size on screen</p>
-            <div class="ap-sliders">
-              <div class="ap-slider"><label for="size-hanzi">Characters</label><input type="range" id="size-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('hanzi', this.value)"><output id="size-hanzi-out" for="size-hanzi"></output></div>
-              <div class="ap-slider"><label for="size-pinyin">Pinyin</label><input type="range" id="size-pinyin" min="70" max="150" step="5" oninput="window.setTextSize('pinyin', this.value)"><output id="size-pinyin-out" for="size-pinyin"></output></div>
-              <div class="ap-slider"><label for="size-english">English</label><input type="range" id="size-english" min="70" max="150" step="5" oninput="window.setTextSize('english', this.value)"><output id="size-english-out" for="size-english"></output></div>
-              <div class="ap-slider"><label for="size-notes">Notes</label><input type="range" id="size-notes" min="70" max="150" step="5" oninput="window.setTextSize('notes', this.value)"><output id="size-notes-out" for="size-notes"></output></div>
-            </div>
-            <button class="btn-link" onclick="window.resetTextSizes()">Reset sizes</button>
           </div>
         </div>
       </section>

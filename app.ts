@@ -391,8 +391,16 @@ const ICON_CHECK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" 
 function isStaged(simp: string, pinyin: string) {
     return stagedCards.some((x) => x.simp === simp && x.pinyin === pinyin)
 }
-function setRowStaged(row: HTMLElement, staged: boolean) {
+// Adding and removing both animate the row's button (CSS: .sr-anim-add,
+// .sr-anim-remove); the row's tint fades in or out.
+function setRowStaged(row: HTMLElement, staged: boolean, animate = false) {
     row.classList.toggle("is-staged", staged)
+    if (animate) {
+        row.classList.remove("sr-anim-add", "sr-anim-remove")
+        void row.offsetWidth // restart the animation on quick repeat taps
+        row.classList.add(staged ? "sr-anim-add" : "sr-anim-remove")
+        row.addEventListener("animationend", () => row.classList.remove("sr-anim-add", "sr-anim-remove"), { once: true })
+    }
     const btn = row.querySelector<HTMLButtonElement>(".sr-add")
     if (btn) {
         btn.innerHTML = staged ? ICON_CHECK : ICON_PLUS
@@ -840,7 +848,7 @@ async function init() {
         })
     window
         .matchMedia?.("(prefers-color-scheme: dark)")
-        .addEventListener?.("change", applyTheme)
+        .addEventListener?.("change", () => applyTheme())
     applyHanziStyle()
 
     // Nothing can be changed until the saved cards are loaded; a change made
@@ -1125,6 +1133,7 @@ function setupDelegatedActions() {
 
 function setupEventListeners() {
     setupDelegatedActions()
+    setupThemePicker()
     const si = document.getElementById("search-input-modal") as HTMLInputElement
     if (si) {
         si.addEventListener("input", () => {
@@ -1174,7 +1183,7 @@ function setupEventListeners() {
 
     if (idx !== -1) {
         stagedCards.splice(idx, 1)
-        if (el) setRowStaged(el, false)
+        if (el) setRowStaged(el, false, true)
     } else {
         const e = clickedEntry
         if (e) {
@@ -1192,11 +1201,7 @@ function setupEventListeners() {
                 addedAt: Date.now(),
             })
 
-            if (el) {
-                setRowStaged(el, true)
-                el.classList.add("animate-pop")
-                setTimeout(() => el.classList.remove("animate-pop"), 300)
-            }
+            if (el) setRowStaged(el, true, true)
         }
     }
     updateSearchDone()
@@ -1231,14 +1236,9 @@ let sharedConfirmAction: (() => void) | null = null
             const idx = collections[colName]!.cards.findIndex((c) => c.id === cardId)
             if (idx !== -1) {
                 window.closeEditModal()
-                const el = document.querySelector(
-                    `.card-wrapper[data-id="${CSS.escape(cardId)}"]`,
-                )
-
-                const executeRemoval = () => {
-                    // Look the card up again: the list can change during the
-                    // fade-out (another edit, or leaving the collection).
-                    const update = () => {
+                // Look the card up again when removing it: the list can
+                // change while the dialog fades (another edit, or leaving).
+                animateCards(() => {
                         const col = Object.hasOwn(collections, colName) ? collections[colName] : null
                         const at = col ? col.cards.findIndex((c) => c.id === cardId) : -1
                         if (!col || at === -1) return
@@ -1246,19 +1246,7 @@ let sharedConfirmAction: (() => void) | null = null
                         col.lastModified = Date.now()
                         saveState()
                         if (currentCollection === colName) renderMyCards()
-                    }
-
-                    runTransition(update, "cards")
-                }
-
-                if (el) {
-                    setTimeout(() => {
-                        el.classList.add("card-deleting")
-                        setTimeout(executeRemoval, 500)
-                    }, 200)
-                } else {
-                    executeRemoval()
-                }
+                })
             }
         }
     }
@@ -1596,7 +1584,6 @@ document
     showView("start")
 }
 ;(window as any).openCollection = (name: string) => {
-    markSharedTitle(name)
     currentCollection = name
     printSelectionMode = false
     selectedIndicesForPrint.clear()
@@ -1630,43 +1617,20 @@ document
             return
         }
 
-        const update = () => {
-            collections[currentCollection]!.cards = stagedCards
-            collections[currentCollection]!.lastModified = Date.now()
+        const name = currentCollection
+        const cards = stagedCards
+        window.closeAddModal()
+        // Under the fading dialog, jump to the top where new cards appear,
+        // then let them fade in while the others move along.
+        document.getElementById("main-canvas")?.scrollTo(0, 0)
+        animateCards(() => {
+            if (!Object.hasOwn(collections, name)) return
+            collections[name]!.cards = cards
+            collections[name]!.lastModified = Date.now()
             saveState()
-            renderMyCards()
-
-            if (addedCards.length > 0) {
-                const addedIds = addedCards.map((c) => c.id)
-                addedIds.forEach((id) => {
-                    const el = document.querySelector<HTMLElement>(
-                        `.card-wrapper[data-id="${CSS.escape(id)}"]`,
-                    )
-                    if (el) el.style.opacity = "0"
-                })
-
-                const canvas = document.getElementById("main-canvas")
-                if (canvas) {
-                    canvas.scrollTo({ top: 0, behavior: "smooth" })
-                    setTimeout(() => {
-                        addedIds.forEach((id) => {
-                            const el = document.querySelector(
-                                `.card-wrapper[data-id="${id}"]`,
-                            ) as HTMLElement
-                            if (el) {
-                                el.style.opacity = "1"
-                                el.classList.add("card-pop-in")
-                            }
-                        })
-                    }, 500)
-                }
-            } else if (isModified) {
-                const canvas = document.getElementById("main-canvas")
-                if (canvas) canvas.scrollTo({ top: 0, behavior: "smooth" })
-            }
-        }
-
-        runTransition(update, "cards")
+            if (currentCollection === name) renderMyCards()
+        })
+        return
     }
     window.closeAddModal()
 }
@@ -1857,32 +1821,11 @@ document.getElementById("edit-pinyin")?.addEventListener("input", (e) => {
 
             sharedConfirmAction = () => {
                 window.closeEditModal()
-                const el = document.querySelector(
-                    `.card-wrapper[data-id="${card.id}"]`,
-                )
-
-                const executeHide = () => {
-                    const update = () => {
-                        card.hidden = true
-                        const btn = document.querySelector(
-                            ".btn-hide-toggle-modal",
-                        )
-                        if (btn) btn.innerHTML = `${ICON_EYE} Show Card`
-                        saveState()
-                        renderMyCards()
-                    }
-
-                    runTransition(update, "cards")
-                }
-
-                if (el) {
-                    setTimeout(() => {
-                        el.classList.add("card-hiding")
-                        setTimeout(executeHide, 500)
-                    }, 200)
-                } else {
-                    executeHide()
-                }
+                animateCards(() => {
+                    card.hidden = true
+                    saveState()
+                    renderMyCards()
+                })
             }
 
             document
@@ -1891,28 +1834,11 @@ document.getElementById("edit-pinyin")?.addEventListener("input", (e) => {
         } else {
             // Unhide directly
             window.closeEditModal()
-            const el = document.querySelector(
-                `.card-wrapper[data-id="${card.id}"]`,
-            )
-
-            const executeUnhide = () => {
-                const update = () => {
-                    card.hidden = false
-                    saveState()
-                    renderMyCards()
-                }
-
-                runTransition(update, "cards")
-            }
-
-            if (el) {
-                setTimeout(() => {
-                    el.classList.add("card-unhiding")
-                    setTimeout(executeUnhide, 500)
-                }, 200)
-            } else {
-                executeUnhide()
-            }
+            animateCards(() => {
+                card.hidden = false
+                saveState()
+                renderMyCards()
+            })
         }
     }
 }
@@ -1984,18 +1910,25 @@ document.getElementById("edit-pinyin")?.addEventListener("input", (e) => {
 // then does each card get its own transition name).
 type TransitionKind = "forward" | "back" | "swap" | "cards"
 const PAGE_DEPTH: Record<"start" | "collection" | "archive", number> = { start: 0, archive: 1, collection: 1 }
+// Changes to the cards in a collection (add, remove, hide, show) run as one
+// smooth transition: the changed card fades and shrinks a little in place
+// while the others glide to their new spots. If a dialog has just closed, it
+// first finishes fading so it isn't caught in the transition.
+const DIALOG_FADE_MS = 190
+function animateCards(update: () => void) {
+    setTimeout(() => runTransition(update, "cards"), DIALOG_FADE_MS)
+}
+
 function runTransition(update: () => void, kind: TransitionKind) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     if (!(document as any).startViewTransition || reduce) {
         update()
-        clearSharedTitle()
         return
     }
     root.dataset.nav = kind
     const done = () => {
         delete root.dataset.nav
-        clearSharedTitle()
     }
     try {
         const t = (document as any).startViewTransition(update)
@@ -2007,18 +1940,6 @@ function runTransition(update: () => void, kind: TransitionKind) {
         update()
     }
 }
-// The collection's name moves between its tile (or list row) and the
-// collection header: the header title is always named "collection-title"
-// (index.html); the matching tile gets the name only for the transition.
-function markSharedTitle(name: string) {
-    document.querySelectorAll<HTMLElement>("[data-collection]").forEach((el) => {
-        if (el.dataset.collection === name) el.style.viewTransitionName = "collection-title"
-    })
-}
-function clearSharedTitle() {
-    document.querySelectorAll<HTMLElement>("[data-collection]").forEach((el) => (el.style.viewTransitionName = ""))
-}
-
 let firstViewShown = false
 function showView(view: "start" | "collection" | "archive") {
     const update = () => {
@@ -2087,15 +2008,12 @@ function showView(view: "start" | "collection" | "archive") {
         update()
         return
     }
+    // Soft lift: the page fades through, rising a little when going deeper
+    // and dropping a little when going back (index.html, VIEW TRANSITIONS).
     const from = currentView
-    const fromCollection = from === "collection" ? currentCollection : ""
     const kind: TransitionKind =
         PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
-    runTransition(() => {
-        update()
-        // Going back to the collections: the name lands on its tile or row.
-        if (view === "start" && fromCollection) markSharedTitle(fromCollection)
-    }, kind)
+    runTransition(update, kind)
 }
 
 ;(window as any).showArchiveView = () => {
@@ -2190,9 +2108,10 @@ function togglePrintSelection(cardId: string) {
 function themePref(): string {
     return localStorage.getItem(PREF_KEYS.theme) || "system"
 }
-function applyTheme() {
+// Applies the saved theme, or `preview` (a theme id) without saving it.
+function applyTheme(preview?: string) {
     const root = document.documentElement
-    root.dataset.theme = appearanceBoot.resolveTheme(themePref())
+    root.dataset.theme = appearanceBoot.resolveTheme(preview ?? themePref())
     const css = getComputedStyle(root)
     document
         .querySelector('meta[name="theme-color"]')
@@ -2206,7 +2125,7 @@ function applyTheme() {
         else delete el.dataset.theme
     }
     applyHanziStyle()
-    renderThemeSwatches()
+    if (!preview) renderThemeSwatches()
 }
 ;(window as any).cycleChineseFont = () => {
     ;(window as any).setHanziStyle(
@@ -2566,18 +2485,102 @@ const THEMES: { id: string; name: string }[] = [
     { id: "warm-sepia", name: "Warm Sepia" },
 ]
 
-function renderThemeSwatches() {
-    const el = document.getElementById("theme-swatches")
-    if (!el) return
-    const current = themePref()
+// Theme dropdown (index.html: #theme-button, #theme-list). Hovering or
+// arrowing onto a theme applies it to the whole app as a preview; choosing
+// keeps it; closing without choosing returns to the saved theme.
+function themeChip(id: string) {
     const { light, dark } = appearanceBoot.systemThemes
-    el.innerHTML = THEMES.map((t) => {
-        const chip =
-            t.id === "system"
-                ? `<i><b data-theme="${light}"></b><b data-theme="${dark}"></b></i>`
-                : `<i data-theme="${t.id}"></i>`
-        return `<button type="button" class="ap-swatch" role="radio" aria-checked="${t.id === current}" onclick="window.setTheme('${t.id}')">${chip}${t.name}</button>`
-    }).join("")
+    return id === "system"
+        ? `<i class="theme-chip"><b data-theme="${light}"></b><b data-theme="${dark}"></b></i>`
+        : `<i class="theme-chip" data-theme="${id}"></i>`
+}
+function renderThemeSwatches() {
+    const button = document.getElementById("theme-button")
+    const list = document.getElementById("theme-list")
+    if (!button || !list) return
+    const current = themePref()
+    const t = THEMES.find((x) => x.id === current) ?? THEMES[0]!
+    button.innerHTML = `${themeChip(t.id)}<span>${t.name}</span>`
+    list.innerHTML = THEMES.map(
+        (x) =>
+            `<li id="theme-opt-${x.id}" class="theme-option" role="option" data-theme-id="${x.id}" aria-selected="${x.id === current}">${themeChip(x.id)}${x.name}</li>`,
+    ).join("")
+}
+function setupThemePicker() {
+    const button = document.getElementById("theme-button")!
+    const list = document.getElementById("theme-list")!
+    const options = () => [...list.querySelectorAll<HTMLElement>(".theme-option")]
+    let activeIndex = -1
+    const isOpen = () => !list.hidden
+
+    const highlight = (i: number, preview = true) => {
+        const opts = options()
+        activeIndex = Math.max(0, Math.min(opts.length - 1, i))
+        opts.forEach((o, k) => o.classList.toggle("is-active", k === activeIndex))
+        const o = opts[activeIndex]
+        if (!o) return
+        list.setAttribute("aria-activedescendant", o.id)
+        o.scrollIntoView({ block: "nearest" })
+        if (preview) applyTheme(o.dataset.themeId)
+    }
+    const open = () => {
+        list.hidden = false
+        button.setAttribute("aria-expanded", "true")
+        highlight(THEMES.findIndex((x) => x.id === themePref()), false)
+        list.focus()
+    }
+    const close = (choice?: string) => {
+        if (!isOpen()) return
+        list.hidden = true
+        button.setAttribute("aria-expanded", "false")
+        if (choice) (window as any).setTheme(choice)
+        else applyTheme() // back to the saved theme
+        button.focus()
+    }
+
+    button.addEventListener("click", () => (isOpen() ? close() : open()))
+    // Follow the pointer only when it really moves: scrolling the list under
+    // a resting pointer must not switch the preview.
+    let lastPointer = ""
+    list.addEventListener("pointermove", (e) => {
+        const at = `${e.clientX},${e.clientY}`
+        if (at === lastPointer) return
+        lastPointer = at
+        const o = (e.target as HTMLElement).closest<HTMLElement>(".theme-option")
+        if (o && options().indexOf(o) !== activeIndex) highlight(options().indexOf(o))
+    })
+    list.addEventListener("mouseleave", () => {
+        lastPointer = ""
+        // Back to the saved theme, highlighted as such.
+        highlight(THEMES.findIndex((x) => x.id === themePref()), false)
+        applyTheme()
+    })
+    list.addEventListener("click", (e) => {
+        const o = (e.target as HTMLElement).closest<HTMLElement>(".theme-option")
+        if (o) close(o.dataset.themeId)
+    })
+    list.addEventListener("keydown", (e) => {
+        const last = options().length - 1
+        const keys: Record<string, () => void> = {
+            ArrowDown: () => highlight(activeIndex + 1),
+            ArrowUp: () => highlight(activeIndex - 1),
+            Home: () => highlight(0),
+            End: () => highlight(last),
+            Enter: () => close(options()[activeIndex]?.dataset.themeId),
+            " ": () => close(options()[activeIndex]?.dataset.themeId),
+            Escape: () => close(),
+        }
+        const run = keys[e.key]
+        if (run) {
+            e.preventDefault()
+            // Escape here closes the list, not the Settings dialog.
+            e.stopPropagation()
+            run()
+        } else if (e.key === "Tab") close()
+    })
+    document.addEventListener("pointerdown", (e) => {
+        if (isOpen() && !(e.target as HTMLElement).closest(".theme-picker")) close()
+    })
 }
 
 // Hanzi style: "clean" (sans, the default) or "book" (Song). The typefaces

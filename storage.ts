@@ -8,6 +8,8 @@
 // "chinese-flashcards-v2" is migrated on first load, then kept under
 // LEGACY_BACKUP_KEY in case it is ever needed for manual recovery.
 
+import { STARTER_COLLECTIONS } from "./starters.ts"
+
 export interface Collection {
     cards: any[]
     lastModified: number
@@ -215,7 +217,7 @@ export async function loadState(): Promise<AppState> {
     } catch (e) {
         console.warn("IndexedDB unavailable, using localStorage", e)
         backend = "localstorage"
-        return readLegacy() ?? emptyState()
+        return readLegacy() ?? starterState()
     }
     backend = "indexeddb"
 
@@ -229,8 +231,9 @@ export async function loadState(): Promise<AppState> {
     if (stored) return stored
 
     // First run with IndexedDB: bring over anything saved in localStorage.
+    // A brand-new user starts with a few small collections instead.
     const legacy = readLegacy()
-    const state = legacy ?? emptyState()
+    const state = legacy ?? starterState()
     try {
         await writeToDb(db, state)
         if (legacy) {
@@ -245,6 +248,22 @@ export async function loadState(): Promise<AppState> {
         // Keep the localStorage copy; migration is retried on next load.
         console.error("Could not move saved cards to IndexedDB", e)
     }
+    return state
+}
+
+// The collections a new user finds on first start (starters.ts). Only used
+// when nothing was ever saved, so deleting them doesn't bring them back.
+export function starterState(now = Date.now()): AppState {
+    const state = emptyState()
+    STARTER_COLLECTIONS.forEach(({ name, cards }, i) => {
+        // The start page lists newest first, so later ones get earlier times.
+        const created = now - i
+        state.collections[name] = {
+            cards: cards.map((c) => ({ ...c, id: crypto.randomUUID(), addedAt: created })),
+            lastModified: created,
+            createdAt: created,
+        }
+    })
     return state
 }
 
