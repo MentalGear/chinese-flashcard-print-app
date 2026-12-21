@@ -1058,9 +1058,10 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 
 /* ── PDF CAPTURE MODE ───────────────────────────────────────────────── */
 /* Applied to <html> while Snapdom captures each sheet.
-   Mirrors @media print so Snapdom reads real computed styles.
+   One set of print rules: for the PDF (html.pdf-rendering, read by Snapdom),
+   for printing (html.printing) and for the Settings preview.
    Snapdom handles ::before/::after natively — no DOM injection needed. */
-:is(html.pdf-rendering, .print-preview) #print-area {
+html.pdf-rendering #print-area {
   display: block !important; position: fixed !important;
   left: -9999px !important; top: 0 !important;
   background: white !important; padding: 0 !important;
@@ -1068,7 +1069,7 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 }
 .print-preview, .print-preview * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-:is(html.pdf-rendering, .print-preview) .print-sheet {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-sheet {
   display: grid !important;
   grid-template-columns: 105mm 105mm !important;
   grid-template-rows: 148.5mm 148.5mm !important;
@@ -1076,383 +1077,182 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   margin: 0 !important; padding: 0 !important;
   background: white !important; overflow: hidden !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-card-outer {
   width: 105mm !important; height: 148.5mm !important;
   box-sizing: border-box !important; border: none !important;
   background: white !important; overflow: hidden !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-card-outer .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-card-outer .card {
   border: none !important; box-shadow: none !important;
   width: 100% !important; height: 100% !important;
   background: transparent !important; padding: 24px !important;
   box-sizing: border-box !important;
   display: flex !important; flex-direction: column !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-front .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-front .print-card-outer {
   display: flex !important; align-items: center !important;
   justify-content: center !important; align-content: center !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-back .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .card {
   align-content: initial !important; color: var(--print-ink) !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-hsk-badge {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-hsk-badge {
   position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: var(--print-label) !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-front .big-char {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-front .big-char {
   --calculated-size: calc(105mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   color: var(--print-ink) !important; margin: 0 !important;
   line-height: 1 !important; white-space: nowrap !important; margin-bottom: 20px !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-back .card-field-value { color: var(--print-ink) !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
-:is(html.pdf-rendering, .print-preview) .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
-:is(html.pdf-rendering, .print-preview) .print-back .definition-item { font-size: inherit !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .card-field-value { color: var(--print-ink) !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .definition-item { font-size: inherit !important; }
 
-:is(html.pdf-rendering, .print-preview) .print-back .card-rule { background: var(--print-rule) !important; }
-:is(html.pdf-rendering, .print-preview) .show-cut-lines { position: relative !important; }
-:is(html.pdf-rendering, .print-preview) .cut-line-h {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .card-rule { background: var(--print-rule) !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .show-cut-lines { position: relative !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .cut-line-h {
   position: absolute !important; top: 50%; left: 0 !important; right: 0 !important; height: 0 !important;
   border-top: 1px dashed var(--print-cut) !important; z-index: 100 !important; pointer-events: none !important;
 }
-:is(html.pdf-rendering, .print-preview) .cut-line-v {
+:is(html.pdf-rendering, html.printing, .print-preview) .cut-line-v {
   position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50%; width: 0 !important;
   border-left: 1px dashed var(--print-cut) !important; z-index: 100 !important; pointer-events: none !important;
 }
 /* ── A8 LAYOUT (pdf-rendering) ──────────────────────────────────────────── */
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-sheet {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-sheet {
   grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
   grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout .print-card-outer {
   width: 52.5mm !important; height: 74.25mm !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-front .big-char {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-front .big-char {
   --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   margin-bottom: 6px !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-wrapper {
   width: 100% !important; height: 100% !important;
   /* Portrait: no rotation — card fills cell naturally */
 }
 /* Landscape mode: rotate A8 back as before */
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-back .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-back .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
   transform: rotate(90deg) !important;
   transform-origin: center center !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
   color: var(--print-ink) !important; position: relative !important; align-content: initial !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout .print-hsk-badge {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout .print-hsk-badge {
   top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-label {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-field-label {
   font-size: 0.5rem !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-field-value {
   color: var(--print-ink) !important; font-size: 0.85rem !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .pinyin-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .pinyin-value {
   font-size: calc(1rem * var(--p-pinyin, 1)) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .english-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .english-value {
   font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-rule {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-rule {
   background: var(--print-rule) !important; margin: 3px 0 !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-sig-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-sig-value {
   font-size: calc(0.6rem * var(--p-notes, 1)) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-field {
   margin-bottom: 4px !important;
 }
 /* A8 back compact layout */
-:is(html.pdf-rendering, .print-preview) .a8-flashcard-back {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-flashcard-back {
   display: flex !important; flex-direction: column !important;
   flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-wrapper {
   flex: 1 !important; min-height: 0 !important;
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-text {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-text {
   font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: var(--print-ink) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-fade {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-fade {
   position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
   height: 14px !important;
   background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
   pointer-events: none !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-notes {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-notes {
   flex-shrink: 0 !important; padding-top: 3px !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-notes-rule {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-notes-rule {
   border: none !important; border-top: 1px solid var(--print-rule) !important;
   margin: 3px 0 4px 0 !important; height: 0 !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-notes-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-notes-value {
   font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: var(--print-ink) !important;
   line-height: 1.3 !important; overflow: hidden !important;
   max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-item {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-item {
   display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: var(--print-ink) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-bullet {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-bullet {
   color: var(--print-rule) !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
 /* A6 landscape orientation */
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
   position: absolute !important;
   width: 148.5mm !important; height: 105mm !important;
   top: 21.75mm !important; left: -21.75mm !important;
   transform: rotate(90deg) !important; transform-origin: center center !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card {
   width: 100% !important; height: 100% !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-front .big-char {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-front .big-char {
   --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
 }
 /* A8 landscape orientation — front rotated,
 back already landscape */
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
   transform: rotate(90deg) !important; transform-origin: center center !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
 }
 
 @media print {
+  /* Printing uses the same card layout as the PDF and the preview (the rules
+     above, switched on by html.printing, set in print.ts). Only the page
+     itself is set up here. */
   * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   @page { size: A4 portrait; margin: 0; }
   body { background: white !important; }
   body > * { display: none !important; }
   #print-area { display: block !important; background: white !important; padding: 0 !important; }
-
-  .print-sheet {
-    display: grid !important;
-    grid-template-columns: 105mm 105mm !important;
-    grid-template-rows: 148.5mm 148.5mm !important;
-    width: 210mm !important;
-    height: 297mm !important;
-    page-break-after: always !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: white !important;
-    overflow: hidden !important;
-  }
-  .print-card-outer {
-    width: 105mm !important;
-    height: 148.5mm !important;
-    box-sizing: border-box !important;
-    border: none !important;
-    background: white !important;
-    overflow: hidden !important;
-  }
-  .print-card-outer .card {
-    border: none !important;
-    box-shadow: none !important;
-    width: 100% !important;
-    height: 100% !important;
-    background: transparent !important;
-    padding: 24px !important;
-    box-sizing: border-box !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-  .print-front .print-card-outer {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    align-content: center !important;
-  }
-  .print-back .card {
-    align-content: initial !important;
-  }
-  .print-front .big-char {
-    --calculated-size: calc(105mm * 0.8 / var(--char-count));
-    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-    color: var(--print-ink) !important;
-    margin: 0 !important;
-    line-height: 1 !important;
-    white-space: nowrap !important;
-    margin-bottom: 20px !important;
-  }
-  .print-back .card {
-    color: var(--print-ink) !important;
-    position: relative !important;
-  }
-  .print-hsk-badge {
-    position: absolute;
-    top: 24px;
-    right: 24px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--print-label) !important;
-  }
-  .print-back .card-field-value {
-    color: var(--print-ink) !important;
-    font-size: calc(2.2rem * var(--p-pinyin, 1)) !important;
-  }
-  .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
-  .print-back .definition-item { font-size: inherit !important; }
-   .print-back .card-rule {
-    background: var(--print-rule) !important;
-  }
-
-  /* Cut Lines */
-  .show-cut-lines { position: relative; }
-  .cut-line-h {
-    position: absolute; top: 50%; left: 0; right: 0; height: 0;
-    border-top: 1px dashed var(--print-cut) !important; z-index: 100; pointer-events: none;
-  }
-  .cut-line-v {
-    position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
-    border-left: 1px dashed var(--print-cut) !important; z-index: 100; pointer-events: none;
-  }
-
-  /* ── A8 LAYOUT ──────────────────────────────────────────────────────────── */
-  .a8-layout.print-sheet {
-    grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
-    grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
-  }
-  .a8-layout .print-card-outer {
-    width: 52.5mm !important; height: 74.25mm !important;
-  }
-  .a8-layout.print-front .big-char {
-    --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
-    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-    margin-bottom: 6px !important;
-  }
-  .a8-layout.print-back .print-card-outer {
-    overflow: hidden !important; position: relative !important;
-  }
-  .a8-layout.print-back .card-wrapper {
-    width: 100% !important; height: 100% !important;
-    /* Portrait: no rotation — card fills cell naturally */
-  }
-  /* Landscape mode: rotate A8 back as before */
-  .landscape-orientation.a8-layout.print-back .card-wrapper {
-    position: absolute !important;
-    width: 74.25mm !important; height: 52.5mm !important;
-    top: 10.875mm !important; left: -10.875mm !important;
-    transform: rotate(90deg) !important;
-    transform-origin: center center !important;
-  }
-  .a8-layout.print-back .card {
-    width: 100% !important; height: 100% !important; padding: 8px !important;
-    color: var(--print-ink) !important; position: relative !important; align-content: initial !important;
-  }
-  .a8-layout .print-hsk-badge {
-    top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
-  }
-  .a8-layout.print-back .card-field-label {
-    font-size: 0.5rem !important;
-  }
-  .a8-layout.print-back .card-field-value {
-    color: var(--print-ink) !important; font-size: 0.85rem !important;
-  }
-  .a8-layout.print-back .pinyin-value {
-    font-size: calc(1rem * var(--p-pinyin, 1)) !important;
-  }
-  .a8-layout.print-back .english-value {
-    font-size: calc(0.65rem * var(--p-english, 1)) !important;
-  }
-  .a8-layout.print-back .card-rule {
-    background: var(--print-rule) !important; margin: 3px 0 !important;
-  }
-  .a8-layout.print-back .card-sig-value {
-    font-size: calc(0.6rem * var(--p-notes, 1)) !important;
-  }
-  .a8-layout.print-back .card-field {
-    margin-bottom: 4px !important;
-  }
-  /* A8 back compact layout */
-  .a8-flashcard-back {
-    display: flex !important; flex-direction: column !important;
-    flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
-  }
-  .a8-def-wrapper {
-    flex: 1 !important; min-height: 0 !important;
-    overflow: hidden !important; position: relative !important;
-  }
-  .a8-def-text {
-    font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: var(--print-ink) !important;
-  }
-  .a8-def-fade {
-    position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
-    height: 14px !important;
-    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
-    pointer-events: none !important;
-  }
-  .a8-notes {
-    flex-shrink: 0 !important; padding-top: 3px !important;
-  }
-  .a8-notes-rule {
-    border: none !important; border-top: 1px solid var(--print-rule) !important;
-    margin: 3px 0 4px 0 !important; height: 0 !important;
-  }
-  .a8-notes-value {
-    font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: var(--print-ink) !important;
-    line-height: 1.3 !important; overflow: hidden !important;
-    max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
-  }
-  .a8-def-item {
-    display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: var(--print-ink) !important;
-  }
-  .a8-def-bullet {
-    color: var(--print-rule) !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
-  }
-  /* A6 landscape orientation */
-  .landscape-orientation:not(.a8-layout) .print-card-outer {
-    overflow: hidden !important; position: relative !important;
-  }
-  .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
-    position: absolute !important;
-    width: 148.5mm !important; height: 105mm !important;
-    top: 21.75mm !important; left: -21.75mm !important;
-    transform: rotate(90deg) !important; transform-origin: center center !important;
-  }
-  .landscape-orientation:not(.a8-layout) .print-card-outer .card {
-    width: 100% !important; height: 100% !important;
-  }
-  .landscape-orientation:not(.a8-layout) .print-front .big-char {
-    --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
-    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-  }
-  /* A8 landscape orientation — rotate front cards */
-  .landscape-orientation.a8-layout.print-front .print-card-outer {
-    overflow: hidden !important; position: relative !important;
-  }
-  .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
-    position: absolute !important;
-    width: 74.25mm !important; height: 52.5mm !important;
-    top: 10.875mm !important; left: -10.875mm !important;
-    transform: rotate(90deg) !important; transform-origin: center center !important;
-  }
-  .landscape-orientation.a8-layout.print-front .print-card-outer .card {
-    width: 100% !important; height: 100% !important; padding: 8px !important;
-  }
+  .print-sheet { page-break-after: always !important; break-after: page; }
 }
 
 /* ── VIEW TRANSITIONS ──────────────────────────── */

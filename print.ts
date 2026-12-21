@@ -382,3 +382,12 @@ export function stampPrintedCards() {
         renderMyCards()
     }
 }
+
+// Printing uses the same card rules as the PDF and the preview (index.html,
+// PDF CAPTURE MODE); html.printing switches them on for the print itself,
+// however printing was started (Print button or the browser's own menu).
+window.addEventListener("beforeprint", () => {
+    updatePrintArea()
+    document.documentElement.classList.add("printing")
+})
+window.addEventListener("afterprint", () => document.documentElement.classList.remove("printing"))
