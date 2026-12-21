@@ -18,7 +18,7 @@ A web-based application for browsing HSK-leveled dictionary entries, selecting t
 
 - **A6 Dimensions:** All cards are exactly 105mm x 148.5mm (1/4 A4).
 - **Mirrored Duplex Printing:** "Double-Sided" mode automatically mirrors the back-sheet layout for perfect front-to-back alignment on duplex printers.
-- **Antique Aesthetic:** A beautiful parchment-style UI with coffee-brown accents.
+- **Themes:** Linen (default) and Linen Dark, chosen automatically from the system setting, plus the classic Aged Paper, Antique and Warm Sepia. Every theme meets WCAG AA contrast. Printed cards always use light paper colors.
 - **Search & Filter:** Find words by HSK level or search by character, Pinyin, and English.
 - **Visual Print Preview:** A dedicated preview mode to simulate physical sheets in-browser.
 - **Persistence:** Your collections are saved in the browser (IndexedDB). Use **Settings → Export backup** to keep a copy, since browsers (Safari especially) may clear site data when disk space runs low.
