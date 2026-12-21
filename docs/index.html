@@ -247,6 +247,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .topbar { padding: 0 12px; gap: 8px; min-height: 52px; }
   #btn-print-main .btn-label { display: none; }
 }
+.topbar { --control-h: 34px; }  /* top bar buttons and the view switch share this height */
+.topbar .btn { padding: 0 14px; font-size: .85rem; }
 .topbar-logo { font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em; }
 .topbar-sub {
   font-size: .78rem; color: var(--accent); font-weight: 300;
@@ -881,53 +883,62 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: #8b7a66; }
 .ui-card-combined .definition-item { font-size: inherit; }
 
-/* ── COLLECTION LIST VIEW ─────────────────────── */
-/* The collection area is a card grid; in list mode the list spans all of it. */
-.cards-grid > .cl-toolbar, .cards-grid > .collection-list { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+/* ── LIST VIEW (collections and cards) ─────────── */
+/* Shared table: .list-table / .list-row / .list-head. Each kind of row only
+   sets its columns (.cl-row for cards, .coll-row for collections). */
+.cards-grid > .cl-toolbar, .cards-grid > .list-table,
+.collections-grid > .list-table { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
 .cl-toolbar {
   max-width: 1200px; margin: 0 auto 10px; display: flex; justify-content: center; align-items: center; gap: 10px;
   font-size: .9rem; color: var(--label); font-weight: 600;
 }
 .cl-toolbar input { width: 160px; accent-color: var(--focus); }
 .cl-toolbar output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
-.collection-list {
-  max-width: 1200px; margin: 0 auto 40px; background: var(--card-bg);
+.list-table {
+  max-width: 1200px; margin: 0 auto 40px; background: var(--card-bg); text-align: left;
   border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
 }
-/* --list-scale comes from the "Hanzi size" slider; --ui-* from Appearance. */
-.collection-list { --hanzi-col: calc(7.5rem * var(--list-scale, 1) * var(--ui-hanzi, 1)); }
-.cl-row {
-  display: grid; grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5em;
-  align-items: center; gap: 18px; padding: calc(12px * var(--list-scale, 1)) 20px; position: relative;
+.list-row {
+  display: grid; align-items: center; gap: 18px; padding: 12px 20px; position: relative;
   border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); cursor: pointer;
 }
-.cl-row:first-child { border-top: none; }
-.cl-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-.cl-row.card-hidden { opacity: .5; }
-.cl-head { cursor: default; background: color-mix(in srgb, var(--accent) 45%, transparent); font-size: .85rem; font-weight: 600; color: var(--label); padding-top: 8px; padding-bottom: 8px; }
-.cl-head:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.list-row:first-child { border-top: none; }
+.list-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.list-row.card-hidden { opacity: .5; }
+.list-head { cursor: default; background: color-mix(in srgb, var(--accent) 45%, transparent); font-size: .85rem; font-weight: 600; color: var(--label); padding-top: 8px; padding-bottom: 8px; }
+.list-head:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.list-head > * { font-family: inherit !important; font-size: inherit !important; color: inherit !important; font-weight: inherit !important; }
+.list-add { display: block; width: 100%; padding: 12px; border: none; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: none; font: inherit; font-weight: 600; color: var(--focus); cursor: pointer; }
+.list-add:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.list-empty { padding: 48px 20px; text-align: center; color: var(--label); }
+
+/* Card rows. --list-scale comes from the "Hanzi size" slider; --ui-* from Appearance. */
+.list-table { --hanzi-col: calc(7.5rem * var(--list-scale, 1) * var(--ui-hanzi, 1)); }
+.cl-row { grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5rem; padding-top: calc(12px * var(--list-scale, 1)); padding-bottom: calc(12px * var(--list-scale, 1)); }
 .cl-hanzi {
   font-family: var(--font-chinese), var(--font-head); line-height: 1.15; color: var(--primary); white-space: nowrap;
   /* 2.6rem at 100%; long words shrink to fit the column */
   font-size: min(calc(2.6rem * var(--list-scale, 1) * var(--ui-hanzi, 1)), calc(var(--hanzi-col) / var(--char-count, 2)));
 }
-.cl-head .cl-hanzi { font-family: inherit; font-size: inherit; color: inherit; }
 .cl-pinyin { font-weight: 600; font-size: calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1)); color: var(--primary); }
-.cl-head .cl-pinyin { font-size: inherit; color: inherit; }
 .cl-english { font-size: calc(1.08rem * var(--list-scale, 1) * var(--ui-english, 1)); color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-english .definition-item { font-size: inherit; }
 .cl-english .definition-list { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-note { font-size: calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1)); color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cl-head .cl-english, .cl-head .cl-note { font-size: inherit; color: inherit; }
 .cl-hsk { text-align: right; }
 .hsk-tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--tag-bg, var(--accent)); color: var(--tag-ink, var(--ink)); }
-.cl-add { display: block; width: 100%; padding: 12px; border: none; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); background: none; font: inherit; font-weight: 600; color: var(--focus); cursor: pointer; }
-.cl-add:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-.collection-list.selecting .cl-row { padding-left: 64px; }
-.collection-list .print-checkbox-wrapper { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); }
+.list-table.selecting .cl-row { padding-left: 64px; }
+.list-table .print-checkbox-wrapper { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); }
 .cl-row:has(.print-checkbox-wrapper.show .print-checkbox:checked) { background: color-mix(in srgb, var(--focus) 12%, transparent); }
+
+/* Collection rows */
+.coll-row { grid-template-columns: minmax(0, 1fr) 9rem 9rem; padding-top: 16px; padding-bottom: 16px; }
+.coll-name { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.15rem; color: var(--primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coll-count, .coll-date { font-size: .95rem; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.coll-date { color: var(--label); }
+
 @media (max-width: 700px) {
-  .cl-head { display: none; }
+  .list-head { display: none; }
   .cl-row {
     grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 14px; padding: 10px 14px;
     grid-template-areas: "hanzi pinyin hsk" "hanzi english english" "hanzi note note";
@@ -935,6 +946,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   .cl-hanzi { grid-area: hanzi; } .cl-pinyin { grid-area: pinyin; } .cl-english { grid-area: english; }
   .cl-note { grid-area: note; } .cl-hsk { grid-area: hsk; }
   .cl-note:empty { display: none; }
+  .coll-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 14px; }
+  .coll-date { grid-column: 1; font-size: .85rem; }
 }
 
 /* ── COLLECTION HEADER ────────────────────────── */
@@ -1440,7 +1453,7 @@ back already landscape */
 }
 .card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
 </style>
-<script type="module" crossorigin src="./index-s65aq5dv.js"></script></head>
+<script type="module" crossorigin src="./index-jzcbhsap.js"></script></head>
 <body>
 <div class="app">
   <!-- TOP BAR -->
@@ -1450,9 +1463,11 @@ back already landscape */
     </div>
 
     <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+      <!-- Cards / List switch for every page (filled by app.ts) -->
+      <div id="topbar-view-switch"></div>
       <!-- Print button + dropdown (only shown in collection view) -->
       <div id="btn-print-topbar-container" style="display: none; position: relative;">
-        <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()" style="height: 32px; padding: 0 15px; font-size: 0.85rem;">
+        <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0">
             <path d="M4 2h6l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/>
             <path d="M10 2v3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1500,7 +1515,7 @@ back already landscape */
         </div>
       </div>
 
-      <button id="btn-topbar-nav" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none; height: 32px; padding: 0 15px; font-size: 0.85rem;">Archive</button>
+      <button id="btn-topbar-nav" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none;">Archive</button>
     </div>
   </header>
 
