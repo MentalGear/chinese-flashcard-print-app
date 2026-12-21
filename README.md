@@ -21,7 +21,8 @@ A web-based application for browsing HSK-leveled dictionary entries, selecting t
 - **Antique Aesthetic:** A beautiful parchment-style UI with coffee-brown accents.
 - **Search & Filter:** Find words by HSK level or search by character, Pinyin, and English.
 - **Visual Print Preview:** A dedicated preview mode to simulate physical sheets in-browser.
-- **Persistence:** Your selected cards are saved to `localStorage`.
+- **Persistence:** Your collections are saved in the browser (IndexedDB). Use **Settings → Export backup** to keep a copy, since browsers (Safari especially) may clear site data when disk space runs low.
+- **Offline:** After the first visit, a service worker keeps the app working without a network connection.
 
 ## Getting Started
 
@@ -41,23 +42,20 @@ bun dev
 
 The application will be available at `http://localhost:3000`.
 
-### Building
-
-#### Main Bundle
-Bundle and minify the TypeScript source code:
+### Building and deploying
 
 ```bash
 bun run build
 ```
-Output: `dist/app.js`
+Output: `docs/`, which GitHub Pages serves from the `main` branch (`/docs` folder). Commit the updated `docs/` folder to deploy.
 
-#### Static Site
-Bundle the HTML file along with its dependencies (JS/CSS/Assets) into a single folder:
+The build also writes `docs/sw.js`, a service worker that precaches every built file so the installed app opens offline. Its cache name is a hash of the built files, so each new build replaces the old cache.
+
+To build somewhere else (for example to test locally without touching `docs/`):
 
 ```bash
-bun run build:static
+bun run build:static   # writes to dist/static/
 ```
-Output: `dist/static/` (contains `index.html` and bundled assets).
 
 #### Standalone HTML (Experimental)
 To build the entire application into a **single standalone HTML file** (with all JS/CSS inlined), use Bun's experimental standalone feature (requires Bun Canary):
@@ -71,5 +69,8 @@ This produces a single portable file that works without a server or additional a
 
 - `index.html`: The main entry point and UI structure.
 - `app.ts`: Core application logic, including state management and layout generation.
-- `dist/app.js`: The bundled JavaScript output (not to be edited directly).
+- `storage.ts`: Saving and loading collections (IndexedDB), backup export/import.
+- `sw.js`: Service worker source (the build fills in the file list).
+- `scripts/build.ts`, `scripts/dev.ts`: Build and development server.
+- `docs/`: Built site for GitHub Pages (generated, do not edit).
 - `ROADMAP.md`: Prioritized list of future features and improvements.

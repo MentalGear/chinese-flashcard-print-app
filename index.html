@@ -1513,6 +1513,15 @@ html.pdf-rendering .landscape-orientation.a8-layout.print-front .print-card-oute
           <option value="warm-sepia">Warm Sepia</option>
         </select>
       </div>
+      <div class="form-row">
+        <label>Backup</label>
+        <p id="storage-status" style="font-size: 0.85rem; color: var(--label); margin: 0 0 8px;"></p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="btn btn-secondary" onclick="window.exportBackup()">Export backup</button>
+          <button class="btn btn-secondary" onclick="window.chooseBackupFile()">Import backup</button>
+        </div>
+        <input type="file" id="backup-file-input" accept="application/json,.json" style="display: none;" onchange="window.importBackupFile(this)">
+      </div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: flex-end;">
       <button class="btn btn-primary" onclick="window.toggleSettingsModal()">Close</button>
