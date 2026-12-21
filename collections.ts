@@ -77,9 +77,9 @@ export let isRenameMode = false
         while (app.collections[newName]) {
             newName = name + " (Copy " + ++i + ")"
         }
-        app.collections[newName] = JSON.parse(JSON.stringify(app.collections[name]))
-        app.collections[newName]!.lastModified = Date.now()
-        app.collections[newName]!.createdAt = Date.now()
+        // A new collection: its own id and history (saving gives the id).
+        const { id, deleted, metaUpdatedAt, ...copy } = JSON.parse(JSON.stringify(app.collections[name]))
+        app.collections[newName] = { ...copy, lastModified: Date.now(), createdAt: Date.now() }
         saveState()
 
         // Close the rename modal of the ORIGINAL collection if it's open

@@ -1,3 +1,4 @@
+import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
 import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
 import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
@@ -406,15 +407,16 @@ export function fitPreviewFrames() {
     fitPrintPreview()
 }
 
-;(window as any).showSettingsTab = (tab: "appearance" | "backup") => {
+;(window as any).showSettingsTab = (tab: "appearance" | "sync" | "backup") => {
     const isAppearance = tab === "appearance"
-    document.getElementById("settings-tab-appearance")?.setAttribute("aria-selected", String(isAppearance))
-    document.getElementById("settings-tab-backup")?.setAttribute("aria-selected", String(!isAppearance))
-    const a = document.getElementById("settings-appearance")
-    const b = document.getElementById("settings-backup")
-    if (a) a.hidden = !isAppearance
-    if (b) b.hidden = isAppearance
-    if (isAppearance) {
+    for (const t of ["appearance", "sync", "backup"]) {
+        document.getElementById(`settings-tab-${t}`)?.setAttribute("aria-selected", String(t === tab))
+        const panel = document.getElementById(`settings-${t}`)
+        if (panel) panel.hidden = t !== tab
+    }
+    if (tab !== "sync") leaveSyncTab()
+    if (tab === "sync") showSyncTab()
+    else if (isAppearance) {
         applyTexture()
         renderThemeSwatches()
         applyHanziStyle()

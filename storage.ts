@@ -14,12 +14,20 @@ export interface Collection {
     cards: any[]
     lastModified: number
     createdAt?: number
+    /** Permanent; names can change. */
+    id?: string
+    /** When the name or archived state last changed. */
+    metaUpdatedAt?: number
+    /** Deleted card id -> when (kept 90 days, so merging doesn't bring it back). */
+    deleted?: Record<string, number>
 }
 
 export interface AppState {
     collections: Record<string, Collection>
     archivedCollections: Record<string, Collection>
     currentCollection: string
+    /** Deleted collection id -> when. */
+    removedCollections?: Record<string, number>
 }
 
 export type StorageBackend = "indexeddb" | "localstorage"
@@ -55,7 +63,14 @@ export function getBackend(): StorageBackend | null {
 // "__proto__" are ordinary keys.
 const emptyMap = (): Record<string, Collection> => Object.create(null)
 export function emptyState(): AppState {
-    return { collections: emptyMap(), archivedCollections: emptyMap(), currentCollection: "" }
+    return { collections: emptyMap(), archivedCollections: emptyMap(), currentCollection: "", removedCollections: {} }
+}
+
+const isTime = (v: any) => typeof v === "number" && isFinite(v) && v >= 0
+// id -> time maps (deletion markers): anything else is dropped.
+function cleanMarkers(v: any): Record<string, number> {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {}
+    return Object.fromEntries(Object.entries(v).filter(([k, t]) => CARD_ID.test(k) && isTime(t))) as Record<string, number>
 }
 
 // Card ids end up in HTML attributes and selectors: only simple ids are kept.
@@ -65,6 +80,7 @@ function cleanCard(c: any): any | null {
     if (!c || typeof c !== "object" || typeof c.simp !== "string" || !c.simp.trim()) return null
     const card = { ...c }
     if (typeof card.id !== "string" || !CARD_ID.test(card.id)) card.id = crypto.randomUUID()
+    if (card.updatedAt != null && !isTime(card.updatedAt)) delete card.updatedAt
     const hsk = Number(card.hsk)
     if (Number.isInteger(hsk) && hsk >= 1 && hsk <= 9) card.hsk = hsk
     else delete card.hsk
@@ -85,12 +101,16 @@ function cleanCollection(value: any, report: { dropped: number }): Collection | 
     const clean = cards.map(cleanCard).filter(Boolean)
     report.dropped += cards.length - clean.length
     const num = (v: any) => (typeof v === "number" && isFinite(v) ? v : 0)
-    return {
+    const col: Collection = {
         ...(Array.isArray(value) ? {} : value),
         cards: clean,
         lastModified: num(value?.lastModified),
         ...(value?.createdAt ? { createdAt: num(value.createdAt) } : {}),
+        deleted: cleanMarkers(value?.deleted),
     }
+    if (typeof col.id !== "string" || !CARD_ID.test(col.id)) delete col.id
+    if (col.metaUpdatedAt != null && !isTime(col.metaUpdatedAt)) delete col.metaUpdatedAt
+    return col
 }
 
 // Accepts every shape this app has saved over time: collections as plain
@@ -111,6 +131,7 @@ export function normalizeState(raw: any, report = { dropped: 0 }): AppState {
     if (typeof raw?.currentCollection === "string") {
         state.currentCollection = raw.currentCollection
     }
+    state.removedCollections = cleanMarkers(raw?.removedCollections)
     return state
 }
 
@@ -177,7 +198,12 @@ function readFromDb(d: IDBDatabase, track = true): Promise<AppState | null> {
                 resolve(null) // never written: first run with IndexedDB
                 return
             }
-            const raw: any = { collections: {}, archivedCollections: {}, currentCollection: meta.currentCollection || "" }
+            const raw: any = {
+                collections: {},
+                archivedCollections: {},
+                currentCollection: meta.currentCollection || "",
+                removedCollections: meta.removedCollections,
+            }
             const seen = new Map<string, string>()
             for (const rec of allReq.result as CollectionRecord[]) {
                 ;(rec.archived ? raw.archivedCollections : raw.collections)[rec.name] = rec.data
@@ -222,6 +248,7 @@ function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
             {
                 schema: 1,
                 currentCollection: state.currentCollection,
+                removedCollections: state.removedCollections ?? {},
                 savedAt: Date.now(),
             },
             META_KEY,
@@ -305,10 +332,16 @@ export function starterState(now = Date.now()): AppState {
     STARTER_COLLECTIONS.forEach(({ name, cards }, i) => {
         // The start page lists newest first, so later ones get earlier times.
         const created = now - i
+        // Fixed ids and an early change time: every device starts with the
+        // same starters, so sync merges them instead of doubling them, and
+        // any change made to them wins.
         state.collections[name] = {
-            cards: cards.map((c) => ({ ...c, id: crypto.randomUUID(), addedAt: created })),
+            id: `starter-${i + 1}`,
+            cards: cards.map((c, j) => ({ ...c, id: `starter-${i + 1}-${j + 1}`, addedAt: created, updatedAt: 1 })),
             lastModified: created,
             createdAt: created,
+            metaUpdatedAt: 1,
+            deleted: {},
         }
     })
     return state
@@ -325,6 +358,41 @@ export async function saveState(state: AppState): Promise<void> {
         return writeToDb(db, state)
     }
     localStorage.setItem(LEGACY_KEY, JSON.stringify(state))
+}
+
+// Small records beside the cards (sync's pairing). In the meta store, so
+// they live and go with the cards; in localStorage where IndexedDB isn't used.
+export function readRecord<T>(key: string): Promise<T | undefined> {
+    if (backend !== "indexeddb" || !db) {
+        const raw = localStorage.getItem("chinese-cards-" + key)
+        return Promise.resolve(raw ? JSON.parse(raw) : undefined)
+    }
+    const d = db
+    return new Promise((resolve, reject) => {
+        const req = d.transaction(STORE_META, "readonly").objectStore(STORE_META).get(key)
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+    })
+}
+
+/** Writes a record; undefined deletes it. */
+export function writeRecord(key: string, value: unknown): Promise<void> {
+    if (key === META_KEY) return Promise.reject(new Error("Reserved key"))
+    if (backend !== "indexeddb" || !db) {
+        if (value === undefined) localStorage.removeItem("chinese-cards-" + key)
+        else localStorage.setItem("chinese-cards-" + key, JSON.stringify(value))
+        return Promise.resolve()
+    }
+    const d = db
+    return new Promise((resolve, reject) => {
+        const tx = d.transaction(STORE_META, "readwrite")
+        const store = tx.objectStore(STORE_META)
+        if (value === undefined) store.delete(key)
+        else store.put(value, key)
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error)
+    })
 }
 
 // Asks the browser not to clear this site's data when disk space runs low.
@@ -385,29 +453,3 @@ export function parseBackup(text: string): { state: AppState; dropped: number } 
     return { state, dropped: report.dropped }
 }
 
-// Adds imported collections next to existing ones. A name that already
-// exists gets " (imported)" appended, so nothing is overwritten.
-export function mergeInto(target: AppState, incoming: AppState): number {
-    let count = 0
-    const taken = (name: string) =>
-        Object.hasOwn(target.collections, name) || Object.hasOwn(target.archivedCollections, name)
-    const uniqueName = (name: string) => {
-        if (!taken(name)) return name
-        let candidate = `${name} (imported)`
-        let n = 2
-        while (taken(candidate)) candidate = `${name} (imported ${n++})`
-        return candidate
-    }
-    const merge = (
-        src: Record<string, Collection>,
-        dest: Record<string, Collection>,
-    ) => {
-        for (const name of Object.keys(src)) {
-            dest[uniqueName(name)] = src[name]!
-            count++
-        }
-    }
-    merge(incoming.collections, target.collections)
-    merge(incoming.archivedCollections, target.archivedCollections)
-    return count
-}

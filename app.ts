@@ -4,8 +4,12 @@ import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS } from "./ui.ts"
 import { PAGE_DEPTH, runTransition, type TransitionKind } from "./transitions.ts"
-import { ensureIds, saveState } from "./persist.ts"
-import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, pushHistory, topOverlay } from "./dialogs.ts"
+import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
+import { mergeStates } from "./merge.ts"
+import { initSync, scheduleSend } from "./sync.ts"
+import { offerPairingFromLink } from "./sync-ui.ts"
+import { rememberSaved } from "./changes.ts"
+import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, pushHistory, replaceHistory, topOverlay } from "./dialogs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { renderDictionary, scheduleSearch, searchChanges, startStaging, updateSearchMore } from "./search-dialog.ts"
@@ -50,8 +54,8 @@ export async function init() {
     } finally {
         document.body.inert = false
     }
-    app.collections = loaded.collections
-    app.archivedCollections = loaded.archivedCollections
+    adoptState({ ...loaded, currentCollection: app.currentCollection })
+    rememberSaved(loaded)
     storage.requestPersistence().then(() => updateStorageStatus())
 
     // Another window (installed app or browser tab) saved: take its data.
@@ -59,8 +63,8 @@ export async function init() {
     storage.onOtherWindowSaved((state, adopt) => {
         const apply = () => {
             adopt()
-            app.collections = state.collections
-            app.archivedCollections = state.archivedCollections
+            adoptState({ ...state, currentCollection: app.currentCollection })
+            rememberSaved(state)
             if (app.currentView === "collection" && !Object.hasOwn(app.collections, app.currentCollection)) {
                 pushHistory({ view: "start" }, "#start")
                 showView("start")
@@ -70,6 +74,34 @@ export async function init() {
         else apply()
     })
 
+    // Sync: another device's changes are merged in like another window's.
+    initSync({
+        current: currentState,
+        applyIncoming(incoming) {
+            const apply = () => {
+                const { state, report } = mergeStates(currentState(), incoming)
+                if (!report.added && !report.updated && !report.removed) return
+                adoptState(state)
+                saveState()
+                if (app.currentView === "collection" && !Object.hasOwn(app.collections, app.currentCollection)) {
+                    pushHistory({ view: "start" }, "#start")
+                    showView("start")
+                } else rerenderCurrentView()
+            }
+            if (app.editingCardId) deferUntilEditorCloses(apply)
+            else apply()
+        },
+    })
+        .catch((err) => console.error("Sync could not start:", err))
+        .then(() => {
+            // A pairing link (#pair=…): the secret leaves the address and
+            // history at once; then the person is asked.
+            if (pairHash) offerPairingFromLink(pairHash)
+        })
+    onSaved(() => scheduleSend())
+
+    const pairHash = /^#pair=/.test(window.location.hash) ? window.location.hash : ""
+    if (pairHash) replaceHistory({ view: "start" }, "#start")
     const name = collectionFromHash(window.location.hash)
     if (name !== null) {
         if (Object.hasOwn(app.collections, name)) {
@@ -166,7 +198,9 @@ export async function init() {
     setupEventListeners()
     updateToggles()
 
-    if (ensureIds()) saveState()
+    // Older data gains collection ids and change times on its first save.
+    const unstamped = [app.collections, app.archivedCollections].some((m) => Object.values(m).some((c) => !c.id))
+    if (ensureIds() || unstamped) saveState()
 
     // Print options, restored (the Print dialog shows them when opened).
     app.includeNotesInPrint = localStorage.getItem(PREF_KEYS.printNotes) === "1"

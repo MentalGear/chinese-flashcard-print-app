@@ -834,7 +834,41 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .settings-header-row { display: flex; align-items: center; gap: 16px; }
 .settings-tabs { margin: 0 auto; }
 .settings-body { padding: 0 !important; overflow-y: auto; }
-#settings-backup { padding: 24px 25px; }
+#settings-backup, #settings-sync { padding: 24px 25px; }
+/* ── SETTINGS: SYNC (sync-ui.ts) ──────────────── */
+#sync-panel { max-width: 640px; }
+.sync-lead { font-size: 1rem; color: var(--ink); }
+.sync-block { padding: 18px 0 6px; border-top: 1px solid color-mix(in srgb, var(--border) 40%, transparent); margin-top: 14px; }
+.sync-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.sync-paste { display: flex; gap: 10px; margin-bottom: 12px; }
+.sync-paste input, .sync-link input {
+  flex: 1; min-width: 0; height: var(--control-h); padding: 0 12px;
+  font: inherit; font-size: .95rem; color: var(--ink); background: var(--card-bg);
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+.sync-link input { color: var(--label); }
+.sync-state { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+.sync-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--label); }
+.sync-dot.is-ok { background: var(--action); box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 22%, transparent); }
+.sync-dot.is-wait { background: #b8862b; }
+.sync-dot.is-off { background: transparent; border: 2px solid var(--label); }
+.sync-pair { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
+/* The code stays dark on white in every theme, so cameras read it. */
+.sync-qr { flex: none; background: #fff; padding: 8px; border-radius: var(--radius); border: 1px solid var(--border); line-height: 0; }
+.sync-qr svg { width: 196px; height: 196px; }
+.sync-pair-side { flex: 1 1 240px; min-width: 0; }
+.sync-link { display: flex; gap: 8px; margin-bottom: 10px; }
+.sync-relays { margin: 14px 0; font-size: .9rem; color: var(--label); }
+.sync-relays summary { cursor: pointer; font-weight: 600; color: var(--secondary); padding: 4px 0; }
+.sync-relays ul { list-style: none; padding: 0; margin: 8px 0 10px; display: grid; gap: 6px; }
+.sync-relays li { display: flex; align-items: center; gap: 8px; }
+.sync-url { color: var(--ink); }
+.sync-stop { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--border) 40%, transparent); }
+.sync-error { color: #a1392b; font-weight: 600; margin: 8px 0 0; }
+[data-theme$="dark"] .sync-error, [data-theme="slate"] .sync-error, [data-theme="moss"] .sync-error, [data-theme="night-blue"] .sync-error { color: #f0a493; }
+.sync-scan { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.sync-scan video { width: min(100%, 420px); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #000; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--action); text-decoration: underline; cursor: pointer; }
 .ap-note { font-size: .9rem; color: var(--label); margin: 0 0 12px; }
 .ap-stage {
   display: flex; justify-content: center; align-items: flex-start; gap: 20px;
@@ -1688,6 +1722,7 @@ back already landscape */
         <h2 class="modal-title" id="settings-title">Settings</h2>
         <div class="seg-control settings-tabs" role="tablist" aria-label="Settings sections">
           <button role="tab" id="settings-tab-appearance" aria-selected="true" aria-controls="settings-appearance" onclick="window.showSettingsTab('appearance')">Appearance</button>
+          <button role="tab" id="settings-tab-sync" aria-selected="false" aria-controls="settings-sync" onclick="window.showSettingsTab('sync')">Sync</button>
           <button role="tab" id="settings-tab-backup" aria-selected="false" aria-controls="settings-backup" onclick="window.showSettingsTab('backup')">Backup</button>
         </div>
         <button class="modal-close" onclick="window.toggleSettingsModal()" aria-label="Close settings">✕</button>
@@ -1739,6 +1774,10 @@ back already landscape */
             </div>
           </div>
         </div>
+      </section>
+
+      <section id="settings-sync" role="tabpanel" aria-labelledby="settings-tab-sync" hidden>
+        <div id="sync-panel"></div>
       </section>
 
       <section id="settings-backup" role="tabpanel" aria-labelledby="settings-tab-backup" hidden>

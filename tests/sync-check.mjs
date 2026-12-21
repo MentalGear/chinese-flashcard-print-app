@@ -1,0 +1,157 @@
+// Sync between two devices (two browser contexts, separate storage) through
+// a local relay:  node tests/sync-check.mjs BASE_URL RELAY_URL
+// (scripts/test.ts starts the relay and passes both.)
+import { chromium } from "playwright-core"
+
+const [BASE, RELAY] = process.argv.slice(2)
+const results = []
+const check = (name, ok, extra = "") => {
+    results.push({ name, ok })
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`)
+}
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-proxy-server"] })
+const errors = []
+
+async function device(label) {
+    const context = await browser.newContext({ serviceWorkers: "block" })
+    await context.addInitScript((relay) => localStorage.setItem("chinese-cards-sync-relays", JSON.stringify([relay])), RELAY)
+    const page = await context.newPage()
+    page.on("pageerror", (e) => errors.push(`${label}: ${e}`))
+    page.on("console", (m) => {
+        if (m.type() === "error") errors.push(`${label} console: ${m.text()}`)
+    })
+    page.on("dialog", (d) => d.accept())
+    return page
+}
+// Names and card counts, from the app's own storage.
+const snapshot = (page) =>
+    page.evaluate(
+        () =>
+            new Promise((res) => {
+                const r = indexedDB.open("chinese-flashcards")
+                r.onsuccess = () => {
+                    const all = r.result.transaction("collections").objectStore("collections").getAll()
+                    all.onsuccess = () => {
+                        r.result.close()
+                        res(Object.fromEntries(all.result.map((x) => [x.key, x.data.cards.map((c) => c.simp).sort().join(" ")])))
+                    }
+                }
+            }),
+    )
+const same = async (a, b) => JSON.stringify(await snapshot(a)) === JSON.stringify(await snapshot(b))
+async function until(f, ms = 8000) {
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+        if (await f()) return true
+        await new Promise((r) => setTimeout(r, 200))
+    }
+    return false
+}
+const openSync = async (page) => {
+    await page.evaluate(() => {
+        window.toggleSettingsModal()
+        window.showSettingsTab("sync")
+    })
+    await page.waitForSelector("#sync-panel button")
+}
+
+// 1. Device A starts syncing and shows a pairing code.
+const a = await device("A")
+await a.goto(BASE, { waitUntil: "domcontentloaded" })
+await a.waitForSelector(".collection-card, .coll-row")
+await openSync(a)
+await a.click("text=Start syncing")
+await a.waitForSelector(".sync-qr svg", { timeout: 8000 })
+const link = await a.inputValue(".sync-link input")
+check("A shows a pairing code and link", /#pair=[A-Za-z0-9_-]{43}$/.test(link), link.replace(/=.*/, "=…"))
+check("A is syncing", await until(async () => (await a.textContent(".sync-state"))?.startsWith("Syncing")), await a.textContent(".sync-state"))
+
+// 2. Device B has its own cards, then opens the link and joins.
+const b = await device("B")
+await b.goto(BASE, { waitUntil: "domcontentloaded" })
+await b.waitForSelector(".collection-card, .coll-row")
+await b.evaluate(() => window.newCollection())
+await b.fill("#col-name-input", "From B")
+await b.press("#col-name-input", "Enter")
+await b.waitForTimeout(600)
+await b.goto(link, { waitUntil: "domcontentloaded" })
+await b.waitForSelector("#shared-confirm-modal[open]")
+check("the link asks before pairing, and leaves the address", (await b.textContent("#confirm-modal-title")) === "Sync this device?" && !b.url().includes("pair="), b.url())
+await b.click("#btn-confirm-shared")
+check("A gets B's collection", await until(async () => Object.hasOwn(await snapshot(a), "active:From B")))
+check("both devices end up the same, starters not doubled", await until(() => same(a, b)), JSON.stringify(Object.keys(await snapshot(b))))
+
+// 3. A deletes a card; B loses it. B renames a collection; A follows.
+await a.evaluate(() => window.toggleSettingsModal())
+await a.evaluate(() => window.openCollection("Greetings"))
+await a.waitForTimeout(500)
+const id = await a.getAttribute("#collection-view [data-id]", "data-id")
+await a.evaluate((id) => window.removeCard(id), id)
+await a.click("#btn-confirm-shared")
+const greetings = async (p) => (await snapshot(p))["active:Greetings"] ?? ""
+const before = (await greetings(b)).split(" ").length
+check("a deleted card goes on the other device", await until(async () => (await greetings(b)).split(" ").length === before - 1))
+
+await b.evaluate(() => window.renameCollection("From B"))
+await b.waitForSelector("#collection-name-modal[open]")
+await b.fill("#col-name-input", "From B, renamed")
+await b.press("#col-name-input", "Enter")
+check("a rename reaches the other device", await until(async () => Object.hasOwn(await snapshot(a), "active:From B, renamed")))
+check("still the same on both", await until(() => same(a, b)))
+
+// Once both agree, nothing more is published (no echo between devices).
+await new Promise((r) => setTimeout(r, 4000)) // the last change's 2 s publishing delay
+const quiet = await new Promise((resolve) => {
+    const ws = new WebSocket(RELAY)
+    let n = 0
+    ws.onopen = () => ws.send(JSON.stringify(["REQ", "watch", { kinds: [30078], since: Math.floor(Date.now() / 1000) }]))
+    ws.onmessage = (e) => {
+        if (JSON.parse(e.data)[0] === "EVENT") n++
+    }
+    setTimeout(() => {
+        ws.close()
+        resolve(n)
+    }, 8000)
+})
+check("devices go quiet once they agree", quiet === 0, `${quiet} events in 8 s`)
+
+// 4. B stops syncing: its cards stay, and changes no longer travel.
+await openSync(b)
+await b.click("text=Stop syncing on this device")
+await b.click("#btn-confirm-shared")
+await b.waitForSelector("text=Start syncing")
+const keptOnB = Object.keys(await snapshot(b)).length
+check("stopping keeps the cards", keptOnB > 3, String(keptOnB))
+
+// 5. A passkey gives the same pairing each time it is used (Chrome's
+// virtual authenticator, with PRF). WebAuthn needs a host name: localhost.
+{
+    const page = await device("P")
+    await page.goto(BASE.replace("127.0.0.1", "localhost"), { waitUntil: "domcontentloaded" })
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("WebAuthn.enable")
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+        options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+    })
+    await page.waitForSelector(".collection-card, .coll-row")
+    await openSync(page)
+    await page.click("text=Start with a passkey")
+    await page.waitForSelector("text=Show pairing code")
+    await page.click("text=Show pairing code")
+    const first = await page.inputValue(".sync-link input")
+    await page.click("text=Stop syncing on this device")
+    await page.click("#btn-confirm-shared")
+    await page.click("text=Use your passkey")
+    await page.waitForSelector("text=Show pairing code")
+    await page.click("text=Show pairing code")
+    check("a passkey gives the same pairing again", first === (await page.inputValue(".sync-link input")))
+    await page.context().close()
+}
+
+// Web fonts can't load in the test sandbox.
+const real = errors.filter((e) => !e.includes("ERR_NAME_NOT_RESOLVED"))
+check("no page errors", real.length === 0, real.join(" | "))
+await browser.close()
+const failed = results.filter((r) => !r.ok).length
+console.log(`\n${results.length - failed}/${results.length} passed`)
+process.exit(failed ? 1 : 0)
