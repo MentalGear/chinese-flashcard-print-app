@@ -1,0 +1,134 @@
+import { app } from "./state.ts"
+
+// App lifecycle
+// The collection named in a "#collection=…" address, or null.
+export function collectionFromHash(hash: string): string | null {
+    if (!hash.startsWith("#collection=")) return null
+    try {
+        return decodeURIComponent(hash.substring(12))
+    } catch {
+        return null
+    }
+}
+
+// ── Dialogs ────────────────────────────────────────────────────────────
+// Every overlay in index.html is a <dialog class="overlay">. openOverlay
+// shows it as a modal (page behind inert, focus kept inside), then fades it
+// in; closeOverlay fades it out and closes it, which returns focus.
+// The fade length is set once, in CSS (--dialog-fade in index.html).
+export const OVERLAY_FADE_MS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dialog-fade")) || 180
+export const closingTimers = new Map<string, ReturnType<typeof setTimeout>>()
+export const overlayStack: string[] = [] // open dialogs, last = on top
+export function openOverlay(id: string) {
+    const el = document.getElementById(id) as HTMLDialogElement | null
+    if (!el) return
+    clearTimeout(closingTimers.get(id))
+    if (!el.open) {
+        el.showModal?.()
+        if (!el.dataset.cancelHandled) {
+            // Escape is handled by the app's own key handler (history, confirms).
+            el.addEventListener("cancel", (e) => e.preventDefault())
+            el.dataset.cancelHandled = "1"
+        }
+    }
+    const at = overlayStack.indexOf(id)
+    if (at !== -1) overlayStack.splice(at, 1)
+    overlayStack.push(id)
+    requestAnimationFrame(() => el.classList.add("open"))
+}
+export function closeOverlay(id: string) {
+    const el = document.getElementById(id) as HTMLDialogElement | null
+    if (!el) return
+    if (overlayStack.includes(id)) overlayStack.splice(overlayStack.indexOf(id), 1)
+    el.classList.remove("open")
+    clearTimeout(closingTimers.get(id))
+    closingTimers.set(id, setTimeout(() => el.open && !el.classList.contains("open") && el.close(), OVERLAY_FADE_MS))
+}
+export function topOverlay(): HTMLElement | null {
+    const id = overlayStack[overlayStack.length - 1]
+    return id ? document.getElementById(id) : null
+}
+// Dialogs without a history entry close with these on Escape.
+export const OVERLAY_CLOSERS: Record<string, () => void> = {
+    "archived-collection-options-modal": () => (window as any).closeArchivedOptionsModal(),
+    "archive-collection-modal": () => (window as any).closeArchiveConfirmModal(),
+    "delete-collection-modal": () => window.closeDeleteCollectionModal(),
+    "pdf-ready-modal": () => (window as any).closePdfReadyModal(),
+}
+
+// ── History ────────────────────────────────────────────────────────────
+// Pages (start, collection, archive) each get a history entry with their own
+// address. An open dialog gets an entry too, so Back closes it; that entry
+// keeps the page's state and address, so reloading stays on the page.
+// Closing a dialog with its own button goes back over its entry, and any
+// navigation started meanwhile waits until that has happened.
+export type DialogName = "add" | "edit" | "collection" | "settings"
+export let dialogPopPending = false
+export let afterDialogPop: (() => void)[] = []
+
+export function pushHistory(state: any, url?: string) {
+    const push = () => history.pushState(state, "", url)
+    if (dialogPopPending) afterDialogPop.push(push)
+    else push()
+}
+export function replaceHistory(state: any, url?: string) {
+    const replace = () => history.replaceState(state, "", url)
+    if (dialogPopPending) afterDialogPop.push(replace)
+    else replace()
+}
+export function pageState() {
+    return app.currentView === "collection"
+        ? { view: "collection", name: app.currentCollection }
+        : { view: app.currentView }
+}
+export function pushDialogEntry(dialog: DialogName, extra: Record<string, unknown> = {}) {
+    pushHistory({ ...pageState(), ...extra, modal: dialog })
+}
+// Called first on popstate: true when that Back came from a dialog closing
+// itself (popDialogEntry); then runs any navigation that waited for it.
+export function finishDialogPop(): boolean {
+    if (!dialogPopPending) return false
+    dialogPopPending = false
+    const queued = afterDialogPop
+    afterDialogPop = []
+    queued.forEach((f) => f())
+    return true
+}
+export function popDialogEntry(dialog: DialogName) {
+    if (dialogPopPending || history.state?.modal !== dialog) return
+    dialogPopPending = true
+    history.back()
+}
+
+export let sharedConfirmAction: (() => void) | null = null
+export function setConfirmAction(action: (() => void) | null) {
+    sharedConfirmAction = action
+}
+
+// General confirmation using the shared confirm dialog.
+export function confirmDialog(o: { title: string; desc: string; confirmLabel: string; onConfirm: () => void }) {
+    const set = (id: string, text: string) => {
+        const el = document.getElementById(id)
+        if (el) el.textContent = text
+    }
+    set("confirm-modal-title", o.title)
+    set("confirm-modal-desc", o.desc)
+    set("confirm-card-hanzi", "")
+    set("confirm-card-english", "")
+    const hint = document.getElementById("confirm-modal-hint")
+    if (hint) hint.style.display = "none"
+    set("btn-confirm-shared", o.confirmLabel)
+    sharedConfirmAction = o.onConfirm
+    openOverlay("shared-confirm-modal")
+}
+;(window as any).closeConfirmModal = () => {
+    closeOverlay("shared-confirm-modal")
+    sharedConfirmAction = null
+}
+
+document.getElementById("btn-confirm-shared")?.addEventListener("click", () => {
+    if (sharedConfirmAction) {
+        sharedConfirmAction()
+        window.closeConfirmModal()
+    }
+})

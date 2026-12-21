@@ -1,0 +1,36 @@
+// The app's shared, changing state: one object, so every module reads and
+// writes the same values (an imported `let` can't be reassigned elsewhere).
+// Preferences that only one module uses stay in that module.
+import type { Collection } from "./storage.ts"
+import type { PrintSize } from "./prefs.ts"
+
+export const app = {
+    collections: Object.create(null) as Record<string, Collection>,
+    archivedCollections: Object.create(null) as Record<string, Collection>,
+    /** Name of the open collection, or "" on the start and archive pages. */
+    currentCollection: "",
+    currentView: "start" as "start" | "collection" | "archive",
+    /** Cards as picked in the search dialog, saved when it closes. */
+    stagedCards: [] as any[],
+    /** Ids of the collection's cards when the search dialog opened. */
+    stagedFrom: new Set<string>(),
+    searchTerm: "",
+    currentFilterHsk: "all" as number | "all",
+    /** Card being edited in place, if any. */
+    editingCardId: null as string | null,
+    /** Cards or list, on every page. */
+    collectionListView: false,
+    showHiddenCards: false,
+    /** Choosing cards to print: the ids picked. */
+    printSelectionMode: false,
+    selectedForPrint: new Set<string>(),
+    includeNotesInPrint: false,
+    showCutLines: false,
+    pdfDownloadMode: false,
+    printSize: "a6" as PrintSize,
+    printOrientation: "portrait" as "portrait" | "landscape",
+}
+
+export function getMyCards(): any[] {
+    return app.currentCollection ? app.collections[app.currentCollection]?.cards || [] : []
+}

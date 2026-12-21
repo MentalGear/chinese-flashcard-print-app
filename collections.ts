@@ -1,0 +1,308 @@
+import { app } from "./state.ts"
+import type { Collection } from "./storage.ts"
+import { saveState } from "./persist.ts"
+import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry, replaceHistory, setConfirmAction } from "./dialogs.ts"
+import { renderCollections, renderMyCards } from "./render.ts"
+
+export let selectedCollectionName: string | null = null
+export let isRenameMode = false
+
+;(window as any).newCollection = () => {
+    selectedCollectionName = null
+    isRenameMode = false
+    const title = document.getElementById("col-modal-title")
+    if (title) title.textContent = "New Collection"
+    const deleteBtn = document.getElementById(
+        "btn-delete-collection-from-modal",
+    )
+    const archiveBtn = document.getElementById(
+        "btn-archive-collection-from-modal",
+    )
+    const duplicateBtn = document.getElementById(
+        "btn-duplicate-collection-from-modal",
+    )
+    if (deleteBtn) deleteBtn.style.display = "none"
+    if (archiveBtn) archiveBtn.style.display = "none"
+    if (duplicateBtn) duplicateBtn.style.display = "none"
+    ;(document.getElementById("col-name-input") as HTMLInputElement).value = ""
+    openOverlay("collection-name-modal")
+    pushDialogEntry("collection")
+    setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
+}
+;(window as any).renameCollection = (oldName: string) => {
+    selectedCollectionName = oldName
+    isRenameMode = true
+    const title = document.getElementById("col-modal-title")
+    if (title) title.textContent = "Edit Collection"
+    const deleteBtn = document.getElementById(
+        "btn-delete-collection-from-modal",
+    )
+    const archiveBtn = document.getElementById(
+        "btn-archive-collection-from-modal",
+    )
+    const duplicateBtn = document.getElementById(
+        "btn-duplicate-collection-from-modal",
+    )
+
+    if (deleteBtn) deleteBtn.style.display = "none"
+    if (archiveBtn) archiveBtn.style.display = "block"
+    if (duplicateBtn) {
+        duplicateBtn.style.display = "block"
+    }
+
+    ;(document.getElementById("col-name-input") as HTMLInputElement).value =
+        oldName
+    openOverlay("collection-name-modal")
+    pushDialogEntry("collection")
+    setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
+}
+;(window as any).duplicateCollection = (name: string) => {
+    const titleEl = document.getElementById("confirm-modal-title")
+    const descEl = document.getElementById("confirm-modal-desc")
+    const hanziEl = document.getElementById("confirm-card-hanzi")
+    const englishEl = document.getElementById("confirm-card-english")
+    const hintEl = document.getElementById("confirm-modal-hint")
+    const confirmBtn = document.getElementById("btn-confirm-shared")
+
+    if (titleEl) titleEl.textContent = "Duplicate Collection?"
+    if (descEl) descEl.textContent = `Create a copy of "${name}"?`
+    if (hanziEl) hanziEl.textContent = ""
+    if (englishEl) englishEl.textContent = ""
+    if (hintEl) hintEl.style.display = "none"
+    if (confirmBtn) confirmBtn.textContent = "Duplicate"
+
+    setConfirmAction(() => {
+        let newName = name + " (Copy)"
+        let i = 1
+        while (app.collections[newName]) {
+            newName = name + " (Copy " + ++i + ")"
+        }
+        app.collections[newName] = JSON.parse(JSON.stringify(app.collections[name]))
+        app.collections[newName]!.lastModified = Date.now()
+        app.collections[newName]!.createdAt = Date.now()
+        saveState()
+
+        // Close the rename modal of the ORIGINAL collection if it's open
+        window.closeCollectionNameModal()
+
+        // Switch to start view first
+        ;(window as any).showStartView()
+
+        // Wait for transition/state to settle before opening the rename modal for the COPY
+        setTimeout(() => {
+            ;(window as any).renameCollection(newName)
+        }, 400)
+    })
+
+    // Close original modal to prevent intercepting pointer events during confirmation
+    window.closeCollectionNameModal()
+    openOverlay("shared-confirm-modal")
+}
+;(window as any).editCurrentCollection = () => {
+    if (app.currentCollection) {
+        ;(window as any).renameCollection(app.currentCollection)
+    }
+}
+;(window as any).closeCollectionNameModal = () => {
+    closeOverlay("collection-name-modal")
+    popDialogEntry("collection")
+}
+
+// Enter in the name field saves, like the Save button.
+document.getElementById("col-name-input")?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return
+    e.preventDefault()
+    document.getElementById("btn-save-collection")?.click()
+})
+
+document
+    .getElementById("btn-save-collection")
+    ?.addEventListener("click", () => {
+        const input = document.getElementById(
+            "col-name-input",
+        ) as HTMLInputElement
+        const name = input.value.trim()
+        if (!name) return
+
+        if (isRenameMode && selectedCollectionName) {
+            if (name !== selectedCollectionName) {
+                if (nameTaken(name)) {
+                    alert(nameTakenMessage(name))
+                    return
+                }
+                app.collections[name] = app.collections[selectedCollectionName]!
+                app.collections[name]!.lastModified = Date.now()
+                delete app.collections[selectedCollectionName]
+                if (app.currentCollection === selectedCollectionName) {
+                    app.currentCollection = name
+                    // The address follows the new name, once the dialog's own
+                    // history entry is gone (closing it starts that).
+                    window.closeCollectionNameModal()
+                    replaceHistory({ view: "collection", name }, `#collection=${encodeURIComponent(name)}`)
+                }
+                saveState()
+                renderCollections()
+                if (app.currentView === "collection") renderMyCards()
+            }
+        } else {
+            if (Object.hasOwn(app.archivedCollections, name)) {
+                alert(nameTakenMessage(name))
+                return
+            }
+            if (!Object.hasOwn(app.collections, name)) {
+                app.collections[name] = {
+                    cards: [],
+                    lastModified: Date.now(),
+                    createdAt: Date.now(),
+                }
+                saveState()
+                window.openCollection(name)
+            } else {
+                window.openCollection(name)
+            }
+        }
+        window.closeCollectionNameModal()
+    })
+
+// A name may be used once, across active and archived collections, so
+// archiving, restoring and renaming never overwrite another collection.
+export function nameTaken(name: string) {
+    return Object.hasOwn(app.collections, name) || Object.hasOwn(app.archivedCollections, name)
+}
+export function nameTakenMessage(name: string) {
+    return Object.hasOwn(app.archivedCollections, name)
+        ? `An archived collection is already called "${name}". Choose another name, or restore that one from the archive.`
+        : `A collection called "${name}" already exists. Choose another name.`
+}
+
+export let collectionPendingDelete: { name: string; archived: boolean } | null = null
+
+;(window as any).archiveCollection = (name: string) => {
+    if (Object.hasOwn(app.collections, name)) {
+        if (Object.hasOwn(app.archivedCollections, name)) {
+            alert(`An archived collection is already called "${name}". Rename this one before archiving it.`)
+            return
+        }
+        app.archivedCollections[name] = app.collections[name]!
+        app.archivedCollections[name]!.lastModified = Date.now()
+        delete app.collections[name]
+        if (app.currentCollection === name) app.currentCollection = ""
+        saveState()
+        ;(window as any).showStartView()
+    }
+}
+;(window as any).restoreCollection = (name: string) => {
+    if (Object.hasOwn(app.archivedCollections, name)) {
+        if (Object.hasOwn(app.collections, name)) {
+            alert(`A collection called "${name}" already exists. Rename it before restoring this one.`)
+            return
+        }
+        app.collections[name] = app.archivedCollections[name]!
+        app.collections[name]!.lastModified = Date.now()
+        delete app.archivedCollections[name]
+        saveState()
+        ;(window as any).showArchiveView()
+    }
+}
+;(window as any).openArchivedCollectionOptions = (name: string) => {
+    selectedCollectionName = name
+    const label = document.getElementById("archived-col-name-label")
+    if (label) label.textContent = name
+    openOverlay("archived-collection-options-modal")
+}
+;(window as any).closeArchivedOptionsModal = () => {
+    closeOverlay("archived-collection-options-modal")
+    selectedCollectionName = null
+}
+export function askDeleteCollection(name: string, archived: boolean) {
+    collectionPendingDelete = { name, archived }
+    const label = document.getElementById("delete-col-name")
+    if (label) label.textContent = name
+    openOverlay("delete-collection-modal")
+}
+;(window as any).deleteArchivedCollection = (name: string) => askDeleteCollection(name, true)
+;(window as any).deleteCollection = (name: string) => askDeleteCollection(name, false)
+;(window as any).closeDeleteCollectionModal = () => {
+    closeOverlay("delete-collection-modal")
+}
+
+document
+    .getElementById("btn-confirm-delete-col")
+    ?.addEventListener("click", () => {
+        const pending = collectionPendingDelete
+        if (pending) {
+            collectionPendingDelete = null
+            delete (pending.archived ? app.archivedCollections : app.collections)[pending.name]
+
+            if (!pending.archived && app.currentCollection === pending.name) {
+                app.currentCollection = ""
+                ;(window as any).showStartView()
+            }
+            saveState()
+            if (app.currentView === "start") renderCollections()
+            else if (app.currentView === "archive")
+                (window as any).renderArchivedCollections()
+            window.closeDeleteCollectionModal()
+            window.closeCollectionNameModal()
+            closeOverlay("archived-collection-options-modal")
+        }
+    })
+
+document
+    .getElementById("btn-delete-collection-from-modal")
+    ?.addEventListener("click", () => {
+        if (selectedCollectionName) {
+            window.deleteCollection(selectedCollectionName)
+        }
+    })
+
+document
+    .getElementById("btn-duplicate-collection-from-modal")
+    ?.addEventListener("click", () => {
+        if (selectedCollectionName) {
+            ;(window as any).duplicateCollection(selectedCollectionName)
+        }
+    })
+;(window as any).closeArchiveConfirmModal = () => {
+    closeOverlay("archive-collection-modal")
+}
+
+document
+    .getElementById("btn-archive-collection-from-modal")
+    ?.addEventListener("click", () => {
+        if (selectedCollectionName) {
+            const label = document.getElementById("archive-col-name")
+            if (label) label.textContent = selectedCollectionName
+            openOverlay("archive-collection-modal")
+        }
+    })
+
+document
+    .getElementById("btn-confirm-archive")
+    ?.addEventListener("click", () => {
+        if (selectedCollectionName) {
+            const name = selectedCollectionName
+            // Close the dialogs first: their history entry goes, and the move
+            // to the start page waits for that (pushHistory).
+            ;(window as any).closeArchiveConfirmModal()
+            window.closeCollectionNameModal()
+            ;(window as any).archiveCollection(name)
+        }
+    })
+
+document
+    .getElementById("btn-restore-archived")
+    ?.addEventListener("click", () => {
+        if (selectedCollectionName) {
+            ;(window as any).restoreCollection(selectedCollectionName)
+            ;(window as any).closeArchivedOptionsModal()
+        }
+    })
+
+document
+    .getElementById("btn-delete-archived")
+    ?.addEventListener("click", () => {
+        if (selectedCollectionName) {
+            ;(window as any).deleteArchivedCollection(selectedCollectionName)
+        }
+    })

@@ -143,6 +143,76 @@ await page.evaluate(() => window.setCollectionView("card")); await page.waitForT
 const vtErrors = errors.filter((e) => /view.?transition|duplicate/i.test(e))
 check("no view-transition errors after Settings", vtErrors.length === 0, vtErrors.join(" | "))
 
+// 12. Two windows: a collection made in one shows up in the other.
+const page2 = await context.newPage()
+await page2.goto(BASE, { waitUntil: "domcontentloaded" })
+await page2.waitForSelector(".collection-card, .coll-row")
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(300)
+await page.evaluate(() => window.newCollection()); await page.waitForTimeout(200)
+await page.fill("#col-name-input", "From the other window")
+await page.click("#btn-save-collection"); await page.waitForTimeout(300)
+const seen = await page2.waitForFunction(() => document.body.innerText.includes("From the other window"), null, { timeout: 5000 }).then(() => true, () => false)
+check("a change in one window shows in the other", seen)
+await page2.close()
+
+// 13. Editing in place: the card becomes its own editor, Escape drops changes.
+await page.evaluate(() => window.openCollection("Broken")); await page.waitForTimeout(500)
+await page.click("#collection-view [data-action=edit-card]"); await page.waitForTimeout(500)
+const inPlace = await page.evaluate(() => !!document.querySelector("#my-cards-grid .is-editing #ce-pinyin") && !document.querySelector(".overlay.open"))
+check("tapping a card edits it in place", inPlace)
+await page.fill("#ce-note", "temporary"); await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+const noteAfterEsc = await page.evaluate(() => document.querySelector("#my-cards-grid")?.innerText.includes("temporary"))
+check("Escape drops the edits", noteAfterEsc === false)
+
+// 14. Tapping another card while editing opens it with one tap.
+await page.click("#collection-view [data-action=edit-card]"); await page.waitForTimeout(500)
+await page.evaluate(() => window.openCollection("Mom's words")).catch(() => {})
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
+await page.evaluate(() => window.openCollection("Greetings2")).catch(() => {})
+// Use a collection with two cards
+await page.evaluate(() => { window.newCollection() }); await page.waitForTimeout(200)
+await page.fill("#col-name-input", "Two cards"); await page.click("#btn-save-collection"); await page.waitForTimeout(500)
+await page.evaluate(() => { window.openAddModal() }); await page.waitForTimeout(300)
+await page.fill("#search-input-modal", "water"); await page.waitForTimeout(2500)
+await page.locator(".sr-row .sr-add").nth(0).click(); await page.locator(".sr-row .sr-add").nth(1).click()
+await page.click("#search-done"); await page.waitForTimeout(800)
+const cards = page.locator("#collection-view [data-action=edit-card]")
+await cards.nth(0).click(); await page.waitForTimeout(500)
+await page.locator("#collection-view [data-action=edit-card]").first().click(); await page.waitForTimeout(600)
+check("one tap on another card opens it while editing", await page.evaluate(() => document.querySelectorAll("#my-cards-grid .is-editing").length === 1))
+
+// 15. Leaving by keyboard while editing keeps the edits, and Back still works.
+await page.fill("#ce-note", "kept by keyboard")
+await page.focus("#collection-view .ch-btn"); await page.keyboard.press("Enter"); await page.waitForTimeout(700)
+const kept = await page.evaluate(() => Object.values(window.__appState?.collections ?? {}).length >= 0)
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(600)
+check("leaving with the keyboard keeps the edit", (await page.textContent("#my-cards-grid")).includes("kept by keyboard"))
+
+// 16. Focus returns to the card after Done.
+await page.locator("#collection-view [data-action=edit-card]").first().focus()
+await page.keyboard.press("Enter"); await page.waitForTimeout(600)
+await page.focus("#ce-pinyin"); await page.keyboard.press("Enter"); await page.waitForTimeout(700)
+check("focus returns to the card after Done", await page.evaluate(() => document.activeElement?.dataset?.action === "edit-card"))
+
+// 17. Back while the Hide confirm is open over the editor closes both.
+await page.locator("#collection-view [data-action=edit-card]").first().click(); await page.waitForTimeout(500)
+await page.click("[data-ce=hide]"); await page.waitForTimeout(300)
+await page.goBack(); await page.waitForTimeout(600)
+check("Back closes the editor and its confirm", await page.evaluate(() => !document.querySelector(".overlay.open") && !document.querySelector(".is-editing")))
+
+// 18. Search picks are applied on top of changes another window made meanwhile.
+const other = await context.newPage()
+await other.goto(BASE, { waitUntil: "domcontentloaded" }); await other.waitForTimeout(800)
+await other.evaluate(() => window.openCollection("Two cards")); await other.waitForTimeout(500)
+await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(300)
+await other.locator("#collection-view [data-action=edit-card]").first().click(); await other.waitForTimeout(500)
+await other.fill("#ce-note", "from the other window"); await other.click("#btn-save-card-edit"); await other.waitForTimeout(800)
+await page.fill("#search-input-modal", "tea"); await page.waitForTimeout(2000)
+await page.locator(".sr-row .sr-add").first().click(); await page.click("#search-done"); await page.waitForTimeout(900)
+await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(900)
+check("adding words keeps another window's edit", (await page.textContent("#my-cards-grid")).includes("from the other window"))
+await other.close()
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

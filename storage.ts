@@ -8,6 +8,8 @@
 // "chinese-flashcards-v2" is migrated on first load, then kept under
 // LEGACY_BACKUP_KEY in case it is ever needed for manual recovery.
 
+import { STARTER_COLLECTIONS } from "./starters.ts"
+
 export interface Collection {
     cards: any[]
     lastModified: number
@@ -67,6 +69,14 @@ function cleanCard(c: any): any | null {
     if (Number.isInteger(hsk) && hsk >= 1 && hsk <= 9) card.hsk = hsk
     else delete card.hsk
     for (const k of TEXT_FIELDS) if (card[k] != null && typeof card[k] !== "string") delete card[k]
+    // Which dictionary meanings show, and reworded ones: kept only in the
+    // shapes the editor reads (a list of indexes; index -> text).
+    if (card.selectedDefs != null && !(Array.isArray(card.selectedDefs) && card.selectedDefs.every((i: any) => Number.isInteger(i) && i >= 0))) delete card.selectedDefs
+    const o = card.definitionOverrides
+    if (o != null) {
+        if (typeof o !== "object" || Array.isArray(o)) delete card.definitionOverrides
+        else card.definitionOverrides = Object.fromEntries(Object.entries(o).filter(([k, v]) => /^\d+$/.test(k) && typeof v === "string"))
+    }
     return card
 }
 function cleanCollection(value: any, report: { dropped: number }): Collection | null {
@@ -153,7 +163,10 @@ function openDb(): Promise<IDBDatabase> {
     })
 }
 
-function readFromDb(d: IDBDatabase): Promise<AppState | null> {
+// Reads everything stored. `track` (the default) also records it as what
+// is stored, for the next save's comparison; a read whose data may be
+// applied later passes false and calls adoptRead() when it applies it.
+function readFromDb(d: IDBDatabase, track = true): Promise<AppState | null> {
     return new Promise((resolve, reject) => {
         const tx = d.transaction([STORE_COLLECTIONS, STORE_META], "readonly")
         const metaReq = tx.objectStore(STORE_META).get(META_KEY)
@@ -165,9 +178,13 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
                 return
             }
             const raw: any = { collections: {}, archivedCollections: {}, currentCollection: meta.currentCollection || "" }
+            const seen = new Map<string, string>()
             for (const rec of allReq.result as CollectionRecord[]) {
                 ;(rec.archived ? raw.archivedCollections : raw.collections)[rec.name] = rec.data
+                seen.set(rec.key, JSON.stringify(rec.data))
             }
+            if (track) written = seen
+            else lastRead = seen
             resolve(normalizeState(raw))
         }
         tx.onerror = () => reject(tx.error)
@@ -177,24 +194,30 @@ function readFromDb(d: IDBDatabase): Promise<AppState | null> {
 
 // Writes the whole state in one transaction. The value is copied when put()
 // is called, so later changes to the in-memory objects don't leak in.
+// What each stored record held when last read or written (key -> JSON), so
+// a save writes only the collections that changed and deletes the ones that
+// are gone, still in one transaction.
+let written = new Map<string, string>()
+let lastRead = new Map<string, string>()
+
 function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
     return new Promise((resolve, reject) => {
         const tx = d.transaction([STORE_COLLECTIONS, STORE_META], "readwrite")
         const store = tx.objectStore(STORE_COLLECTIONS)
-        store.clear()
+        const next = new Map<string, string>()
         const add = (map: Record<string, Collection>, archived: boolean) => {
             for (const name of Object.keys(map)) {
-                const record: CollectionRecord = {
-                    key: (archived ? "archived:" : "active:") + name,
-                    name,
-                    archived,
-                    data: map[name]!,
-                }
+                const key = (archived ? "archived:" : "active:") + name
+                const json = JSON.stringify(map[name])
+                next.set(key, json)
+                if (written.get(key) === json) continue
+                const record: CollectionRecord = { key, name, archived, data: map[name]! }
                 store.put(record)
             }
         }
         add(state.collections, false)
         add(state.archivedCollections, true)
+        for (const key of written.keys()) if (!next.has(key)) store.delete(key)
         tx.objectStore(STORE_META).put(
             {
                 schema: 1,
@@ -203,9 +226,35 @@ function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
             },
             META_KEY,
         )
-        tx.oncomplete = () => resolve()
+        tx.oncomplete = () => {
+            written = next
+            announceSave()
+            resolve()
+        }
         tx.onerror = () => reject(tx.error)
         tx.onabort = () => reject(tx.error)
+    })
+}
+
+// ── Several windows at once ─────────────────────────────────────────────
+// The installed app and a browser tab can be open together. After each
+// save the others are told, and reload from the database.
+const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("chinese-cards-data") : null
+function announceSave() {
+    channel?.postMessage({ type: "saved" })
+}
+// apply() may run later (after an edit in progress); it must call adopt()
+// when it swaps the data in, so the next save compares against that data.
+// Until then this window still saves against what it had loaded itself.
+export function onOtherWindowSaved(apply: (state: AppState, adopt: () => void) => void) {
+    channel?.addEventListener("message", async (e) => {
+        if (e.data?.type !== "saved" || !db) return
+        const state = await readFromDb(db, false).catch(() => null)
+        if (!state) return
+        const seen = lastRead
+        apply(state, () => {
+            written = seen
+        })
     })
 }
 
@@ -215,7 +264,7 @@ export async function loadState(): Promise<AppState> {
     } catch (e) {
         console.warn("IndexedDB unavailable, using localStorage", e)
         backend = "localstorage"
-        return readLegacy() ?? emptyState()
+        return readLegacy() ?? starterState()
     }
     backend = "indexeddb"
 
@@ -229,8 +278,9 @@ export async function loadState(): Promise<AppState> {
     if (stored) return stored
 
     // First run with IndexedDB: bring over anything saved in localStorage.
+    // A brand-new user starts with a few small collections instead.
     const legacy = readLegacy()
-    const state = legacy ?? emptyState()
+    const state = legacy ?? starterState()
     try {
         await writeToDb(db, state)
         if (legacy) {
@@ -245,6 +295,22 @@ export async function loadState(): Promise<AppState> {
         // Keep the localStorage copy; migration is retried on next load.
         console.error("Could not move saved cards to IndexedDB", e)
     }
+    return state
+}
+
+// The collections a new user finds on first start (starters.ts). Only used
+// when nothing was ever saved, so deleting them doesn't bring them back.
+export function starterState(now = Date.now()): AppState {
+    const state = emptyState()
+    STARTER_COLLECTIONS.forEach(({ name, cards }, i) => {
+        // The start page lists newest first, so later ones get earlier times.
+        const created = now - i
+        state.collections[name] = {
+            cards: cards.map((c) => ({ ...c, id: crypto.randomUUID(), addedAt: created })),
+            lastModified: created,
+            createdAt: created,
+        }
+    })
     return state
 }
 

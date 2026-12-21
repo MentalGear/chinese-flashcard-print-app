@@ -146,7 +146,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #9cc0c2;
   --on-action:  #132322;
-  --cta-bg:     #9cc0c2;
+  --cta-bg:     #83b0b2;
   --on-cta:     #132322;
   --bar-bg:     #302c28;
   --on-bar:     #f6f1ea;
@@ -169,7 +169,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #a3c7c8;
   --on-action:  #122324;
-  --cta-bg:     #a3c7c8;
+  --cta-bg:     #89b7b9;
   --on-cta:     #122324;
   --bar-bg:     #2b3335;
   --on-bar:     #f1f3f1;
@@ -192,7 +192,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #a0c4c3;
   --on-action:  #132322;
-  --cta-bg:     #a0c4c3;
+  --cta-bg:     #87b4b3;
   --on-cta:     #132322;
   --bar-bg:     #2e312b;
   --on-bar:     #f3f2ea;
@@ -215,7 +215,7 @@
   --shadow:     rgba(0, 0, 0, 0.35);
   --action:     #a2c6c8;
   --on-action:  #122324;
-  --cta-bg:     #a2c6c8;
+  --cta-bg:     #88b6b9;
   --on-cta:     #122324;
   --bar-bg:     #272d37;
   --on-bar:     #f1f2f5;
@@ -299,8 +299,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     padding: 10px 0;
     position: sticky;
     top: 0px;
-    background: color-mix(in srgb, var(--bg) 85%, transparent);
-    backdrop-filter: blur(4px);
+    /* Solid, with the page's own paper: scrolled cards never show through. */
+    background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
     z-index: 100;
 
 }
@@ -335,8 +335,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 340px));
+    justify-content: center;
+    gap: 32px;
     max-width: 1200px;
     margin: 0 auto 40px;
     justify-items: center;
@@ -397,7 +398,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .modal-header-row.edit-header { display: grid; grid-template-columns: 1fr auto 1fr; }
 .modal-title-centered { text-align: center; white-space: nowrap; }
 @media (max-width: 600px) {
-  #edit-card-modal-title { display: none; }
   .modal-header-row.edit-header { grid-template-columns: 1fr 1fr; }
 }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: var(--head-weight, 700); }
@@ -427,12 +427,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
 
 
-@keyframes cardPop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.02); background: var(--accent); }
-  100% { transform: scale(1); }
-}
-.animate-pop { animation: cardPop 0.2s ease-out; }
 
 @keyframes bounce {
   0%, 100% { transform: scale(1); }
@@ -640,14 +634,22 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
+/* How long a dialog fades in and out; dialogs.ts reads the same value. */
+:root { --dialog-fade: 180ms; }
 .overlay {
   position: fixed; inset: 0; background: var(--overlay);
   backdrop-filter: blur(4px); display: flex; align-items: center;
   justify-content: center; z-index: 300; opacity: 0; pointer-events: none;
   /* Closed dialogs are hidden from keyboard and screen readers once faded. */
-  visibility: hidden; transition: opacity .18s ease-out, visibility 0s linear .18s;
+  visibility: hidden; transition: opacity var(--dialog-fade) ease-out, visibility 0s linear var(--dialog-fade);
 }
-.overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity .18s ease-out, visibility 0s; }
+.overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity var(--dialog-fade) ease-out, visibility 0s; }
+/* Overlays are native <dialog>s opened with showModal(): the page behind is
+   inert, Tab stays inside, and focus returns to where it was on close.
+   They fill the viewport; the .dialog box inside is the visible window. */
+dialog.overlay { max-width: none; max-height: none; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; color: inherit; }
+dialog.overlay:not([open]) { display: none; }
+dialog.overlay::backdrop { background: transparent; }
 
 .dialog {
   background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
@@ -697,6 +699,22 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .card-wrapper:has(.print-checkbox-wrapper.show .print-checkbox:checked) .card {
   outline: 2px solid var(--focus); outline-offset: 3px;
 }
+/* Empty archive */
+.empty-note { max-width: 420px; margin: 56px auto; text-align: center; color: var(--label); line-height: 1.5; }
+.empty-note svg { opacity: .7; margin-bottom: 8px; }
+.empty-note-title { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.25rem; color: var(--secondary); margin: 0 0 6px; }
+.empty-note p { margin: 0; }
+/* Nothing to show as cards or list: the switch has nothing to switch. */
+:root.archive-empty #topbar-view-switch { visibility: hidden; }
+/* ── TOUCH ───────────────────────────────────── */
+/* Fingers need about 44px: controls grow on touch screens. */
+@media (pointer: coarse) {
+  .topbar { --control-h: 40px; }
+  .ce-def-check, .print-dropdown input[type="checkbox"], #print-dropdown input[type="checkbox"] { width: 22px; height: 22px; }
+  .ce-icon { width: 44px; }
+  .ce-actions .btn, .modal-close { min-height: 44px; min-width: 44px; }
+  .ce-actions .ce-icon + .ce-icon { margin-left: 8px; }
+}
 /* ── SEGMENTED CONTROL ───────────────────────── */
 .seg-control { display: inline-flex; align-items: stretch; gap: 2px; padding: 3px; height: var(--control-h); box-sizing: border-box; background: var(--accent); border-radius: var(--radius); }
 .seg-control button {
@@ -733,6 +751,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ap-preview.is-active .ap-frame { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .ap-caption { font-size: .85rem; font-weight: 600; color: var(--label); }
 .ap-preview.is-active .ap-caption { color: var(--ink); }
+/* The preview being edited is full size; the other steps back (smaller and
+   faded) but stays clickable, and comes forward a little on hover. */
+.ap-preview { transform-origin: 50% 0; transition: opacity .2s ease-out, transform .2s var(--vt-ease, ease-out); }
+.ap-preview:not(.is-active) { transform: scale(.9); }
+.ap-preview:not(.is-active) .ap-frame { opacity: .45; transition: opacity .2s ease-out; }
+.ap-preview:not(.is-active):hover .ap-frame, .ap-preview:not(.is-active):focus-visible .ap-frame { opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .ap-preview { transition: none; } }
 .ap-scale { position: absolute; top: 0; left: 0; transform-origin: top left; }
 #preview-screen .card-wrapper { width: 340px; margin: 0; }
 #preview-screen .print-checkbox-wrapper { display: none !important; }
@@ -755,15 +780,27 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ap-slider label { font-size: .95rem; color: var(--ink); }
 .ap-slider input { width: 100%; accent-color: var(--focus); }
 .ap-slider output { font-size: .85rem; color: var(--label); text-align: right; font-variant-numeric: tabular-nums; }
-.ap-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.ap-swatch {
-  display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: .88rem; color: var(--ink);
-  background: var(--card-bg); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  border-radius: 8px; padding: 4px 9px 4px 4px; cursor: pointer;
+/* Theme dropdown. Each chip shows the theme's own background and card. */
+.theme-picker { position: relative; display: inline-block; }
+.theme-button {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 220px; height: var(--control-h);
+  font: inherit; font-size: .95rem; color: var(--ink); text-align: left; cursor: pointer;
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 34px 0 8px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
 }
-.ap-swatch i { width: 18px; height: 18px; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.18); background: var(--bg); }
-.ap-swatch i b { flex: 1; background: var(--bg); }
-.ap-swatch[aria-checked="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.theme-list {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; max-height: 320px; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none; background: var(--card-bg); color: var(--ink);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 28px var(--shadow);
+}
+.theme-list[hidden] { display: none; }
+.theme-option { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 8px; border-radius: 6px; cursor: pointer; font-size: .95rem; }
+.theme-option.is-active { background: color-mix(in srgb, var(--focus) 14%, transparent); }
+.theme-option[aria-selected="true"]::after { content: ""; margin-left: auto; width: 10px; height: 6px; border: solid var(--focus); border-width: 0 0 2px 2px; transform: rotate(-45deg) translateY(-2px); }
+.theme-chip { width: 26px; height: 20px; flex: none; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.2); background: var(--bg); position: relative; }
+.theme-chip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 11px; height: 8px; border-radius: 2px; background: var(--card-bg); }
+.theme-chip b { flex: 1; background: var(--bg); }
 
 /* ── ENGLISH MEANINGS: ONE LINE ───────────────── */
 :root[data-english="inline"] .definition-list, .cl-english .definition-list { display: block; }
@@ -773,6 +810,41 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-english="inline"] .print-back .definition-item:not(:last-child)::after,
 :root[data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: var(--print-label); }
 .ui-card-combined .definition-item { font-size: inherit; }
+
+/* ── EDITING A CARD IN PLACE ───────────────────── */
+/* The editor is the card itself: fields keep the card's type and colors and
+   only gain a dotted underline, solid when focused. */
+.ui-card-combined.is-editing { box-shadow: 0 0 0 2px var(--focus), 0 12px 32px var(--shadow); cursor: default; }
+.ce-input {
+  font: inherit; color: inherit; background: transparent; border: none; border-radius: 0; padding: 2px 0; width: 100%;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border) 80%, transparent); outline: none;
+}
+.ce-input:focus, .ce-input:focus-visible { outline: none; box-shadow: none; border-bottom: 2px solid var(--focus); padding-bottom: 1px; }
+/* Keep the whole editor clear of the top and bottom bars when scrolled to. */
+/* Scrolled into view clear of the sticky collection header and the bottom bar. */
+.ui-card-combined.is-editing { scroll-margin: 104px 0 calc(var(--bar-h) + 16px); }
+:root:is([data-vp="narrow"], [data-vp="short"]) .ui-card-combined.is-editing { scroll-margin: 76px 0 12px; }
+:root[data-vp="short"] .ui-card-combined.is-editing { scroll-margin-top: 12px; }
+.ce-input::placeholder { color: var(--label); opacity: .8; }
+.ce-pinyin { font-weight: 700; color: var(--primary); line-height: 1.2; }
+.ce-pinyin-row { display: flex; align-items: center; gap: 6px; }
+.ce-reset { flex: none; background: none; border: none; color: var(--focus); font-size: 1.1rem; cursor: pointer; padding: 2px 4px; }
+.ce-defs { gap: 2px; }
+.ce-def { align-items: center; }
+.ce-def::before { content: none; }
+.ce-def-check { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--focus); cursor: pointer; }
+.ce-def.is-off .ce-def-text { color: var(--label); text-decoration: line-through; }
+.ce-note { resize: vertical; min-height: 2.4em; color: var(--secondary); line-height: 1.35; }
+.ce-hint { font-size: .8rem; color: var(--label); margin: 6px 0 0; }
+.ce-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent); }
+.ce-actions .btn { height: var(--control-h); }
+.ce-icon { width: var(--control-h); padding: 0; justify-content: center; }
+.ce-spacer { flex: 1; }
+/* In list view the editor opens in the row's place. */
+/* The row opens into the editor in place: same table, no inner frame; a
+   teal rule on the left marks the row being edited. */
+.cl-editor { padding: 6px 20px 14px; border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent); box-shadow: inset 3px 0 0 var(--focus); }
+.cl-editor .ui-card-combined.is-editing { max-width: 640px; margin: 0; border: none; box-shadow: none; background: transparent; padding: 14px 0 0 !important; }
 
 /* ── LIST VIEW (collections and cards) ─────────── */
 /* Shared table: .list-table / .list-row / .list-head. Each kind of row only
@@ -859,12 +931,26 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .view-switch button { padding: 0 10px; }
 .ch-btn svg { flex-shrink: 0; }
 @media (max-width: 600px) {
-  /* Phones: buttons on the first row, title and count centered below them */
-  .collection-view-header.ch { gap: 8px 8px; grid-template-columns: auto 1fr auto; grid-template-areas: "left . right" "mid mid mid"; }
+  /* Phones: one row, back | title and count | actions */
+  .collection-view-header.ch { gap: 8px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "left mid right"; padding: 10px 0; }
   .ch-left { grid-area: left; } .ch-right { grid-area: right; } .ch-mid { grid-area: mid; }
   .ch-btn { padding: 0 10px; }
   .ch-btn .btn-label { display: none; }
-  .ch-title { font-size: 1.5rem; }
+  .ch-title { font-size: 1.3rem; }
+  .ch-count { font-size: .8rem; }
+}
+/* Short screens (phone in landscape, keyboard up): the header scrolls away
+   with the cards instead of staying, and the bars get thinner. */
+:root[data-vp="short"] .collection-view-header { position: static; }
+:root[data-vp="short"] .topbar { min-height: 44px; }
+/* While a card is edited on a short screen, the bottom bar slides away. */
+.bottombar { transition: transform .2s var(--vt-ease, ease-out); }
+:root:is([data-vp="short"], [data-vp="narrow"]) body.is-editing .bottombar { transform: translateY(110%); }
+/* Choosing cards to print on a phone: the two buttons take the whole bar. */
+@media (max-width: 600px) {
+  body:has(#bottombar-selection[style*="flex"]) #btn-settings-toggle-container { display: none !important; }
+  #bottombar-selection .btn { flex: 1; }
+  #bottombar-selection { width: 100%; }
 }
 
 /* ── PAPER TEXTURE ─────────────────────────────── */
@@ -915,7 +1001,18 @@ body, .topbar, .bottombar { background-image: var(--paper-texture, none); backgr
 }
 .sr-row:first-child { border-top: none; }
 .sr-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sr-row { transition: background-color .22s ease-out; }
 .sr-row.is-staged { background: color-mix(in srgb, var(--focus) 12%, transparent); }
+/* Picking a word: the button grows into its check. Removing it: the button
+   dips and comes back as a plus. Same length, mirrored movement. */
+@keyframes srAdd { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes srRemove { 0% { transform: scale(1.1); } 45% { transform: scale(.78); } 100% { transform: scale(1); } }
+.sr-row.sr-anim-add .sr-add { animation: srAdd .26s var(--vt-ease, ease-out); }
+.sr-row.sr-anim-remove .sr-add { animation: srRemove .26s var(--vt-ease, ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .sr-row { transition: none; }
+  .sr-row.sr-anim-add .sr-add, .sr-row.sr-anim-remove .sr-add { animation: none; }
+}
 .sr-add {
   width: 36px; height: 36px; border-radius: var(--radius); border: none; flex-shrink: 0; cursor: pointer;
   display: flex; align-items: center; justify-content: center; background: var(--action); color: var(--on-action);
@@ -1000,9 +1097,10 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 
 /* ── PDF CAPTURE MODE ───────────────────────────────────────────────── */
 /* Applied to <html> while Snapdom captures each sheet.
-   Mirrors @media print so Snapdom reads real computed styles.
+   One set of print rules: for the PDF (html.pdf-rendering, read by Snapdom),
+   for printing (html.printing) and for the Settings preview.
    Snapdom handles ::before/::after natively — no DOM injection needed. */
-:is(html.pdf-rendering, .print-preview) #print-area {
+html.pdf-rendering #print-area {
   display: block !important; position: fixed !important;
   left: -9999px !important; top: 0 !important;
   background: white !important; padding: 0 !important;
@@ -1010,7 +1108,7 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 }
 .print-preview, .print-preview * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-:is(html.pdf-rendering, .print-preview) .print-sheet {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-sheet {
   display: grid !important;
   grid-template-columns: 105mm 105mm !important;
   grid-template-rows: 148.5mm 148.5mm !important;
@@ -1018,383 +1116,182 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
   margin: 0 !important; padding: 0 !important;
   background: white !important; overflow: hidden !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-card-outer {
   width: 105mm !important; height: 148.5mm !important;
   box-sizing: border-box !important; border: none !important;
   background: white !important; overflow: hidden !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-card-outer .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-card-outer .card {
   border: none !important; box-shadow: none !important;
   width: 100% !important; height: 100% !important;
   background: transparent !important; padding: 24px !important;
   box-sizing: border-box !important;
   display: flex !important; flex-direction: column !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-front .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-front .print-card-outer {
   display: flex !important; align-items: center !important;
   justify-content: center !important; align-content: center !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-back .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .card {
   align-content: initial !important; color: var(--print-ink) !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-hsk-badge {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-hsk-badge {
   position: absolute; top: 24px; right: 24px; font-size: 0.8rem; font-weight: 700; color: var(--print-label) !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-front .big-char {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-front .big-char {
   --calculated-size: calc(105mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   color: var(--print-ink) !important; margin: 0 !important;
   line-height: 1 !important; white-space: nowrap !important; margin-bottom: 20px !important;
 }
-:is(html.pdf-rendering, .print-preview) .print-back .card-field-value { color: var(--print-ink) !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
-:is(html.pdf-rendering, .print-preview) .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
-:is(html.pdf-rendering, .print-preview) .print-back .definition-item { font-size: inherit !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .card-field-value { color: var(--print-ink) !important; font-size: calc(2.2rem * var(--p-pinyin, 1)) !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .definition-item { font-size: inherit !important; }
 
-:is(html.pdf-rendering, .print-preview) .print-back .card-rule { background: var(--print-rule) !important; }
-:is(html.pdf-rendering, .print-preview) .show-cut-lines { position: relative !important; }
-:is(html.pdf-rendering, .print-preview) .cut-line-h {
+:is(html.pdf-rendering, html.printing, .print-preview) .print-back .card-rule { background: var(--print-rule) !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .show-cut-lines { position: relative !important; }
+:is(html.pdf-rendering, html.printing, .print-preview) .cut-line-h {
   position: absolute !important; top: 50%; left: 0 !important; right: 0 !important; height: 0 !important;
   border-top: 1px dashed var(--print-cut) !important; z-index: 100 !important; pointer-events: none !important;
 }
-:is(html.pdf-rendering, .print-preview) .cut-line-v {
+:is(html.pdf-rendering, html.printing, .print-preview) .cut-line-v {
   position: absolute !important; top: 0 !important; bottom: 0 !important; left: 50%; width: 0 !important;
   border-left: 1px dashed var(--print-cut) !important; z-index: 100 !important; pointer-events: none !important;
 }
 /* ── A8 LAYOUT (pdf-rendering) ──────────────────────────────────────────── */
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-sheet {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-sheet {
   grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
   grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout .print-card-outer {
   width: 52.5mm !important; height: 74.25mm !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-front .big-char {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-front .big-char {
   --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
   margin-bottom: 6px !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-wrapper {
   width: 100% !important; height: 100% !important;
   /* Portrait: no rotation — card fills cell naturally */
 }
 /* Landscape mode: rotate A8 back as before */
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-back .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-back .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
   transform: rotate(90deg) !important;
   transform-origin: center center !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
   color: var(--print-ink) !important; position: relative !important; align-content: initial !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout .print-hsk-badge {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout .print-hsk-badge {
   top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-label {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-field-label {
   font-size: 0.5rem !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-field-value {
   color: var(--print-ink) !important; font-size: 0.85rem !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .pinyin-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .pinyin-value {
   font-size: calc(1rem * var(--p-pinyin, 1)) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .english-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .english-value {
   font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-rule {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-rule {
   background: var(--print-rule) !important; margin: 3px 0 !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-sig-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-sig-value {
   font-size: calc(0.6rem * var(--p-notes, 1)) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-layout.print-back .card-field {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-layout.print-back .card-field {
   margin-bottom: 4px !important;
 }
 /* A8 back compact layout */
-:is(html.pdf-rendering, .print-preview) .a8-flashcard-back {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-flashcard-back {
   display: flex !important; flex-direction: column !important;
   flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-wrapper {
   flex: 1 !important; min-height: 0 !important;
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-text {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-text {
   font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: var(--print-ink) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-fade {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-fade {
   position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
   height: 14px !important;
   background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
   pointer-events: none !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-notes {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-notes {
   flex-shrink: 0 !important; padding-top: 3px !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-notes-rule {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-notes-rule {
   border: none !important; border-top: 1px solid var(--print-rule) !important;
   margin: 3px 0 4px 0 !important; height: 0 !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-notes-value {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-notes-value {
   font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: var(--print-ink) !important;
   line-height: 1.3 !important; overflow: hidden !important;
   max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-item {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-item {
   display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: var(--print-ink) !important;
 }
-:is(html.pdf-rendering, .print-preview) .a8-def-bullet {
+:is(html.pdf-rendering, html.printing, .print-preview) .a8-def-bullet {
   color: var(--print-rule) !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
 }
 /* A6 landscape orientation */
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
   position: absolute !important;
   width: 148.5mm !important; height: 105mm !important;
   top: 21.75mm !important; left: -21.75mm !important;
   transform: rotate(90deg) !important; transform-origin: center center !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-card-outer .card {
   width: 100% !important; height: 100% !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation:not(.a8-layout) .print-front .big-char {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation:not(.a8-layout) .print-front .big-char {
   --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
   font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
 }
 /* A8 landscape orientation — front rotated,
 back already landscape */
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer {
   overflow: hidden !important; position: relative !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
   position: absolute !important;
   width: 74.25mm !important; height: 52.5mm !important;
   top: 10.875mm !important; left: -10.875mm !important;
   transform: rotate(90deg) !important; transform-origin: center center !important;
 }
-:is(html.pdf-rendering, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card {
+:is(html.pdf-rendering, html.printing, .print-preview) .landscape-orientation.a8-layout.print-front .print-card-outer .card {
   width: 100% !important; height: 100% !important; padding: 8px !important;
 }
 
 @media print {
+  /* Printing uses the same card layout as the PDF and the preview (the rules
+     above, switched on by html.printing, set in print.ts). Only the page
+     itself is set up here. */
   * { box-sizing: border-box !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   @page { size: A4 portrait; margin: 0; }
   body { background: white !important; }
   body > * { display: none !important; }
   #print-area { display: block !important; background: white !important; padding: 0 !important; }
-
-  .print-sheet {
-    display: grid !important;
-    grid-template-columns: 105mm 105mm !important;
-    grid-template-rows: 148.5mm 148.5mm !important;
-    width: 210mm !important;
-    height: 297mm !important;
-    page-break-after: always !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: white !important;
-    overflow: hidden !important;
-  }
-  .print-card-outer {
-    width: 105mm !important;
-    height: 148.5mm !important;
-    box-sizing: border-box !important;
-    border: none !important;
-    background: white !important;
-    overflow: hidden !important;
-  }
-  .print-card-outer .card {
-    border: none !important;
-    box-shadow: none !important;
-    width: 100% !important;
-    height: 100% !important;
-    background: transparent !important;
-    padding: 24px !important;
-    box-sizing: border-box !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-  .print-front .print-card-outer {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    align-content: center !important;
-  }
-  .print-back .card {
-    align-content: initial !important;
-  }
-  .print-front .big-char {
-    --calculated-size: calc(105mm * 0.8 / var(--char-count));
-    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-    color: var(--print-ink) !important;
-    margin: 0 !important;
-    line-height: 1 !important;
-    white-space: nowrap !important;
-    margin-bottom: 20px !important;
-  }
-  .print-back .card {
-    color: var(--print-ink) !important;
-    position: relative !important;
-  }
-  .print-hsk-badge {
-    position: absolute;
-    top: 24px;
-    right: 24px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--print-label) !important;
-  }
-  .print-back .card-field-value {
-    color: var(--print-ink) !important;
-    font-size: calc(2.2rem * var(--p-pinyin, 1)) !important;
-  }
-  .print-back .english-value { font-size: calc(0.95rem * var(--p-english, 1)) !important; }
-  .print-back .definition-item { font-size: inherit !important; }
-   .print-back .card-rule {
-    background: var(--print-rule) !important;
-  }
-
-  /* Cut Lines */
-  .show-cut-lines { position: relative; }
-  .cut-line-h {
-    position: absolute; top: 50%; left: 0; right: 0; height: 0;
-    border-top: 1px dashed var(--print-cut) !important; z-index: 100; pointer-events: none;
-  }
-  .cut-line-v {
-    position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
-    border-left: 1px dashed var(--print-cut) !important; z-index: 100; pointer-events: none;
-  }
-
-  /* ── A8 LAYOUT ──────────────────────────────────────────────────────────── */
-  .a8-layout.print-sheet {
-    grid-template-columns: 52.5mm 52.5mm 52.5mm 52.5mm !important;
-    grid-template-rows: 74.25mm 74.25mm 74.25mm 74.25mm !important;
-  }
-  .a8-layout .print-card-outer {
-    width: 52.5mm !important; height: 74.25mm !important;
-  }
-  .a8-layout.print-front .big-char {
-    --calculated-size: calc(52.5mm * 0.8 / var(--char-count));
-    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-    margin-bottom: 6px !important;
-  }
-  .a8-layout.print-back .print-card-outer {
-    overflow: hidden !important; position: relative !important;
-  }
-  .a8-layout.print-back .card-wrapper {
-    width: 100% !important; height: 100% !important;
-    /* Portrait: no rotation — card fills cell naturally */
-  }
-  /* Landscape mode: rotate A8 back as before */
-  .landscape-orientation.a8-layout.print-back .card-wrapper {
-    position: absolute !important;
-    width: 74.25mm !important; height: 52.5mm !important;
-    top: 10.875mm !important; left: -10.875mm !important;
-    transform: rotate(90deg) !important;
-    transform-origin: center center !important;
-  }
-  .a8-layout.print-back .card {
-    width: 100% !important; height: 100% !important; padding: 8px !important;
-    color: var(--print-ink) !important; position: relative !important; align-content: initial !important;
-  }
-  .a8-layout .print-hsk-badge {
-    top: 5px !important; right: 5px !important; font-size: 0.5rem !important;
-  }
-  .a8-layout.print-back .card-field-label {
-    font-size: 0.5rem !important;
-  }
-  .a8-layout.print-back .card-field-value {
-    color: var(--print-ink) !important; font-size: 0.85rem !important;
-  }
-  .a8-layout.print-back .pinyin-value {
-    font-size: calc(1rem * var(--p-pinyin, 1)) !important;
-  }
-  .a8-layout.print-back .english-value {
-    font-size: calc(0.65rem * var(--p-english, 1)) !important;
-  }
-  .a8-layout.print-back .card-rule {
-    background: var(--print-rule) !important; margin: 3px 0 !important;
-  }
-  .a8-layout.print-back .card-sig-value {
-    font-size: calc(0.6rem * var(--p-notes, 1)) !important;
-  }
-  .a8-layout.print-back .card-field {
-    margin-bottom: 4px !important;
-  }
-  /* A8 back compact layout */
-  .a8-flashcard-back {
-    display: flex !important; flex-direction: column !important;
-    flex: 1 !important; min-height: 0 !important; overflow: hidden !important;
-  }
-  .a8-def-wrapper {
-    flex: 1 !important; min-height: 0 !important;
-    overflow: hidden !important; position: relative !important;
-  }
-  .a8-def-text {
-    font-size: calc(0.65rem * var(--p-english, 1)) !important; line-height: 1.5 !important; color: var(--print-ink) !important;
-  }
-  .a8-def-fade {
-    position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
-    height: 14px !important;
-    background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
-    pointer-events: none !important;
-  }
-  .a8-notes {
-    flex-shrink: 0 !important; padding-top: 3px !important;
-  }
-  .a8-notes-rule {
-    border: none !important; border-top: 1px solid var(--print-rule) !important;
-    margin: 3px 0 4px 0 !important; height: 0 !important;
-  }
-  .a8-notes-value {
-    font-size: calc(0.6rem * var(--p-notes, 1)) !important; font-style: italic !important; color: var(--print-ink) !important;
-    line-height: 1.3 !important; overflow: hidden !important;
-    max-height: calc(0.6rem * var(--p-notes, 1) * 1.3 * 4) !important;
-  }
-  .a8-def-item {
-    display: inline !important; font-size: calc(0.65rem * var(--p-english, 1)) !important; color: var(--print-ink) !important;
-  }
-  .a8-def-bullet {
-    color: var(--print-rule) !important; margin: 0 2px !important; font-size: calc(0.65rem * var(--p-english, 1)) !important;
-  }
-  /* A6 landscape orientation */
-  .landscape-orientation:not(.a8-layout) .print-card-outer {
-    overflow: hidden !important; position: relative !important;
-  }
-  .landscape-orientation:not(.a8-layout) .print-card-outer .card-wrapper {
-    position: absolute !important;
-    width: 148.5mm !important; height: 105mm !important;
-    top: 21.75mm !important; left: -21.75mm !important;
-    transform: rotate(90deg) !important; transform-origin: center center !important;
-  }
-  .landscape-orientation:not(.a8-layout) .print-card-outer .card {
-    width: 100% !important; height: 100% !important;
-  }
-  .landscape-orientation:not(.a8-layout) .print-front .big-char {
-    --calculated-size: calc(148.5mm * 0.8 / var(--char-count));
-    font-size: calc(min(10rem, var(--calculated-size)) * var(--p-hanzi, 1)) !important;
-  }
-  /* A8 landscape orientation — rotate front cards */
-  .landscape-orientation.a8-layout.print-front .print-card-outer {
-    overflow: hidden !important; position: relative !important;
-  }
-  .landscape-orientation.a8-layout.print-front .print-card-outer .card-wrapper {
-    position: absolute !important;
-    width: 74.25mm !important; height: 52.5mm !important;
-    top: 10.875mm !important; left: -10.875mm !important;
-    transform: rotate(90deg) !important; transform-origin: center center !important;
-  }
-  .landscape-orientation.a8-layout.print-front .print-card-outer .card {
-    width: 100% !important; height: 100% !important; padding: 8px !important;
-  }
+  .print-sheet { page-break-after: always !important; break-after: page; }
 }
 
 /* ── VIEW TRANSITIONS ──────────────────────────── */
@@ -1420,33 +1317,45 @@ back already landscape */
 ::view-transition-old(bar-action) { animation: var(--vt-out) ease-in both vt-fade-out; }
 ::view-transition-new(bar-action) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
 
-/* The collection name moves between its tile or row and the header. */
-.ch-title { view-transition-name: collection-title; }
-::view-transition-group(collection-title) { z-index: 102; animation-duration: calc(var(--vt-out) + var(--vt-in)); animation-timing-function: var(--vt-ease); }
 
 /* Cards get their own names only while cards change inside a collection. */
-:root[data-nav="cards"] .card-wrapper { view-transition-name: var(--vt-name, none); }
+/* Cards and list rows carry their card's name during card changes, so the
+   same card can glide, fade in or fade out (and a row can open into its
+   editor) in either view. */
+:root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
+/* The list's frame resizes smoothly underneath its rows. */
+:root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .list-table { view-transition-name: card-list; }
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
-@keyframes vt-rise-in { from { opacity: 0; transform: translateY(12px); } }
-@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-6px); } }
 
-/* Item Transitions */
-.card-wrapper { transition: opacity 0.5s ease, transform 0.5s ease; }
-@keyframes cardDelete {
-  0%   { transform: translateY(0) scale(1); opacity: 1; }
-  100% { transform: translateY(80px) scale(0.95); opacity: 0; }
+/* Card changes (add, remove, hide, show): one transition. The card that
+   leaves fades and shrinks a little where it was; a new one does the reverse;
+   the rest glide on a gentle ease with no overshoot. */
+@keyframes vt-card-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes vt-card-in { from { opacity: 0; transform: scale(.96); } }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+/* The page itself doesn't fade during card changes; only cards move. */
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-old(root) { animation: none; opacity: 0; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-new(root) { animation: none; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-old(bar-action) { animation: none; opacity: 0; }
+:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-new(bar-action) { animation: none; }
+:root[data-nav="cards"]::view-transition-old(*):only-child { animation: vt-card-out 200ms ease-out both; }
+:root[data-nav="cards"]::view-transition-new(*):only-child { animation: vt-card-in 240ms 80ms ease-out both; }
+/* Opening or closing the editor: no crossfade (old and new text would show
+   on top of each other). The card simply resizes into its new form while
+   the cards around it move. */
+:root[data-nav="edit"]::view-transition-old(*) { animation: none; opacity: 0; }
+:root[data-nav="edit"]::view-transition-new(*) { animation: none; }
+:root[data-nav="edit"]::view-transition-group(*) { animation-duration: 260ms; }
+/* The new form is revealed as its card grows (clipped to the moving frame),
+   rather than spilling over the cards below for the length of the move. */
+:root[data-nav="edit"]::view-transition-image-pair(*) { overflow: hidden; border-radius: var(--radius); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
-.card-deleting { animation: cardDelete 0.25s ease-in both; }
-.card-hiding { opacity: 0; transform: scale(0.92) translateY(-8px); }
-.card-unhiding { transform: scale(1.1); opacity: 0; }
-
-@keyframes cardPopIn {
-  from { transform: scale(0.8); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-.card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
 </style>
 </head>
 <body>
@@ -1463,10 +1372,8 @@ back already landscape */
       <!-- Print button + dropdown (only shown in collection view) -->
       <div id="btn-print-topbar-container" style="display: none; position: relative;">
         <button class="btn btn-secondary" id="btn-print-main" onclick="window.togglePrintDropdown()">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0">
-            <path d="M4 2h6l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M10 2v3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M6 8h5M6 11h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0" aria-hidden="true">
+            <path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>
           </svg>
           <span class="btn-label">Print</span>
         </button>
@@ -1553,18 +1460,18 @@ back already landscape */
 
     <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
       <button class="btn btn-secondary btn-cta" onclick="window.newCollection()">
-        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Collection
+        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> New Collection
       </button>
     </div>
 
     <div id="bottombar-default" style="display: none; gap: 16px; align-items: center;">
       <button class="btn btn-secondary btn-cta" onclick="window.openAddModal()">
-        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Card
+        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Cards
       </button>
     </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-secondary btn-cta" id="btn-confirm-print" onclick="window.confirmPrintSelection()">Print Selection</button>
+        <button class="btn btn-secondary btn-cta" id="btn-confirm-print" onclick="window.confirmPrintSelection()" disabled>Choose cards to print</button>
     </div>
 
     <!-- Font + Theme (Right corner) -->
@@ -1619,7 +1526,7 @@ back already landscape */
     @keyframes pdf-spin { to { transform: rotate(360deg); } }
 
     .print-checkbox-wrapper {
-      position: absolute; top: 10px; left: 10px; z-index: 10;
+      position: absolute; top: 14px; left: 14px; z-index: 10;
       background: var(--card-bg); border-radius: 4px; border: 2px solid var(--secondary);
       width: 32px; height: 32px; display: none; align-items: center; justify-content: center;
       box-shadow: 0 2px 8px var(--shadow);
@@ -1633,8 +1540,8 @@ back already landscape */
 </div>
 
 <!-- ADD CARD MODAL -->
-<div class="overlay" id="add-card-modal">
-  <div class="dialog modal-large dialog-sheet search-dialog" role="dialog" aria-label="Add cards">
+<dialog class="overlay" id="add-card-modal" aria-label="Add cards">
+  <div class="dialog modal-large dialog-sheet search-dialog">
     <header class="search-head">
       <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
       <input type="search" id="search-input-modal" class="ui-input search-input" placeholder="Search English or pinyin" aria-label="Search the dictionary" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -1656,47 +1563,10 @@ back already landscape */
       <button type="button" class="search-count" id="search-count" onclick="window.scrollSearchResults()"></button>
     </div>
   </div>
-</div>
+</dialog>
 
-<!-- EDIT CARD MODAL -->
-<div class="overlay" id="edit-card-modal">
-  <div class="dialog modal-medium dialog-sheet">
-    <header class="modal-header">
-      <div class="modal-header-row edit-header">
-        <div id="edit-modal-hanzi-title" style="font-size: 1.3rem; font-weight: 700; color: var(--primary); font-family: var(--font-head);"></div>
-        <h2 class="modal-title modal-title-centered" id="edit-card-modal-title">Edit Card</h2>
-        <div style="display: flex; justify-content: flex-end;">
-          <button class="modal-close" onclick="window.closeEditModal()">✕</button>
-        </div>
-      </div>
-    </header>
-    <div class="modal-body" style="padding: 25px;">
-      <div class="form-row">
-        <label>Pinyin</label>
-        <div style="position: relative;">
-          <input type="text" id="edit-pinyin" class="ui-input" placeholder="Pinyin..." style="padding-right: 36px; font-size: 1.5rem;">
-          <button id="reset-pinyin" class="reset-btn-label" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: none;" title="Reset to original">↺</button>
-        </div>
-      </div>
-
-      <div class="form-row" style="margin-top: 15px;">
-        <label style="margin-bottom: 10px; display: block;">Definitions</label>
-        <div id="edit-definitions-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
-      </div>
-
-      <div class="form-row" style="margin-top: 25px;">
-        <label>Personal Notes</label>
-        <textarea id="edit-notes" class="ui-input" placeholder="Write your notes here ..." style="min-height: 80px; resize: vertical;"></textarea>
-      </div>
-    </div>
-    <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; justify-content: space-between; gap: 10px;">
-      <button class="btn btn-primary" id="btn-save-card-edit">Save Changes</button>
-    </footer>
-  </div>
-</div>
-
-<!-- SHARED CONFIRM MODAL (Delete / Hide) -->
-<div class="overlay" id="shared-confirm-modal">
+<!-- CONFIRM DIALOG (remove card, hide card, duplicate, discard) -->
+<dialog class="overlay" id="shared-confirm-modal" aria-labelledby="confirm-modal-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
     <h2 class="modal-title" id="confirm-modal-title" style="margin-bottom: 20px;">Confirm Action</h2>
     <div style="margin-bottom: 30px;">
@@ -1710,15 +1580,15 @@ back already landscape */
       <button class="btn btn-primary" id="btn-confirm-shared">Confirm</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- COLLECTION NAME MODAL (New & Rename) -->
-<div class="overlay" id="collection-name-modal">
+<dialog class="overlay" id="collection-name-modal" aria-labelledby="col-modal-title">
   <div class="dialog modal-medium dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row">
         <h2 class="modal-title" id="col-modal-title">Collection</h2>
-        <button class="modal-close" onclick="window.closeCollectionNameModal()">✕</button>
+        <button class="modal-close" onclick="window.closeCollectionNameModal()" aria-label="Close">✕</button>
       </div>
     </header>
     <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
@@ -1739,12 +1609,12 @@ back already landscape */
       </div>
     </footer>
   </div>
-</div>
+</dialog>
 
 <!-- ARCHIVED COLLECTION OPTIONS MODAL -->
-<div class="overlay" id="archived-collection-options-modal">
+<dialog class="overlay" id="archived-collection-options-modal" aria-labelledby="archived-options-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Archived Collection</h2>
+    <h2 class="modal-title" id="archived-options-title" style="margin-bottom: 20px;">Archived Collection</h2>
     <p style="margin-bottom: 30px;"><strong id="archived-col-name-label"></strong></p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeArchivedOptionsModal()">Cancel</button>
@@ -1752,35 +1622,35 @@ back already landscape */
       <button class="btn btn-secondary" id="btn-delete-archived" style="color: var(--secondary);">Delete</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- ARCHIVE COLLECTION CONFIRM MODAL -->
-<div class="overlay" id="archive-collection-modal">
+<dialog class="overlay" id="archive-collection-modal" aria-labelledby="archive-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Archive Collection?</h2>
+    <h2 class="modal-title" id="archive-title" style="margin-bottom: 20px;">Archive Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to archive <strong id="archive-col-name"></strong>?</p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeArchiveConfirmModal()">Cancel</button>
       <button class="btn btn-primary" id="btn-confirm-archive">Archive</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- DELETE COLLECTION CONFIRM MODAL -->
-<div class="overlay" id="delete-collection-modal">
+<dialog class="overlay" id="delete-collection-modal" aria-labelledby="delete-title">
   <div class="dialog" style="text-align: center; padding: 30px;">
-    <h2 class="modal-title" style="margin-bottom: 20px;">Delete Collection?</h2>
+    <h2 class="modal-title" id="delete-title" style="margin-bottom: 20px;">Delete Collection?</h2>
     <p style="margin-bottom: 30px;">Are you sure you want to delete <strong id="delete-col-name"></strong>? This cannot be undone.</p>
     <div style="display: flex; gap: 15px; justify-content: center;">
       <button class="btn btn-secondary" onclick="window.closeDeleteCollectionModal()">Cancel</button>
       <button class="btn btn-primary" id="btn-confirm-delete-col">Delete</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <!-- SETTINGS MODAL -->
-<div class="overlay" id="settings-modal">
-  <div class="dialog modal-medium modal-settings dialog-sheet" role="dialog" aria-labelledby="settings-title">
+<dialog class="overlay" id="settings-modal" aria-labelledby="settings-title">
+  <div class="dialog modal-medium modal-settings dialog-sheet">
     <header class="modal-header">
       <div class="modal-header-row settings-header-row">
         <h2 class="modal-title" id="settings-title">Settings</h2>
@@ -1812,8 +1682,23 @@ back already landscape */
 
         <div class="ap-controls">
           <div class="ap-group">
+            <p class="ap-label" id="ap-size-label">Text size on screen</p>
+            <div class="ap-sliders">
+              <div class="ap-slider"><label for="size-hanzi">Characters</label><input type="range" id="size-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('hanzi', this.value)"><output id="size-hanzi-out" for="size-hanzi"></output></div>
+              <div class="ap-slider"><label for="size-pinyin">Pinyin</label><input type="range" id="size-pinyin" min="70" max="150" step="5" oninput="window.setTextSize('pinyin', this.value)"><output id="size-pinyin-out" for="size-pinyin"></output></div>
+              <div class="ap-slider"><label for="size-english">English</label><input type="range" id="size-english" min="70" max="150" step="5" oninput="window.setTextSize('english', this.value)"><output id="size-english-out" for="size-english"></output></div>
+              <div class="ap-slider"><label for="size-notes">Notes</label><input type="range" id="size-notes" min="70" max="150" step="5" oninput="window.setTextSize('notes', this.value)"><output id="size-notes-out" for="size-notes"></output></div>
+            </div>
+            <button class="btn-link" onclick="window.resetTextSizes()">Reset sizes</button>
+          </div>
+          <div class="ap-group">
             <p class="ap-label" id="ap-theme-label">Theme</p>
-            <div class="ap-swatches" id="theme-swatches" role="radiogroup" aria-labelledby="ap-theme-label"></div>
+            <!-- Pointing at a theme (or moving to it with the arrow keys) shows it
+                 at once; leaving the list without choosing puts the old one back. -->
+            <div class="theme-picker">
+              <button type="button" id="theme-button" class="theme-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ap-theme-label theme-button"></button>
+              <ul id="theme-list" class="theme-list" role="listbox" aria-labelledby="ap-theme-label" tabindex="-1" hidden></ul>
+            </div>
           </div>
           <div class="ap-row">
             <div class="ap-group">
@@ -1839,16 +1724,6 @@ back already landscape */
               </div>
             </div>
           </div>
-          <div class="ap-group">
-            <p class="ap-label" id="ap-size-label">Text size on screen</p>
-            <div class="ap-sliders">
-              <div class="ap-slider"><label for="size-hanzi">Characters</label><input type="range" id="size-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('hanzi', this.value)"><output id="size-hanzi-out" for="size-hanzi"></output></div>
-              <div class="ap-slider"><label for="size-pinyin">Pinyin</label><input type="range" id="size-pinyin" min="70" max="150" step="5" oninput="window.setTextSize('pinyin', this.value)"><output id="size-pinyin-out" for="size-pinyin"></output></div>
-              <div class="ap-slider"><label for="size-english">English</label><input type="range" id="size-english" min="70" max="150" step="5" oninput="window.setTextSize('english', this.value)"><output id="size-english-out" for="size-english"></output></div>
-              <div class="ap-slider"><label for="size-notes">Notes</label><input type="range" id="size-notes" min="70" max="150" step="5" oninput="window.setTextSize('notes', this.value)"><output id="size-notes-out" for="size-notes"></output></div>
-            </div>
-            <button class="btn-link" onclick="window.resetTextSizes()">Reset sizes</button>
-          </div>
         </div>
       </section>
 
@@ -1868,13 +1743,13 @@ back already landscape */
       <button class="btn btn-primary" onclick="window.toggleSettingsModal()">Done</button>
     </footer>
   </div>
-</div>
+</dialog>
 
 <!-- PDF READY MODAL -->
-<div class="overlay" id="pdf-ready-modal">
+<dialog class="overlay" id="pdf-ready-modal" aria-labelledby="pdf-ready-title">
   <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">
-    <h2 class="modal-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
-    <p id="pdf-ready-ios-note" style="display:none; margin: 14px 0 0; font-size: 14px; color: var(--muted); line-height: 1.55; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
+    <h2 class="modal-title" id="pdf-ready-title" style="margin-bottom: 8px;">Your PDF is ready</h2>
+    <p id="pdf-ready-ios-note" style="display:none; margin: 14px 0 0; font-size: 14px; color: var(--label); line-height: 1.55; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--border);">
       For Printing on iOS: Select <strong>"Send PDF …"</strong> and scroll down to the <strong>"Print"</strong> action.
     </p>
     <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
@@ -1884,7 +1759,7 @@ back already landscape */
     </div>
     <button class="btn btn-secondary" onclick="window.closePdfReadyModal()" style="margin-top: 18px; width: 100%; justify-content: center;">Done</button>
   </div>
-</div>
+</dialog>
 
 <!-- Backdrop shown while print dropdown is open -->
 <div id="print-dropdown-backdrop"></div>

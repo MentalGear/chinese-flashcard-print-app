@@ -1,0 +1,430 @@
+import { app, getMyCards } from "./state.ts"
+import type { Collection } from "./storage.ts"
+import { PREF_KEYS } from "./prefs.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, esc, formatEnglish, uiIconButton } from "./ui.ts"
+import { runTransition } from "./transitions.ts"
+import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
+import { cardEditorHtml } from "./editor.ts"
+
+// `preview` cards (in Settings) are not clickable and take no part in view
+// transitions, so their names never clash with the real card's.
+export function cardHtml(
+    c: any,
+    side: "front" | "back" | "both" = "both",
+    { preview = false } = {},
+) {
+    const cardId = esc(c.id || "")
+
+    const charCount = c.simp.length
+    let fontSize = "7.5rem"
+    if (charCount > 2) fontSize = "5.5rem"
+    if (charCount > 4) fontSize = "3.5rem"
+
+    const frontContent = `
+        <div class="flashcard-front" style="${side === "front" ? "display:flex; align-items:center; justify-content:center; height:100%; flex: 1;" : ""}">
+            <div class="big-char" style="font-size: ${fontSize}; margin: 0; line-height: 1; --char-count: ${charCount};">${esc(c.simp)}</div>
+        </div>
+    `
+
+    const pinyinToShow = c.customPinyin || c.pinyin
+    const englishToShow = c.customEnglish || c.english
+    const hasNotes = !!c.notes
+
+    const isPrint = side === "front" || side === "back"
+
+    const backContent = `
+        <div class="flashcard-back" data-hsk="${c.hsk || "?"}">
+            <div class="card-field">
+                <div class="card-field-label">Pinyin</div>
+                <div class="card-field-value pinyin-value" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
+            </div>
+            <div class="card-rule"></div>
+            <div class="card-field">
+                <div class="card-field-label">English</div>
+                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow, !isPrint)}</div>
+            </div>
+            <div class="card-rule" ${side === "both" ? 'style="display:none"' : ""}></div>
+            <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
+                <div class="card-sig" style="${isPrint && app.includeNotesInPrint && c.notes ? "" : "display:none"}">
+                    <div class="card-sig-label">Notes</div>
+                    <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
+                </div>
+            </div>
+        </div>
+    `
+
+    // A8 back: compact landscape layout with inline definitions and optional notes
+    if (isPrint && side === "back" && app.printSize === "a8") {
+        const englishRaw = (c.customEnglish || c.english || "").replace(
+            / \(\.\.\.\)$/,
+            "",
+        )
+        const defs = englishRaw.split("; ").filter((x: string) => x.trim())
+        const defsHtml = defs
+            .map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`)
+            .join('<span class="a8-def-bullet"> • </span>')
+        const showNotes = app.includeNotesInPrint && !!c.notes
+
+        return `
+        <div class="card-wrapper mode-back">
+            <div class="card" style="padding: 8px; box-sizing: border-box;">
+                <div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+                <div class="a8-flashcard-back">
+                    <div class="card-field" style="flex-shrink:0">
+                        <div class="card-field-label">Pinyin</div>
+                        <div class="card-field-value pinyin-value" style="font-size:2.2rem">${esc(pinyinToShow)}</div>
+                    </div>
+                    <div class="card-rule" style="flex-shrink:0"></div>
+                    <div class="a8-def-wrapper">
+                        <div class="a8-def-text">${defsHtml}</div>
+                        ${showNotes ? '<div class="a8-def-fade"></div>' : ""}
+                    </div>
+                    ${
+                        showNotes
+                            ? `<div class="a8-notes">
+                        <hr class="a8-notes-rule">
+                        <div class="card-sig-label">Notes</div>
+                        <div class="a8-notes-value">${esc(c.notes || "")}</div>
+                    </div>`
+                            : ""
+                    }
+                </div>
+            </div>
+        </div>`
+    }
+
+    if (isPrint) {
+        let finalContent = ""
+        if (side === "front") {
+            finalContent = frontContent
+        } else {
+            finalContent = backContent
+        }
+
+        return `
+        <div class="card-wrapper mode-${side}">
+            <div class="card" style="padding: 24px; box-sizing: border-box;">${side === "back" ? `<div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>` : ""}${finalContent}</div>
+        </div>`
+    } else {
+        // UI Single Card Combined View
+        const isSelected = isCardSelectedForPrint(c.id)
+        const checkboxMode = app.printSelectionMode && !preview
+        const editable = !checkboxMode && !preview
+
+        const isHidden = !!c.hidden
+        const editing = !preview && c.id === app.editingCardId
+        return `
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}" data-id="${cardId}" style="${isHidden && !app.showHiddenCards ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
+            <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
+                <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
+            </div>
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${editable || checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
+                ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
+                <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+                <div class="card-rule"></div>
+                <div class="card-field">
+                    <div class="card-field-label">Pinyin</div>
+                    <div class="card-field-value" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
+                </div>
+                <div class="card-field">
+                    <div class="card-field-label">English</div>
+                    <div class="card-field-value english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true)}</div>
+                </div>
+                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
+            </div>`}
+        </div>`
+    }
+}
+
+export function renderCollectionGrid(
+    containerId: string,
+    map: Record<string, Collection>,
+    isArchive: boolean,
+) {
+    const grid = document.getElementById(containerId)
+    if (!grid) return
+    if (isArchive) document.documentElement.classList.toggle("archive-empty", Object.keys(map).length === 0)
+
+    const keys = Object.keys(map).sort((a, b) => {
+        const timeA = map[a]!.createdAt || 0
+        const timeB = map[b]!.createdAt || 0
+        if (timeA !== timeB) return timeB - timeA
+        return a.localeCompare(b)
+    })
+
+    if (app.collectionListView) {
+        grid.innerHTML = collectionListHtml(keys, map, isArchive)
+        return
+    }
+
+    let html = keys
+        .map((k) => {
+            const total = map[k]!.cards.length
+            const hidden = map[k]!.cards.filter((c) => c.hidden).length
+            let countStr =
+                hidden > 0
+                    ? `${total} cards (${hidden} hidden)`
+                    : `${total} cards`
+
+            if (isArchive) {
+                countStr = `${total} archived Cards`
+            }
+
+            return `
+            <div class="collection-card" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
+                <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
+                <div class="collection-card-count">${countStr}</div>
+                ${isArchive ? `<div class="card-archived-banner">archived</div>` : ""}
+            </div>
+        `
+        })
+        .join("")
+
+    if (!isArchive) {
+        html += `
+            <div class="collection-card dashed" onclick="window.newCollection()">
+                <div class="collection-card-title">＋ New Collection</div>
+            </div>
+        `
+    } else if (keys.length === 0) {
+        html = ARCHIVE_EMPTY
+    }
+
+    grid.innerHTML = html
+}
+
+export function formatChanged(ts: number): string {
+    if (!ts) return "—"
+    const d = new Date(ts)
+    const today = new Date()
+    const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    const days = Math.round((startOf(today) - startOf(d)) / 864e5)
+    if (days === 0) return "Today"
+    if (days === 1) return "Yesterday"
+    return d.toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
+    })
+}
+export function collectionListHtml(keys: string[], map: Record<string, Collection>, isArchive: boolean): string {
+    const rows = keys
+        .map((k) => {
+            const col = map[k]!
+            const total = col.cards.length
+            const hidden = col.cards.filter((c) => c.hidden).length
+            return `<div class="list-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
+                <div class="coll-name" data-collection="${esc(k)}">${esc(k)}</div>
+                <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
+                <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
+            </div>`
+        })
+        .join("")
+    const head = `<div class="list-row list-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`
+    if (isArchive && keys.length === 0) return ARCHIVE_EMPTY
+    const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New Collection</button>`
+    return `<div class="list-table">${keys.length ? head : ""}${rows}${add}</div>`
+}
+
+export function renderCollections() {
+    renderCollectionGrid("collections-grid", app.collections, false)
+}
+
+export function cardListHtml(c: any): string {
+    const cardId = esc(c.id || "")
+    // The row being edited opens the same card editor as the grid.
+    if (c.id === app.editingCardId && !app.printSelectionMode)
+        return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${cardEditorHtml(c)}</div>`
+    const isHidden = !!c.hidden
+    const isSelected = isCardSelectedForPrint(c.id)
+    const checkboxMode = app.printSelectionMode
+    return `
+    <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
+         data-id="${cardId}" ${checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
+         style="${isHidden && !app.showHiddenCards ? "display:none;" : ""} --vt-name: card-${cardId}">
+        <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
+            <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
+        </div>
+        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div class="cl-english">${formatEnglish(c.customEnglish || c.english, true)}</div>
+        <div class="cl-note">${esc(c.notes || "")}</div>
+        <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+    </div>`
+}
+// The archive with nothing in it says what it is for.
+const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
+    <p class="empty-note-title">Nothing archived</p>
+    <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
+</div>`
+export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">English</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
+export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Cards</button>`
+// Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
+export function listScale(): number {
+    const v = Number(localStorage.getItem(PREF_KEYS.listScale))
+    return v >= 70 && v <= 200 ? v : 100
+}
+export function applyListScale() {
+    document.documentElement.style.setProperty("--list-scale", String(listScale() / 100))
+}
+;(window as any).setListScale = (value: string) => {
+    localStorage.setItem(PREF_KEYS.listScale, value)
+    applyListScale()
+    const out = document.getElementById("list-scale-out")
+    if (out) out.textContent = `${value}%`
+}
+export const listToolbar = () => `<div class="cl-toolbar">
+    <label for="list-scale">Hanzi size</label>
+    <input type="range" id="list-scale" min="70" max="160" step="10" value="${listScale()}" oninput="window.setListScale(this.value)">
+    <output id="list-scale-out" for="list-scale">${listScale()}%</output>
+</div>`
+
+;(window as any).setCollectionView = (mode: "card" | "list") => {
+    if (app.collectionListView === (mode === "list")) return
+    app.collectionListView = mode === "list"
+    syncViewSwitch()
+    localStorage.setItem(PREF_KEYS.listView, app.collectionListView ? "1" : "0")
+    runTransition(rerenderCurrentView, "swap")
+}
+
+export function renderMyCards() {
+    const grid = document.getElementById("my-cards-grid")
+    const barStart = document.getElementById("bottombar-start")
+    const barDefault = document.getElementById("bottombar-default")
+    const barSelection = document.getElementById("bottombar-selection")
+    const header = document.querySelector(
+        "#collection-view .collection-view-header",
+    )
+
+    const rawCards = [...getMyCards()].sort(
+        (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
+    )
+    const totalCardsCount = rawCards.length
+    const hiddenCardsCount = rawCards.filter((c) => c.hidden).length
+
+    let myCards = rawCards
+    if (app.showHiddenCards) {
+        myCards = rawCards.filter((c) => c.hidden)
+        if (myCards.length === 0 && rawCards.length > 0) {
+            app.showHiddenCards = false
+            myCards = rawCards
+        }
+    }
+
+    if (header) {
+        let countText =
+            hiddenCardsCount > 0
+                ? `${totalCardsCount} cards (${hiddenCardsCount} hidden)`
+                : `${totalCardsCount} cards`
+
+        if (app.showHiddenCards) {
+            countText = "Show Active Cards"
+        }
+
+        header.classList.add("ch")
+        const hiddenToggle =
+            hiddenCardsCount > 0
+                ? uiIconButton(app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", app.showHiddenCards ? "Hide hidden cards" : "Show hidden cards", app.showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: var(--control-h); height: var(--control-h);")
+                : ""
+        header.innerHTML = `
+            <div class="ch-side ch-left">
+                <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
+            </div>
+            <div class="ch-mid">
+                <h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h2>
+                <div class="ch-count" id="card-count">${countText}</div>
+            </div>
+            <div class="ch-side ch-right">
+                ${hiddenToggle}
+                <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
+            </div>
+        `
+    }
+
+    if (barStart)
+        barStart.style.display = app.currentView === "start" ? "flex" : "none"
+    if (barDefault)
+        barDefault.style.display =
+            app.printSelectionMode || app.currentView !== "collection" ? "none" : "flex"
+    if (barSelection)
+        barSelection.style.display = app.printSelectionMode ? "flex" : "none"
+
+    updatePrintArea()
+    if (!grid) return
+
+    const addBoxHtml = `
+        <div class="card-wrapper mode-both">
+            <div class="card dashed-add-card" onclick="window.openAddModal()">
+                <div class="big-plus">＋</div>
+                <div class="add-text">Add Cards</div>
+            </div>
+        </div>
+    `
+
+    if (myCards.length === 0 && !app.showHiddenCards) {
+        if (app.collectionListView) {
+            grid.innerHTML = `<div class="list-table">${LIST_ADD}</div>`
+        } else {
+            grid.innerHTML = addBoxHtml
+        }
+        return
+    }
+
+    if (app.collectionListView) {
+        grid.innerHTML = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showHiddenCards ? "" : LIST_ADD}</div>`
+    } else {
+        grid.innerHTML =
+            myCards.map((c) => cardHtml(c)).join("") +
+            (app.showHiddenCards ? "" : addBoxHtml)
+    }
+}
+
+export function viewSwitchHtml(): string {
+    return `<div class="seg-control view-switch" role="group" aria-label="Show cards as">
+        <button type="button" id="view-btn-card" aria-pressed="${!app.collectionListView}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}</button>
+        <button type="button" id="view-btn-list" aria-pressed="${app.collectionListView}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}</button>
+    </div>`
+}
+export function rerenderCurrentView() {
+    if (app.currentView === "collection") renderMyCards()
+    else if (app.currentView === "archive") renderCollectionGrid("archived-collections-grid", app.archivedCollections, true)
+    else renderCollections()
+}
+export function syncViewSwitch() {
+    document.getElementById("view-btn-card")?.setAttribute("aria-pressed", String(!app.collectionListView))
+    document.getElementById("view-btn-list")?.setAttribute("aria-pressed", String(app.collectionListView))
+}
+
+export function updateToggles() {
+    const bottomBar = document.getElementById("bottombar")
+    if (bottomBar) {
+        // Right corner: font toggle (collection view only) + settings
+        const label = "字"
+        const settingsToggleContainer = document.getElementById(
+            "btn-settings-toggle-container",
+        )
+        if (settingsToggleContainer) {
+            const fontHtml =
+                app.currentView === "collection"
+                    ? uiIconButton(
+                          `<span style="font-size: 1.4rem;">${label}</span>`,
+                          "window.cycleChineseFont()",
+                          "Switch hanzi style (Clean / Book)",
+                          "",
+                          "btn-font-toggle",
+                      )
+                    : ""
+            settingsToggleContainer.innerHTML =
+                fontHtml +
+                uiIconButton(
+                    ICON_PALETTE,
+                    "window.toggleSettingsModal()",
+                    "Appearance",
+                    "",
+                    "btn-settings-toggle",
+                )
+        }
+    }
+}

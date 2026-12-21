@@ -12,11 +12,11 @@ import { join, relative } from "node:path"
 const root = join(import.meta.dir, "..")
 const outdir = join(root, process.env.OUTDIR || "docs")
 
-// Consistency check: every theme listed in app.ts must have its colors in
+// Consistency check: every theme listed in appearance.ts must have its colors in
 // index.html, and the "Automatic" themes named in index.html must exist.
 {
     const html = await readFile(join(root, "index.html"), "utf8")
-    const app = await readFile(join(root, "app.ts"), "utf8")
+    const app = await readFile(join(root, "appearance.ts"), "utf8")
     const start = app.indexOf("= [", app.indexOf("const THEMES"))
     const list = app.slice(start, app.indexOf("\n]", start))
     const ids = [...list.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]!).filter((id) => id !== "system")
@@ -25,6 +25,18 @@ const outdir = join(root, process.env.OUTDIR || "docs")
     if (ids.length === 0 || missing.length) {
         throw new Error(`Themes without colors in index.html: ${missing.join(", ") || "(none found)"}`)
     }
+}
+
+// The install colors (manifest.json, <meta name="theme-color">) must match
+// the default Linen background, so the splash screen and title bar fit.
+{
+    const html = await readFile(join(root, "index.html"), "utf8")
+    const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"))
+    const linenBg = html.match(/\[data-theme="linen"\][^{]*\{[^}]*?--bg:\s*(#[0-9a-fA-F]{3,8})/)?.[1]
+    const meta = html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1]
+    const wrong = [["manifest background_color", manifest.background_color], ["manifest theme_color", manifest.theme_color], ["meta theme-color", meta]]
+        .filter(([, v]) => v?.toLowerCase() !== linenBg?.toLowerCase())
+    if (!linenBg || wrong.length) throw new Error(`Install colors differ from Linen's background ${linenBg}: ${wrong.map(([k, v]) => `${k} ${v}`).join(", ")}`)
 }
 
 await rm(outdir, { recursive: true, force: true })
