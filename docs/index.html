@@ -830,8 +830,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ap-controls { padding: 14px 25px 6px; display: flex; flex-direction: column; gap: 14px; }
 .ap-row { display: flex; gap: 32px; flex-wrap: wrap; }
 .ap-label { font-size: .9rem; font-weight: 600; color: var(--secondary); margin: 0 0 8px; }
-.ap-size-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
-.ap-size-head .ap-label { margin: 0; }
+.ap-stage { flex-wrap: wrap; }
+.ap-mode { flex-basis: 100%; display: flex; justify-content: center; }
+/* Small screens: only the selected preview, at a readable size. */
+:root:is([data-vp="narrow"], [data-vp="short"]) .ap-preview:not(.is-active) {
+  /* hidden but still measurable: the print preview takes its height from the screen card */
+  position: absolute; left: -10000px; visibility: hidden; pointer-events: none;
+}
 .ap-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 32px; }
 @media (max-width: 640px) { .ap-sliders { grid-template-columns: 1fr; } }
 .ap-slider { display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; align-items: center; gap: 10px; padding: 6px 0; }
@@ -890,7 +895,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .list-table { --hanzi-col: calc(7.5rem * var(--list-scale, 1) * var(--ui-hanzi, 1)); }
 .cl-row { grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5rem; padding-top: calc(12px * var(--list-scale, 1)); padding-bottom: calc(12px * var(--list-scale, 1)); }
 .cl-hanzi {
-  font-family: var(--font-chinese), var(--font-head); line-height: 1.15; color: var(--primary); white-space: nowrap;
+  font-family: var(--font-chinese), var(--font-head); line-height: 1.15; color: var(--primary); white-space: nowrap; text-align: right;
   /* 2.6rem at 100%; long words shrink to fit the column */
   font-size: min(calc(2.6rem * var(--list-scale, 1) * var(--ui-hanzi, 1)), calc(var(--hanzi-col) / var(--char-count, 2)));
 }
@@ -1027,6 +1032,28 @@ body, .topbar, .bottombar { background-image: var(--paper-texture, none); backgr
   border-radius: 999px; padding: 3px 12px;
 }
 :root[data-vp="short"] .search-more { height: 44px; padding-bottom: 5px; }
+
+/* ── DROPDOWNS ─────────────────────────────────── */
+/* One arrow for every <select>, drawn in the text color so it suits every
+   theme, with room on the right so it never touches the edge. */
+select {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 34px !important;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important;
+  background-position: calc(100% - 18px) 52%, calc(100% - 13px) 52% !important;
+  background-size: 5px 5px, 5px 5px !important;
+  background-repeat: no-repeat !important;
+  cursor: pointer;
+}
+
+/* Clear (×) button in search fields, in the theme's text color */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; cursor: pointer;
+  background: currentColor; opacity: .55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3Cline x1='18' y1='6' x2='6' y2='18'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3Cline x1='18' y1='6' x2='6' y2='18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 
 /* ── KEYBOARD FOCUS ──────────────────────────── */
 :where(button, a, select, input, [tabindex]):focus-visible {
@@ -1505,7 +1532,7 @@ back already landscape */
 }
 .card-pop-in { animation: cardPopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; }
 </style>
-<script type="module" crossorigin src="./index-dk95cem6.js"></script></head>
+<script type="module" crossorigin src="./index-2zafg75e.js"></script></head>
 <body>
 <div class="app">
   <!-- TOP BAR -->
@@ -1712,6 +1739,7 @@ back already landscape */
 <div class="overlay" id="add-card-modal">
   <div class="dialog modal-large dialog-sheet search-dialog" role="dialog" aria-label="Add cards">
     <header class="search-head">
+      <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
       <input type="search" id="search-input-modal" class="ui-input search-input" placeholder="Search English or pinyin" aria-label="Search the dictionary" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
       <select id="hsk-filter-modal" class="ui-input search-hsk" aria-label="HSK level">
         <option value="all">All HSK</option>
@@ -1722,7 +1750,6 @@ back already landscape */
         <option value="5">HSK 5</option>
         <option value="6">HSK 6</option>
       </select>
-      <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
     </header>
     <div class="modal-body search-body" id="modal-body-scroll">
       <div id="search-loading" class="loading-overlay"><div class="spinner"></div></div>
@@ -1879,6 +1906,12 @@ back already landscape */
             <span class="ap-frame print-preview" id="preview-print"></span>
             <span class="ap-caption" id="preview-print-caption">Print and PDF</span>
           </button>
+          <div class="ap-mode">
+            <div class="seg-control" role="group" aria-label="Preview and text size for">
+              <button data-size-target="screen" aria-pressed="true" onclick="window.setSizeTarget('screen')">Screen</button>
+              <button data-size-target="print" aria-pressed="false" onclick="window.setSizeTarget('print')">Print &amp; PDF</button>
+            </div>
+          </div>
         </div>
 
         <div class="ap-controls">
@@ -1911,13 +1944,7 @@ back already landscape */
             </div>
           </div>
           <div class="ap-group">
-            <div class="ap-size-head">
-              <p class="ap-label" id="ap-size-label">Text size for</p>
-              <div class="seg-control" role="group" aria-labelledby="ap-size-label">
-                <button data-size-target="screen" aria-pressed="true" onclick="window.setSizeTarget('screen')">On screen</button>
-                <button data-size-target="print" aria-pressed="false" onclick="window.setSizeTarget('print')">Print &amp; PDF</button>
-              </div>
-            </div>
+            <p class="ap-label" id="ap-size-label">Text size on screen</p>
             <div class="ap-sliders">
               <div class="ap-slider"><label for="size-hanzi">Characters</label><input type="range" id="size-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('hanzi', this.value)"><output id="size-hanzi-out" for="size-hanzi"></output></div>
               <div class="ap-slider"><label for="size-pinyin">Pinyin</label><input type="range" id="size-pinyin" min="70" max="150" step="5" oninput="window.setTextSize('pinyin', this.value)"><output id="size-pinyin-out" for="size-pinyin"></output></div>

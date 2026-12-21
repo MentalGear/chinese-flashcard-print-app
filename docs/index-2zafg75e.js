@@ -320581,6 +320581,9 @@ function updateSizeControls() {
       out.textContent = `${textSizes[sizeTarget][f]}%`;
   }
   setPrintSizeVars(document.getElementById("preview-print"));
+  const sizeLabel = document.getElementById("ap-size-label");
+  if (sizeLabel)
+    sizeLabel.textContent = sizeTarget === "screen" ? "Text size on screen" : "Text size for print and PDF";
   const cap = document.getElementById("preview-print-caption");
   if (cap)
     cap.textContent = `Print and PDF: ${printSizeText(printSize)} (front and back)`;
@@ -320589,6 +320592,7 @@ function updateSizeControls() {
 window.setSizeTarget = (t) => {
   sizeTarget = t;
   updateSizeControls();
+  fitPreviewFrames();
 };
 window.setTextSize = (field, value) => {
   textSizes[sizeTarget][field] = Number(value);
@@ -320637,10 +320641,20 @@ function fitPreviewFrames() {
   const ph = PRINT_SIZES[printSize].heightMm * pxPerMm;
   const sw = inner.offsetWidth;
   const sh = inner.offsetHeight;
-  const room = stage.clientWidth - 32 - 20 - 10 - 24;
+  const room = stage.clientWidth - 32 - 34;
   if (room <= 0 || sw === 0)
     return;
-  const scale = Math.min(SCREEN_PREVIEW_SCALE, room / (sw + 2 * sh * (pw / ph)));
+  const printPairWidth = 2 * sh * (pw / ph) + 10;
+  const vp = document.documentElement.dataset.vp;
+  const single = vp === "narrow" || vp === "short";
+  const maxH = vp === "short" ? 220 : 340;
+  let scale;
+  if (!single)
+    scale = Math.min(SCREEN_PREVIEW_SCALE, room / (sw + printPairWidth));
+  else if (sizeTarget === "screen")
+    scale = Math.min(room / sw, maxH / sh);
+  else
+    scale = Math.min(room / printPairWidth, maxH / sh);
   inner.style.transform = `scale(${scale})`;
   screen.style.width = `${sw * scale}px`;
   screen.style.height = `${sh * scale}px`;

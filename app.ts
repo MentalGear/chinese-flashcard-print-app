@@ -2548,6 +2548,8 @@ function updateSizeControls() {
         if (out) out.textContent = `${textSizes[sizeTarget][f]}%`
     }
     setPrintSizeVars(document.getElementById("preview-print"))
+    const sizeLabel = document.getElementById("ap-size-label")
+    if (sizeLabel) sizeLabel.textContent = sizeTarget === "screen" ? "Text size on screen" : "Text size for print and PDF"
     const cap = document.getElementById("preview-print-caption")
     if (cap) cap.textContent = `Print and PDF: ${printSizeText(printSize)} (front and back)`
     document.querySelectorAll<HTMLElement>(".ap-preview").forEach((p) =>
@@ -2560,6 +2562,7 @@ function updateSizeControls() {
 ;(window as any).setSizeTarget = (t: SizeTarget) => {
     sizeTarget = t
     updateSizeControls()
+    fitPreviewFrames() // on small screens only the selected preview shows
 }
 ;(window as any).setTextSize = (field: SizeField, value: string) => {
     textSizes[sizeTarget][field] = Number(value)
@@ -2617,10 +2620,17 @@ function fitPreviewFrames() {
     const ph = PRINT_SIZES[printSize].heightMm * pxPerMm
     const sw = inner.offsetWidth
     const sh = inner.offsetHeight
-    // Print cards are drawn as tall as the screen card: width per print card = sh * pw / ph.
-    const room = stage.clientWidth - 32 /* stage padding */ - 20 /* gap */ - 10 /* gap between front and back */ - 24 /* frame padding */
+    const room = stage.clientWidth - 32 /* stage padding */ - 34 /* gaps and frame padding */
     if (room <= 0 || sw === 0) return // dialog not visible yet
-    const scale = Math.min(SCREEN_PREVIEW_SCALE, room / (sw + 2 * sh * (pw / ph)))
+    // Print cards are drawn as tall as the screen card: width per print card = sh * pw / ph.
+    const printPairWidth = 2 * sh * (pw / ph) + 10
+    const vp = document.documentElement.dataset.vp
+    const single = vp === "narrow" || vp === "short" // only the selected preview shows
+    const maxH = vp === "short" ? 220 : 340 // keep the controls reachable
+    let scale: number
+    if (!single) scale = Math.min(SCREEN_PREVIEW_SCALE, room / (sw + printPairWidth))
+    else if (sizeTarget === "screen") scale = Math.min(room / sw, maxH / sh)
+    else scale = Math.min(room / printPairWidth, maxH / sh)
     inner.style.transform = `scale(${scale})`
     screen.style.width = `${sw * scale}px`
     screen.style.height = `${sh * scale}px`
