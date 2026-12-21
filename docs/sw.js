@@ -4,7 +4,7 @@
 // content hash and the real list of built files. In development (VERSION
 // "dev") every request goes to the network first, so code changes show up
 // on reload.
-const VERSION = "36ab73400b2e";
+const VERSION = "ac78ed23921c";
 const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-1ttq87ck.png","./favicon-wt5c7sys.ico","./index-8z8wp2f6.js","./index.html","./manifest-43njmrej.json","./manifest.json"];
 
 const CACHE_NAME = `chinese-cards-${VERSION}`;
