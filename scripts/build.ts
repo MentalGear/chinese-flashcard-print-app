@@ -27,6 +27,18 @@ const outdir = join(root, process.env.OUTDIR || "docs")
     }
 }
 
+// The install colors (manifest.json, <meta name="theme-color">) must match
+// the default Linen background, so the splash screen and title bar fit.
+{
+    const html = await readFile(join(root, "index.html"), "utf8")
+    const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"))
+    const linenBg = html.match(/\[data-theme="linen"\][^{]*\{[^}]*?--bg:\s*(#[0-9a-fA-F]{3,8})/)?.[1]
+    const meta = html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1]
+    const wrong = [["manifest background_color", manifest.background_color], ["manifest theme_color", manifest.theme_color], ["meta theme-color", meta]]
+        .filter(([, v]) => v?.toLowerCase() !== linenBg?.toLowerCase())
+    if (!linenBg || wrong.length) throw new Error(`Install colors differ from Linen's background ${linenBg}: ${wrong.map(([k, v]) => `${k} ${v}`).join(", ")}`)
+}
+
 await rm(outdir, { recursive: true, force: true })
 await $`bun build index.html --outdir ${outdir} --minify --splitting`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
