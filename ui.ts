@@ -1,3 +1,5 @@
+import { shownMeanings } from "./meanings.ts"
+
 
 
 export function isIOS(): boolean {
@@ -42,17 +44,21 @@ export function uiIconButton(
 }
 
 
-export function formatEnglish(eng: string, isUI: boolean): string {
+/** The meanings as a list. `cap`: a card on screen, which shows the main
+ *  meanings and a "…" chip for the rest (meanings.ts). */
+export function formatEnglish(eng: string, isUI: boolean, cap = false): string {
     let cleanEng = eng || ""
     const hasMore = cleanEng.endsWith(" (...)")
     if (hasMore) cleanEng = cleanEng.substring(0, cleanEng.length - 6)
     const parts = cleanEng.split("; ").filter((x) => x.trim())
     if (parts.length === 0 && !hasMore) return ""
-    let listHtml = parts
-        .map((p) => `<li class="definition-item">${esc(p)}</li>`)
-        .join("")
-    if (hasMore && isUI)
-        listHtml += `<li class="definition-item" style="opacity: 0.5;">...</li>`
+    const { shown, hidden } = cap ? shownMeanings(parts) : { shown: parts, hidden: 0 }
+    let listHtml = shown.map((p) => `<li class="definition-item">${esc(p)}</li>`).join("")
+    // More than is shown: left out here, or cut when the card was added.
+    if (isUI && (hidden || hasMore)) {
+        const label = hidden ? `${hidden} more ${hidden === 1 ? "meaning" : "meanings"}` : "More meanings"
+        listHtml += `<li class="definition-item def-more" title="${label}: edit the card to see ${hidden === 1 ? "it" : "them"}"><span class="def-more-chip" aria-hidden="true">…</span><span class="sr-only">${label}</span></li>`
+    }
     return `<ul class="definition-list">${listHtml}</ul>`
 }
 

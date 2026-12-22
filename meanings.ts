@@ -1,0 +1,36 @@
+// ── Which meanings a card shows ─────────────────────────────────────────────
+// A dictionary entry can list a dozen meanings, the main ones first and
+// notes about the word itself (a dialect use, a variant, a radical, another
+// reading) among them. A card on screen shows the main ones, at most
+// MAX_SHOWN, in their order; the rest are behind a "…" chip, and editing the
+// card shows them all. Printing keeps every meaning (print-fit.ts fits them).
+export const MAX_SHOWN = 4
+
+// A meaning that is a note about the word rather than what it means.
+const MINOR = [
+    /^\(/, // a label first: (Beijing dialect) …, (old) …, (math.) …
+    /^also (pr\.|pronounced|written|called)\b/i,
+    /^(old |archaic |japanese |ancient |erroneous )?variant of\b/i,
+    /^surname\b/i,
+    /^abbr\. (for|of)\b/i,
+    /^see\b/i,
+    /^used in\b/i,
+    /^cl:/i,
+    /^classifier for\b/i,
+    /^(component|phonetic) in\b/i,
+    /radical in chinese characters|kangxi radical|radical (number )?\d+/i,
+]
+export const isMinorMeaning = (m: string) => MINOR.some((re) => re.test(m.trim()))
+
+/** Positions (in `all`) of the meanings to show, in order. The card and
+ *  its editor both use this, so they show the same ones. */
+export function shownIndices(all: string[]): number[] {
+    const main = all.map((m, i) => i).filter((i) => !isMinorMeaning(all[i]!))
+    // Only notes (a surname, say): show the first of them rather than nothing.
+    return (main.length ? main : all.map((_, i) => i)).slice(0, MAX_SHOWN)
+}
+/** The meanings to show, in their order, and how many are left out. */
+export function shownMeanings(all: string[]): { shown: string[]; hidden: number } {
+    const shown = shownIndices(all).map((i) => all[i]!)
+    return { shown, hidden: all.length - shown.length }
+}

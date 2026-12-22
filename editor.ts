@@ -1,6 +1,7 @@
 import { entries, loadDictionary, dictionaryReady } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish } from "./ui.ts"
+import { shownIndices } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
@@ -44,23 +45,35 @@ export function dictionaryEntryFor(card: any) {
     return entries.find((x: any) => x.simp === card.simp && x.pinyin === card.pinyin)
 }
 
-// The meanings, as checkboxes (show on the card) with editable text.
+// The meanings, as checkboxes (show on the card) with editable text. The
+// ones the card shows come first, exactly as on the card (meanings.ts picks
+// them for both); the rest, and those switched off, wait behind the same
+// "…" chip, which slides them open. So opening the editor moves nothing.
 function meaningsEditorHtml(c: any): string {
     const entry = dictionaryEntryFor(c)
-    return entry
-        ? `<ul class="definition-list ce-defs">${entry.definitions
-              .map((d: string, i: number) => {
-                  const on = c.selectedDefs ? c.selectedDefs.includes(i) : true
-                  const text = c.definitionOverrides?.[i] || d
-                  return `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}">
-                    <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${i}" aria-checked="${on}" aria-label="Show this meaning on the card"></span>
-                    <span class="ce-text ce-def-text" data-index="${i}" data-original="${esc(d)}" ${editableAttrs(`Meaning ${i + 1}`)}>${esc(text)}</span>
-                    ${restoreHtml(d, text)}
-                  </li>`
-              })
-              .join("")}</ul>`
-        : `<div class="card-field-value english-ui ce-static">${formatEnglish(c.customEnglish || c.english, true)}</div>
+    if (!entry)
+        return `<div class="card-field-value english-ui ce-static">${formatEnglish(c.customEnglish || c.english, true)}</div>
            <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
+    const items = entry.definitions.map((d: string, i: number) => ({
+        i,
+        d,
+        on: c.selectedDefs ? c.selectedDefs.includes(i) : true,
+        text: c.definitionOverrides?.[i] || d,
+    }))
+    const onItems = items.filter((x: any) => x.on)
+    const shown = new Set(shownIndices(onItems.map((x: any) => x.text)).map((k) => onItems[k]!.i))
+    const row = (x: any) => `<li class="definition-item ce-def ce-restorable${x.on ? "" : " is-off"}">
+                    <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${x.i}" aria-checked="${x.on}" aria-label="Show this meaning on the card"></span>
+                    <span class="ce-text ce-def-text" data-index="${x.i}" data-original="${esc(x.d)}" ${editableAttrs(`Meaning ${x.i + 1}`)}>${esc(x.text)}</span>
+                    ${restoreHtml(x.d, x.text)}
+                  </li>`
+    const rest = items.filter((x: any) => !shown.has(x.i))
+    const more = rest.length
+        ? // In the chip's own row, wrapped under it: shut, it adds no height
+          // (a list item of its own would add the list's gap).
+          `<li class="definition-item def-more ce-more"><button type="button" class="def-more-chip" data-ce="more" aria-expanded="false" title="${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}" aria-label="Show ${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}">…</button><div class="ce-reveal ce-more-reveal"><div class="ce-reveal-inner"><ul class="definition-list ce-defs">${rest.map(row).join("")}</ul></div></div></li>`
+        : ""
+    return `<ul class="definition-list ce-defs">${items.filter((x: any) => shown.has(x.i)).map(row).join("")}${more}</ul>`
 }
 
 // A field changed from the dictionary's value gets ↺ at its end; pointing
@@ -464,7 +477,8 @@ export function applyEdits(card: any, edits: CardEdits) {
     card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
     card.notes = notes
     if (entry && edits.defs.length) {
-        card.selectedDefs = edits.defs.filter((d) => d.on).map((d) => d.index)
+        // In the dictionary's order, whatever order the editor lists them in.
+        card.selectedDefs = edits.defs.filter((d) => d.on).map((d) => d.index).sort((a, b) => a - b)
         card.definitionOverrides = {}
         for (const d of edits.defs) {
             if (d.text && d.text !== entry.definitions[d.index]) card.definitionOverrides[d.index] = d.text
@@ -545,6 +559,13 @@ export function setupCardEditor() {
         } else if (action === "delete") {
             const id = app.editingCollection ? btn.closest<HTMLElement>("[data-id]")?.dataset.id : app.editingCardId
             if (id) (window as any).removeCard(id)
+        }
+        else if (action === "more") {
+            // The meanings beyond those the card shows slide open (and shut).
+            const list = btn.closest(".ce-defs")
+            const open = !list?.classList.contains("is-more")
+            list?.classList.toggle("is-more", open)
+            btn.setAttribute("aria-expanded", String(open))
         }
         else if (action === "restore") {
             const panel = btn.parentElement?.querySelector<HTMLElement>(".ce-orig")
