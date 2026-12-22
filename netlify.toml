@@ -1,0 +1,19 @@
+# Netlify builds the site from source. The Bun version is pinned to the one
+# the app is developed and tested with: older Bun versions split the code
+# into chunks differently, and the built app failed before it started.
+[build]
+  command = "bun install --frozen-lockfile && bun run build"
+  publish = "docs"
+
+[build.environment]
+  BUN_VERSION = "1.4.4"
+
+# The service worker and the page must always be checked for a new version.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
