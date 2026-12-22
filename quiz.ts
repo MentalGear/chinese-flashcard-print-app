@@ -16,6 +16,7 @@
 // missed card is asked once more at the end of the round.
 //
 // Keys: 1–4 choose, Enter or Space goes on, S says the word.
+import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
@@ -266,6 +267,7 @@ function choose(i: number) {
             if (again) q.questions.push({ ...again, retry: true })
         }
     }
+    playCue(right ? "known" : "again")
     // The pinyin shows now: say the word, if that's switched on.
     if (sayOnPinyin() && hasVoice && item.kind !== "listen") speak(item.card.simp)
     reveal()

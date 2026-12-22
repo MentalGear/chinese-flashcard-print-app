@@ -19,7 +19,8 @@ import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./di
 import { saveState } from "./persist.ts"
 import { recordAnswer, findCard, studyPool, chineseVoice, countDue, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
-import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setStudyMode, studyMode, type StudyMode } from "./study-prefs.ts"
+import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
+import { playCue } from "./sounds.ts"
 import { inUse } from "./pending-delete.ts"
 
 // ── Mode and options ─────────────────────────────────────────────────────────
@@ -36,6 +37,8 @@ import { inUse } from "./pending-delete.ts"
 const SPEAKER = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`
 function renderStudyOptions() {
     const quizMode = studyMode() === "quiz"
+    const sounds = $("opt-sounds") as HTMLInputElement | null
+    if (sounds) sounds.checked = soundsOn()
     const say = $("opt-say") as HTMLInputElement | null
     if (say) say.checked = sayOnPinyin()
     const sayName = $("opt-say-name")
@@ -68,6 +71,10 @@ function closeStudyOptions() {
 }
 const optionsOpen = () => $("study-options")?.hidden === false
 ;(window as any).setSayOption = (on: boolean) => setSayOnPinyin(on)
+;(window as any).setSoundsOption = (on: boolean) => {
+    setSoundsOn(on)
+    if (on) playCue("known") // a sample, so you know what it sounds like
+}
 document.getElementById("opt-kinds")?.addEventListener("click", (e) => {
     const tile = (e.target as HTMLElement).closest<HTMLElement>(".so-kind")
     if (!tile) return
@@ -339,6 +346,7 @@ function answer(swipe: Swipe, from?: { x: number; y: number; vx: number; vy: num
     }
     // Save first: the answer counts even if the animation is cut short.
     recordAnswer(card, a)
+    playCue(a === "again" ? "again" : "known")
 
     s.tally[a] += 1
     s.queue.shift()
