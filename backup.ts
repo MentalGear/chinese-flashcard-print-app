@@ -92,6 +92,7 @@ export async function updateStorageStatus() {
     const parts = [
         report.added ? `added ${plural(report.added, "collection")}` : "",
         report.updated ? `updated ${plural(report.updated, "collection")}` : "",
+        report.memory ? `brought back study progress for ${plural(report.memory, "word")}` : "",
     ].filter(Boolean)
     alert(
         (parts.length

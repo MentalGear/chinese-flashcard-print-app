@@ -24,6 +24,8 @@ export const app = {
      *  not only a class on the page, so a redraw while editing draws the
      *  editor as it was instead of half of it. */
     editorOpen: false,
+    /** Study progress per word (memory.ts). */
+    memory: Object.create(null) as import("./memory.ts").Memory,
     /** What Study and Quiz draw from: the open collection, or every one. */
     studyScope: "collection" as "collection" | "all",
     /** Every card of the collection and its name are being edited. */

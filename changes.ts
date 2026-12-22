@@ -10,6 +10,7 @@
 // (stampChanges): whatever differs gets the current time. Every edit path
 // (editor, hide, study, print stamps, import, other windows) is covered by
 // construction.
+import { shardId, shardOf } from "./memory.ts"
 import type { AppState, Collection } from "./storage.ts"
 
 /** Deletion markers older than this are dropped (a device offline longer
@@ -59,6 +60,8 @@ export async function checkClock(url = globalThis.location?.href) {
 type CardSnap = { key: string; at?: number; review: string; reviewAt?: number }
 type Snapshot = Map<string, { name: string; archived: boolean; meta?: number; cards: Map<string, CardSnap> }>
 let last: Snapshot | null = null
+// And per word, its progress as saved and its change time (memory.ts).
+let lastMemory: Map<string, { json: string; at: number }> | null = null
 
 // A card's text as compared: everything but change times and study progress.
 const cardKey = (c: any) => {
@@ -85,6 +88,7 @@ export function rememberSaved(state: AppState) {
         })
     })
     last = snap
+    lastMemory = new Map(Object.entries(state.memory ?? {}).map(([k, v]) => [k, { json: JSON.stringify(v.review), at: v.at }]))
 }
 
 /**
@@ -152,6 +156,15 @@ export function stampChanges(state: AppState, now = clock()): { changed: Set<str
             state.removedCollections[id] ??= now
             removed.add(id)
         }
+    }
+    // Words whose progress changed here get this time, and their part is
+    // published. A time that changed along with it came from a merge: kept.
+    for (const [k, v] of Object.entries(state.memory ?? {})) {
+        const was = lastMemory?.get(k)
+        const json = JSON.stringify(v.review)
+        if (was && was.json === json) continue
+        if (!was ? !v.at : v.at === was.at) v.at = now
+        changed.add(shardId(shardOf(k)))
     }
     for (const [id, t] of Object.entries(state.removedCollections)) {
         if ((t < cutoff && !keepsForever(id)) || present.has(id)) delete state.removedCollections[id]

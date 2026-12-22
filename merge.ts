@@ -17,6 +17,7 @@
 //   " (2)" (" (3)", ...) added.
 // Card order: local order, then incoming cards in their own order.
 import type { AppState, Collection } from "./storage.ts"
+import { liftReviews, mergeMemory, type Memory } from "./memory.ts"
 
 export interface MergeReport {
     /** Collections that were not here before. */
@@ -25,6 +26,8 @@ export interface MergeReport {
     updated: number
     /** Collections removed because the other side removed them. */
     removed: number
+    /** Words whose study progress came from the other side. */
+    memory: number
 }
 
 export interface Entry {
@@ -146,7 +149,7 @@ export function mergeCollection(local: Collection, incoming: Collection, restore
  * collections and cards deleted here since come back (see mergeCollection).
  */
 export function mergeStates(local: AppState, incoming: AppState, restoreAt?: number): { state: AppState; report: MergeReport } {
-    return mergeIncoming(local, entries(incoming), incoming.removedCollections ?? {}, restoreAt)
+    return mergeIncoming(local, entries(incoming), incoming.removedCollections ?? {}, restoreAt, incoming.memory)
 }
 
 /**
@@ -159,8 +162,14 @@ export function mergeIncoming(
     incomingEntries: Entry[],
     incomingRemoved: Record<string, number>,
     restoreAt?: number,
+    incomingMemory?: Memory,
 ): { state: AppState; report: MergeReport } {
-    const report: MergeReport = { added: 0, updated: 0, removed: 0 }
+    const report: MergeReport = { added: 0, updated: 0, removed: 0, memory: 0 }
+    // Progress the other side still keeps on cards (an older version) counts too.
+    const theirMemory: Memory = Object.assign(Object.create(null), incomingMemory ?? {})
+    liftReviews(incomingEntries.map((e) => e.col), theirMemory)
+    const mem = mergeMemory(local.memory, theirMemory)
+    report.memory = mem.changed
     const removedCollections = restoreAt ? { ...local.removedCollections } : mergeMarkers(local.removedCollections, incomingRemoved)
     const result: Entry[] = []
     const mine = entries(local)
@@ -213,6 +222,7 @@ export function mergeIncoming(
         archivedCollections: Object.create(null),
         currentCollection: local.currentCollection,
         removedCollections,
+        memory: mem.memory,
     }
     const taken = (name: string) => Object.hasOwn(state.collections, name) || Object.hasOwn(state.archivedCollections, name)
     const put = (e: Entry, name: string) => ((e.archived ? state.archivedCollections : state.collections)[name] = e.col)

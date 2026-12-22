@@ -19,6 +19,16 @@ page.on("pageerror", (e) => errors.push(String(e)))
 page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()) })
 page.on("dialog", async (d) => { dialogs.push(d.message()); await d.accept() })
 
+// Study progress per word, as stored (memory.ts: parts in the meta store).
+const storedMemory = () => page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => {
+        const store = r.result.transaction("meta").objectStore("meta")
+        const keys = store.getAllKeys(), vals = store.getAll()
+        vals.onsuccess = () => res(Object.assign({}, ...keys.result.map((k, i) => (String(k).startsWith("memory-") ? vals.result[i] : {}))))
+    }
+}))
+
 const EVIL = "x');alert(1);('"
 await page.goto(BASE + "manifest.json")
 await page.evaluate((EVIL) => {
@@ -230,7 +240,9 @@ check("study: Space reveals, ↑ answers, the session ends", revealed && total >
 const tally = await page.textContent(".study-tally")
 check("study: the grade comes from how it was answered", total < 2 || (/1 knew it/.test(tally) && /easy/.test(tally)), tally)
 await page.keyboard.press("Escape"); await page.waitForTimeout(500)
-const reviewed = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open("chinese-flashcards"); q.onsuccess = () => { const g = q.result.transaction("collections").objectStore("collections").get("active:Two cards"); g.onsuccess = () => r(g.result.data.cards.filter((c) => c.review?.due).length) } }))
+const twoCards = await page.evaluate(() => new Promise((r) => { const q = indexedDB.open("chinese-flashcards"); q.onsuccess = () => { const g = q.result.transaction("collections").objectStore("collections").get("active:Two cards"); g.onsuccess = () => r(g.result.data.cards) } }))
+const mem1 = await storedMemory()
+const reviewed = twoCards.filter((c) => mem1[c.simp + "|" + c.pinyin]?.review?.due && !c.review).length
 check("study: each answer is saved with its next due date", reviewed === total, `${reviewed}/${total}`)
 check("study: Escape leaves and the collection shows again", await page.evaluate(() => !document.getElementById("study-modal").open && document.getElementById("collection-view").style.display !== "none"))
 
@@ -301,10 +313,7 @@ await page.waitForSelector(".quiz-option", { timeout: 15000 })
 await page.keyboard.press("1"); await page.waitForTimeout(300)
 const quizMarked = await page.evaluate(() => document.querySelectorAll(".quiz-option.is-right").length === 1)
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
-const hasReview = await page.evaluate(() => new Promise((res) => {
-    const r = indexedDB.open("chinese-flashcards")
-    r.onsuccess = () => { const g = r.result.transaction("collections").objectStore("collections").getAll(); g.onsuccess = () => res(g.result.some((x) => x.data.cards.some((c) => c.review))) }
-}))
+const hasReview = Object.keys(await storedMemory()).length > 0
 check("quiz: answering marks the right option and schedules the card", quizMarked && hasReview)
 await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "cards"))
 
@@ -500,8 +509,22 @@ await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { 
 const asked = await page.evaluate(() => document.querySelector(".quiz-hanzi, .quiz-meaning-prompt")?.textContent)
 await page.keyboard.press("1"); await page.waitForTimeout(400)
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(700)
-const copies = await idb(`const all = recs.filter((r) => !r.archived).flatMap((r) => r.data.cards); const byWord = {}; for (const c of all) (byWord[c.simp + "|" + c.pinyin] ??= []).push(!!c.review); return Object.values(byWord).filter((v) => v.length > 1 && v.some(Boolean)).every((v) => v.every(Boolean))`)
-check("quiz all: opens from home, copies of a word answered together", !!asked && copies, `asked ${asked}`)
+// Progress is the word's: no card carries its own any more.
+const onCards = await idb(`return recs.flatMap((r) => r.data.cards).filter((c) => c.review).length`)
+check("quiz all: opens from home; progress is kept per word, not per card", !!asked && Object.keys(await storedMemory()).length > 0 && onCards === 0, `asked ${asked}, ${onCards} cards with their own progress`)
+
+// 38. Deleting a card keeps its word's progress; adding the word back has it.
+const memBefore = await storedMemory()
+// A studied word that still has a card.
+const delInfo = await idb(`const keys = ${JSON.stringify(Object.keys(memBefore))}; for (const r of recs) for (const c of r.data.cards) if (!r.archived && keys.includes(c.simp + "|" + c.pinyin)) return { col: r.name, id: c.id, key: c.simp + "|" + c.pinyin }; return null`)
+const studiedKey = delInfo?.key
+if (delInfo) {
+    await page.evaluate((n) => window.openCollection(n), delInfo.col); await page.waitForTimeout(500)
+    await page.evaluate((id) => window.removeCard(id), delInfo.id); await page.waitForTimeout(300)
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(800)
+}
+const memAfter = await storedMemory()
+check("delete: the word's progress stays after its card is deleted", !!delInfo && !!memAfter[studiedKey] && JSON.stringify(memAfter[studiedKey]) === JSON.stringify(memBefore[studiedKey]), String(studiedKey))
 
 // 37. Touch: a tap on a card doesn't edit (says to hold); holding does.
 await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(500)

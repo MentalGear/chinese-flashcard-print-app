@@ -26,6 +26,7 @@ A web-based application for browsing HSK-leveled dictionary entries, selecting t
 - **Voice:** Audio uses the browser's speech voices. Safari and iPhone use Apple's voices on the device; Chrome's Google voices and Edge's "Online (Natural)" voices are made on Google's or Microsoft's servers and need internet. Settings → Voice picks one (Mandarin only; Cantonese voices are left out) and the speed; Automatic prefers a mainland voice, the best-sounding first, and skips online voices while offline.
 - **Editing:** Click a card to edit it where it is (on a touchscreen, press and hold it). The collection's Edit button opens every card and the name at once, saved or cancelled together. Delete asks nothing: the card fades with **Undo delete** over it and goes for good when you leave the collection.
 - **Quiz all:** On the home page, a quiz on the words of every collection. A word in several collections is asked once, and an answer counts for every copy.
+- **Progress belongs to the word:** What you remember is kept per word (its characters and reading), not per card. Deleting a card keeps it, adding the word again picks it up, and a word in several collections has one progress. Older data is converted when loaded.
 - **Edit in place:** Tap a card to edit it where it is; tap a word on it to start typing right there. In the list, the row itself turns into the editor, column by column.
 - **Visual Print Preview:** A dedicated preview mode to simulate physical sheets in-browser.
 - **Sync without an account:** **Settings → Sync** keeps your devices the same. Start on one device, then scan its pairing code (or open its link) on the others. (Pairing with a passkey is built but switched off for now.) Each collection travels as one encrypted, signed event through three public [Nostr](https://nostr.com) relays, which store it but can't read it. Every device merges card by card: a card's text comes from the device that edited it last and its study progress from the one that studied it last, so studying on the phone never undoes an edit made on the laptop; deletions are remembered for a year. A device waits for every relay before it publishes, refills a relay that lost data, and corrects its change clock by the web server's time when its own is far off.
@@ -95,6 +96,7 @@ This produces a single portable file that works without a server or additional a
 - `appearance.ts`: Themes, hanzi style, texture, text sizes, the Settings previews.
 - `dialogs.ts`, `transitions.ts`: Dialogs and history; page and card animations.
 - `quiz.ts`, `pinyin.ts`, `study-prefs.ts`: The quiz, pinyin tones (for its wrong answers), and study settings.
+- `memory.ts`: Study progress per word: stored and synced in 16 parts, merged per word (the later study wins).
 - `pending-delete.ts`: Cards waiting to be deleted, and `inUse`, the one test for whether a card counts.
 - `repair.ts`: Repairs cards that received another card's edits (a bug fixed in PR #34).
 - `voice.ts`: Speech: choosing a Mandarin voice, speed, and Settings → Voice.

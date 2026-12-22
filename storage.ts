@@ -1,3 +1,4 @@
+import { SHARDS, cleanMemory, liftReviews, shardId, shards, type Memory } from "./memory.ts"
 // Persistent storage for collections.
 //
 // Collections live in IndexedDB: one record per collection, all written in a
@@ -28,6 +29,8 @@ export interface AppState {
     currentCollection: string
     /** Deleted collection id -> when. */
     removedCollections?: Record<string, number>
+    /** Study progress per word (memory.ts). */
+    memory?: Memory
 }
 
 export type StorageBackend = "indexeddb" | "localstorage"
@@ -63,7 +66,7 @@ export function getBackend(): StorageBackend | null {
 // "__proto__" are ordinary keys.
 const emptyMap = (): Record<string, Collection> => Object.create(null)
 export function emptyState(): AppState {
-    return { collections: emptyMap(), archivedCollections: emptyMap(), currentCollection: "", removedCollections: {} }
+    return { collections: emptyMap(), archivedCollections: emptyMap(), currentCollection: "", removedCollections: {}, memory: Object.create(null) }
 }
 
 const isTime = (v: any) => typeof v === "number" && isFinite(v) && v >= 0
@@ -132,6 +135,9 @@ export function normalizeState(raw: any, report = { dropped: 0 }): AppState {
         state.currentCollection = raw.currentCollection
     }
     state.removedCollections = cleanMarkers(raw?.removedCollections)
+    state.memory = cleanMemory(raw?.memory)
+    // Progress kept on cards (older data) moves to the word (memory.ts).
+    liftReviews([...Object.values(state.collections), ...Object.values(state.archivedCollections)], state.memory)
     return state
 }
 
@@ -192,6 +198,7 @@ function readFromDb(d: IDBDatabase, track = true): Promise<AppState | null> {
         const tx = d.transaction([STORE_COLLECTIONS, STORE_META], "readonly")
         const metaReq = tx.objectStore(STORE_META).get(META_KEY)
         const allReq = tx.objectStore(STORE_COLLECTIONS).getAll()
+        const memReqs = Array.from({ length: SHARDS }, (_, i) => tx.objectStore(STORE_META).get(shardId(i)))
         tx.oncomplete = () => {
             const meta = metaReq.result
             if (!meta) {
@@ -203,14 +210,21 @@ function readFromDb(d: IDBDatabase, track = true): Promise<AppState | null> {
                 archivedCollections: {},
                 currentCollection: meta.currentCollection || "",
                 removedCollections: meta.removedCollections,
+                memory: Object.assign({}, ...memReqs.map((r) => r.result ?? {})),
             }
             const seen = new Map<string, string>()
             for (const rec of allReq.result as CollectionRecord[]) {
                 ;(rec.archived ? raw.archivedCollections : raw.collections)[rec.name] = rec.data
                 seen.set(rec.key, JSON.stringify(rec.data))
             }
-            if (track) written = seen
-            else lastRead = seen
+            const seenMemory = memReqs.map((r) => JSON.stringify(r.result ?? {}))
+            if (track) {
+                written = seen
+                writtenMemory = seenMemory
+            } else {
+                lastRead = seen
+                lastReadMemory = seenMemory
+            }
             resolve(normalizeState(raw))
         }
         tx.onerror = () => reject(tx.error)
@@ -225,6 +239,9 @@ function readFromDb(d: IDBDatabase, track = true): Promise<AppState | null> {
 // are gone, still in one transaction.
 let written = new Map<string, string>()
 let lastRead = new Map<string, string>()
+// The same for the memory's parts (index = shard), in the meta store.
+let writtenMemory: string[] = []
+let lastReadMemory: string[] = []
 
 function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -244,6 +261,11 @@ function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
         add(state.collections, false)
         add(state.archivedCollections, true)
         for (const key of written.keys()) if (!next.has(key)) store.delete(key)
+        // Only the memory's parts that changed are written.
+        const parts = shards(state.memory ?? {}).map((m) => JSON.stringify(m))
+        parts.forEach((json, i) => {
+            if (writtenMemory[i] !== json) tx.objectStore(STORE_META).put(JSON.parse(json), shardId(i))
+        })
         tx.objectStore(STORE_META).put(
             {
                 schema: 1,
@@ -255,6 +277,7 @@ function writeToDb(d: IDBDatabase, state: AppState): Promise<void> {
         )
         tx.oncomplete = () => {
             written = next
+            writtenMemory = parts
             announceSave()
             resolve()
         }
@@ -279,8 +302,10 @@ export function onOtherWindowSaved(apply: (state: AppState, adopt: () => void) =
         const state = await readFromDb(db, false).catch(() => null)
         if (!state) return
         const seen = lastRead
+        const seenMemory = lastReadMemory
         apply(state, () => {
             written = seen
+            writtenMemory = seenMemory
         })
     })
 }
@@ -433,6 +458,7 @@ export function buildBackup(state: AppState): string {
             exportedAt: new Date().toISOString(),
             collections: state.collections,
             archivedCollections: state.archivedCollections,
+            memory: state.memory ?? {},
         },
         null,
         2,
