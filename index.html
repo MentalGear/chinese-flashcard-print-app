@@ -604,7 +604,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   display: inline-flex; align-items: center; justify-content: center; height: 1.15em; padding: 0 .45em; margin-top: .15em;
   border-radius: 999px; background: var(--fill-subtle); color: var(--label); font-weight: 700; line-height: 1; letter-spacing: .05em;
 }
-/* The editor's chip is a button, drawn exactly like the card's. */
+/* The rest of the meanings, in the chip's row under it: shut, they add no
+   height; the chip slides them open (card) like the editor's chip does. */
+:root .definition-item.def-more { flex-wrap: wrap; row-gap: 0; }
+.def-more-reveal { flex-basis: 100%; }
+.def-more.is-open > .def-more-reveal { grid-template-rows: 1fr; opacity: 1; }
+.def-more-reveal .definition-list { margin-top: 6px; }
+/* Both chips are buttons, drawn alike. */
 button.def-more-chip { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { background: var(--fill-subtle-hover); color: var(--ink); }
 /* What it opens: shut when the editor opens (whatever opens other reveals),
@@ -1383,9 +1389,13 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* A bigger target than the box. */
 .ce-def-check::before { content: ""; position: absolute; inset: -8px; }
 .ce-def-check[aria-checked="true"] { background: var(--focus); border-color: var(--focus); }
+/* The tick: an L turned 45°, sized from the box and centred on it (a little
+   above the middle, as a tick's weight sits low). */
 .ce-def-check[aria-checked="true"]::after {
-  content: ""; position: absolute; left: 32%; top: 10%; width: 26%; height: 52%;
-  border: solid var(--on-action); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  content: ""; position: absolute; left: 50%; top: 45%;
+  width: calc(var(--def-check) * .28); height: calc(var(--def-check) * .52);
+  border: solid var(--on-action); border-width: 0 max(2px, calc(var(--def-check) * .15)) max(2px, calc(var(--def-check) * .15)) 0;
+  border-radius: 0 0 1px 0; transform: translate(-50%, -50%) rotate(45deg);
 }
 .ce-def-check:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ce-def.is-off .ce-def-text { color: var(--label); text-decoration: line-through; }
@@ -1396,6 +1406,12 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .is-editing.is-open .ce-reveal { grid-template-rows: 1fr; opacity: 1; }
 .ce-reveal-row { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .ce-reveal { transition: none; } }
+/* A card with no note: no empty field when editing starts, but "+ Note" in
+   the pill, which slides the field open. A note being typed keeps it open. */
+.is-editing.is-open .ce-reveal.ce-note-reveal { grid-template-rows: 0fr; opacity: 0; }
+.is-editing.is-open.is-note-on .ce-reveal.ce-note-reveal,
+.is-editing.is-open:has(.ce-note-reveal .ce-note:not(:empty)) .ce-reveal.ce-note-reveal { grid-template-rows: 1fr; opacity: 1; }
+.is-note-on .ce-add-note, .is-editing:has(.ce-note-reveal .ce-note:not(:empty)) .ce-add-note { display: none; }
 /* The card's buttons: a pill half over the card's bottom edge, in the gap
    between rows (32px; the pill is at most 56px tall), so it takes no room
    and nothing moves. It rises and fades in with the editor, and back out. */

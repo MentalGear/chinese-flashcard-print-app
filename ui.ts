@@ -1,4 +1,4 @@
-import { shownMeanings } from "./meanings.ts"
+import { shownIndices } from "./meanings.ts"
 
 
 
@@ -46,22 +46,31 @@ export function uiIconButton(
 
 
 /** The meanings as a list. `cap`: a card on screen, which shows the main
- *  meanings and a "…" chip for the rest (meanings.ts). */
-export function formatEnglish(eng: string, isUI: boolean, cap = false): string {
+ *  meanings and a "…" chip that slides the rest open (meanings.ts); `open`:
+ *  the rest are showing (openMeanings, kept across redraws). */
+export function formatEnglish(eng: string, isUI: boolean, cap = false, open = false): string {
     let cleanEng = eng || ""
     const hasMore = cleanEng.endsWith(" (...)")
     if (hasMore) cleanEng = cleanEng.substring(0, cleanEng.length - 6)
     const parts = cleanEng.split("; ").filter((x) => x.trim())
     if (parts.length === 0 && !hasMore) return ""
-    const { shown, hidden } = cap ? shownMeanings(parts) : { shown: parts, hidden: 0 }
-    let listHtml = shown.map((p) => `<li class="definition-item">${esc(p)}</li>`).join("")
-    // More than is shown: left out here, or cut when the card was added.
-    if (isUI && (hidden || hasMore)) {
-        const label = hidden ? `${hidden} more ${hidden === 1 ? "meaning" : "meanings"}` : "More meanings"
-        listHtml += `<li class="definition-item def-more" title="${label}: edit the card to see ${hidden === 1 ? "it" : "them"}"><span class="def-more-chip" aria-hidden="true">…</span><span class="sr-only">${label}</span></li>`
+    const keep = cap ? new Set(shownIndices(parts)) : new Set(parts.map((_, i) => i))
+    const item = (p: string) => `<li class="definition-item">${esc(p)}</li>`
+    let listHtml = parts.filter((_, i) => keep.has(i)).map(item).join("")
+    const rest = parts.filter((_, i) => !keep.has(i))
+    if (isUI && rest.length) {
+        // The chip opens the rest below it, in its own row, the way the
+        // editor's chip does, so the two look the same.
+        const label = `${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}`
+        listHtml += `<li class="definition-item def-more${open ? " is-open" : ""}"><button type="button" class="def-more-chip" data-action="more-meanings" aria-expanded="${open}" aria-label="Show ${label}" title="${label}">…</button><div class="ce-reveal def-more-reveal"><div class="ce-reveal-inner"><ul class="definition-list">${rest.map(item).join("")}</ul></div></div></li>`
+    } else if (isUI && hasMore) {
+        // Meanings left out when the card was added: the editor has them.
+        listHtml += `<li class="definition-item def-more" title="More meanings: edit the card to pick them"><span class="def-more-chip" aria-hidden="true">…</span><span class="sr-only">More meanings</span></li>`
     }
     return `<ul class="definition-list">${listHtml}</ul>`
 }
+/** Cards whose "…" chip is open (by id), so a redraw or the editor keeps it. */
+export const openMeanings = new Set<string>()
 
 /** A speaker: say the word (study mode, cards). */
 export const ICON_SPEAKER = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`

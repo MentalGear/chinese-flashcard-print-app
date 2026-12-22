@@ -5,7 +5,7 @@ import { loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
-import { isIOS } from "./ui.ts"
+import { isIOS, openMeanings } from "./ui.ts"
 import { PAGE_DEPTH, runTransition, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
 import { mergeIncoming } from "./merge.ts"
@@ -283,6 +283,9 @@ function clickedText(e: MouseEvent): FocusTarget | undefined {
     return { field: fieldEl.dataset.field as FocusTarget["field"], text: item?.textContent ?? undefined, offset }
 }
 
+/** On a card's field (pinyin, meanings, note), not its "…" chip. */
+const onField = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("[data-field]") && !(t as HTMLElement).closest(".def-more")
+
 // ── Hold to edit (touch) ─────────────────────────────────────────────────────
 let lastPointer = ""
 let holdOpenedAt = 0
@@ -308,7 +311,7 @@ export function setupHoldToEdit() {
         if (e.pointerType !== "touch" || app.printSelectionMode) return
         const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action='edit-card']")
         const id = el?.closest<HTMLElement>("[data-id]")?.dataset.id
-        if (!el || !id || isPendingDelete(id)) return
+        if (!el || !id || isPendingDelete(id) || !onField(e.target)) return
         stop()
         el.classList.add("is-holding")
         const at = { target: e.target, clientX: e.clientX, clientY: e.clientY, detail: 1 } as unknown as MouseEvent
@@ -344,6 +347,10 @@ export function setupDelegatedActions() {
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
+            // A click edits only on a field (pinyin, meanings, note): the
+            // characters and the card's empty parts are not for editing.
+            // Enter on the focused card (no click: detail 0) still opens it.
+            if (e.detail && !onField(e.target)) return
             // Touch: a tap doesn't edit (cards are easy to tap while scrolling);
             // holding does (setupHoldToEdit). The tap says so.
             if (lastPointer === "touch" && e.detail) {
@@ -351,6 +358,16 @@ export function setupDelegatedActions() {
                 return
             }
             startEditing(id, clickedText(e))
+        },
+        // The card's "…" chip: the rest of its meanings slide open (or shut)
+        // in place. Not an edit.
+        "more-meanings": (el) => {
+            const row = el.closest<HTMLElement>(".def-more")
+            const open = !row?.classList.contains("is-open")
+            row?.classList.toggle("is-open", open)
+            el.setAttribute("aria-expanded", String(open))
+            const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
+            if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
         },
         "undo-delete": (el) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
