@@ -307,6 +307,19 @@ export const listToolbar = () => `<div class="cl-toolbar">
     runTransition(rerenderCurrentView, "swap")
 }
 
+/** Redraws one card in place (grid or list), leaving the others, so a card
+ *  can animate (an editor closing) while another changes. */
+export function redrawCard(id: string) {
+    const grid = document.getElementById("my-cards-grid")
+    const el = grid?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
+    const c = getMyCards().find((x) => x.id === id)
+    if (!el || !c) return renderMyCards()
+    const t = document.createElement("template")
+    t.innerHTML = (app.collectionListView ? cardListHtml(c) : cardHtml(c)).trim()
+    const next = t.content.firstElementChild
+    if (next) el.replaceWith(next)
+}
+
 export function renderMyCards() {
     const restoreEditor = keepEditorAcrossRedraw()
     try {

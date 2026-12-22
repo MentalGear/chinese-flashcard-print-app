@@ -574,6 +574,96 @@ await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 const moved = (viewLines ?? []).filter(([t, x, y]) => { const e = editLines?.find((l) => l[0] === t); return !e || Math.abs(e[1] - x) > 0.5 || Math.abs(e[2] - y) > 0.5 })
 check("editing: no text moves when the editor opens", !!viewLines?.length && moved.length === 0, moved.length ? JSON.stringify(moved.map(([t, x, y]) => [t, x, y, editLines?.find((l) => l[0] === t)?.slice(1)])) : `${viewLines?.length} lines`)
 
+// 40. What animates in animates out: opening another card closes this one
+// by sliding it shut (its height goes through values in between), not at once.
+await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(500)
+// Two cards at least: add words through search, as a person would.
+await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(300)
+await page.fill("#search-input-modal", "tea"); await page.waitForTimeout(2500)
+await page.locator(".sr-row:not(.is-staged) .sr-add").nth(0).click(); await page.locator(".sr-row:not(.is-staged) .sr-add").nth(0).click()
+await page.click("#search-done"); await page.waitForTimeout(900)
+const wrappers = await page.$$eval("#my-cards-grid .card-wrapper[data-id]", (els) => els.map((e) => e.dataset.id))
+let heights = []
+if (wrappers.length >= 2) {
+    await page.locator(`#my-cards-grid [data-id="${wrappers[0]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(900)
+    heights = await page.evaluate(([a, b]) => new Promise((res) => {
+        const out = [], t0 = performance.now()
+        document.querySelector(`#my-cards-grid [data-id="${b}"] [data-action="edit-card"]`).click()
+        const tick = () => {
+            out.push(Math.round(document.querySelector(`#my-cards-grid [data-id="${a}"] .card`).getBoundingClientRect().height))
+            if (performance.now() - t0 < 350) requestAnimationFrame(tick); else res(out)
+        }
+        requestAnimationFrame(tick)
+    }), wrappers)
+    await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+}
+const between = new Set(heights.filter((h) => h < heights[0] && h > heights[heights.length - 1])).size
+check("editing: the card left for another slides shut", wrappers.length >= 2 && between >= 2, wrappers.length < 2 ? "fewer than two cards" : heights.join(" "))
+
+// 41. Sliders: sizes follow the drag at once (no animation of each step),
+// while a discrete change (orientation) still animates.
+await page.evaluate(() => window.openPrintDialog()); await page.waitForTimeout(800)
+const followsAtOnce = await page.evaluate(() => new Promise((res) => {
+    const card = () => document.querySelector("#preview-print .pp-card")
+    const slider = document.getElementById("size-print-hanzi") || document.querySelector('#print-modal input[type="range"]')
+    const before = card().getBoundingClientRect().height
+    // a slider step that changes the preview: the pinyin size on the back
+    const sl = document.getElementById("size-print-pinyin") || slider
+    sl.value = String(Number(sl.max)); sl.dispatchEvent(new Event("input", { bubbles: true }))
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        const running = card().getAnimations().length + card().querySelector(".ap-scale").getAnimations().length
+        res({ running, live: "liveInput" in document.documentElement.dataset })
+    }))
+}))
+await page.evaluate(() => window.resetTextSizes("print")); await page.waitForTimeout(400)
+const turns = await page.evaluate(() => new Promise((res) => {
+    document.querySelector('[data-print-orientation="landscape"]').click()
+    requestAnimationFrame(() => requestAnimationFrame(() => res(document.querySelector("#preview-print .pp-card").getAnimations().length + document.querySelector("#preview-print .pp-card .ap-scale").getAnimations().length)))
+}))
+await page.evaluate(() => document.querySelector('[data-print-orientation="portrait"]').click()); await page.waitForTimeout(400)
+await page.evaluate(() => window.closePrintDialog()); await page.waitForTimeout(500)
+check("sliders: no animation while dragging; orientation still animates", followsAtOnce.running === 0 && followsAtOnce.live && turns > 0, JSON.stringify({ ...followsAtOnce, turns }))
+
+// A meaning's checkbox has one size whatever the text size, and still takes
+// the dash's place exactly: no meaning moves when editing starts.
+const checkSizes = []
+const checkMoves = []
+for (const scale of [0.6, 1.8]) {
+    await page.evaluate((s) => document.documentElement.style.setProperty("--ui-english", s), scale); await page.waitForTimeout(200)
+    const id = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid [data-id]")].find((c) => c.querySelectorAll('[data-field="translation"] li').length)?.dataset.id)
+    const pos = () => page.evaluate((id) => [...document.querySelectorAll(`[data-id="${id}"] [data-field="translation"] li`)].map((li) => {
+        const r = document.createRange(); r.selectNodeContents(li.querySelector(".ce-def-text") ?? li); const q = r.getClientRects()[0]
+        return [Math.round(q.left * 10) / 10, Math.round(q.top * 10) / 10]
+    }), id)
+    const before = await pos()
+    await page.evaluate((id) => window.openEditModal(id), id); await page.waitForTimeout(700)
+    const after = await pos()
+    checkSizes.push(await page.evaluate(() => document.querySelector(".is-editing .ce-def-check")?.offsetWidth))
+    if (!before.length || before.some((p, i) => !after[i] || Math.abs(p[0] - after[i][0]) > 0.5 || Math.abs(p[1] - after[i][1]) > 0.5)) checkMoves.push(`${scale}: ${JSON.stringify([before, after])}`)
+    await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(500)
+}
+await page.evaluate(() => document.documentElement.style.removeProperty("--ui-english"))
+check("editing: the meaning checkbox keeps its size; no text moves at any size", !!checkSizes[0] && checkSizes[0] === checkSizes[1] && checkMoves.length === 0, `sizes ${checkSizes} ${checkMoves.join(" ")}`)
+
+// One segmented control everywhere: a label sits in the middle of its
+// segment, whatever width the segment is given (Study, Settings, Print).
+const offCentre = []
+const measureSegs = () => page.evaluate(() => [...document.querySelectorAll(".seg-control button")].filter((b) => b.offsetWidth).map((b) => {
+    const r = document.createRange(); r.selectNodeContents(b)
+    const t = r.getBoundingClientRect(), o = b.getBoundingClientRect()
+    return [b.textContent.trim(), Math.round(t.left - o.left), Math.round(o.right - t.right)]
+}))
+for (const [open, close] of [
+    ["window.openStudy(true)", "window.closeStudy()"],
+    ["window.toggleSettingsModal()", "window.toggleSettingsModal()"],
+    ["window.openPrintDialog()", "window.closePrintDialog()"],
+]) {
+    await page.evaluate(open); await page.waitForTimeout(800)
+    for (const [t, l, r] of await measureSegs()) if (Math.abs(l - r) > 1) offCentre.push(`${t} ${l}|${r}`)
+    await page.evaluate(close); await page.waitForTimeout(600)
+}
+check("segmented controls: every label centred in its segment", offCentre.length === 0, offCentre.join(", "))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

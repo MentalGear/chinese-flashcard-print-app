@@ -32,6 +32,22 @@ export function onOverlayOpen(f: (id: string) => void) {
 // window itself was resized, and not with reduced motion.
 const RESIZE_MS = 220
 const watched = new WeakSet<HTMLElement>()
+// Continuous input (a slider being dragged) changes sizes many times a
+// second; animating each change only makes them trail behind. While a slider
+// moves, and for a moment after, <html data-live-input> is set: size
+// animations (here, and the CSS ones keyed to it) stand aside.
+let liveTimer: ReturnType<typeof setTimeout> | null = null
+document.addEventListener(
+    "input",
+    (e) => {
+        if ((e.target as HTMLInputElement)?.type !== "range") return
+        document.documentElement.dataset.liveInput = ""
+        if (liveTimer) clearTimeout(liveTimer)
+        liveTimer = setTimeout(() => delete document.documentElement.dataset.liveInput, 300)
+    },
+    true,
+)
+const liveInput = () => "liveInput" in document.documentElement.dataset
 function animateSizeChanges(box: HTMLElement) {
     if (watched.has(box) || typeof ResizeObserver === "undefined") return
     watched.add(box)
@@ -45,7 +61,7 @@ function animateSizeChanges(box: HTMLElement) {
         if (running || !before || !r.width) return // mid-animation, or first sight / hidden
         if (before.vw !== now.vw || before.vh !== now.vh) return // the window changed, not the content
         if (Math.abs(before.h - now.h) < 2 && Math.abs(before.w - now.w) < 2) return
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || liveInput()) return
         const overflow = box.style.overflow
         box.style.overflow = "hidden"
         running = box.animate(

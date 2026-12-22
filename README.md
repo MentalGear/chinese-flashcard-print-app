@@ -113,6 +113,13 @@ This produces a single portable file that works without a server or additional a
 - `docs/`: Built site for GitHub Pages (generated, do not edit).
 - `ROADMAP.md`: Prioritized list of future features and improvements.
 
+## Design rules
+
+- **What animates in animates out.** A dialog fades out as it faded in, an editor slides shut as it slid open (whatever ends it), a held card eases back. A CSS transition goes on the element's base rule, not only on the state it enters, or leaving the state snaps. Exceptions are one-shot feedback, like the shake of a wrong quiz answer.
+- **View and edit are the same elements.** Card fields become editable in place (no form controls), so nothing moves when editing starts in any browser. A check measures every text line before and after.
+- **Colours are tokens.** Raw colours appear only in token definitions; a test fails otherwise.
+- **No page transition under a dialog.** A View Transition snapshots the whole page, dialogs included; none starts while a dialog fades or is open (transitions.ts).
+
 ## Credits and licenses
 
 - Dictionary data comes from [chinese-lexicon](https://github.com/peterolson/chinese-lexicon) by Peter Olson (ISC license), which includes:
