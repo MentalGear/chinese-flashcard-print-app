@@ -1097,10 +1097,16 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     const on = await tiles()
     await page.click("#btn-tile-progress"); await page.waitForTimeout(400)
     const off = await tiles()
+    const stripAbove = await page.evaluate(() => document.querySelector("#home-progress .hp").getBoundingClientRect().bottom <= document.querySelector("#start-view .section-title").getBoundingClientRect().top)
     await page.click("#home-progress .hp"); await page.waitForTimeout(700)
     const opened = await page.evaluate(() => document.getElementById("progress-view")?.style.display !== "none")
+    // Progress's own main action: Study now, saying what the session holds
+    const study = await page.evaluate(() => document.getElementById("pg-study")?.innerText.replace(/\n/g, " | ") ?? null)
+    await page.click("#pg-study"); await page.waitForTimeout(900)
+    const studying = await page.evaluate(() => !!document.querySelector("#study-modal.open"))
+    await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
-    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /due today/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened, JSON.stringify({ strip, before, on, off, opened }))
+    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /due today/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && /^Study (now|anyway) \| /.test(study ?? "") && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, studying }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

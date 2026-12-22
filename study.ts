@@ -14,6 +14,9 @@
 // otherwise it springs back. The cards below move up as the stack advances.
 // Answers are saved as they are given (review.ts schedules each card).
 import { canSay, sayWord } from "./audio.ts"
+import { ICON_STUDY } from "./ui.ts"
+import { whenText } from "./review.ts"
+export { ICON_STUDY, whenText }
 import { cardMainMeanings } from "./meanings.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_SPEAKER, esc } from "./ui.ts"
@@ -290,19 +293,6 @@ function resultsHtml(): string {
     </div>`
 }
 
-export function whenText(d: Date): string {
-    const now = new Date()
-    const mins = Math.round((d.getTime() - now.getTime()) / 60000)
-    if (mins <= 1) return "now"
-    if (mins < 60) return `in ${mins} minutes`
-    const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-    const days = Math.round((startOfDay(d) - startOfDay(now)) / 86400000)
-    const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    if (days === 0) return `today at ${time}`
-    if (days === 1) return "tomorrow"
-    if (days < 7) return `on ${d.toLocaleDateString([], { weekday: "long" })}`
-    return `on ${d.toLocaleDateString([], { day: "numeric", month: "short" })}`
-}
 
 // ── Revealing and answering ──────────────────────────────────────────────────
 
@@ -546,4 +536,3 @@ export function studyBadge(): string {
 }
 
 const ICON_DONE = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="study-done-icon"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>`
-export const ICON_STUDY = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="13" height="17" rx="2" transform="rotate(8 12 12)"/><rect x="4" y="5" width="13" height="17" rx="2"/></svg>`
