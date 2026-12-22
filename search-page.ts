@@ -5,7 +5,7 @@
 // collection is drawn as usual; one that isn't is drawn dashed, with Add on
 // its edge. Add puts it in the collection at once (it turns solid, with
 // Undo); Done, Escape or leaving the page ends the search.
-import { entries, getStatistics, loadDictionary, dictionaryReady } from "./dictionary.ts"
+import { dictionaryEntryFor, entries, entriesFor, getStatistics, loadDictionary, dictionaryReady } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { search } from "./search.ts"
@@ -40,15 +40,28 @@ function found(): any[] {
             return app.currentFilterHsk === "all" || stats.hskLevel === app.currentFilterHsk
         })
         .slice(0, MAX_RESULTS)
+        // search() returns copies (with a score); the dictionary's own entry
+        // is what cards are matched against (dictionaryEntryFor).
+        .map((r: any) => entriesFor(r.simp, r.pinyin).find((x) => x.definitions === r.definitions) ?? r)
 }
 
-const inCollection = (key: string) => getMyCards().find((c: any) => inUse(c) && wordKey(c) === key)
+// The results drawn last, by key. A key is the word plus its place among
+// entries with the same characters and reading (药 yào is two entries).
+const shown = new Map<string, any>()
+function keyOf(e: any): string {
+    const k = wordKey(e)
+    const same = entriesFor(e.simp, e.pinyin)
+    return same.length > 1 ? `${k}#${same.indexOf(e)}` : k
+}
+// The collection's card for this entry, if any.
+const inCollection = (e: any) => getMyCards().find((c: any) => inUse(c) && wordKey(c) === wordKey(e) && dictionaryEntryFor(c) === e)
 
 // One word as a result: the collection's own card if it is there, else a
 // card made from the dictionary entry, drawn dashed.
 function resultHtml(e: any): string {
-    const key = wordKey(e)
-    const mine = inCollection(key)
+    const key = keyOf(e)
+    shown.set(key, e)
+    const mine = inCollection(e)
     const result: SearchResult = { state: mine ? (app.searchAdded.has(mine.id) ? "added" : "in") : "ghost", key }
     const card = mine ?? { ...cardFor(e), id: `sr-${key}` }
     return app.collectionListView ? cardListHtml(card, result) : cardHtml(card, "both", { result })
@@ -67,6 +80,7 @@ export function searchPageHtml(): string {
         return note("Getting the dictionary…", "One moment.")
     }
     const list = found()
+    shown.clear()
     if (!list.length) {
         const where = app.currentFilterHsk === "all" ? "" : ` in HSK ${app.currentFilterHsk}`
         return note(`No words found for “${esc(app.searchTerm.trim())}”${where}`, "Try English, pinyin without tones, or fewer letters.")
@@ -79,7 +93,7 @@ export function searchPageHtml(): string {
 // (and the search field keeps its caret).
 function redrawResult(key: string, cls: string) {
     const old = document.querySelector<HTMLElement>(`#my-cards-grid [data-sr-key="${CSS.escape(key)}"]`)
-    const e = entries.find((x: any) => wordKey(x) === key)
+    const e = shown.get(key)
     if (!old || !e) return renderMyCards()
     const t = document.createElement("template")
     t.innerHTML = resultHtml(e).trim()
@@ -95,8 +109,8 @@ function redrawResult(key: string, cls: string) {
 
 function addWord(key: string) {
     const name = app.currentCollection
-    const e = entries.find((x: any) => wordKey(x) === key)
-    if (!name || !Object.hasOwn(app.collections, name) || !e || inCollection(key)) return
+    const e = shown.get(key)
+    if (!name || !Object.hasOwn(app.collections, name) || !e || inCollection(e)) return
     const card = cardFor(e)
     const col = app.collections[name]!
     col.cards = [card, ...col.cards]
@@ -107,7 +121,8 @@ function addWord(key: string) {
 }
 function undoWord(key: string) {
     const name = app.currentCollection
-    const mine = inCollection(key)
+    const e = shown.get(key)
+    const mine = e && inCollection(e)
     if (!name || !mine || !app.searchAdded.has(mine.id)) return
     const col = app.collections[name]!
     col.cards = col.cards.filter((c: any) => c.id !== mine.id)

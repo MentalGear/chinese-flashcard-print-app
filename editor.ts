@@ -1,4 +1,4 @@
-import { entries, loadDictionary, dictionaryReady } from "./dictionary.ts"
+import { dictionaryEntryFor, entries, loadDictionary, dictionaryReady } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish } from "./ui.ts"
 import { shownIndices } from "./meanings.ts"
@@ -41,9 +41,7 @@ export function editingCard() {
     if (!app.editingCardId || !app.currentCollection || !Object.hasOwn(app.collections, app.currentCollection)) return null
     return app.collections[app.currentCollection]!.cards.find((c) => c.id === app.editingCardId) ?? null
 }
-export function dictionaryEntryFor(card: any) {
-    return entries.find((x: any) => x.simp === card.simp && x.pinyin === card.pinyin)
-}
+export { dictionaryEntryFor }
 
 // The meanings, as checkboxes (show on the card) with editable text. The
 // ones the card shows come first, exactly as on the card (meanings.ts picks

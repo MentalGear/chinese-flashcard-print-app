@@ -538,6 +538,34 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 @keyframes sr-settle { from { transform: scale(.97); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .sr-just-added .card, .cl-row.sr-just-added, .sr-just-undone .card, .cl-row.sr-just-undone { animation: none; } }
 
+/* ── TOPICS in New collection (topics-ui.ts) ─── */
+.col-topics { margin-top: 20px; }
+.tp-intro { margin: 0 0 10px; color: var(--label); font-size: .9rem; }
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.tp-topic {
+  display: grid; gap: 2px; text-align: left; padding: 10px 12px; cursor: pointer; font: inherit; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color .15s, background-color .15s;
+}
+.tp-topic:hover { border-color: var(--border); background: var(--card-hover-bg); }
+.tp-topic.is-suggested { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+.tp-title { font-weight: 700; color: var(--primary); }
+.tp-scene { font-size: .82rem; color: var(--secondary); }
+.tp-count { font-size: .78rem; color: var(--label); }
+.tp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tp-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: .85rem; font-weight: 600; color: var(--secondary); background: var(--bg); border: 1px solid var(--line);
+}
+.tp-chip[aria-pressed="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+.tp-chip-n { font-variant-numeric: tabular-nums; opacity: .85; }
+.tp-words { display: grid; border-top: 1px solid var(--line-faint); }
+.tp-word { display: grid; grid-template-columns: auto 3.2em 6.5em minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--line-faint); cursor: pointer; }
+.tp-word.is-level-off { opacity: .45; cursor: default; }
+.tp-hanzi { font-family: var(--font-chinese), var(--font-head); font-size: 1.3rem; color: var(--primary); }
+.tp-pinyin { font-weight: 600; color: var(--primary); font-size: .9rem; }
+.tp-meaning { color: var(--ink); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ── PROGRESS (progress.ts) ───────────────────── */
 .progress-body { max-width: 1100px; margin: 0 auto; display: grid; gap: 28px; }
 .pg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -2043,9 +2071,11 @@ back already landscape */
     </header>
     <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
       <div class="form-row">
-        <label>Collection Name</label>
-        <input type="text" id="col-name-input" class="ui-input" placeholder="My New Collection..." autocomplete="off">
+        <label for="col-name-input">Name</label>
+        <input type="text" id="col-name-input" class="ui-input" placeholder="For example: Trip to Beijing" autocomplete="off">
       </div>
+      <!-- New collection: start from a topic (topics-ui.ts) -->
+      <div class="col-topics" id="col-topics" hidden></div>
     </div>
     <footer class="modal-footer" style="padding: 15px 25px; border-top: 1px solid var(--border); background: var(--card-bg); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
       <div style="display: flex; gap: 10px; flex-wrap: wrap;">

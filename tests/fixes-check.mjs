@@ -859,6 +859,21 @@ check("search in the page: own cards, dashed others, Add and Undo in place, Esca
     s2.added === 0 && s2.ghosts === s0.ghosts && parseInt(s2.count) === parseInt(s0.count) && ended,
     JSON.stringify({ opened, s0, s1, s2, othersKept, ended }))
 
+// New collection from a topic: the name suggests it, a level chip leaves
+// those words out, and Create makes the collection with the words chosen.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+await page.click("#btn-new-collection"); await page.waitForTimeout(500)
+await page.fill("#col-name-input", "Doctor visit"); await page.waitForTimeout(300)
+const firstTopic = await page.evaluate(() => document.querySelector(".tp-topic")?.dataset.topic + ":" + document.querySelector(".tp-topic")?.classList.contains("is-suggested"))
+await page.click('[data-topic="doctor"]'); await page.waitForTimeout(300)
+const all = await page.evaluate(() => document.querySelectorAll(".tp-word input:checked").length)
+const lastChipN = parseInt(await page.locator(".tp-chip .tp-chip-n").last().textContent())
+await page.locator(".tp-chip").last().click(); await page.waitForTimeout(300)
+const chosen = await page.evaluate(() => document.querySelectorAll(".tp-word input:checked").length)
+await page.click("#btn-save-collection"); await page.waitForTimeout(900)
+const made = await page.evaluate(() => [document.getElementById("collection-title-text")?.textContent, parseInt(document.getElementById("card-count")?.textContent ?? "0")])
+check("new collection from a topic: suggested by name, levels, words chosen", firstTopic === "doctor:true" && chosen === all - lastChipN && made[0] === "Doctor visit" && made[1] === chosen, JSON.stringify({ firstTopic, all, lastChipN, chosen, made }))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
