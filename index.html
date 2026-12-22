@@ -281,24 +281,46 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* ── APP SHELL ─────────────────────────────────── */
 .app { display: flex; flex-direction: column; height: 100vh; }
 
-.topbar {
-  color: var(--on-bar); padding: 0 28px; min-height: 60px;
-  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
-  box-shadow: 0 2px 6px var(--shadow); z-index: 210;
-  position: sticky; top: 0;
-  view-transition-name: top-bar;
+/* ── BARS (bars.ts) ─────────────────────────────
+   Two bars in the page's column, around the canvas: the main bar (the
+   screen's main actions) and the secondary bar (Settings, Print, view
+   switches). Desktop: main on top, secondary at the bottom. Phones
+   (data-vp="narrow"): swapped by flex order, main actions under the thumb. */
+.bar {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 0 24px;
+  color: var(--on-bar); z-index: 210; --control-h: 36px;
 }
-
-@media (max-width: 600px) {
-  .topbar { padding: 0 12px; gap: 8px; min-height: 52px; }
-  #btn-print-main .btn-label { display: none; }
+.bar .btn { padding: 0 14px; font-size: .85rem; }
+.bar-main { order: 0; min-height: 60px; view-transition-name: top-bar; }
+.bar-secondary { order: 2; min-height: 54px; padding-bottom: env(safe-area-inset-bottom); view-transition-name: bottom-bar; }
+.bar-actions, .bar-group { display: flex; align-items: center; gap: 10px; }
+.bar-actions { margin-left: auto; }
+.bar-group-end { margin-left: auto; }
+.bar-logo {
+  border: 0; padding: 0; background: none; cursor: pointer;
+  font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em;
 }
-.topbar { --control-h: 34px; }  /* top bar buttons and the view switch share this height */
-.topbar .btn { padding: 0 14px; font-size: .85rem; }
-.topbar-logo { font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em; }
+.bar-icon { flex: none; }
+.bar-icon-btn { width: var(--control-h); padding: 0 !important; justify-content: center; }
+.bar-hanzi { font-size: 1.3rem; font-family: var(--font-chinese), var(--font-head); line-height: 1; }
+/* The Study count, inverted on a button in the action colour. */
+.btn-primary .study-badge { background: var(--on-action); color: var(--action); }
+.bar .btn { position: relative; }
+/* Phones: the main actions share the bottom bar as equal tabs, icon over
+   label; the secondary bar on top shows icons only. */
+:root[data-vp="narrow"] .bar { padding: 0 12px; gap: 8px; }
+:root[data-vp="narrow"] .bar-main { order: 2; min-height: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+:root[data-vp="narrow"] .bar-secondary { order: 0; min-height: 52px; padding-bottom: 0; }
+:root[data-vp="narrow"] .bar-logo { display: none; }
+:root[data-vp="narrow"] .bar-actions { margin: 0; flex: 1; gap: 8px; }
+:root[data-vp="narrow"] .bar-actions .btn { flex: 1 1 0; min-width: 0; height: 52px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 6px; font-size: .78rem; border-radius: 12px; }
+:root[data-vp="narrow"] .bar-actions .bar-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+:root[data-vp="narrow"] .bar-actions .study-badge { position: absolute; top: 4px; right: calc(50% - 26px); margin: 0; }
+:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *) { width: var(--control-h); padding: 0 !important; justify-content: center; }
+:root[data-vp="narrow"] .bar-secondary .bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 
-.canvas { flex: 1; overflow-y: auto; padding: 0 24px calc(var(--bar-h) + env(safe-area-inset-bottom) + 24px); }
+.canvas { flex: 1; overflow-y: auto; padding: 0 24px 24px; order: 1; }
 /* .view-section { padding-top: 32px; } */
 
 .section-title {
@@ -672,15 +694,6 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 
 
 /* ── BOTTOM BAR ────────────────────────────────── */
-.bottombar {
-  position: fixed; bottom: 0; left: 0; right: 0;
-  height: calc(var(--bar-h) + env(safe-area-inset-bottom));
-  display: flex; align-items: center;
-  justify-content: center; gap: 16px;
-  padding: 0 24px env(safe-area-inset-bottom);
-  box-shadow: 0 -2px 16px var(--shadow); z-index: 200;
-  view-transition-name: bottom-bar;
-}
 .btn {
   display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: var(--control-h);
   border: none; border-radius: var(--radius); font-family: var(--font-body);
@@ -746,24 +759,17 @@ dialog.overlay::backdrop { background: transparent; }
 }
 .reset-btn-label:hover { color: var(--secondary); }
 
-.topbar, .bottombar {
-  background: var(--bar-bg);
-  color: var(--on-bar);
-}
+.bar { background: var(--bar-bg); color: var(--on-bar); }
 
 /* ── MAIN ACTION IN THE BOTTOM BAR ─────────────── */
 .btn-cta { background: var(--cta-bg); color: var(--on-cta); }
 
 /* ── LIGHT BARS (Linen, Linen Dark) ─────────────── */
-.topbar { border-bottom: 1px solid var(--bar-border); box-shadow: none; }
-.bottombar { border-top: 1px solid var(--bar-border); box-shadow: 0 -4px 16px var(--shadow); }
-.bar-corner-left { position: absolute; left: 24px; display: flex; align-items: center; }
-.bar-settings { padding: 0 16px 0 12px; }
-.bar-settings .bar-icon { flex: none; }
-/* Small screens: the gear alone, square like the other bar buttons. */
-:root:is([data-vp="narrow"], [data-vp="short"]) .bar-settings { width: var(--control-h); padding: 0; justify-content: center; }
-:root:is([data-vp="narrow"], [data-vp="short"]) .bar-settings .bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-:root:is([data-vp="narrow"], [data-vp="short"]) .bar-corner-left { left: 14px; }
+/* A bar's edge faces the canvas: below a bar on top, above one at the bottom. */
+.bar-main { border-bottom: 1px solid var(--bar-border); }
+.bar-secondary { border-top: 1px solid var(--bar-border); box-shadow: 0 -4px 16px var(--shadow); }
+:root[data-vp="narrow"] .bar-main { border-bottom: 0; border-top: 1px solid var(--bar-border); box-shadow: 0 -4px 16px var(--shadow); }
+:root[data-vp="narrow"] .bar-secondary { border-top: 0; border-bottom: 1px solid var(--bar-border); box-shadow: none; }
 
 /* ── LABELS ──────────────────────────────────── */
 /* Plain sentence-case labels in the app. Printed cards are unchanged. */
@@ -994,9 +1000,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ring-fill { stroke: var(--focus); stroke-linecap: round; stroke-dasharray: var(--len); stroke-dashoffset: var(--off); animation: study-ring .9s var(--vt-ease, ease-out) both; }
 @keyframes study-ring { from { stroke-dashoffset: var(--len); } }
 /* The Study button's count */
-.ch-study { position: relative; }
 .study-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--focus); color: var(--on-action); font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; }
-@media (max-width: 600px) { .study-badge { position: absolute; top: -5px; right: -5px; margin: 0; } }
 :root[data-vp="short"] .study-card { width: min(70vw, 420px); padding: 16px 20px 30px; }
 :root[data-vp="short"] .study-card .sc-hanzi { font-size: 3.6rem !important; }
 :root[data-vp="short"] .sc-pinyin { margin-top: 8px; font-size: 1.4rem; }
@@ -1011,11 +1015,11 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .empty-note-title { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.25rem; color: var(--secondary); margin: 0 0 6px; }
 .empty-note p { margin: 0; }
 /* Nothing to show as cards or list: the switch has nothing to switch. */
-:root.archive-empty #topbar-view-switch { visibility: hidden; }
+:root.archive-empty .bar .view-switch { visibility: hidden; }
 /* ── TOUCH ───────────────────────────────────── */
 /* Fingers need about 44px: controls grow on touch screens. */
 @media (pointer: coarse) {
-  .topbar { --control-h: 40px; }
+  .bar { --control-h: 40px; }
   :root { --def-check: 20px; }
   .pd-check input { width: 22px; height: 22px; }
   .ce-icon { width: 44px; }
@@ -1445,21 +1449,16 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* Short screens (phone in landscape, keyboard up): the header scrolls away
    with the cards instead of staying, and the bars get thinner. */
 :root[data-vp="short"] .collection-view-header { position: static; }
-:root[data-vp="short"] .topbar { min-height: 44px; }
-/* While a card is edited on a short screen, the bottom bar slides away. */
-.bottombar { transition: transform .2s var(--vt-ease, ease-out); }
-:root:is([data-vp="short"], [data-vp="narrow"]) body.is-editing .bottombar { transform: translateY(110%); }
-/* Choosing cards to print on a phone: the two buttons take the whole bar. */
-@media (max-width: 600px) {
-  body:has(#bottombar-selection[style*="flex"]) :is(#btn-settings-toggle-container, #bottombar-settings) { display: none !important; }
-  #bottombar-selection .btn { flex: 1; }
-  #bottombar-selection { width: 100%; }
-}
+:root[data-vp="short"] .bar { min-height: 44px; }
+/* While typing on a small screen, the bar at the bottom makes room for the
+   keyboard: the main bar on phones, the secondary one on a short screen. */
+:root[data-vp="narrow"] body:has(#my-cards-grid [contenteditable]:focus, #collection-title-input:focus) .bar-main,
+:root[data-vp="short"] body:has(#my-cards-grid [contenteditable]:focus, #collection-title-input:focus) .bar-secondary { display: none; }
 
 /* ── PAPER TEXTURE ─────────────────────────────── */
 /* app.ts sets --paper-texture from Appearance → Background texture. The page
    and both bars share it (fixed, so the grain lines up); cards stay plain. */
-body, .topbar, .bottombar { background-image: var(--paper-texture, none); background-attachment: fixed; }
+body, .bar { background-image: var(--paper-texture, none); background-attachment: fixed; }
 
 /* ── DIALOGS AS SHEETS ───────────────────────── */
 /* app.ts sets data-vp from the visible area (visualViewport), which shrinks
@@ -1578,7 +1577,7 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
 :where(button, a, select, input, [tabindex]):focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;
 }
-.topbar :focus-visible, .bottombar :focus-visible { outline-color: var(--on-bar); }
+.bar :focus-visible { outline-color: var(--on-bar); }
 
 /* ── PRINT COLORS ──────────────────────────────── */
 /* In dark themes app.ts gives #print-area and the preview data-theme="linen",
@@ -1910,27 +1909,10 @@ back already landscape */
 </head>
 <body>
 <div class="app">
-  <!-- TOP BAR -->
-  <header class="topbar">
-    <div style="display: flex; align-items: center; gap: 8px; cursor: pointer; flex-shrink: 0;" onclick="window.showStartView()">
-      <span class="topbar-logo">Chinese Cards</span>
-    </div>
-
-    <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
-      <!-- Cards / List switch for every page (filled by app.ts) -->
-      <div id="topbar-view-switch"></div>
-      <!-- Print button + dropdown (only shown in collection view) -->
-      <div id="btn-print-topbar-container" style="display: none; position: relative;">
-        <button class="btn btn-secondary" id="btn-print-main" onclick="window.openPrintDialog()" aria-haspopup="dialog">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0" aria-hidden="true">
-            <path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>
-          </svg>
-          <span class="btn-label">Print</span>
-        </button>
-      </div>
-
-      <button id="btn-topbar-nav" class="btn btn-secondary" onclick="window.showArchiveView()" style="display:none;">Archive</button>
-    </div>
+  <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
+  <header class="bar bar-main" id="bar-main">
+    <button type="button" class="bar-logo" onclick="window.showStartView()" title="Collections">Chinese Cards</button>
+    <div class="bar-actions" id="bar-main-actions"></div>
   </header>
 
   <!-- MAIN CANVAS -->
@@ -1939,9 +1921,6 @@ back already landscape */
     <section id="start-view" class="view-section" style="">
       <div class="section-head">
         <h2 class="section-title">My Collections</h2>
-        <div class="section-actions">
-          <button class="btn btn-secondary" id="btn-quiz-all" onclick="window.quizAll()" title="A quiz on the words of every collection">Quiz all<span id="quiz-all-badge"></span></button>
-        </div>
       </div>
       <div class="collections-grid" id="collections-grid"></div>
     </section>
@@ -1968,40 +1947,10 @@ back already landscape */
     </section>
   </main>
 
-  <!-- BOTTOM BAR -->
-  <nav class="bottombar" id="bottombar">
-    <!-- View Toggle (Left corner) — card vs list; shown only in collection view -->
-    <!-- Card/list switch: in the collection header (app.ts viewSwitchHtml) -->
-
-    <div id="bottombar-start" style="display: flex; gap: 16px; align-items: center;">
-      <button class="btn btn-secondary btn-cta" onclick="window.newCollection()">
-        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> New Collection
-      </button>
-    </div>
-
-    <div id="bottombar-default" style="display: none; gap: 16px; align-items: center;">
-      <button class="btn btn-secondary btn-cta" onclick="window.openAddModal()">
-        <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Cards
-      </button>
-    </div>
-    <div id="bottombar-edit" style="display: none; gap: 16px; align-items: center;">
-        <button class="btn btn-secondary" onclick="window.finishCollectionEditing(false)">Cancel</button>
-        <button class="btn btn-primary btn-cta" onclick="window.finishCollectionEditing(true)">Save changes</button>
-    </div>
-    <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
-        <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
-        <button class="btn btn-secondary" id="btn-confirm-pdf" onclick="window.confirmPrintSelection('pdf')" disabled>Save PDF</button>
-        <button class="btn btn-secondary btn-cta print-only-item" id="btn-confirm-print" onclick="window.confirmPrintSelection('print')" disabled>Choose cards to print</button>
-    </div>
-
-    <!-- Settings (left corner): written out; just the gear on small screens. -->
-    <div id="bottombar-settings" class="bar-corner bar-corner-left">
-      <button type="button" class="btn btn-secondary bar-settings" id="btn-settings" onclick="window.toggleSettingsModal()" aria-haspopup="dialog" title="Settings"><svg class="bar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="bar-label">Settings</span></button>
-    </div>
-
-    <!-- Hanzi style toggle (right corner, collection view) -->
-    <div id="btn-settings-toggle-container" style="position: absolute; right: 24px; display: flex; align-items: center; gap: 8px;">
-    </div>
+  <!-- SECONDARY BAR: Settings, Print, view switches (bars.ts). Bottom on desktop, top on phones. -->
+  <nav class="bar bar-secondary" id="bar-secondary" aria-label="Settings and view">
+    <div class="bar-group" id="bar-secondary-start"></div>
+    <div class="bar-group bar-group-end" id="bar-secondary-end"></div>
   </nav>
 
   <style>

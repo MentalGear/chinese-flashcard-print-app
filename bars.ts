@@ -1,0 +1,117 @@
+// ── The two bars ────────────────────────────────────────────────────────────
+// One bar holds the screen's main actions (Study, Add, or Cancel and Save
+// while editing), the other the secondary ones (Settings, Print, the view
+// switches). Desktop: the main bar is on top and the secondary one at the
+// bottom. Phones swap them, so the main actions are under the thumb (CSS,
+// :root[data-vp="narrow"], index.html BARS). Both are drawn here from app
+// state alone: every screen gets the same bars, and no part of a bar can be
+// left showing what the previous screen needed.
+import { app, getMyCards } from "./state.ts"
+import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
+import { viewSwitchHtml } from "./render.ts"
+import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF } from "./ui.ts"
+import { updatePrintSelectionButton } from "./print.ts"
+import { isPendingDelete } from "./pending-delete.ts"
+
+const svg = (paths: string, size = 18) =>
+    `<svg class="bar-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
+const ICON_PLUS = svg(`<path d="M12 5v14M5 12h14"/>`)
+const ICON_GEAR = svg(
+    `<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`,
+)
+const ICON_PRINT = svg(`<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>`)
+const ICON_ARCHIVE = svg(`<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`)
+const ICON_COPY = svg(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>`)
+
+interface Btn {
+    label: string
+    icon?: string
+    onclick?: string
+    attrs?: string
+    id?: string
+    primary?: boolean
+    extra?: string
+    title?: string
+    cls?: string
+}
+// A bar button: icon and label. Where a bar shows icons only (the secondary
+// bar on phones), the label stays for screen readers.
+const button = (b: Btn) =>
+    `<button type="button" class="btn ${b.primary ? "btn-primary" : "btn-secondary"} bar-btn${b.cls ? " " + b.cls : ""}" ${b.id ? `id="${b.id}"` : ""} ${b.onclick ? `onclick="${b.onclick}"` : ""} ${b.attrs ?? ""} title="${b.title ?? b.label}">${b.icon ?? ""}<span class="bar-label">${b.label}</span>${b.extra ?? ""}</button>`
+
+/** The 字 switch, drawn in the current hanzi style so it shows it. */
+function hanziToggleHtml(): string {
+    const book = document.documentElement.style.getPropertyValue("--font-chinese").includes("book")
+    const label = book ? "Hanzi style: Book. Switch to Clean" : "Hanzi style: Clean. Switch to Book"
+    return `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-font-toggle" onclick="window.cycleChineseFont()" title="${label}" aria-label="${label}"><span class="bar-hanzi" aria-hidden="true">字</span></button>`
+}
+
+const settingsButton = () => button({ id: "btn-settings", label: "Settings", icon: ICON_GEAR, onclick: "window.toggleSettingsModal()", attrs: 'aria-haspopup="dialog"' })
+
+function mainActions(): string {
+    const v = app.currentView
+    if (v === "collection" && app.printSelectionMode)
+        return (
+            button({ label: "Cancel", onclick: "window.cancelPrintSelection()" }) +
+            button({ id: "btn-confirm-pdf", label: "Save PDF", onclick: "window.confirmPrintSelection('pdf')", attrs: "disabled" }) +
+            button({ id: "btn-confirm-print", label: "Choose cards to print", primary: true, onclick: "window.confirmPrintSelection('print')", attrs: "disabled", cls: "print-only-item" })
+        )
+    if (v === "collection" && app.editingCollection)
+        return (
+            button({ label: "Cancel", onclick: "window.finishCollectionEditing(false)" }) +
+            button({ id: "btn-save-collection-edit", label: "Save changes", primary: true, onclick: "window.finishCollectionEditing(true)" })
+        )
+    if (v === "collection")
+        return (
+            button({ id: "btn-study", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.studyCollection()", title: "Study these cards", extra: studyBadge() }) +
+            button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, primary: true, onclick: "window.openAddModal()", title: "Add cards" })
+        )
+    if (v === "start") {
+        const any = Object.values(app.collections).some((c: any) => c.cards.length)
+        return (
+            button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.quizAll()", title: "Study the words of every collection", extra: quizAllBadge(), attrs: any ? "" : "disabled" }) +
+            button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, primary: true, onclick: "window.newCollection()" })
+        )
+    }
+    return ""
+}
+
+function secondaryActions(): { start: string; end: string } {
+    const v = app.currentView
+    const start = settingsButton()
+    if (v === "collection" && app.printSelectionMode) return { start, end: viewSwitchHtml() }
+    if (v === "collection" && app.editingCollection)
+        return {
+            start,
+            end:
+                button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
+                button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" }),
+        }
+    if (v === "collection") {
+        const hidden = getMyCards().filter((c: any) => c.hidden && !isPendingDelete(c.id)).length
+        const eye = hidden
+            ? `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${app.showHiddenCards ? " toggle-active" : ""}" id="btn-toggle-hidden" onclick="window.toggleShowHidden()" aria-pressed="${app.showHiddenCards}" title="${app.showHiddenCards ? "Back to the cards in use" : `Show the ${hidden} hidden ${hidden === 1 ? "card" : "cards"}`}" aria-label="Show hidden cards">${app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF}</button>`
+            : ""
+        return {
+            start: start + button({ id: "btn-print-main", label: "Print", icon: ICON_PRINT, onclick: "window.openPrintDialog()", attrs: 'aria-haspopup="dialog"' }),
+            end: eye + viewSwitchHtml() + hanziToggleHtml(),
+        }
+    }
+    if (v === "archive")
+        return { start, end: button({ id: "btn-topbar-nav", label: "Collections", icon: ICON_ARROW_LEFT, onclick: "window.showStartView()" }) + viewSwitchHtml() }
+    return { start, end: button({ id: "btn-topbar-nav", label: "Archive", icon: ICON_ARCHIVE, onclick: "window.showArchiveView()" }) + viewSwitchHtml() }
+}
+
+/** Draws both bars for the current screen and state. */
+export function renderBars() {
+    const main = document.getElementById("bar-main-actions")
+    const start = document.getElementById("bar-secondary-start")
+    const end = document.getElementById("bar-secondary-end")
+    if (!main || !start || !end) return
+    main.innerHTML = mainActions()
+    const sec = secondaryActions()
+    start.innerHTML = sec.start
+    end.innerHTML = sec.end
+    if (app.printSelectionMode) updatePrintSelectionButton()
+}
+;(window as any).renderBars = renderBars
