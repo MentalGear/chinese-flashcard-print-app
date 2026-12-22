@@ -1,3 +1,4 @@
+import { chosenTopicCards, resetTopics, setupTopics, topicChosen } from "./topics-ui.ts"
 import { app } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { saveState } from "./persist.ts"
@@ -10,8 +11,9 @@ export let isRenameMode = false
 ;(window as any).newCollection = () => {
     selectedCollectionName = null
     isRenameMode = false
+    resetTopics(true)
     const title = document.getElementById("col-modal-title")
-    if (title) title.textContent = "New Collection"
+    if (title) title.textContent = "New collection"
     const deleteBtn = document.getElementById(
         "btn-delete-collection-from-modal",
     )
@@ -32,8 +34,11 @@ export let isRenameMode = false
 ;(window as any).renameCollection = (oldName: string) => {
     selectedCollectionName = oldName
     isRenameMode = true
+    resetTopics(false)
+    const save = document.getElementById("btn-save-collection")
+    if (save) save.textContent = "Save"
     const title = document.getElementById("col-modal-title")
-    if (title) title.textContent = "Edit Collection"
+    if (title) title.textContent = "Edit collection"
     const deleteBtn = document.getElementById(
         "btn-delete-collection-from-modal",
     )
@@ -133,6 +138,8 @@ document.addEventListener("click", (e) => {
     popDialogEntry("collection")
 }
 
+setupTopics()
+
 // Enter in the name field saves, like the Save button.
 document.getElementById("col-name-input")?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return
@@ -174,9 +181,15 @@ document
                 alert(nameTakenMessage(name))
                 return
             }
+            // Words from a topic go into a new collection only, never one
+            // that already has this name.
+            if (topicChosen() && Object.hasOwn(app.collections, name)) {
+                alert(nameTakenMessage(name))
+                return
+            }
             if (!Object.hasOwn(app.collections, name)) {
                 app.collections[name] = {
-                    cards: [],
+                    cards: chosenTopicCards(),
                     lastModified: Date.now(),
                     createdAt: Date.now(),
                 }
