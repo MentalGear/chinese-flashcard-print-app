@@ -9,7 +9,8 @@
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { viewSwitchHtml } from "./render.ts"
-import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF, esc } from "./ui.ts"
+import { addedCount } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
 import { dueForecast, isStruggling, nextDue, studyPool } from "./review.ts"
@@ -25,6 +26,7 @@ const ICON_PRINT = svg(`<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" heig
 const ICON_ARCHIVE = svg(`<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`)
 const ICON_STRUGGLE = svg(`<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>`) // a line going down
 const ICON_CHART = svg(`<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`)
+const ICON_SEARCH = svg(`<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`)
 const ICON_COPY = svg(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>`)
 
 interface Btn {
@@ -62,8 +64,21 @@ function hanziToggleHtml(): string {
 
 const settingsButton = () => button({ id: "btn-settings", label: "Settings", icon: ICON_GEAR, onclick: "window.toggleSettingsModal()", attrs: 'aria-haspopup="dialog"' })
 
+// While searching: the field, the HSK filter and Done.
+function searchBarHtml(): string {
+    const n = addedCount()
+    const levels = ["all", 1, 2, 3, 4, 5, 6]
+        .map((l) => `<option value="${l}"${app.currentFilterHsk === l ? " selected" : ""}>${l === "all" ? "Any HSK" : `HSK ${l}`}</option>`)
+        .join("")
+    return `<label class="bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="ui-input search-input" type="search" placeholder="Search English or pinyin" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
+        <select id="search-page-hsk" class="ui-input search-hsk" aria-label="HSK level">${levels}</select>
+        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()">${doneLabel(n)}</button>`
+}
+const doneLabel = (n: number) => (n ? `Done · ${n} added` : "Done")
+
 function mainActions(): string {
     const v = app.currentView
+    if (v === "collection" && app.searching) return searchBarHtml()
     if (v === "collection" && app.printSelectionMode)
         return (
             button({ label: "Cancel", onclick: "window.cancelPrintSelection()" }) +
@@ -92,7 +107,7 @@ function mainActions(): string {
 function secondaryActions(): { start: string; end: string } {
     const v = app.currentView
     const start = settingsButton()
-    if (v === "collection" && app.printSelectionMode) return { start, end: viewSwitchHtml() }
+    if (v === "collection" && (app.printSelectionMode || app.searching)) return { start, end: viewSwitchHtml() }
     if (v === "collection" && app.editingCollection)
         return {
             start,
@@ -140,7 +155,13 @@ export function renderBars() {
     const start = document.getElementById("bar-secondary-start")
     const end = document.getElementById("bar-secondary-end")
     if (!main || !start || !end) return
-    main.innerHTML = mainActions()
+    const searching = app.currentView === "collection" && app.searching
+    document.getElementById("bar-main")?.classList.toggle("is-search", searching)
+    // Searching with the field already there: only Done's count changes, so
+    // the field keeps its text, caret and keyboard.
+    const done = document.getElementById("search-page-done")
+    if (searching && document.getElementById("search-page-input") && done) done.textContent = doneLabel(addedCount())
+    else main.innerHTML = mainActions()
     const sec = secondaryActions()
     start.innerHTML = sec.start
     end.innerHTML = sec.end

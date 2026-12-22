@@ -15,7 +15,7 @@ import { rememberSaved } from "./changes.ts"
 import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, pushHistory, replaceHistory, topOverlay } from "./dialogs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
-import { renderDictionary, scheduleSearch, searchChanges, startStaging, updateSearchMore } from "./search-dialog.ts"
+import { endSearch, setupSearchPage } from "./search-page.ts"
 import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
 import { speak, chineseVoice } from "./review.ts"
@@ -29,7 +29,6 @@ import "./persist.ts"
 import "./dialogs.ts"
 import "./render.ts"
 import "./print.ts"
-import "./search-dialog.ts"
 import "./editor.ts"
 import "./collections.ts"
 import "./appearance.ts"
@@ -176,25 +175,6 @@ export async function init() {
             document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
             finishEditing(true)
             return
-        }
-        // Leaving the search dialog with unsaved picks: ask before dropping them.
-        const addOpen = document.getElementById("add-card-modal")?.classList.contains("open")
-        if (addOpen) {
-            const { added, removed } = searchChanges()
-            if (added || removed) {
-                pushDialogEntry("add")
-                confirmDialog({
-                    title: "Discard changes?",
-                    desc: [added && `${added} card${added === 1 ? "" : "s"} to add`, removed && `${removed} to remove`].filter(Boolean).join(" and ") + " will not be saved.",
-                    confirmLabel: "Discard",
-                    onConfirm: () => {
-                        startStaging()
-                        history.back()
-                    },
-                })
-                return
-            }
-            ;(window as any).closeAddModal()
         }
         // Close all modals first
         const hadDialog = !!document.querySelector(".overlay.open")
@@ -380,7 +360,6 @@ export function setupDelegatedActions() {
             const card = getMyCards().find((c) => c.id === el.closest<HTMLElement>("[data-id]")?.dataset.id)
             if (card) speak(card.simp)
         },
-        "toggle-result": (el) => (window as any).toggleCard(el.dataset.simp || "", el),
         // Choosing cards to print: a tap anywhere on the card picks it.
         "select-card": (el) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
@@ -417,12 +396,7 @@ export function setupEventListeners() {
     setupCardEditor()
     setupHoldToEdit()
     setupThemePicker()
-    const si = document.getElementById("search-input-modal") as HTMLInputElement
-    if (si) {
-        si.addEventListener("input", () => scheduleSearch(si.value))
-    }
-
-    document.getElementById("modal-body-scroll")?.addEventListener("scroll", updateSearchMore, { passive: true })
+    setupSearchPage()
 
     // Escape closes the top dialog: the same way Back does when the dialog
     // has a history entry, otherwise with its own close function.
@@ -436,14 +410,6 @@ export function setupEventListeners() {
         else (OVERLAY_CLOSERS[top.id] ?? (() => closeOverlay(top.id)))()
     })
 
-    const hsk = document.getElementById("hsk-filter-modal") as HTMLSelectElement
-    if (hsk) {
-        hsk.addEventListener("change", (e) => {
-            const val = (e.target as HTMLSelectElement).value
-            app.currentFilterHsk = val === "all" ? "all" : parseInt(val, 10)
-            renderDictionary()
-        })
-    }
 }
 
 ;(window as any).showStartView = () => {
@@ -491,8 +457,10 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
     // of a card being edited, before the collection is closed.
     if (app.editingCardId) finishEditing(true, false)
     if (app.editingCollection) finishCollectionEditing(true, false)
-    // Leaving a collection (or opening another) carries out its deletions.
+    // Leaving a collection (or opening another) carries out its deletions
+    // and ends a search for words to add.
     applyPendingDeletes()
+    endSearch(false)
     const update = () => {
         app.currentView = view
         if (view !== "archive") document.documentElement.classList.remove("archive-empty")

@@ -507,6 +507,37 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     list-style: none;
     padding: 0;
 }
+/* ── SEARCH IN THE PAGE (search-page.ts) ────────
+   While adding cards, the main bar holds the search, and the cards area
+   shows what it found: words in the collection as usual, the others dashed
+   with Add on their edge, like the editor's buttons. */
+.bar-main.is-search .bar-actions { flex: 1; justify-content: flex-end; }
+.bar-search {
+  flex: 1; min-width: 0; max-width: 560px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  height: var(--control-h); border-radius: var(--radius); background: var(--card-bg); border: 1.5px solid var(--focus); color: var(--label);
+}
+.bar-search .search-input { flex: 1; height: 100%; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; outline: none; color: var(--ink); }
+.bar-main.is-search .search-hsk { height: var(--control-h); }
+:root[data-vp="narrow"] .bar-main.is-search .bar-actions { gap: 6px; }
+:root[data-vp="narrow"] .bar-main.is-search .bar-actions .btn { flex: none; height: var(--control-h); flex-direction: row; padding: 0 12px; font-size: .85rem; border-radius: var(--radius); }
+:root[data-vp="narrow"] .bar-main.is-search .search-hsk { max-width: 6.5rem; }
+.bar-main.is-search .search-hsk { padding-right: 30px; }
+.sr-note-block { grid-column: 1 / -1; }
+.sr-ghost .card { background: transparent; border: 1.5px dashed var(--border); box-shadow: none; }
+.cl-row.sr-ghost { background: transparent; }
+.sr-card .card, .cl-row.sr-card { position: relative; cursor: default; }
+.sr-pill {
+  position: absolute; left: 50%; bottom: 0; z-index: 20; transform: translate(-50%, 50%);
+  padding: 4px; border-radius: 999px; background: var(--card-bg); border: 1px solid var(--line); box-shadow: 0 6px 18px var(--shadow);
+}
+.sr-pill .btn { height: 34px; padding: 0 18px; border-radius: 999px; }
+.cl-row > .sr-pill { left: auto; right: 8px; bottom: auto; top: 50%; transform: translateY(-50%); }
+/* Add and Undo: the result settles into its new look. */
+.sr-just-added .card, .cl-row.sr-just-added { animation: sr-settle .32s var(--vt-ease, ease-out); }
+.sr-just-undone .card, .cl-row.sr-just-undone { animation: sr-settle .26s ease-out; }
+@keyframes sr-settle { from { transform: scale(.97); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .sr-just-added .card, .cl-row.sr-just-added, .sr-just-undone .card, .cl-row.sr-just-undone { animation: none; } }
+
 /* ── PROGRESS (progress.ts) ───────────────────── */
 .progress-body { max-width: 1100px; margin: 0 auto; display: grid; gap: 28px; }
 .pg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -574,17 +605,6 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
     white-space: nowrap;
 }
 
-.loading-overlay {
-    position: absolute;
-    inset: 0;
-    background: var(--card-bg);
-    opacity: 0.85;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 5;
-}
-.loading-overlay.show { display: flex; }
 .spinner {
     width: 30px;
     height: 30px;
@@ -1543,70 +1563,11 @@ body, .bar { background-image: var(--paper-texture, none); background-attachment
 :root[data-vp="short"] .overlay > .dialog .modal-body,
 :root[data-vp="narrow"] .overlay > .dialog-sheet .modal-body { flex: 1; min-height: 0; overflow-y: auto; }
 
-/* ── SEARCH DIALOG ─────────────────────────────── */
-.search-dialog { position: relative; display: flex; flex-direction: column; max-width: 780px; }
-.search-head {
-  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.search-head .ui-input { height: var(--control-h); font-size: 1rem; padding: 0 12px; }
+/* ── SEARCH (shared by the search in the page) ─── */
 .search-input { flex: 1; min-width: 0; font-weight: 600; }
 .search-hsk { width: auto; flex-shrink: 0; }
-.search-done { flex-shrink: 0; padding: 0 16px; }
-.search-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 !important; position: relative; }
-.sr-row {
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
-  padding: 10px 16px; border-top: 1px solid var(--line-faint); cursor: pointer;
-}
-.sr-row:first-child { border-top: none; }
-.sr-row:hover { background: var(--fill-hover); }
-.sr-row { transition: background-color .22s ease-out; }
-.sr-row.is-staged { background: var(--tint-focus); }
-/* Picking a word: the button grows into its check. Removing it: the button
-   dips and comes back as a plus. Same length, mirrored movement. */
-@keyframes srAdd { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
-@keyframes srRemove { 0% { transform: scale(1.1); } 45% { transform: scale(.78); } 100% { transform: scale(1); } }
-.sr-row.sr-anim-add .sr-add { animation: srAdd .26s var(--vt-ease, ease-out); }
-.sr-row.sr-anim-remove .sr-add { animation: srRemove .26s var(--vt-ease, ease-out); }
-@media (prefers-reduced-motion: reduce) {
-  .sr-row { transition: none; }
-  .sr-row.sr-anim-add .sr-add, .sr-row.sr-anim-remove .sr-add { animation: none; }
-}
-.sr-add {
-  width: 36px; height: 36px; border-radius: var(--radius); border: none; flex-shrink: 0; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; background: var(--action); color: var(--on-action);
-}
-.sr-row.is-staged .sr-add { background: transparent; color: var(--focus); box-shadow: inset 0 0 0 2px var(--focus); }
-.sr-hanzi { font-family: var(--font-chinese), var(--font-head); font-size: calc(2rem * var(--ui-hanzi, 1)); line-height: 1.1; white-space: nowrap; color: var(--primary); min-width: 2.1em; }
-.sr-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sr-pinyin { font-weight: 600; font-size: calc(1.05rem * var(--ui-pinyin, 1)); color: var(--primary); }
-.sr-english {
-  font-size: calc(.98rem * var(--ui-english, 1)); color: var(--ink);
-  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-}
-.sr-note { font-size: .8rem; color: var(--label); font-weight: 600; }
-:root[data-vp="short"] .sr-row { padding: 5px 12px; gap: 10px; }
-:root[data-vp="short"] .sr-hanzi { font-size: calc(1.6rem * var(--ui-hanzi, 1)); }
-:root[data-vp="short"] .sr-text { flex-direction: row; align-items: baseline; gap: 8px; }
-:root[data-vp="short"] .sr-english { display: block; white-space: nowrap; text-overflow: ellipsis; }
-:root[data-vp="short"] .sr-note { display: none; }
-:root[data-vp="short"] .sr-add { width: 32px; height: 32px; }
-:root[data-vp="short"] .search-head { padding: 6px 10px; gap: 8px; --control-h: 34px; }
 .search-empty { padding: 40px 20px; text-align: center; color: var(--label); }
 .search-empty-title { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.4rem; color: var(--secondary); margin-bottom: 6px; }
-.search-more {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 64px; pointer-events: none;
-  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--card-bg) 0%, transparent), var(--card-bg) 80%);
-}
-.search-more[hidden] { display: none; }
-.search-count {
-  pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
-  font: inherit; font-size: .85rem; font-weight: 600; color: var(--secondary);
-  background: var(--accent); border: 1px solid var(--line-soft);
-  border-radius: 999px; padding: 3px 12px;
-}
-:root[data-vp="short"] .search-more { height: 44px; padding-bottom: 5px; }
 
 /* ── DROPDOWNS ─────────────────────────────────── */
 /* One arrow for every <select>, drawn in the text color so it suits every
@@ -2053,31 +2014,6 @@ back already landscape */
   </style>
 </div>
 
-<!-- ADD CARD MODAL -->
-<dialog class="overlay" id="add-card-modal" aria-label="Add cards">
-  <div class="dialog modal-large dialog-sheet search-dialog">
-    <header class="search-head">
-      <button class="btn btn-primary search-done" id="search-done" onclick="window.commitAddModal()">Done</button>
-      <input type="search" id="search-input-modal" class="ui-input search-input" placeholder="Search English or pinyin" aria-label="Search the dictionary" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <select id="hsk-filter-modal" class="ui-input search-hsk" aria-label="HSK level">
-        <option value="all">All HSK</option>
-        <option value="1">HSK 1</option>
-        <option value="2">HSK 2</option>
-        <option value="3">HSK 3</option>
-        <option value="4">HSK 4</option>
-        <option value="5">HSK 5</option>
-        <option value="6">HSK 6</option>
-      </select>
-    </header>
-    <div class="modal-body search-body" id="modal-body-scroll">
-      <div id="search-loading" class="loading-overlay"><div class="spinner"></div></div>
-      <div id="dictionary-list" class="search-list"></div>
-    </div>
-    <div class="search-more" id="search-more" hidden>
-      <button type="button" class="search-count" id="search-count" onclick="window.scrollSearchResults()"></button>
-    </div>
-  </div>
-</dialog>
 
 <!-- CONFIRM DIALOG (remove card, hide card, duplicate, discard) -->
 <dialog class="overlay" id="shared-confirm-modal" aria-labelledby="confirm-modal-title">

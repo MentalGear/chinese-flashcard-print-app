@@ -1,3 +1,4 @@
+import { searchPageHtml } from "./search-page.ts"
 import { renderBars } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { dueAt, isStruggling, lapsesOf, recallNow } from "./review.ts"
@@ -12,11 +13,24 @@ import { isPendingDelete } from "./pending-delete.ts"
 
 // `preview` cards (in Settings) are not clickable and take no part in view
 // transitions, so their names never clash with the real card's.
+/** A word found while searching (search-page.ts): in the collection
+ *  already, added during this search, or not in it (drawn dashed). */
+export type SearchResult = { state: "in" | "added" | "ghost"; key: string }
+// Its button, on the card's bottom edge like the editor's (none if it was
+// in the collection before the search).
+export function resultPillHtml(r: SearchResult, word: string): string {
+    if (r.state === "in") return ""
+    const add = r.state === "ghost"
+    return `<div class="sr-pill"><button type="button" class="btn ${add ? "btn-primary" : "btn-secondary"}" data-sr="${add ? "add" : "undo"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Undo adding"} ${esc(word)}">${add ? "＋ Add" : "Undo"}</button></div>`
+}
+
 export function cardHtml(
     c: any,
     side: "front" | "back" | "both" = "both",
-    { preview = false } = {},
+    { preview = false, result }: { preview?: boolean; result?: SearchResult } = {},
 ) {
+    // A search result shows like a card but isn't one to edit or select.
+    if (result) preview = true
     const cardId = esc(c.id || "")
 
     const charCount = c.simp.length
@@ -118,7 +132,7 @@ export function cardHtml(
         const deleting = !preview && isPendingDelete(c.id)
         const editing = !preview && !deleting && (c.id === app.editingCardId || app.editingCollection)
         return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}" data-id="${cardId}" style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
@@ -138,6 +152,7 @@ export function cardHtml(
                     <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true, true)}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
+                ${result ? resultPillHtml(result, c.simp) : ""}
             </div>`}
         </div>`
     }
@@ -239,7 +254,8 @@ export function renderCollections() {
 }
 ;(window as any).renderCollections = renderCollections
 
-export function cardListHtml(c: any): string {
+export function cardListHtml(c: any, result?: SearchResult): string {
+    if (result) return resultRowHtml(c, result)
     const cardId = esc(c.id || "")
     // The row being edited opens the same card editor as the grid.
     if ((c.id === app.editingCardId || (app.editingCollection && !isPendingDelete(c.id))) && !app.printSelectionMode)
@@ -277,6 +293,19 @@ export function memoryMeterHtml(c: any): string {
     const next = due.getTime() <= Date.now() ? "Due for review now" : `Next review ${whenText(due)}`
     const tip = `Recall now about ${pct}%${lapses ? `; forgotten ${lapses} ${lapses === 1 ? "time" : "times"}` : ""}. ${next}.`
     return `<span class="mem mem-${level}" role="img" aria-label="Memory: ${tip}" title="${tip}"><span class="mem-bar"><span style="width: ${pct}%"></span></span></span>`
+}
+// A search result as a list row: the same cells as the collection's rows.
+function resultRowHtml(c: any, r: SearchResult): string {
+    return `
+    <div class="list-row cl-row sr-card sr-${r.state}" data-sr-key="${esc(r.key)}">
+        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div class="cl-english">${formatEnglish(c.customEnglish || c.english, true, true)}</div>
+        <div class="cl-note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
+        <div class="cl-mem">${r.state === "ghost" ? "" : memoryMeterHtml(c)}</div>
+        <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+        ${resultPillHtml(r, c.simp)}
+    </div>`
 }
 // Over a card waiting to be deleted: what will happen, and the way back.
 function pendingDeleteHtml(c: any): string {
@@ -342,6 +371,17 @@ export function renderMyCards() {
         restoreEditor()
     }
 }
+/** The collection's subtitle: how many cards, or what the switches show. */
+export function cardCountText(): string {
+    const raw = getMyCards()
+    const total = raw.filter((c) => !isPendingDelete(c.id)).length
+    const hidden = raw.filter((c) => c.hidden).length
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+    if (app.showStruggling) return `${plural(raw.filter((c) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length, "word", "words")} to work on`
+    if (app.showHiddenCards) return `${hidden} hidden ${hidden === 1 ? "card" : "cards"}`
+    return hidden > 0 ? `${plural(total, "card", "cards")} (${hidden} hidden)` : plural(total, "card", "cards")
+}
+
 function drawMyCards() {
     const grid = document.getElementById("my-cards-grid")
     const header = document.querySelector(
@@ -351,8 +391,6 @@ function drawMyCards() {
     const rawCards = [...getMyCards()].sort(
         (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
     )
-    const totalCardsCount = rawCards.filter((c) => !isPendingDelete(c.id)).length
-    const hiddenCardsCount = rawCards.filter((c) => c.hidden).length
 
     let myCards = rawCards
     if (app.showHiddenCards) {
@@ -362,7 +400,6 @@ function drawMyCards() {
             myCards = rawCards
         }
     }
-    const strugglingCount = rawCards.filter((c) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length
     if (app.showStruggling) {
         myCards = rawCards.filter((c) => !c.hidden && isStruggling(c))
         if (myCards.length === 0) {
@@ -372,14 +409,7 @@ function drawMyCards() {
     }
 
     if (header) {
-        let countText =
-            hiddenCardsCount > 0
-                ? `${totalCardsCount} ${totalCardsCount === 1 ? "card" : "cards"} (${hiddenCardsCount} hidden)`
-                : `${totalCardsCount} ${totalCardsCount === 1 ? "card" : "cards"}`
-
-        // Showing hidden cards: the subtitle says what is shown.
-        if (app.showHiddenCards) countText = `${hiddenCardsCount} hidden ${hiddenCardsCount === 1 ? "card" : "cards"}`
-        if (app.showStruggling) countText = `${strugglingCount} ${strugglingCount === 1 ? "word" : "words"} to work on`
+        const countText = cardCountText()
 
         header.classList.add("ch")
         // Study, Print and the view switches are in the bars (bars.ts); the
@@ -412,6 +442,11 @@ function drawMyCards() {
 
     updatePrintArea()
     if (!grid) return
+    // Searching for words to add: the results take the cards' place.
+    if (app.searching) {
+        grid.innerHTML = searchPageHtml()
+        return
+    }
 
     const addBoxHtml = `
         <div class="card-wrapper mode-both">
