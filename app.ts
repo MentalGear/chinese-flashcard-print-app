@@ -76,6 +76,9 @@ export async function init() {
     }
     adoptState({ ...loaded, currentCollection: app.currentCollection })
     rememberSaved(loaded)
+    // Writes what loading converted (progress moved from cards to words,
+    // memory.ts). Only records that differ are written: usually none.
+    saveState()
     // Cards left waiting for deletion when the app last closed go now.
     applyPendingDeletes()
     storage.requestPersistence().then(() => updateStorageStatus())
@@ -100,10 +103,10 @@ export async function init() {
     initSync({
         current: currentState,
         pending: externalPending,
-        applyIncoming(incoming, removed) {
+        applyIncoming(incoming, removed, memory) {
             const apply = () => {
-                const { state, report } = mergeIncoming(currentState(), incoming, removed)
-                if (!report.added && !report.updated && !report.removed) return
+                const { state, report } = mergeIncoming(currentState(), incoming, removed, undefined, memory)
+                if (!report.added && !report.updated && !report.removed && !report.memory) return
                 adoptState(state)
                 saveState()
                 if (app.currentView === "collection" && !Object.hasOwn(app.collections, app.currentCollection)) {

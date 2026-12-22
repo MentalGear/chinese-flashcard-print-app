@@ -118,6 +118,24 @@ const quiet = await new Promise((resolve) => {
 })
 check("devices go quiet once they agree", quiet === 0, `${quiet} events in 8 s`)
 
+// 3b. Study progress travels per word: A answers in a quiz, B has it.
+const memoryOf = (p) => p.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => {
+        const store = r.result.transaction("meta").objectStore("meta")
+        const keys = store.getAllKeys(), vals = store.getAll()
+        vals.onsuccess = () => res(Object.assign({}, ...keys.result.map((k, i) => (String(k).startsWith("memory-") ? vals.result[i] : {}))))
+    }
+}))
+await a.evaluate(() => window.openCollection("Numbers")); await a.waitForTimeout(400)
+await a.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); window.studyCollection() })
+await a.waitForSelector(".quiz-option", { timeout: 15000 })
+await a.keyboard.press("1"); await a.waitForTimeout(400)
+await a.evaluate(() => window.closeStudy()); await a.waitForTimeout(300)
+const aMem = await memoryOf(a)
+const word = Object.keys(aMem)[0]
+check("progress on one device reaches the other, per word", !!word && (await until(async () => JSON.stringify((await memoryOf(b))[word]) === JSON.stringify(aMem[word]), 15000)), String(word))
+
 // 4. A relay loses everything: the devices give it the newest versions again.
 if (RELAY2) {
     const before = await count(RELAY)

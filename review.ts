@@ -8,10 +8,12 @@
 //  - a review stamped in the future (a wrong device clock) is moved to now,
 //    never clamped, or the card would freeze and silently never come back.
 //
-// A card's review state lives on the card itself (card.review), so backups,
-// other windows and later sync carry it with the card.
+// Review state belongs to the word, not the card (memory.ts): every card of
+// a word reads and writes the same progress, kept in app.memory.
 import { createEmptyCard, FSRS, generatorParameters, Rating, State, type Card, type Grade } from "ts-fsrs"
-import { inUse, isPendingDelete } from "./pending-delete.ts"
+import { inUse } from "./pending-delete.ts"
+import { wordKey } from "./memory.ts"
+export { wordKey }
 import { app, getMyCards } from "./state.ts"
 import { saveState } from "./persist.ts"
 
@@ -64,24 +66,26 @@ function toStored(card: Card): StoredReview {
     }
 }
 
-export const isNew = (c: any) => !c.review || toCard(c.review, new Date()).state === State.New
+/** The word's progress (undefined: never studied). */
+const progress = (c: any): StoredReview | undefined => app.memory[wordKey(c)]?.review
+export const isNew = (c: any) => !progress(c) || toCard(progress(c), new Date()).state === State.New
 export function dueAt(c: any, now = new Date()): Date {
-    return toCard(c.review, now).due
+    return toCard(progress(c), now).due
 }
 export const isDue = (c: any, now = new Date()) => !isNew(c) && dueAt(c, now).getTime() <= now.getTime()
 
-/** Records an answer on the card; returns when it is due next. */
+/** Records an answer for the card's word; returns when it is due next.
+ *  The change time (`at`) is stamped when saved (changes.ts). */
 export function answerCard(c: any, answer: Answer, now = new Date()): Date {
-    const { card } = fsrs.next(toCard(c.review, now), now, RATING[answer])
-    c.review = toStored(card)
+    const k = wordKey(c)
+    const { card } = fsrs.next(toCard(progress(c), now), now, RATING[answer])
+    app.memory[k] = { review: toStored(card), at: app.memory[k]?.at ?? 0 }
     return card.due
 }
 
 // ── One memory per word ─────────────────────────────────────────────────────
-// A word can be in several collections. What you remember is the word, not
-// the copy: an answer updates every copy (recordAnswer), and studying across
-// collections asks each word once, by its most due copy (studyPool).
-export const wordKey = (c: any) => `${c.simp}|${c.pinyin}`
+// A word can be in several collections; its progress is one (memory.ts).
+// Studying across collections asks each word once (studyPool).
 /** Every card of every active (not archived) collection. */
 export function allCards(): any[] {
     return Object.values(app.collections).flatMap((col: any) => col.cards)
@@ -101,19 +105,9 @@ export function studyPool(scope = app.studyScope): any[] {
     return scope === "all" ? oneCardPerWord(allCards()) : getMyCards()
 }
 export const findCard = (id: string) => allCards().find((c) => c.id === id)
-/** An answer, saved on every copy of the word. */
+/** An answer: the word's progress (every card of it shares it), saved. */
 export function recordAnswer(card: any, answer: Answer, now = new Date()) {
-    const key = wordKey(card)
-    for (const [, col] of Object.entries(app.collections) as [string, any][]) {
-        let touched = false
-        for (const c of col.cards) {
-            if (c === card || (wordKey(c) === key && !isPendingDelete(c.id))) {
-                answerCard(c, answer, now)
-                touched = true
-            }
-        }
-        if (touched) col.lastModified = Date.now()
-    }
+    answerCard(card, answer, now)
     saveState()
 }
 

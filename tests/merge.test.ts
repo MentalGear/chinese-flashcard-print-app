@@ -30,7 +30,7 @@ describe("mergeStates", () => {
         const b = state({ L: col("c1", [card("x", 20, { notes: "theirs" }), card("y", 25, { notes: "theirs" })]) })
         const { state: m, report } = mergeStates(a, b)
         expect(m.collections.L!.cards.map((c) => c.notes)).toEqual(["theirs", "mine"])
-        expect(report).toEqual({ added: 0, updated: 1, removed: 0 })
+        expect(report).toEqual({ added: 0, updated: 1, removed: 0, memory: 0 })
     })
 
     test("both sides' new cards are kept: local order, then theirs", () => {
@@ -140,7 +140,7 @@ describe("mergeStates", () => {
     test("importing the same data again changes nothing", () => {
         const a = state({ L: col("c1", [card("a", 1), card("b", 2)]) })
         const { state: m, report } = mergeStates(a, structuredClone(a), 1000)
-        expect(report).toEqual({ added: 0, updated: 0, removed: 0 })
+        expect(report).toEqual({ added: 0, updated: 0, removed: 0, memory: 0 })
         expect(m.collections.L!.cards).toEqual(a.collections.L!.cards)
     })
 

@@ -12,6 +12,7 @@
 // a device never replaces a newer version it hasn't seen yet.
 import type { AppState, Collection } from "./storage.ts"
 import { mergeCollection, metaWins, stable, type Entry } from "./merge.ts"
+import { cleanMemory, isShardId, mergeMemory, shardId, shards, type Memory } from "./memory.ts"
 import { checkClock, observeTime, trueNow } from "./changes.ts"
 import * as storage from "./storage.ts"
 import { RelaySet, type NostrEvent, type RelayStatus } from "./relay.ts"
@@ -57,7 +58,7 @@ interface Hooks {
     current(): AppState
     /** Merges incoming collections into the app's data, saves and redraws
      *  (or queues them, while a card is being edited). */
-    applyIncoming(incoming: Entry[], removed: Record<string, number>): void
+    applyIncoming(incoming: Entry[], removed: Record<string, number>, memory: Memory): void
     /** True while incoming changes wait to be merged: nothing is published
      *  then, or the unmerged copy would go out. */
     pending(): boolean
@@ -287,6 +288,7 @@ async function readAll() {
     const run = epoch
     const byId = new Map<string, Entry>()
     const removed: Record<string, number> = {}
+    let memory: Memory = Object.create(null)
     let any = false
     for (const [label, gens] of versions) {
         // Oldest first, so the newest version decides what the relays hold.
@@ -309,6 +311,13 @@ async function readAll() {
             const held = onRelays.get(parsed.id)
             if (!held || v.at >= held.at) onRelays.set(parsed.id, { text: parsed.canonical, at: v.at })
             any = true
+            if (parsed.memory) {
+                // A part of the study progress (memory.ts): merged per word.
+                const part = cleanMemory(parsed.memory)
+                for (const v of Object.values(part)) observeTime(v.at)
+                memory = mergeMemory(memory, part).memory
+                continue
+            }
             if (parsed.removed != null) {
                 removed[parsed.id] = Math.max(removed[parsed.id] ?? 0, parsed.removed)
                 observeTime(parsed.removed)
@@ -332,7 +341,7 @@ async function readAll() {
     }
     if (any) {
         lastSynced = Date.now()
-        hooks.applyIncoming([...byId.values()], removed)
+        hooks.applyIncoming([...byId.values()], removed, memory)
     }
     notify()
     scheduleSend(0)
@@ -348,8 +357,9 @@ function observeTimes(col: Collection) {
     for (const t of Object.values(col.deleted ?? {})) observeTime(t)
 }
 
-function readPayload(p: any): { id: string; canonical: string; removed?: number; name: string; archived: boolean; col?: Collection } | null {
+function readPayload(p: any): { id: string; canonical: string; removed?: number; name: string; archived: boolean; col?: Collection; memory?: Memory } | null {
     if (!p || p.v !== 1 || typeof p.id !== "string") return null
+    if (isShardId(p.id)) return p.memory && typeof p.memory === "object" ? { id: p.id, memory: p.memory, name: "", archived: false, canonical: canonical(p) } : null
     if (typeof p.removed === "number") return { id: p.id, removed: p.removed, name: "", archived: false, canonical: canonical(p) }
     if (typeof p.name !== "string" || !p.name.trim() || !p.col || !Array.isArray(p.col.cards)) return null
     return { id: p.id, name: p.name, archived: !!p.archived, col: { ...p.col, id: p.id }, canonical: canonical(p) }
@@ -362,6 +372,7 @@ function readPayload(p: any): { id: string; canonical: string; removed?: number;
  *  must agree that it is the same, or both republish it forever). */
 function canonical(p: any): string {
     if (p.removed != null) return stable({ id: p.id, removed: p.removed })
+    if (p.memory) return stable({ id: p.id, memory: p.memory })
     const cards = [...p.col.cards].sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     return stable({ id: p.id, name: p.name, archived: !!p.archived, col: { ...p.col, id: undefined, cards } })
 }
@@ -373,6 +384,10 @@ function payloads(state: AppState) {
     }
     add(state.collections, false)
     add(state.archivedCollections, true)
+    // Study progress, in its parts (memory.ts); an empty part isn't sent.
+    shards(state.memory ?? {}).forEach((part, i) => {
+        if (Object.keys(part).length) out.push({ v: 1, id: shardId(i), memory: part })
+    })
     const live = new Set(out.map((p) => p.id))
     // A removal is published only for collections the relays hold.
     for (const [id, t] of Object.entries(state.removedCollections ?? {})) {

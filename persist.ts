@@ -15,6 +15,7 @@ export function currentState(): storage.AppState {
         archivedCollections: app.archivedCollections,
         currentCollection: app.currentCollection,
         removedCollections: app.removedCollections,
+        memory: app.memory,
     }
 }
 
@@ -23,6 +24,7 @@ export function adoptState(state: storage.AppState) {
     app.collections = state.collections
     app.archivedCollections = state.archivedCollections
     app.removedCollections = state.removedCollections ?? {}
+    app.memory = state.memory ?? Object.create(null)
     if (state.currentCollection !== undefined) app.currentCollection = state.currentCollection
 }
 
