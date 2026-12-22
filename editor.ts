@@ -137,7 +137,13 @@ onOverlayOpen((id) => {
 /** For a redraw while editing: what was typed and where the cursor was,
  *  then put back into the new editor. */
 export function keepEditorAcrossRedraw(): () => void {
-    const ed = app.editingCardId ? document.querySelector<HTMLElement>("#my-cards-grid .is-editing") : null
+    // Only the editor of the card being edited, and only back into that same
+    // card's editor. (Opening card B right after card A redraws while A's
+    // editor is still on the page; keyed by id, A's text can't land in B.)
+    const id = app.editingCardId
+    const editorOf = (cardId: string | null) =>
+        cardId ? document.querySelector<HTMLElement>(`#my-cards-grid [data-id="${CSS.escape(cardId)}"] .is-editing, #my-cards-grid .is-editing[data-id="${CSS.escape(cardId)}"]`) : null
+    const ed = editorOf(id)
     if (!ed) return () => {}
     const edits = readEdits(ed)
     const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
@@ -145,7 +151,8 @@ export function keepEditorAcrossRedraw(): () => void {
     const at = active && ed.contains(active) ? fields().indexOf(active) : -1
     const sel = at !== -1 && "selectionStart" in active! ? [active!.selectionStart, active!.selectionEnd] : null
     return () => {
-        const now = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
+        if (app.editingCardId !== id) return
+        const now = editorOf(id)
         if (!now) return
         const pinyin = now.querySelector<HTMLInputElement>("#ce-pinyin")
         if (pinyin) pinyin.value = edits.pinyin
