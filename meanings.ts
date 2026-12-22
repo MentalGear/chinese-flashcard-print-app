@@ -37,3 +37,23 @@ export function shownMeanings(all: string[]): { shown: string[]; hidden: number 
     const shown = shownIndices(all).map((i) => all[i]!)
     return { shown, hidden: all.length - shown.length }
 }
+
+// ── A card's meanings ────────────────────────────────────────────────────────
+// The one reading of a card's meanings, for everything that shows or uses
+// them (cards, list, study, quiz, print, topics): the card's own edit, else
+// the meanings picked from the dictionary, separated by "; ", with " (...)"
+// at the end when some were left out when it was added.
+const MORE = " (...)"
+export function parseMeanings(text: string | undefined): { list: string[]; more: boolean } {
+    let t = String(text ?? "").trim()
+    const more = t.endsWith(MORE.trim())
+    if (more) t = t.slice(0, -MORE.trim().length)
+    return { list: t.split("; ").map((m) => m.trim()).filter(Boolean), more }
+}
+type HasMeanings = { customEnglish?: string; english?: string }
+export const meaningsText = (c: HasMeanings) => c.customEnglish || c.english || ""
+/** Every meaning on the card, in order. */
+export const cardMeanings = (c: HasMeanings) => parseMeanings(meaningsText(c)).list
+/** The meanings a person sees first: the main ones, at most MAX_SHOWN. A
+ *  prompt, a study card or an answer uses these, never the notes. */
+export const cardMainMeanings = (c: HasMeanings) => shownMeanings(cardMeanings(c)).shown

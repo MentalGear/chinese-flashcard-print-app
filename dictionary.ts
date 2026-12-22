@@ -1,6 +1,7 @@
 // The dictionary (CC-CEDICT, about 9 MB) and its word statistics load only
 // when they are first needed: when search or the card editor opens. The
 // rest of the app starts without them.
+import { parseMeanings } from "./meanings.ts"
 export type Entry = { simp: string; trad?: string; pinyin: string; definitions: string[]; [key: string]: any }
 export type Stats = { hskLevel: number; [key: string]: any } | undefined
 
@@ -45,7 +46,7 @@ export function entriesFor(simp: string, pinyin: string): Entry[] {
 export function dictionaryEntryFor(card: { simp: string; pinyin: string; english?: string }): Entry | undefined {
     const same = entriesFor(card.simp, card.pinyin)
     if (same.length < 2) return same[0]
-    const shown = new Set(String(card.english ?? "").replace(/ \(\.\.\.\)$/, "").split("; ").map((m) => m.trim()).filter(Boolean))
+    const shown = new Set(parseMeanings(card.english).list)
     const score = (e: Entry) => e.definitions.filter((d) => shown.has(d.trim())).length
     return same.reduce((best, e) => (score(e) > score(best) ? e : best), same[0]!)
 }

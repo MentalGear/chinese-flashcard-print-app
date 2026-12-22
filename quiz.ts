@@ -16,6 +16,7 @@
 // missed card is asked once more at the end of the round.
 //
 // Keys: 1–4 choose, Enter or Space goes on, S says the word.
+import { cardMainMeanings } from "./meanings.ts"
 import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
@@ -51,11 +52,9 @@ let hasVoice = false
 let advanceTimer: ReturnType<typeof setTimeout> | null = null
 
 const $ = (id: string) => document.getElementById(id)
-const meaningsOf = (c: any): string[] =>
-    String(c.customEnglish || c.english || "")
-        .split(";")
-        .map((m) => m.trim())
-        .filter(Boolean)
+// The main meanings (meanings.ts): a prompt or an answer never shows a note
+// like "also pr. yāo" or "Kangxi radical 1".
+const meaningsOf = (c: any): string[] => cardMainMeanings(c)
 const pinyinOf = (c: any): string => String(c.customPinyin || c.pinyin || "")
 const shuffle = <T>(a: T[]) => {
     for (let i = a.length - 1; i > 0; i--) {

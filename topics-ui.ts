@@ -7,7 +7,7 @@
 // collection with the words chosen.
 import { TOPICS, type Topic, type TopicCard } from "./topics.ts"
 import { esc } from "./ui.ts"
-import { shownMeanings } from "./meanings.ts"
+import { cardMainMeanings } from "./meanings.ts"
 
 let topic: Topic | null = null
 let levelsOff = new Set<number>() // HSK levels switched off
@@ -66,7 +66,7 @@ function detailHtml(t: Topic): string {
         .map((c) => {
             const on = !levelsOff.has(level(c)) && !left.has(key(c))
             // The main meanings, as the card will show them (meanings.ts).
-            const meaning = shownMeanings(c.english.replace(/ \(\.\.\.\)$/, "").split("; ")).shown.slice(0, 2).join("; ")
+            const meaning = cardMainMeanings(c).slice(0, 2).join("; ")
             return `<label class="tp-word${levelsOff.has(level(c)) ? " is-level-off" : ""}">
                 <input type="checkbox" data-word="${esc(key(c))}" ${on ? "checked" : ""} ${levelsOff.has(level(c)) ? "disabled" : ""}>
                 <span class="tp-hanzi">${esc(c.simp)}</span>

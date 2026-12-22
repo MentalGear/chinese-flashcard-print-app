@@ -1,3 +1,4 @@
+import { parseMeanings } from "./meanings.ts"
 // ── Repair: cards that received another card's edits ───────────────────────
 // A bug (fixed in editor.ts, keepEditorAcrossRedraw) put the text of one
 // card's editor into the next card opened: open 水, then 茶, and 茶's editor
@@ -12,7 +13,7 @@
 /** The text of a card's meanings as shown (custom or from the dictionary). */
 function shownMeanings(c: any, defsOf: (c: any) => string[] | undefined): Set<string> {
     const out = new Set<string>()
-    for (const m of String(c.english || "").replace(/\s*\(\.\.\.\)\s*$/, "").split(";")) if (m.trim()) out.add(m.trim())
+    for (const m of parseMeanings(c.english).list) out.add(m)
     for (const m of Object.values(c.definitionOverrides || {})) if (String(m).trim()) out.add(String(m).trim())
     for (const m of defsOf(c) ?? []) out.add(m.trim())
     return out

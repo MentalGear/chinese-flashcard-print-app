@@ -502,7 +502,7 @@ await page.evaluate(() => window.editCurrentCollection()); await page.waitForTim
 const editAll = await page.evaluate(() => ({ editors: document.querySelectorAll("#my-cards-grid .is-editing").length, cards: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, title: !!document.getElementById("collection-title-input") }))
 await page.fill("#collection-title-input", "Two cards edited")
 await page.fill("#my-cards-grid .is-editing .ce-note", "family")
-await page.click("#btn-save-collection-edit"); await page.waitForTimeout(900)
+await page.click("#collection-view .ch-edit"); await page.waitForTimeout(900) // Done
 const afterSave = await page.evaluate(() => ({ title: document.querySelector(".ch-title")?.textContent, hash: decodeURIComponent(location.hash), editing: document.querySelectorAll("#my-cards-grid .is-editing").length }))
 const noteSaved = await idb(`return recs.flatMap((r) => r.data.cards).some((c) => c.notes === "family")`)
 check("collection editing: all cards and the name, saved together", editAll.editors === editAll.cards && editAll.title && afterSave.title === "Two cards edited" && afterSave.hash.includes("Two cards edited") && !afterSave.editing && noteSaved, JSON.stringify({ editAll, afterSave, noteSaved }))
@@ -754,7 +754,7 @@ check("long meanings: 4 main ones and a … chip; in the editor the chip opens t
 const bars = () => page.evaluate(() => {
     const ids = (sel) => [...document.querySelectorAll(sel + " button")].map((b) => b.id || b.dataset.colAction || b.textContent.trim()).filter(Boolean)
     const r = (sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom)] }
-    return { main: ids("#bar-main-actions"), second: ids("#bar-secondary"), mainY: r("#bar-main"), canvasY: r("#main-canvas"), secondY: r("#bar-secondary"), edit: document.querySelector("#collection-view .ch-edit")?.textContent.trim() ?? null }
+    return { main: ids("#bar-main-actions"), second: ids("#bar-secondary"), mainY: r("#bar-main"), canvasY: r("#main-canvas"), secondY: r("#bar-secondary"), edit: document.querySelector("#collection-view .ch-edit .btn-label:not([hidden])")?.textContent.trim() ?? null, back: document.querySelector("#collection-view .ch-back .btn-label:not([hidden])")?.textContent.trim() ?? null }
 })
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
 const onHome = await bars()
@@ -767,8 +767,8 @@ const has = (list, want) => want.every((w) => list.includes(w))
 check("bars: each screen's main and secondary actions",
     has(onHome.main, ["btn-quiz-all", "btn-new-collection"]) && has(onHome.second, ["btn-settings", "btn-topbar-nav"]) &&
     has(inColl.main, ["btn-study", "btn-add-cards"]) && has(inColl.second, ["btn-settings", "btn-print-main", "btn-font-toggle", "view-btn-card"]) &&
-    has(editingColl.main, ["btn-save-collection-edit"]) && has(editingColl.second, ["duplicate", "archive"]) &&
-    inColl.edit === "Edit" && editingColl.edit === "Done",
+    has(editingColl.main, ["duplicate", "archive"]) && !editingColl.main.includes("Save changes") && has(editingColl.second, ["btn-settings", "btn-print-main"]) &&
+    inColl.edit === "Edit" && editingColl.edit === "Done" && inColl.back === "Collections" && editingColl.back === "Cancel",
     JSON.stringify({ home: onHome.main, coll: inColl.main, collSecond: inColl.second, editing: [editingColl.main, editingColl.second, inColl.edit, editingColl.edit] }))
 check("bars: desktop has the main bar on top, the secondary one at the bottom", inColl.mainY[1] <= inColl.canvasY[0] + 1 && inColl.secondY[0] >= inColl.canvasY[1] - 1, JSON.stringify(inColl))
 const desktopSize = page.viewportSize()
@@ -951,13 +951,14 @@ for (const size of [null, { width: 390, height: 800 }]) {
     const restore = page.viewportSize()
     if (size) { await page.setViewportSize(size); await page.waitForTimeout(600) }
     await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
-    const spot = () => page.evaluate(() => ({ title: Math.round(document.querySelector("#collection-view .ch-title").getBoundingClientRect().height * 10) / 10, grid: Math.round(document.querySelector("#my-cards-grid").getBoundingClientRect().top * 10) / 10 }))
+    // every part of the header keeps its place: the title's centre, the count, both buttons, the cards
+    const spot = () => page.evaluate(() => { const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.left + b.width / 2, b.top, b.height].map((v) => Math.round(v * 10) / 10).join(",") }; const b = (sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return [q.left, q.width].map((v) => Math.round(v)).join(",") }; return { title: r("#collection-view .ch-title"), count: r("#collection-view .ch-count"), back: b("#collection-view .ch-back"), edit: b("#collection-view .ch-edit"), grid: r("#my-cards-grid") } })
     const before = await spot()
     await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(700)
     const during = await spot()
     await page.evaluate(() => window.finishCollectionEditing(false)); await page.waitForTimeout(700)
     if (size) { await page.setViewportSize(restore); await page.waitForTimeout(600) }
-    check(`editing a collection moves nothing (${size ? "phone" : "desktop"})`, before.title === during.title && before.grid === during.grid, JSON.stringify({ before, during }))
+    check(`editing a collection moves nothing (${size ? "phone" : "desktop"})`, JSON.stringify(before) === JSON.stringify(during), JSON.stringify({ before, during }))
 }
 
 // The editing ring fades in (a shadow, not a border), and the search bar's
@@ -987,7 +988,7 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     const restore = page.viewportSize()
     await page.setViewportSize({ width: 390, height: 750 }); await page.waitForTimeout(600)
     await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
-    const paperW = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#collection-view .collection-view-header"), "::before").width))
+    const paperW = await page.evaluate(() => { const r = document.querySelector("#collection-view .collection-head").getBoundingClientRect(); return r.left <= 0 && r.right >= innerWidth ? Math.round(r.width) : -1 })
     await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(500)
     const kb = await page.evaluate(() => new Promise((res) => {
         document.getElementById("search-page-input").focus()
@@ -1029,8 +1030,13 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(700)
     const tabs = await page.evaluate(() => { const t = document.querySelector(".settings-tabs").getBoundingClientRect(); return { left: Math.round(t.left), right: Math.round(t.right), w: innerWidth, overflowX: getComputedStyle(document.querySelector(".settings-tabs")).overflowX } })
     await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(600)
+    // the search row (field, HSK menu, Done) fits the smallest phone too
+    await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(500)
+    await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(500)
+    tabs.doneRight = await page.evaluate(() => Math.round(document.getElementById("search-page-done").getBoundingClientRect().right))
+    await page.evaluate(() => window.endSearch()); await page.waitForTimeout(500)
     await page.setViewportSize(restore); await page.waitForTimeout(600)
-    check("phone settings: tabs stay on screen and slide", tabs.left >= 0 && tabs.right <= tabs.w && tabs.overflowX === "auto", JSON.stringify(tabs))
+    check("phone settings: tabs stay on screen and slide; the search row fits", tabs.left >= 0 && tabs.right <= tabs.w && tabs.overflowX === "auto" && tabs.doneRight <= tabs.w, JSON.stringify(tabs))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

@@ -26,3 +26,16 @@ describe("which meanings a card shows", () => {
         expect(shownMeanings(all).shown.length).toBe(MAX_SHOWN)
     })
 })
+
+test("a card's meanings are read one way, and prompts show only the main ones", async () => {
+    const { parseMeanings, cardMainMeanings } = await import("../meanings.ts")
+    expect(parseMeanings("to eat; food (...)")).toEqual({ list: ["to eat", "food"], more: true })
+    expect(parseMeanings("")).toEqual({ list: [], more: false })
+    // 一, as the quiz asked it: notes about the word stay out of the prompt
+    const yi = { english: 'one; 1; single; a (article); as soon as; entire; whole; all; throughout; "one" radical in Chinese characters (Kangxi radical 1); also pr. [yāo] for greater clarity when spelling out numbers digit by digit' }
+    const main = cardMainMeanings(yi)
+    expect(main).toEqual(["one", "1", "single", "a (article)"])
+    expect(main.some((m) => /radical|also pr\./.test(m))).toBe(false)
+    // a card's own text wins over the dictionary's
+    expect(cardMainMeanings({ english: "one", customEnglish: "uno; eins" })).toEqual(["uno", "eins"])
+})

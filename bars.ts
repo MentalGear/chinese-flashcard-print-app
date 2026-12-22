@@ -70,8 +70,8 @@ function searchBarHtml(): string {
     const levels = ["all", 1, 2, 3, 4, 5, 6]
         .map((l) => `<option value="${l}"${app.currentFilterHsk === l ? " selected" : ""}>${l === "all" ? "Any HSK" : `HSK ${l}`}</option>`)
         .join("")
-    return `<label class="bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="ui-input search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
-        <select id="search-page-hsk" class="ui-input search-hsk" aria-label="HSK level">${levels}</select>
+    return `<label class="field bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="field-bare search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
+        <select id="search-page-hsk" class="field search-hsk" aria-label="HSK level">${levels}</select>
         <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()">${doneLabel(n)}</button>`
 }
 const doneLabel = (n: number) => (n ? `Done · ${n} added` : "Done")
@@ -85,10 +85,12 @@ function mainActions(): string {
             button({ id: "btn-confirm-pdf", label: "Save PDF", onclick: "window.confirmPrintSelection('pdf')", attrs: "disabled" }) +
             button({ id: "btn-confirm-print", label: "Choose cards to print", primary: true, onclick: "window.confirmPrintSelection('print')", attrs: "disabled", cls: "print-only-item" })
         )
+    // Editing the collection: Cancel and Done are in its header, in place of
+    // Collections and Edit; the bar holds what can be done to the collection.
     if (v === "collection" && app.editingCollection)
         return (
-            button({ label: "Cancel", onclick: "window.finishCollectionEditing(false)" }) +
-            button({ id: "btn-save-collection-edit", label: "Save changes", primary: true, onclick: "window.finishCollectionEditing(true)" })
+            button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
+            button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" })
         )
     if (v === "collection")
         return (
@@ -108,13 +110,6 @@ function secondaryActions(): { start: string; end: string } {
     const v = app.currentView
     const start = settingsButton()
     if (v === "collection" && (app.printSelectionMode || app.searching)) return { start, end: viewSwitchHtml() }
-    if (v === "collection" && app.editingCollection)
-        return {
-            start,
-            end:
-                button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
-                button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" }),
-        }
     if (v === "collection") {
         const hidden = getMyCards().filter((c: any) => c.hidden && !isPendingDelete(c.id)).length
         const eye = hidden
@@ -150,6 +145,32 @@ function secondaryActions(): { start: string; end: string } {
 }
 
 /** Draws both bars for the current screen and state. */
+/** Puts new contents in a bar's group. When its buttons change (not just a
+ *  count or a label), the old ones fade out where they were while the new
+ *  ones fade in, so a bar never snaps from one set of actions to another. */
+const BAR_SWAP_MS = 180
+const buttonsKey = (el: Element) => [...el.querySelectorAll("button, select, input")].map((b) => b.id || b.getAttribute("data-col-action") || b.getAttribute("onclick") || b.className).join("|")
+function swapContent(group: HTMLElement, html: string) {
+    if (group.innerHTML === html) return
+    const before = buttonsKey(group)
+    const old = group.cloneNode(true) as HTMLElement
+    const r = group.getBoundingClientRect() // where the old buttons are, before they go
+    group.innerHTML = html
+    const quiet = matchMedia("(prefers-reduced-motion: reduce)").matches || !group.isConnected || !group.offsetParent
+    if (quiet || buttonsKey(group) === before || !before) return
+    // the old buttons, drawn over the new ones where they were, fading out
+    const host = group.offsetParent as HTMLElement, hr = host.getBoundingClientRect()
+    for (const el of [old, ...old.querySelectorAll("[id]")]) el.removeAttribute("id")
+    old.setAttribute("aria-hidden", "true")
+    old.inert = true
+    Object.assign(old.style, { position: "absolute", left: `${r.left - hr.left}px`, top: `${r.top - hr.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: "0", pointerEvents: "none" })
+    // inside the bar, so it paints above the bar's own background (the bar is
+    // a layer of its own); positioned against the same frame as measured
+    ;(group.closest(".bar") ?? host).appendChild(old)
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: BAR_SWAP_MS, easing: "ease-in" }).finished.finally(() => old.remove())
+    group.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BAR_SWAP_MS, easing: "ease-out", delay: BAR_SWAP_MS / 3, fill: "backwards" })
+}
+
 export function renderBars() {
     const main = document.getElementById("bar-main-actions")
     const start = document.getElementById("bar-secondary-start")
@@ -161,10 +182,10 @@ export function renderBars() {
     // the field keeps its text, caret and keyboard.
     const done = document.getElementById("search-page-done")
     if (searching && document.getElementById("search-page-input") && done) done.textContent = doneLabel(addedCount())
-    else main.innerHTML = mainActions()
+    else swapContent(main, mainActions())
     const sec = secondaryActions()
-    start.innerHTML = sec.start
-    end.innerHTML = sec.end
+    swapContent(start, sec.start)
+    swapContent(end, sec.end)
     if (app.printSelectionMode) updatePrintSelectionButton()
 }
 ;(window as any).renderBars = renderBars

@@ -13,6 +13,7 @@
 // heading to; let go past the line (or with a quick flick) and it flies off,
 // otherwise it springs back. The cards below move up as the stack advances.
 // Answers are saved as they are given (review.ts schedules each card).
+import { cardMainMeanings } from "./meanings.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_SPEAKER, esc } from "./ui.ts"
 import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./dialogs.ts"
@@ -188,11 +189,7 @@ document.getElementById("study-modal")?.addEventListener("close", () => {
 
 function cardFace(c: any): string {
     const syllables = String(c.customPinyin || c.pinyin || "").split(/[\u200b\s]+/).filter(Boolean)
-    const meanings = String(c.customEnglish || c.english || "")
-        .replace(/ \(\.\.\.\)$/, "")
-        .split("; ")
-        .filter((m) => m.trim())
-        .slice(0, 4)
+    const meanings = cardMainMeanings(c) // the ones the card shows (meanings.ts)
     const size = c.simp.length > 4 ? "3.6rem" : c.simp.length > 2 ? "5rem" : "6.6rem"
     return `
         <button type="button" class="sc-speak" data-study="speak" title="Hear it (S)">${ICON_SPEAKER}<span>Hear it</span></button>
