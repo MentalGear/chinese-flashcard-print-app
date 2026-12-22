@@ -897,6 +897,26 @@ await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(60
 await page.click("#my-cards-grid .card-wrapper[data-id] [data-action=more-meanings]"); await page.waitForTimeout(400)
 check("cards: only fields edit; … opens meanings in place; + Note opens the note", afterHanzi === 0 && chipOpen.editing === 0 && chipOpen.rest > 40 && editorRest > 40 && noteBefore === 0 && noteAfter.h > 20 && noteAfter.focus && !noteAfter.button, JSON.stringify({ afterHanzi, chipOpen, editorRest, noteBefore, noteAfter }))
 
+// List view: a row grows into its editor and shrinks back, not a jump.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
+await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(700)
+const rowId = await page.evaluate(() => document.querySelector("#my-cards-grid .cl-row[data-id]")?.dataset.id)
+const rowHeights = (action) => page.evaluate(([id, action]) => new Promise((res) => {
+    const out = [], t0 = performance.now()
+    if (action === "open") document.querySelector(`#my-cards-grid [data-id="${id}"] [data-field=pinyin]`).click()
+    else window.closeEditModal()
+    const tick = () => {
+        out.push(Math.round(document.querySelector(`#my-cards-grid [data-id="${id}"]`).getBoundingClientRect().height))
+        if (performance.now() - t0 < 650) requestAnimationFrame(tick); else res(out)
+    }
+    requestAnimationFrame(tick)
+}), [rowId, action])
+const opening = await rowHeights("open"); await page.waitForTimeout(300)
+const closing = await rowHeights("close"); await page.waitForTimeout(300)
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+const glides = (hs) => { const lo = Math.min(...hs), hi = Math.max(...hs); return hi - lo > 4 && hs.filter((h) => h > lo + 1 && h < hi - 1).length >= 2 }
+check("list view: a row grows into its editor and back", !!rowId && glides(opening) && glides(closing), JSON.stringify({ opening: [...new Set(opening)], closing: [...new Set(closing)] }))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
