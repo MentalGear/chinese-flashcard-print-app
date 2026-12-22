@@ -18,8 +18,8 @@ describe("which meanings a card shows", () => {
         expect(shownMeanings(["surname Zhao"]).shown).toEqual(["surname Zhao"])
     })
     test("a meaning that merely contains a label word is not a note", () => {
-        for (const m of ["radical (politics)", "a (article)", "to see", "variant"]) expect(isMinorMeaning(m)).toBe(false)
-        for (const m of ["(old) to go", "variant of 為|为", "old variant of 才", "CL:個|个", "see 一下", "also written 一"]) expect(isMinorMeaning(m)).toBe(true)
+        for (const m of ["radical (politics)", "a (article)", "to see", "variant", "see you again", "see you tomorrow", "(computing) to suspend (a process)", "(production) target", "(of sound) linger on faintly", "(Taiwan pr. [shēng]) able to bear", "(onom.) click"]) expect(isMinorMeaning(m)).toBe(false)
+        for (const m of ["(Beijing dialect) stupid", "(slang) (Tw) to bullshit", "(Cantonese) to eat", "(old) to go", "variant of 為|为", "old variant of 才", "CL:個|个", "see 一下", "also written 一"]) expect(isMinorMeaning(m)).toBe(true)
     })
     test("never more than MAX_SHOWN", () => {
         const all = Array.from({ length: 12 }, (_, i) => `m${i}`)

@@ -12,6 +12,8 @@ import { viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF } from "./ui.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
+import { dueForecast, isStruggling, nextDue, studyPool } from "./review.ts"
+import { whenText } from "./study.ts"
 
 const svg = (paths: string, size = 18) =>
     `<svg class="bar-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
@@ -21,6 +23,7 @@ const ICON_GEAR = svg(
 )
 const ICON_PRINT = svg(`<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>`)
 const ICON_ARCHIVE = svg(`<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`)
+const ICON_STRUGGLE = svg(`<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>`) // a line going down
 const ICON_COPY = svg(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>`)
 
 interface Btn {
@@ -38,6 +41,16 @@ interface Btn {
 // bar on phones), the label stays for screen readers.
 const button = (b: Btn) =>
     `<button type="button" class="btn ${b.primary ? "btn-primary" : "btn-secondary"} bar-btn${b.cls ? " " + b.cls : ""}" ${b.id ? `id="${b.id}"` : ""} ${b.onclick ? `onclick="${b.onclick}"` : ""} ${b.attrs ?? ""} title="${b.title ?? b.label}">${b.icon ?? ""}<span class="bar-label">${b.label}</span>${b.extra ?? ""}</button>`
+
+/** What Study will bring: due now, by tomorrow, this week (its tooltip). */
+function studyTitle(cards: any[], what: string): string {
+    const f = dueForecast(cards)
+    if (!f.dueNow && !f.week) {
+        const next = nextDue(cards)
+        return next ? `${what}. Nothing due; next review ${whenText(next)}.` : what
+    }
+    return `${what}. Due now: ${f.dueNow}. By tomorrow: ${f.tomorrow}. This week: ${f.week}.`
+}
 
 /** The 字 switch, drawn in the current hanzi style so it shows it. */
 function hanziToggleHtml(): string {
@@ -63,13 +76,13 @@ function mainActions(): string {
         )
     if (v === "collection")
         return (
-            button({ id: "btn-study", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.studyCollection()", title: "Study these cards", extra: studyBadge() }) +
+            button({ id: "btn-study", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() }) +
             button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, primary: true, onclick: "window.openAddModal()", title: "Add cards" })
         )
     if (v === "start") {
         const any = Object.values(app.collections).some((c: any) => c.cards.length)
         return (
-            button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.quizAll()", title: "Study the words of every collection", extra: quizAllBadge(), attrs: any ? "" : "disabled" }) +
+            button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" }) +
             button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, primary: true, onclick: "window.newCollection()" })
         )
     }
@@ -92,9 +105,24 @@ function secondaryActions(): { start: string; end: string } {
         const eye = hidden
             ? `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${app.showHiddenCards ? " toggle-active" : ""}" id="btn-toggle-hidden" onclick="window.toggleShowHidden()" aria-pressed="${app.showHiddenCards}" title="${app.showHiddenCards ? "Back to the cards in use" : `Show the ${hidden} hidden ${hidden === 1 ? "card" : "cards"}`}" aria-label="Show hidden cards">${app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF}</button>`
             : ""
+        // Words you struggle with: a switch to show only them, with their count.
+        const struggling = getMyCards().filter((c: any) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length
+        const struggle =
+            struggling || app.showStruggling
+                ? button({
+                      id: "btn-struggling",
+                      label: app.showStruggling ? "All cards" : "Struggling",
+                      icon: ICON_STRUGGLE,
+                      onclick: "window.toggleShowStruggling()",
+                      attrs: `aria-pressed="${app.showStruggling}"`,
+                      cls: app.showStruggling ? "toggle-active" : "",
+                      title: app.showStruggling ? "Back to all cards" : `Show the ${struggling} ${struggling === 1 ? "word" : "words"} you struggle with`,
+                      extra: app.showStruggling ? "" : `<span class="study-badge struggle-badge">${struggling}</span>`,
+                  })
+                : ""
         return {
             start: start + button({ id: "btn-print-main", label: "Print", icon: ICON_PRINT, onclick: "window.openPrintDialog()", attrs: 'aria-haspopup="dialog"' }),
-            end: eye + viewSwitchHtml() + hanziToggleHtml(),
+            end: struggle + eye + viewSwitchHtml() + hanziToggleHtml(),
         }
     }
     if (v === "archive")

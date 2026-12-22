@@ -130,6 +130,40 @@ export function countDue(cards: any[], now = new Date()) {
         fresh: Math.min(NEW_PER_SESSION, visible.filter(isNew).length),
     }
 }
+// ── How well a word is known ────────────────────────────────────────────────
+/** How likely the word is recalled now (0 to 1); null if never studied. */
+export function recallNow(c: any, now = new Date()): number | null {
+    if (isNew(c)) return null
+    return fsrs.get_retrievability(toCard(progress(c), now), now, false)
+}
+/** Times the word was forgotten after it had been learned. */
+export const lapsesOf = (c: any): number => Number(progress(c)?.lapses) || 0
+/** Below this chance of recall, a studied word counts as struggling. */
+export const STRUGGLING_RECALL = 0.6
+/** Struggling: studied, and forgotten twice or more, or likely forgotten now. */
+export function isStruggling(c: any, now = new Date()): boolean {
+    const r = recallNow(c, now)
+    return r !== null && (lapsesOf(c) >= 2 || r < STRUGGLING_RECALL)
+}
+/** Words due now, by the end of tomorrow, and within the next 7 days. */
+export function dueForecast(cards: any[], now = new Date()) {
+    const endOfTomorrow = new Date(now)
+    endOfTomorrow.setHours(24 * 2, 0, 0, 0)
+    const inAWeek = now.getTime() + 7 * 864e5
+    let dueNow = 0
+    let tomorrow = 0
+    let week = 0
+    for (const c of cards.filter((x) => inUse(x) && !isNew(x))) {
+        const t = dueAt(c, now).getTime()
+        if (t <= now.getTime()) dueNow++
+        else {
+            if (t <= endOfTomorrow.getTime()) tomorrow++
+            if (t <= inAWeek) week++
+        }
+    }
+    return { dueNow, tomorrow, week }
+}
+
 /** The earliest time any card in the list is due, for "next review" text. */
 export function nextDue(cards: any[], now = new Date()): Date | null {
     const times = cards.filter((c) => inUse(c) && !isNew(c)).map((c) => dueAt(c, now).getTime())

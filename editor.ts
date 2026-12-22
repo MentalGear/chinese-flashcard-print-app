@@ -5,7 +5,7 @@ import { shownIndices } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
-import { redrawCard, renderMyCards } from "./render.ts"
+import { memoryMeterHtml, redrawCard, renderMyCards } from "./render.ts"
 import { markForDelete, undoDelete } from "./pending-delete.ts"
 
 ;(window as any).removeCard = (cardId: string) => {
@@ -329,6 +329,7 @@ export function rowEditorHtml(c: any): string {
             <div class="ce-cell ce-cell-pinyin">${pinyinEditorHtml(c, "calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1))")}</div>
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
             <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
+            <div class="cl-mem">${memoryMeterHtml(c)}</div>
             <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
             ${actionsHtml(c)}
         </div>`

@@ -1,5 +1,6 @@
 import { renderBars } from "./bars.ts"
-import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
+import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
+import { dueAt, isStruggling, lapsesOf, recallNow } from "./review.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
@@ -258,9 +259,24 @@ export function cardListHtml(c: any): string {
         <div class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true, true)}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
+        <div class="cl-mem">${memoryMeterHtml(c)}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
         ${deleting ? pendingDeleteHtml(c) : ""}
     </div>`
+}
+// How well the word is known: a bar filled to the chance of recalling it
+// now (FSRS), red when struggling. The details are in its tooltip.
+export function memoryMeterHtml(c: any): string {
+    const r = recallNow(c)
+    if (r === null) return `<span class="mem mem-new" title="Not studied yet">New</span>`
+    // Rounded down, so a word just under the struggling line never reads as on it.
+    const pct = Math.floor(r * 100)
+    const lapses = lapsesOf(c)
+    const level = isStruggling(c) ? "low" : r >= 0.85 ? "high" : "mid"
+    const due = dueAt(c)
+    const next = due.getTime() <= Date.now() ? "Due for review now" : `Next review ${whenText(due)}`
+    const tip = `Recall now about ${pct}%${lapses ? `; forgotten ${lapses} ${lapses === 1 ? "time" : "times"}` : ""}. ${next}.`
+    return `<span class="mem mem-${level}" role="img" aria-label="Memory: ${tip}" title="${tip}"><span class="mem-bar"><span style="width: ${pct}%"></span></span></span>`
 }
 // Over a card waiting to be deleted: what will happen, and the way back.
 function pendingDeleteHtml(c: any): string {
@@ -275,7 +291,7 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
     <p class="empty-note-title">Nothing archived</p>
     <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
 </div>`
-export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-hsk">HSK</div></div>`
+export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
 export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Cards</button>`
 // Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
 export function listScale(): number {
@@ -346,6 +362,14 @@ function drawMyCards() {
             myCards = rawCards
         }
     }
+    const strugglingCount = rawCards.filter((c) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length
+    if (app.showStruggling) {
+        myCards = rawCards.filter((c) => !c.hidden && isStruggling(c))
+        if (myCards.length === 0) {
+            app.showStruggling = false
+            myCards = rawCards
+        }
+    }
 
     if (header) {
         let countText =
@@ -355,6 +379,7 @@ function drawMyCards() {
 
         // Showing hidden cards: the subtitle says what is shown.
         if (app.showHiddenCards) countText = `${hiddenCardsCount} hidden ${hiddenCardsCount === 1 ? "card" : "cards"}`
+        if (app.showStruggling) countText = `${strugglingCount} ${strugglingCount === 1 ? "word" : "words"} to work on`
 
         header.classList.add("ch")
         // Study, Print and the view switches are in the bars (bars.ts); the
@@ -407,11 +432,11 @@ function drawMyCards() {
     }
 
     if (app.collectionListView) {
-        grid.innerHTML = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showHiddenCards ? "" : LIST_ADD}</div>`
+        grid.innerHTML = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showHiddenCards || app.showStruggling ? "" : LIST_ADD}</div>`
     } else {
         grid.innerHTML =
             myCards.map((c) => cardHtml(c)).join("") +
-            (app.showHiddenCards ? "" : addBoxHtml)
+            (app.showHiddenCards || app.showStruggling ? "" : addBoxHtml)
     }
 }
 
