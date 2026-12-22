@@ -15,6 +15,10 @@
   // __started once it is running.
   window.addEventListener("error", function (e) {
     if (window.__started || document.getElementById("startup-error")) return
+    // A stylesheet, font or image that fails to load (offline, say) is not
+    // a failure to start: only the app's scripts count.
+    var t = e.target
+    if (t && t !== window && t.tagName !== "SCRIPT") return
     var p = document.createElement("p")
     p.id = "startup-error"
     p.setAttribute("role", "alert")
@@ -1561,7 +1565,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-1ahd67sx.js"></script></head>
+<script type="module" crossorigin src="./index-afgds3re.js"></script></head>
 <body>
 <div class="app">
   <!-- TOP BAR -->

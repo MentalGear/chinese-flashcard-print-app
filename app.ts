@@ -48,6 +48,7 @@ function showMovedNotice() {
 
 export async function init() {
     ;(window as any).__started = true
+    document.getElementById("startup-error")?.remove()
     showMovedNotice()
     applyTheme()
     trackViewport()
