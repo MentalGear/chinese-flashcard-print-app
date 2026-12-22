@@ -1,7 +1,8 @@
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
 import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
-import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { runTransition } from "./transitions.ts"
 import { cardHtml, updateToggles } from "./render.ts"
 import { updateSearchMore } from "./search-dialog.ts"
 import { updateStorageStatus } from "./backup.ts"
@@ -17,11 +18,110 @@ import { updateStorageStatus } from "./backup.ts"
         ;(window as any).showSettingsTab("appearance")
     }
 }
+
+// ── Changes in Settings wait for Done ───────────────────────────────────────
+// While Settings is open, a change of theme, texture, hanzi style,
+// translation layout or screen text size is a draft: it is applied to the
+// Settings dialog only (its colors and preview), so the page behind doesn't
+// change under the dimmed backdrop. Done saves it and applies it to the whole
+// app with a crossfade; closing Settings any other way drops it.
+interface Draft {
+    theme?: string
+    texture?: Texture
+    hanzi?: HanziStyle
+    english?: "list" | "inline"
+    sizes?: Record<SizeField, number>
+}
+let draft: Draft | null = null
+const settingsDialog = () => document.getElementById("settings-modal")
+const inSettings = () => !!settingsDialog()?.classList.contains("open")
+const shown = {
+    theme: () => draft?.theme ?? themePref(),
+    texture: () => draft?.texture ?? texturePref(),
+    hanzi: () => draft?.hanzi ?? effectiveHanziStyle(),
+    english: () => draft?.english ?? englishLayout(),
+    sizes: () => draft?.sizes ?? textSizes.screen,
+}
+function changeDraft(change: Draft, crossfade = false) {
+    draft = { ...draft, ...change }
+    const apply = () => {
+        applyDraftTo(settingsDialog())
+        refreshAppearanceControls()
+    }
+    if (crossfade) runTransition(apply, "theme")
+    else apply()
+}
+// The draft's look, on one element (the Settings dialog). Only the values
+// the draft changed are set; the rest come from the page as usual.
+function applyDraftTo(el: HTMLElement | null) {
+    if (!el) return
+    if (!draft) {
+        delete el.dataset.theme
+        delete el.dataset.english
+        for (const v of ["--paper-texture", "--font-chinese", ...SIZE_FIELDS.map((f) => `--ui-${f}`)]) el.style.removeProperty(v)
+        return
+    }
+    if (draft.theme) el.dataset.theme = appearanceBoot.resolveTheme(draft.theme)
+    if (draft.texture) el.style.setProperty("--paper-texture", textureCss(draft.texture))
+    if (draft.hanzi) {
+        if (draft.hanzi === "book") el.style.setProperty("--font-chinese", "var(--hanzi-book)")
+        else el.style.setProperty("--font-chinese", "var(--hanzi-clean)")
+    }
+    if (draft.english) el.dataset.english = draft.english
+    if (draft.sizes) for (const f of SIZE_FIELDS) el.style.setProperty(`--ui-${f}`, String(draft.sizes[f] / 100))
+}
+// The controls show the draft's values.
+function refreshAppearanceControls() {
+    renderThemeSwatches()
+    const pressed = (id: string, on: boolean) => document.getElementById(id)?.setAttribute("aria-pressed", String(on))
+    for (const t of Object.keys(TEXTURES)) pressed(`texture-${t}`, t === shown.texture())
+    pressed("hanzi-clean", shown.hanzi() === "clean")
+    pressed("hanzi-book", shown.hanzi() === "book")
+    pressed("english-list", shown.english() === "list")
+    pressed("english-inline", shown.english() === "inline")
+    updateSizeControls()
+    renderScreenPreview()
+}
+/** Done: saves the draft and applies it to the app, after Settings has closed. */
+;(window as any).saveSettings = () => {
+    const d = draft
+    draft = null
+    ;(window as any).toggleSettingsModal()
+    if (!d) return
+    if (d.theme) localStorage.setItem(PREF_KEYS.theme, d.theme)
+    if (d.texture) localStorage.setItem(PREF_KEYS.texture, d.texture)
+    if (d.hanzi) localStorage.setItem(PREF_KEYS.hanzi, d.hanzi)
+    if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
+    if (d.sizes) {
+        textSizes.screen = d.sizes
+        localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
+    }
+    setTimeout(() => {
+        runTransition(() => {
+            applyDraftTo(settingsDialog())
+            applyTheme()
+            applyTexture()
+            applyHanziStyle()
+            applyEnglishLayout()
+            applyTextSizes()
+            updateToggles()
+        }, "theme")
+    }, OVERLAY_FADE_MS)
+}
+// Closed without Done (✕, Escape, Back): the draft is dropped.
+settingsDialog()?.addEventListener("close", () => {
+    if (!draft) return
+    draft = null
+    applyDraftTo(settingsDialog())
+    refreshAppearanceControls()
+})
+
 ;(window as any).setTheme = (pref: string) => {
     // Colors live only in index.html under [data-theme="…"].
     if (!THEMES.some((t) => t.id === pref)) pref = "system"
+    if (inSettings()) return changeDraft({ theme: pref }, true)
     localStorage.setItem(PREF_KEYS.theme, pref)
-    applyTheme()
+    runTransition(applyTheme, "theme")
 }
 export function themePref(): string {
     return localStorage.getItem(PREF_KEYS.theme) || "system"
@@ -85,19 +185,20 @@ export function texturePref(): Texture {
     const v = localStorage.getItem(PREF_KEYS.texture) as Texture | null
     return v && v in TEXTURES ? v : "subtle"
 }
+function textureCss(pref: Texture): string {
+    const opacity = TEXTURES[pref]
+    if (!opacity) return "none"
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${opacity}'/></svg>`
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
 export function applyTexture() {
     const pref = texturePref()
-    const root = document.documentElement
-    const opacity = TEXTURES[pref]
-    if (!opacity) root.style.setProperty("--paper-texture", "none")
-    else {
-        const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${opacity}'/></svg>`
-        root.style.setProperty("--paper-texture", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
-    }
+    document.documentElement.style.setProperty("--paper-texture", textureCss(pref))
     for (const t of Object.keys(TEXTURES))
-        document.getElementById(`texture-${t}`)?.setAttribute("aria-pressed", String(t === pref))
+        document.getElementById(`texture-${t}`)?.setAttribute("aria-pressed", String(t === shown.texture()))
 }
 ;(window as any).setTexture = (t: Texture) => {
+    if (inSettings()) return changeDraft({ texture: t })
     localStorage.setItem(PREF_KEYS.texture, t)
     applyTexture()
 }
@@ -122,7 +223,7 @@ export function loadSizes() {
     return sizes
 }
 export let textSizes = loadSizes()
-const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Characters", pinyin: "Pinyin", english: "Translation", notes: "Notes" }
+const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Hanzi", pinyin: "Pinyin", english: "Translation", notes: "Notes" }
 
 // The sliders for one target, in a [data-size-group] element: Settings holds
 // the screen set, the Print dialog the print set. Written from SIZE_FIELDS,
@@ -163,10 +264,9 @@ export const THEMES: { id: string; name: string }[] = [
     { id: "warm-sepia", name: "Warm Sepia" },
 ]
 
-// Theme buttons (index.html: #theme-swatches), a vertical list that
-// scrolls. Pointing at a theme (or moving to it with the arrow keys) shows
-// it on the whole app as a preview; choosing keeps it; leaving the list
-// without choosing returns to the saved theme.
+// Theme buttons (index.html: #theme-swatches), a row that scrolls
+// sideways. Choosing one shows it on the Settings dialog at once (a draft,
+// saved with Done); nothing changes on hover.
 export function themeChip(id: string) {
     const { light, dark } = appearanceBoot.systemThemes
     return id === "system"
@@ -176,62 +276,32 @@ export function themeChip(id: string) {
 export function renderThemeSwatches() {
     const list = document.getElementById("theme-swatches")
     if (!list) return
-    const current = themePref()
+    const current = shown.theme()
     list.innerHTML = THEMES.map(
         (t) =>
             `<button type="button" class="ap-swatch" role="radio" data-theme-id="${t.id}" aria-checked="${t.id === current}" tabindex="${t.id === current ? 0 : -1}">${themeChip(t.id)}<span>${t.name}</span></button>`,
     ).join("")
+    list.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })
 }
 export function setupThemePicker() {
     const list = document.getElementById("theme-swatches")
     if (!list) return
-    const buttons = () => [...list.querySelectorAll<HTMLButtonElement>(".ap-swatch")]
     const choose = (id?: string) => {
         if (!id) return
         ;(window as any).setTheme(id)
         list.querySelector<HTMLElement>(`[data-theme-id="${id}"]`)?.focus({ preventScroll: true })
     }
-    // Follow the pointer only when it really moves: scrolling the list under
-    // a resting pointer must not switch the preview.
-    let lastPointer = ""
-    list.addEventListener("pointermove", (e) => {
-        if (e.pointerType !== "mouse") return
-        const at = `${e.clientX},${e.clientY}`
-        if (at === lastPointer) return
-        lastPointer = at
-        const b = (e.target as HTMLElement).closest<HTMLElement>(".ap-swatch")
-        if (b) applyTheme(b.dataset.themeId)
-    })
-    list.addEventListener("mouseleave", () => {
-        lastPointer = ""
-        applyTheme(themePref())
-    })
     list.addEventListener("click", (e) => choose((e.target as HTMLElement).closest<HTMLElement>(".ap-swatch")?.dataset.themeId))
+    // A radio group: the arrow keys choose the next or previous theme.
     list.addEventListener("keydown", (e) => {
-        const all = buttons()
-        const at = all.indexOf(document.activeElement as HTMLButtonElement)
-        const go = (i: number) => {
-            const b = all[Math.max(0, Math.min(all.length - 1, i))]
-            if (!b) return
-            b.focus()
-            b.scrollIntoView({ block: "nearest" })
-            applyTheme(b.dataset.themeId)
-        }
-        const keys: Record<string, () => void> = {
-            ArrowDown: () => go(at + 1),
-            ArrowUp: () => go(at - 1),
-            Home: () => go(0),
-            End: () => go(all.length - 1),
-        }
-        const run = keys[e.key]
-        if (run) {
+        const all = [...list.querySelectorAll<HTMLElement>(".ap-swatch")]
+        const at = all.indexOf(document.activeElement as HTMLElement)
+        const step: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+        if (e.key === "Home" || e.key === "End" || e.key in step) {
             e.preventDefault()
-            run()
+            const i = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : Math.max(0, Math.min(all.length - 1, at + step[e.key]!))
+            choose(all[i]?.dataset.themeId)
         }
-    })
-    // Keyboard focus leaving without a choice: back to the saved theme.
-    list.addEventListener("focusout", (e) => {
-        if (!list.contains(e.relatedTarget as Node)) applyTheme(themePref())
     })
 }
 
@@ -251,10 +321,11 @@ export function applyHanziStyle() {
         if (style === "book") el.style.setProperty("--font-chinese", "var(--hanzi-book)")
         else el.style.removeProperty("--font-chinese")
     }
-    document.getElementById("hanzi-clean")?.setAttribute("aria-pressed", String(style === "clean"))
-    document.getElementById("hanzi-book")?.setAttribute("aria-pressed", String(style === "book"))
+    document.getElementById("hanzi-clean")?.setAttribute("aria-pressed", String(shown.hanzi() === "clean"))
+    document.getElementById("hanzi-book")?.setAttribute("aria-pressed", String(shown.hanzi() === "book"))
 }
 ;(window as any).setHanziStyle = (style: HanziStyle) => {
+    if (inSettings()) return changeDraft({ hanzi: style })
     localStorage.setItem(PREF_KEYS.hanzi, style)
     applyHanziStyle()
     updateToggles()
@@ -266,10 +337,11 @@ export function englishLayout(): "list" | "inline" {
 export function applyEnglishLayout() {
     const layout = englishLayout()
     document.documentElement.dataset.english = layout
-    document.getElementById("english-list")?.setAttribute("aria-pressed", String(layout === "list"))
-    document.getElementById("english-inline")?.setAttribute("aria-pressed", String(layout === "inline"))
+    document.getElementById("english-list")?.setAttribute("aria-pressed", String(shown.english() === "list"))
+    document.getElementById("english-inline")?.setAttribute("aria-pressed", String(shown.english() === "inline"))
 }
 ;(window as any).setEnglishLayout = (layout: "list" | "inline") => {
+    if (inSettings()) return changeDraft({ english: layout })
     localStorage.setItem(PREF_KEYS.english, layout)
     applyEnglishLayout()
     renderAppearancePreviews()
@@ -279,16 +351,21 @@ export function updateSizeControls() {
     for (const group of document.querySelectorAll<HTMLElement>("[data-size-group]")) {
         const t = group.dataset.sizeGroup as SizeTarget
         if (!group.firstElementChild) group.innerHTML = sizeControlsHtml(t)
+        const values = t === "screen" ? shown.sizes() : textSizes.print
         for (const f of SIZE_FIELDS) {
             const input = document.getElementById(`size-${t}-${f}`) as HTMLInputElement | null
             const out = document.getElementById(`size-${t}-${f}-out`)
-            if (input) input.value = String(textSizes[t][f])
-            if (out) out.textContent = `${textSizes[t][f]}%`
+            if (input) input.value = String(values[f])
+            if (out) out.textContent = `${values[f]}%`
         }
     }
     setPrintSizeVars(document.getElementById("preview-print"))
 }
 ;(window as any).setTextSize = (t: SizeTarget, field: SizeField, value: string) => {
+    if (t === "screen" && inSettings()) {
+        changeDraft({ sizes: { ...shown.sizes(), [field]: Number(value) } })
+        return fitScreenPreview()
+    }
     textSizes[t][field] = Number(value)
     localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
     applyTextSizes()
@@ -297,6 +374,10 @@ export function updateSizeControls() {
     else fitPrintPreview()
 }
 ;(window as any).resetTextSizes = (t: SizeTarget) => {
+    if (t === "screen" && inSettings()) {
+        changeDraft({ sizes: defaultSizes().screen })
+        return fitScreenPreview()
+    }
     textSizes[t] = defaultSizes()[t]
     localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
     applyTextSizes()

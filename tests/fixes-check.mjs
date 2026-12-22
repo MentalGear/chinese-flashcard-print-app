@@ -263,6 +263,51 @@ if (word) {
     await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 } else check("tapping a meaning puts the cursor in that meaning", false, "no meaning on the card")
 
+// 22. Settings changes wait for Done: the page keeps its theme until then;
+// closing without Done drops the change.
+const rootTheme = () => page.evaluate(() => document.documentElement.dataset.theme)
+const themeBefore = await rootTheme()
+await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab("appearance") }); await page.waitForTimeout(400)
+await page.click('[data-theme-id="slate"]'); await page.waitForTimeout(500)
+const inDialog = await page.evaluate(() => document.getElementById("settings-modal").dataset.theme)
+const pageDuring = await rootTheme()
+await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+const afterEscape = await rootTheme()
+await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab("appearance") }); await page.waitForTimeout(400)
+await page.click('[data-theme-id="slate"]'); await page.waitForTimeout(300)
+await page.evaluate(() => window.saveSettings()); await page.waitForTimeout(900)
+const afterDone = await rootTheme()
+check("settings: a change shows in Settings only, until Done", inDialog === "slate" && pageDuring === themeBefore && afterEscape === themeBefore && afterDone === "slate", [themeBefore, inDialog, pageDuring, afterEscape, afterDone].join(" → "))
+await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab("appearance") }); await page.waitForTimeout(300)
+await page.click('[data-theme-id="system"]'); await page.evaluate(() => window.saveSettings()); await page.waitForTimeout(800)
+
+// 23. A changed meaning offers its original back.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+const cid = await page.getAttribute("#my-cards-grid [data-id]", "data-id")
+await page.evaluate((id) => window.openEditModal(id), cid); await page.waitForTimeout(700)
+const def = page.locator(".ce-def-text").first()
+const original = await def.getAttribute("data-original")
+const hiddenAtFirst = await page.locator(".ce-def .ce-restore").first().isHidden()
+await def.fill("my own words")
+await page.locator(".ce-def .ce-restore").first().click()
+const shownOriginal = await page.locator(".ce-def .ce-orig-value").first().textContent()
+await page.locator(".ce-def .ce-orig-use").first().click()
+check("editing: ↺ shows the original and restores it", hiddenAtFirst && shownOriginal === original && (await def.inputValue()) === original, `${original}`)
+await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+
+// 24. Quiz: an answer counts toward the schedule.
+await page.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); window.openStudy(true) })
+await page.waitForSelector(".quiz-option", { timeout: 15000 })
+await page.keyboard.press("1"); await page.waitForTimeout(300)
+const quizMarked = await page.evaluate(() => document.querySelectorAll(".quiz-option.is-right").length === 1)
+await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
+const hasReview = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => { const g = r.result.transaction("collections").objectStore("collections").getAll(); g.onsuccess = () => res(g.result.some((x) => x.data.cards.some((c) => c.review))) }
+}))
+check("quiz: answering marks the right option and schedules the card", quizMarked && hasReview)
+await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "cards"))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

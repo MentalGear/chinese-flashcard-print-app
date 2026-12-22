@@ -133,28 +133,13 @@ await b.waitForSelector("text=Start syncing")
 const keptOnB = Object.keys(await snapshot(b)).length
 check("stopping keeps the cards", keptOnB > 3, String(keptOnB))
 
-// 6. A passkey gives the same pairing each time it is used (Chrome's
-// virtual authenticator, with PRF). WebAuthn needs a host name: localhost.
+// 6. Passkeys are switched off for now (passkey.ts): no passkey buttons.
 {
     const page = await device("P")
-    await page.goto(BASE.replace("127.0.0.1", "localhost"), { waitUntil: "domcontentloaded" })
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("WebAuthn.enable")
-    await cdp.send("WebAuthn.addVirtualAuthenticator", {
-        options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
-    })
+    await page.goto(BASE, { waitUntil: "domcontentloaded" })
     await page.waitForSelector(".collection-card, .coll-row")
     await openSync(page)
-    await page.click("text=Start with a passkey")
-    await page.waitForSelector("text=Show pairing code")
-    await page.click("text=Show pairing code")
-    const first = await page.inputValue(".sync-link input")
-    await page.click("text=Stop syncing on this device")
-    await page.click("#btn-confirm-shared")
-    await page.click("text=Use your passkey")
-    await page.waitForSelector("text=Show pairing code")
-    await page.click("text=Show pairing code")
-    check("a passkey gives the same pairing again", first === (await page.inputValue(".sync-link input")))
+    check("passkey options are hidden while switched off", (await page.locator("text=/passkey/i").count()) === 0)
     await page.context().close()
 }
 

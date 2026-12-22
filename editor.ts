@@ -82,9 +82,10 @@ function meaningsEditorHtml(c: any): string {
               .map((d: string, i: number) => {
                   const on = c.selectedDefs ? c.selectedDefs.includes(i) : true
                   const text = c.definitionOverrides?.[i] || d
-                  return `<li class="definition-item ce-def${on ? "" : " is-off"}">
+                  return `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}">
                     <input type="checkbox" class="ce-def-check" data-index="${i}" ${on ? "checked" : ""} aria-label="Show this meaning on the card">
                     <input type="text" class="ce-input ce-def-text" data-index="${i}" data-original="${esc(d)}" value="${esc(text)}" aria-label="Meaning ${i + 1}">
+                    ${restoreHtml(d, text)}
                   </li>`
               })
               .join("")}</ul>`
@@ -92,13 +93,25 @@ function meaningsEditorHtml(c: any): string {
            <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
 }
 
-const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row">
+// A field changed from the dictionary's value gets ↺ at its end; pointing
+// at it shows the original, tapping it opens the original with a Restore
+// button underneath (so it works on touch too).
+const restoreHtml = (original: string, current: string) =>
+    `<button type="button" class="ce-restore" data-ce="restore" title="Original: ${esc(original)}" aria-label="Show the original: ${esc(original)}" aria-expanded="false" ${current.trim() === original.trim() ? "hidden" : ""}>↺</button>
+     <div class="ce-orig" hidden><span class="ce-orig-label">Original</span> <span class="ce-orig-value">${esc(original)}</span><button type="button" class="ce-orig-use" data-ce="use-original">Restore</button></div>`
+
+const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row ce-restorable">
                     <input type="text" id="ce-pinyin" class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}" autocomplete="off" spellcheck="false" aria-label="Pinyin">
-                    <button type="button" class="ce-reset" data-ce="reset-pinyin" title="Back to the dictionary's pinyin" ${c.customPinyin ? "" : "hidden"}>↺</button>
+                    ${restoreHtml(c.pinyin || "", c.customPinyin || c.pinyin || "")}
                 </div>`
 
 const noteEditorHtml = (c: any, size: string) =>
-    `<textarea id="ce-note" class="ce-input ce-note" rows="2" placeholder="Add a note" aria-label="Note" style="font-size: ${size}">${esc(c.notes || "")}</textarea>`
+    `<textarea id="ce-note" class="ce-input ce-note" rows="1" placeholder="Add a note" aria-label="Note" style="font-size: ${size}">${esc(c.notes || "")}</textarea>`
+
+// Parts the card doesn't show when not editing (the buttons, an empty note)
+// slide open rather than appear at once: the layout grows a frame at a time,
+// so the cards below move smoothly instead of jumping.
+const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><div class="ce-reveal-inner">${html}</div></div>`
 
 const actionsHtml = (c: any) => `<div class="ce-actions">
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
@@ -125,11 +138,11 @@ export function cardEditorHtml(c: any): string {
                 <div class="card-field-label">Translation</div>
                 <div class="english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
             </div>
-            <div class="card-field" style="margin-top:5px">
+            ${(c.notes ? (h: string) => h : reveal)(`<div class="card-field" style="margin-top:5px">
                 <div class="card-field-label">Note</div>
                 ${noteEditorHtml(c, "calc(1.1rem * var(--ui-notes, 1))")}
-            </div>
-            ${actionsHtml(c)}
+            </div>`)}
+            ${reveal(actionsHtml(c))}
         </div>`
 }
 
@@ -143,7 +156,7 @@ export function rowEditorHtml(c: any): string {
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
             <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
             <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
-            ${actionsHtml(c)}
+            ${reveal(actionsHtml(c), "ce-reveal-row")}
         </div>`
 }
 
@@ -175,7 +188,15 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     app.editingCardId = cardId
     document.body.classList.add("is-editing")
     pushDialogEntry("edit")
-    runTransition(rerenderCards, "edit")
+    if (closingTimer) clearTimeout(closingTimer)
+    closingTimer = null
+    rerenderCards()
+    const note = document.querySelector<HTMLTextAreaElement>("#my-cards-grid .is-editing #ce-note")
+    if (note) fitNote(note)
+    // Next frame: the extra parts slide open (CSS transition).
+    requestAnimationFrame(() =>
+        requestAnimationFrame(() => document.querySelector("#my-cards-grid .is-editing")?.classList.add("is-open")),
+    )
     // After the transition has drawn the editor: bring it into view. The
     // cursor goes where the card's text was clicked; otherwise in the pinyin
     // where a keyboard won't pop up over it.
@@ -204,6 +225,15 @@ function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLInputElement | HT
     return meanings.find((m) => m.value.trim() === f.text?.trim()) ?? meanings.find((m) => !m.closest(".is-off")) ?? null
 }
 
+// The note box is as tall as its text, like the note shown on the card.
+function fitNote(t: HTMLTextAreaElement) {
+    t.style.height = "auto"
+    t.style.height = `${t.scrollHeight + (t.offsetHeight - t.clientHeight)}px`
+}
+
+const REVEAL_MS = 260 // matches .ce-reveal's transition in index.html
+let closingTimer: ReturnType<typeof setTimeout> | null = null
+
 // Ends editing. save: keep what was typed. rerender: redraw the cards now
 // (callers that redraw in their own transition pass false).
 export function finishEditing(save: boolean, rerender = true) {
@@ -220,7 +250,19 @@ export function finishEditing(save: boolean, rerender = true) {
     app.editingCardId = null
     document.body.classList.remove("is-editing")
     popDialogEntry("edit")
-    if (rerender) runTransition(rerenderCards, "edit")
+    if (rerender) {
+        // The extra parts slide shut first; then the card shows its text again.
+        const open = document.querySelector("#my-cards-grid .is-editing.is-open")
+        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        if (open && !reduce) {
+            open.classList.remove("is-open")
+            if (closingTimer) clearTimeout(closingTimer)
+            closingTimer = setTimeout(() => {
+                closingTimer = null
+                runTransition(rerenderCards, "edit")
+            }, REVEAL_MS)
+        } else runTransition(rerenderCards, "edit")
+    }
     if (hadFocus && id) {
         setTimeout(() => {
             document
@@ -305,18 +347,37 @@ export function setupCardEditor() {
         else if (action === "cancel") finishEditing(false)
         else if (action === "hide") (window as any).toggleCardHiddenInModal()
         else if (action === "delete") (window as any).removeEditedCard()
-        else if (action === "reset-pinyin") {
-            const input = document.querySelector<HTMLInputElement>("#ce-pinyin")
-            if (input) input.value = input.dataset.original || ""
-            btn.hidden = true
+        else if (action === "restore") {
+            const panel = btn.parentElement?.querySelector<HTMLElement>(".ce-orig")
+            if (!panel) return
+            panel.hidden = !panel.hidden
+            btn.setAttribute("aria-expanded", String(!panel.hidden))
+            if (!panel.hidden) panel.querySelector<HTMLElement>(".ce-orig-use")?.focus()
+        } else if (action === "use-original") {
+            const field = btn.closest(".ce-restorable")
+            const input = field?.querySelector<HTMLInputElement>("input[data-original]")
+            if (!field || !input) return
+            input.value = input.dataset.original || ""
+            showRestore(field, input)
+            input.focus()
         }
     })
+    // ↺ shows while the value differs from the original.
+    const showRestore = (field: Element, input: HTMLInputElement) => {
+        const btn = field.querySelector<HTMLElement>(".ce-restore")
+        const panel = field.querySelector<HTMLElement>(".ce-orig")
+        const differs = input.value.trim() !== (input.dataset.original || "").trim()
+        if (btn) btn.hidden = !differs
+        if (panel && !differs) {
+            panel.hidden = true
+            btn?.setAttribute("aria-expanded", "false")
+        }
+    }
     grid.addEventListener("input", (e) => {
         const t = e.target as HTMLInputElement
-        if (t.id === "ce-pinyin") {
-            const reset = grid.querySelector<HTMLElement>('[data-ce="reset-pinyin"]')
-            if (reset) reset.hidden = !t.value.trim() || t.value.trim() === t.dataset.original
-        }
+        if (t.id === "ce-note") fitNote(t as unknown as HTMLTextAreaElement)
+        const field = t.dataset.original !== undefined ? t.closest(".ce-restorable") : null
+        if (field) showRestore(field, t)
         if (t.classList.contains("ce-def-check")) t.closest(".ce-def")?.classList.toggle("is-off", !t.checked)
     })
     grid.addEventListener("keydown", (e) => {

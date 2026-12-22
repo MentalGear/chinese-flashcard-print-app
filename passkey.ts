@@ -8,9 +8,17 @@ const SALT = new TextEncoder().encode("chinese-cards sync v1 passkey")
 
 export class PasskeyError extends Error {}
 
+/**
+ * Off for now. A passkey only pairs devices whose password manager syncs it
+ * and supports PRF, which differs by browser, platform and manager (and
+ * changes with the app's address); pairing by code works everywhere. The
+ * code stays, so turning this on is one line.
+ */
+export const PASSKEYS_ENABLED = false
+
 /** False only when the browser says it can't (unknown counts as maybe). */
 export async function passkeysMaybeWork(): Promise<boolean> {
-    if (!window.PublicKeyCredential || !window.isSecureContext) return false
+    if (!PASSKEYS_ENABLED || !window.PublicKeyCredential || !window.isSecureContext) return false
     try {
         const caps = await (PublicKeyCredential as any).getClientCapabilities?.()
         if (caps && caps["extension:prf"] === false) return false

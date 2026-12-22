@@ -247,6 +247,9 @@ function clickedText(e: MouseEvent): FocusTarget | undefined {
     const target = e.target as HTMLElement
     const fieldEl = target.closest<HTMLElement>("[data-field]")
     if (!fieldEl || !e.detail) return undefined // keyboard: the usual first field
+    // The note cell (list view) counts as a whole, empty or not: a click in
+    // it means "write a note", with the cursor at the end.
+    const atNoteEnd: FocusTarget | undefined = fieldEl.dataset.field === "note" ? { field: "note", offset: 1e9 } : undefined
     const doc = document as any
     let node: Node | null = null
     let offset = 0
@@ -259,11 +262,11 @@ function clickedText(e: MouseEvent): FocusTarget | undefined {
         node = r?.startContainer ?? null
         offset = r?.startOffset ?? 0
     }
-    if (!node || node.nodeType !== Node.TEXT_NODE || !fieldEl.contains(node)) return undefined
+    if (!node || node.nodeType !== Node.TEXT_NODE || !fieldEl.contains(node)) return atNoteEnd
     const range = document.createRange()
     range.selectNodeContents(node)
     const hit = [...range.getClientRects()].some((r) => e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2)
-    if (!hit) return undefined
+    if (!hit) return atNoteEnd
     const item = (node.parentElement as HTMLElement).closest("li")
     return { field: fieldEl.dataset.field as FocusTarget["field"], text: item?.textContent ?? undefined, offset }
 }
