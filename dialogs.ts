@@ -66,9 +66,16 @@ function animateSizeChanges(box: HTMLElement) {
     }).observe(box)
 }
 
+// When a dialog last started opening or closing: while it fades, nothing
+// else may animate the page (see runTransition).
+let fadingUntil = 0
+export const overlayFading = () => performance.now() < fadingUntil
+export const anyOverlayOpen = () => !!document.querySelector("dialog.overlay.open")
+
 export function openOverlay(id: string) {
     const el = document.getElementById(id) as HTMLDialogElement | null
     if (!el) return
+    if (!el.classList.contains("open")) fadingUntil = performance.now() + OVERLAY_FADE_MS
     const box = el.querySelector<HTMLElement>(".dialog")
     if (box) animateSizeChanges(box)
     if (!el.open) for (const f of beforeOverlay) f(id)
@@ -90,6 +97,7 @@ export function closeOverlay(id: string) {
     const el = document.getElementById(id) as HTMLDialogElement | null
     if (!el) return
     if (overlayStack.includes(id)) overlayStack.splice(overlayStack.indexOf(id), 1)
+    if (el.classList.contains("open")) fadingUntil = performance.now() + OVERLAY_FADE_MS
     el.classList.remove("open")
     clearTimeout(closingTimers.get(id))
     closingTimers.set(id, setTimeout(() => el.open && !el.classList.contains("open") && el.close(), OVERLAY_FADE_MS))

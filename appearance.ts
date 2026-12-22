@@ -118,7 +118,7 @@ function refreshAppearanceControls() {
             applyTextSizes()
             updateToggles()
         }, "theme")
-    }, OVERLAY_FADE_MS)
+    }, OVERLAY_FADE_MS + 20) // after the fade, or runTransition leaves the crossfade out
 }
 // Closed without Done (✕, Escape, Back): the draft is dropped.
 settingsDialog()?.addEventListener("close", () => {

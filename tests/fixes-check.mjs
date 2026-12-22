@@ -429,6 +429,102 @@ const repaired = await page.evaluate((b) => new Promise((res) => {
 }), damage.b)
 check("repair: a card with another card's pinyin and meanings gets its own back", !repaired.customPinyin && !Object.keys(repaired.overrides || {}).length && !repaired.english.startsWith("("), `${damage.b} ← ${damage.a}: ${JSON.stringify(repaired)}`)
 
+// 32. No page transition runs while a dialog is open or fading (a View
+// Transition snapshots the dialog and freezes its fade): open a card's
+// editor, then Settings.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+await page.evaluate(() => {
+    window.__vt = []
+    const orig = document.startViewTransition?.bind(document)
+    if (orig) document.startViewTransition = (cb) => { window.__vt.push([...document.querySelectorAll("dialog.overlay")].some((x) => x.open)); return orig(cb) }
+})
+await page.locator("#my-cards-grid [data-action='edit-card']").first().click(); await page.waitForTimeout(800)
+await page.evaluate(() => (window.__vt = []))
+await page.click("#btn-settings"); await page.waitForTimeout(900)
+const vtWithDialog = await page.evaluate(() => window.__vt.filter(Boolean).length)
+await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+check("transitions: none while a dialog opens over the editor", vtWithDialog === 0, `${vtWithDialog} transition(s) with a dialog open`)
+
+// 33. ↺ sits beside its field (pinyin and meanings), in cards and in rows.
+const besideCheck = async () => page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-restorable")].map((row) => {
+    const input = row.querySelector("input.ce-input"), btn = row.querySelector(".ce-restore")
+    if (!input || !btn || btn.hidden) return null
+    const a = input.getBoundingClientRect(), b = btn.getBoundingClientRect()
+    return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 6 && b.left >= a.right - 1
+}).filter((x) => x !== null))
+const besides = []
+for (const view of ["card", "list"]) {
+    await page.evaluate((v) => document.querySelector(`#view-btn-${v}`)?.click(), view); await page.waitForTimeout(600)
+    const eid = await page.getAttribute("#my-cards-grid [data-id]", "data-id")
+    await page.evaluate((id) => window.openEditModal(id), eid); await page.waitForTimeout(800)
+    await page.fill("#my-cards-grid .is-editing .ce-pinyin", "changed")
+    await page.fill("#my-cards-grid .is-editing .ce-def-text", "changed too")
+    besides.push(...(await besideCheck()))
+    await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+}
+await page.evaluate(() => document.querySelector("#view-btn-card")?.click()); await page.waitForTimeout(500)
+check("editing: ↺ sits beside its field, in cards and rows", besides.length >= 4 && besides.every(Boolean), JSON.stringify(besides))
+
+// 34. Delete asks nothing: the card waits, faded, with Undo; leaving deletes it.
+const idb = (fn) => page.evaluate((src) => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => { const g = r.result.transaction("collections").objectStore("collections").getAll(); g.onsuccess = () => res(new Function("recs", src)(g.result)) }
+}), fn)
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+const before = await page.evaluate(() => parseInt(document.getElementById("card-count")?.textContent ?? "0"))
+const delId = await page.getAttribute("#my-cards-grid .card-wrapper", "data-id")
+await page.evaluate((id) => window.openEditModal(id), delId); await page.waitForTimeout(700)
+await page.click('#my-cards-grid .is-editing [data-ce="delete"]'); await page.waitForTimeout(500)
+const waiting = await page.evaluate((id) => ({ faded: document.querySelector(`[data-id="${id}"]`)?.classList.contains("is-pending-delete"), dialog: !!document.querySelector(".overlay.open"), count: document.getElementById("card-count")?.textContent }), delId)
+await page.click(`[data-id="${delId}"] [data-action="undo-delete"]`); await page.waitForTimeout(500)
+const undone = await page.evaluate((id) => !document.querySelector(`[data-id="${id}"]`)?.classList.contains("is-pending-delete"), delId)
+await page.evaluate((id) => window.removeCard(id), delId); await page.waitForTimeout(400)
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(800)
+const gone = await idb(`return !recs.flatMap((r) => r.data.cards).some((c) => c.id === ${JSON.stringify(delId)})`)
+check("delete: no question, faded with Undo, deleted on leaving", waiting.faded && !waiting.dialog && undone && gone && parseInt(waiting.count) === before - 1, JSON.stringify({ ...waiting, undone, gone }))
+
+// 35. Edit on a collection: every card and the name are editable; Save keeps all.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(1200)
+const editAll = await page.evaluate(() => ({ editors: document.querySelectorAll("#my-cards-grid .is-editing").length, cards: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, title: !!document.getElementById("collection-title-input") }))
+await page.fill("#collection-title-input", "Two cards edited")
+await page.fill("#my-cards-grid .is-editing .ce-note", "family")
+await page.click("#bottombar-edit .btn-cta"); await page.waitForTimeout(900)
+const afterSave = await page.evaluate(() => ({ title: document.querySelector(".ch-title")?.textContent, hash: decodeURIComponent(location.hash), editing: document.querySelectorAll("#my-cards-grid .is-editing").length }))
+const noteSaved = await idb(`return recs.flatMap((r) => r.data.cards).some((c) => c.notes === "family")`)
+check("collection editing: all cards and the name, saved together", editAll.editors === editAll.cards && editAll.title && afterSave.title === "Two cards edited" && afterSave.hash.includes("Two cards edited") && !afterSave.editing && noteSaved, JSON.stringify({ editAll, afterSave, noteSaved }))
+
+// 36. Quiz all: across collections; an answer counts for every copy of the word.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+const asked = await page.evaluate(() => document.querySelector(".quiz-hanzi, .quiz-meaning-prompt")?.textContent)
+await page.keyboard.press("1"); await page.waitForTimeout(400)
+await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(700)
+const copies = await idb(`const all = recs.filter((r) => !r.archived).flatMap((r) => r.data.cards); const byWord = {}; for (const c of all) (byWord[c.simp + "|" + c.pinyin] ??= []).push(!!c.review); return Object.values(byWord).filter((v) => v.length > 1 && v.some(Boolean)).every((v) => v.every(Boolean))`)
+check("quiz all: opens from home, copies of a word answered together", !!asked && copies, `asked ${asked}`)
+
+// 37. Touch: a tap on a card doesn't edit (says to hold); holding does.
+await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(500)
+const touchCard = "#my-cards-grid .card-wrapper [data-action='edit-card']"
+await page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    const r = el.getBoundingClientRect()
+    const o = { bubbles: true, pointerType: "touch", clientX: r.left + 40, clientY: r.top + 40, pointerId: 7, isPrimary: true }
+    el.dispatchEvent(new PointerEvent("pointerdown", o)); el.dispatchEvent(new PointerEvent("pointerup", o))
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: o.clientX, clientY: o.clientY }))
+}, touchCard)
+await page.waitForTimeout(300)
+const tapped = await page.evaluate(() => ({ editing: document.querySelectorAll("#my-cards-grid .is-editing").length, hint: !!document.querySelector(".hint-hold") }))
+await page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    const r = el.getBoundingClientRect()
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: r.left + 40, clientY: r.top + 40, pointerId: 8, isPrimary: true }))
+}, touchCard)
+await page.waitForTimeout(900)
+const held = await page.evaluate(() => document.querySelectorAll("#my-cards-grid .is-editing").length)
+await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+check("touch: tap hints, hold opens the editor", tapped.editing === 0 && tapped.hint && held === 1, JSON.stringify({ tapped, held }))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

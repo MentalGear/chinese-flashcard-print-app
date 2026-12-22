@@ -1,4 +1,4 @@
-import { OVERLAY_FADE_MS } from "./dialogs.ts"
+import { OVERLAY_FADE_MS, anyOverlayOpen, onOverlayOpen, overlayFading } from "./dialogs.ts"
 
 
 // ── Transitions ─────────────────────────────────────────────────────────────
@@ -17,10 +17,23 @@ export function animateCards(update: () => void) {
     setTimeout(() => runTransition(update, "cards"), OVERLAY_FADE_MS + 10)
 }
 
+// A View Transition covers the whole document: it snapshots the page, open
+// dialogs included, and shows the snapshots until it ends. A dialog that is
+// fading in or out at that moment freezes mid-fade and jumps. So:
+//  - no transition starts while a dialog is fading in or out;
+//  - none while a dialog is open, except "theme", which is made for that
+//    (Settings crossfades its own colors while it stands still);
+//  - opening a dialog ends a running transition at once.
+// The change itself always happens; only its animation is left out, and it
+// is behind the dialog anyway.
+let running: { skipTransition?: () => void } | null = null
+onOverlayOpen(() => running?.skipTransition?.())
+
 export function runTransition(update: () => void, kind: TransitionKind) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    if (!(document as any).startViewTransition || reduce) {
+    const blocked = overlayFading() || (anyOverlayOpen() && kind !== "theme")
+    if (!(document as any).startViewTransition || reduce || blocked) {
         update()
         return
     }
@@ -30,9 +43,15 @@ export function runTransition(update: () => void, kind: TransitionKind) {
     }
     try {
         const t = (document as any).startViewTransition(update)
+        running = t
         t.ready?.catch(() => {})
         t.updateCallbackDone?.catch(() => {})
-        t.finished?.catch(() => {}).finally(done)
+        t.finished
+            ?.catch(() => {})
+            .finally(() => {
+                if (running === t) running = null
+                done()
+            })
     } catch {
         done()
         update()

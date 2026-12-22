@@ -88,8 +88,9 @@ await a.evaluate(() => window.toggleSettingsModal())
 await a.evaluate(() => window.openCollection("Greetings"))
 await a.waitForTimeout(500)
 const id = await a.getAttribute("#collection-view [data-id]", "data-id")
+// Delete asks nothing; the card goes when the collection is left.
 await a.evaluate((id) => window.removeCard(id), id)
-await a.click("#btn-confirm-shared")
+await a.evaluate(() => window.showStartView())
 const greetings = async (p) => (await snapshot(p))["active:Greetings"] ?? ""
 const before = (await greetings(b)).split(" ").length
 check("a deleted card goes on the other device", await until(async () => (await greetings(b)).split(" ").length === before - 1))

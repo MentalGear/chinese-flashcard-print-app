@@ -169,8 +169,8 @@ export function renderCollectionGrid(
             const hidden = map[k]!.cards.filter((c) => c.hidden).length
             let countStr =
                 hidden > 0
-                    ? `${total} cards (${hidden} hidden)`
-                    : `${total} cards`
+                    ? `${total} ${total === 1 ? "card" : "cards"} (${hidden} hidden)`
+                    : `${total} ${total === 1 ? "card" : "cards"}`
 
             if (isArchive) {
                 countStr = `${total} archived Cards`
@@ -342,8 +342,8 @@ function drawMyCards() {
     if (header) {
         let countText =
             hiddenCardsCount > 0
-                ? `${totalCardsCount} cards (${hiddenCardsCount} hidden)`
-                : `${totalCardsCount} cards`
+                ? `${totalCardsCount} ${totalCardsCount === 1 ? "card" : "cards"} (${hiddenCardsCount} hidden)`
+                : `${totalCardsCount} ${totalCardsCount === 1 ? "card" : "cards"}`
 
         // Showing hidden cards: the subtitle says what is shown.
         if (app.showHiddenCards) countText = `${hiddenCardsCount} hidden ${hiddenCardsCount === 1 ? "card" : "cards"}`

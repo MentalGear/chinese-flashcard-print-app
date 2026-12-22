@@ -1202,11 +1202,15 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ui-card-combined [data-field="pinyin"] { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.2; }
 .ui-card-combined [data-field="translation"] .definition-item { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.4; }
 .ui-card-combined [data-field="note"] { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.35; white-space: pre-wrap; }
-.ce-def-text { padding: 2px 0; line-height: 1.4; flex: 1; min-width: 0; width: auto; }
+.ce-def-text { padding: 2px 0; line-height: 1.4; }
 .ce-defs.definition-list { gap: 6px; }
 .ce-note { min-height: 0; resize: none; overflow: hidden; display: block; }
-/* Restore an original value (editor.ts restoreHtml). */
+/* Restore an original value (editor.ts restoreHtml). A restorable row may
+   wrap, so the Original panel can drop to a line of its own; its field takes
+   the room left beside ↺, never the whole line (which would push ↺ down).
+   One rule for every such field: pinyin, meanings, in cards and in rows. */
 .ce-restorable { flex-wrap: wrap; }
+.ce-restorable > input.ce-input { flex: 1 1 0; min-width: 0; width: auto; }
 .ce-restore {
   flex: none; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; cursor: pointer;
   background: var(--fill-subtle); color: var(--label); font-size: .95rem; line-height: 1;
@@ -1248,7 +1252,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 .ce-row:focus { outline: none; }
 .ce-row .cl-hanzi, .ce-row .cl-hsk { align-self: center; }
-.ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); width: 100%; }
+.ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); }
 .ce-cell-english { font-size: calc(1.02rem * var(--list-scale, 1) * var(--ui-english, 1)); }
 .ce-cell-english .ce-defs { display: grid; gap: 0; }
 /* Meanings stay one per line while editing, even with "One line" chosen. */
