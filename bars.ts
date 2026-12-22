@@ -6,6 +6,7 @@
 // :root[data-vp="narrow"], index.html BARS). Both are drawn here from app
 // state alone: every screen gets the same bars, and no part of a bar can be
 // left showing what the previous screen needed.
+import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { viewSwitchHtml } from "./render.ts"
@@ -26,6 +27,8 @@ const ICON_PRINT = svg(`<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" heig
 const ICON_ARCHIVE = svg(`<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`)
 const ICON_STRUGGLE = svg(`<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>`) // a line going down
 const ICON_CHART = svg(`<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`)
+// A tile with its strength bar under it (progress on each collection).
+const ICON_STRENGTH = svg(`<rect x="3" y="4" width="18" height="11" rx="2"/><path d="M3 19.5h10M15 19.5h2M19 19.5h2"/>`)
 const ICON_SEARCH = svg(`<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`)
 const ICON_COPY = svg(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>`)
 
@@ -140,7 +143,11 @@ function secondaryActions(): { start: string; end: string } {
     if (v === "progress") return { start, end: back }
     return {
         start: start + button({ id: "btn-progress", label: "Progress", icon: ICON_CHART, onclick: "window.showProgressView()" }),
-        end: button({ id: "btn-topbar-nav", label: "Archive", icon: ICON_ARCHIVE, onclick: "window.showArchiveView()" }) + viewSwitchHtml(),
+        end:
+            button({ id: "btn-topbar-nav", label: "Archive", icon: ICON_ARCHIVE, onclick: "window.showArchiveView()" }) +
+            // Progress on each collection: its due count and strength bar (progress.ts).
+            `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${tileProgressOn() ? " toggle-active" : ""}" id="btn-tile-progress" onclick="window.toggleTileProgress()" aria-pressed="${tileProgressOn()}" title="${tileProgressOn() ? "Hide progress on collections" : "Show progress on each collection"}" aria-label="Progress on each collection">${ICON_STRENGTH}</button>` +
+            viewSwitchHtml(),
     }
 }
 
