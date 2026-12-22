@@ -1,3 +1,4 @@
+import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
 import { renderBars } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
@@ -138,7 +139,7 @@ export function cardHtml(
             </div>
             ${editable && !editing ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${deleting ? pendingDeleteHtml(c) : ""}
-            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${editable || checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
@@ -432,7 +433,7 @@ function drawMyCards() {
             ? `
             <div class="ch-side ch-left"></div>
             <div class="ch-mid">
-                <input class="ch-title-input" id="collection-title-input" value="${esc(app.currentCollection)}" aria-label="Collection name" autocomplete="off" spellcheck="false">
+                <h2 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h2>
                 <div class="ch-count">${countText}</div>
             </div>
             <div class="ch-side ch-right">

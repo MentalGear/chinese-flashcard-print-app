@@ -168,23 +168,37 @@ export function applyTheme(preview?: string) {
 // landscape, or an on-screen keyboard covering part of the screen) or narrow.
 // visualViewport is used because on iOS the keyboard does not change the
 // layout viewport, so CSS media queries cannot see it.
-export const VIEWPORT_SHORT_PX = 520
-export const VIEWPORT_NARROW_PX = 600
+export { VIEWPORT_SHORT_PX, VIEWPORT_NARROW_PX } from "./viewport.ts"
+import { viewportClass, keyboardOpen } from "./viewport.ts"
+const isTyping = () => {
+    const a = document.activeElement as HTMLElement | null
+    if (!a) return false
+    if (a.isContentEditable || a.tagName === "TEXTAREA") return true
+    return a.tagName === "INPUT" && !/^(checkbox|radio|range|button|submit|color|file)$/.test((a as HTMLInputElement).type)
+}
 export function trackViewport() {
     const root = document.documentElement
+    let restH = 0 // the visible height while not typing
     const update = () => {
         const vv = window.visualViewport
         const h = vv ? vv.height : window.innerHeight
         const w = vv ? vv.width : window.innerWidth
+        const kb = keyboardOpen(isTyping(), h, root.clientHeight)
+        if (!kb) restH = h
         root.style.setProperty("--vvh", `${h}px`)
         root.style.setProperty("--vv-top", `${vv ? vv.offsetTop : 0}px`)
-        root.dataset.vp = h < VIEWPORT_SHORT_PX ? "short" : w < VIEWPORT_NARROW_PX ? "narrow" : "wide"
+        if (kb) root.dataset.kb = "open"
+        else delete root.dataset.kb
+        root.dataset.vp = viewportClass(w, kb ? Math.max(h, restH) : h)
         if (document.getElementById("settings-modal")?.classList.contains("open")) fitPreviewFrames()
     }
     update()
     window.visualViewport?.addEventListener("resize", update)
     window.visualViewport?.addEventListener("scroll", update)
     window.addEventListener("resize", update)
+    // Focus moves before the keyboard opens and after it closes.
+    document.addEventListener("focusin", update)
+    document.addEventListener("focusout", () => requestAnimationFrame(update))
 }
 
 // ── Appearance ──────────────────────────────────────────────────────────────

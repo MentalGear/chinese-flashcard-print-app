@@ -931,6 +931,81 @@ const cueOff = await page.evaluate(() => window.__lastCue)
 await page.evaluate(() => { window.closeStudy(); window.setSoundsOption(true) }); await page.waitForTimeout(600)
 check("study sounds: an answer plays its cue; switched off, none", (cueOn === "known" || cueOn === "again") && cueOff === null, JSON.stringify({ cueOn, cueOff }))
 
+// The pointer shows over a card's fields only, in cards and in rows.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
+const cursors = async () => page.evaluate(() => {
+    const c = (sel) => { const el = document.querySelector(sel); return el ? getComputedStyle(el).cursor : null }
+    return { hanzi: c("#my-cards-grid [data-action=edit-card] :is(.big-char-ui, .cl-hanzi)"), card: c("#my-cards-grid [data-action=edit-card]"), pinyin: c("#my-cards-grid [data-action=edit-card] [data-field=pinyin]"), meaning: c("#my-cards-grid [data-action=edit-card] [data-field=translation] li"), audio: c("#my-cards-grid .card-speak") ?? "pointer" }
+})
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+const cardCursors = await cursors()
+await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(600)
+const rowCursors = await cursors()
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+const pointerOnFields = (x) => x.hanzi === "default" && x.card === "default" && x.pinyin === "pointer" && x.meaning === "pointer" && x.audio === "pointer"
+check("cards: the pointer shows over fields only", pointerOnFields(cardCursors) && pointerOnFields(rowCursors), JSON.stringify({ cardCursors, rowCursors }))
+
+// Editing the collection moves nothing: the name is the title itself, made
+// editable, so the header keeps its height and the cards their place.
+for (const size of [null, { width: 390, height: 800 }]) {
+    const restore = page.viewportSize()
+    if (size) { await page.setViewportSize(size); await page.waitForTimeout(600) }
+    await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
+    const spot = () => page.evaluate(() => ({ title: Math.round(document.querySelector("#collection-view .ch-title").getBoundingClientRect().height * 10) / 10, grid: Math.round(document.querySelector("#my-cards-grid").getBoundingClientRect().top * 10) / 10 }))
+    const before = await spot()
+    await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(700)
+    const during = await spot()
+    await page.evaluate(() => window.finishCollectionEditing(false)); await page.waitForTimeout(700)
+    if (size) { await page.setViewportSize(restore); await page.waitForTimeout(600) }
+    check(`editing a collection moves nothing (${size ? "phone" : "desktop"})`, before.title === during.title && before.grid === during.grid, JSON.stringify({ before, during }))
+}
+
+// The editing ring fades in (a shadow, not a border), and the search bar's
+// HSK choice fits its text at the bar's height.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
+const ringSteps = await page.evaluate(() => new Promise((res) => {
+    const out = [], t0 = performance.now()
+    document.querySelector("#my-cards-grid [data-action=edit-card] [data-field=pinyin]").click()
+    const tick = () => {
+        const c = document.querySelector("#my-cards-grid .ui-card-combined.is-editing")
+        const m = c && getComputedStyle(c).boxShadow.match(/0px 0px 0px ([\d.]+)px/)
+        if (m) out.push(+m[1])
+        if (performance.now() - t0 < 450) requestAnimationFrame(tick); else res(out)
+    }
+    tick()
+}))
+await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(600)
+await page.click("#btn-add-cards"); await page.waitForTimeout(500)
+const hsk = await page.evaluate(() => { const s = document.getElementById("search-page-hsk"), f = document.querySelector(".bar-search"); return { fits: s.scrollWidth <= s.clientWidth, h: Math.round(s.getBoundingClientRect().height), fieldH: Math.round(f.getBoundingClientRect().height) } })
+await page.click("#search-page-done"); await page.waitForTimeout(600)
+check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) => x > 0.2 && x < 1.8) && ringSteps[ringSteps.length - 1] === 2 && hsk.fits && hsk.h === hsk.fieldH, JSON.stringify({ ringSteps: [...new Set(ringSteps.map((x) => Math.round(x * 10) / 10))], hsk }))
+
+// Phone: the collection header's paper covers the gutters (cards scrolled
+// under it showed beside it), and an on-screen keyboard keeps the phone
+// layout, with the bar just above it (it had turned into the landscape one).
+{
+    const restore = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 750 }); await page.waitForTimeout(600)
+    await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
+    const paperW = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#collection-view .collection-view-header"), "::before").width))
+    await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(500)
+    const kb = await page.evaluate(() => new Promise((res) => {
+        document.getElementById("search-page-input").focus()
+        const vv = window.visualViewport
+        Object.defineProperty(vv, "height", { configurable: true, get: () => 400 })
+        vv.dispatchEvent(new Event("resize"))
+        setTimeout(() => {
+            const root = document.documentElement
+            const out = { vp: root.dataset.vp, kb: root.dataset.kb, barBottom: Math.round(document.querySelector(".bar-main").getBoundingClientRect().bottom) }
+            delete vv.height; document.activeElement.blur()
+            setTimeout(() => res({ ...out, after: root.dataset.kb ?? "closed" }), 100)
+        }, 150)
+    }))
+    await page.click("#search-page-done"); await page.waitForTimeout(500)
+    await page.setViewportSize(restore); await page.waitForTimeout(600)
+    check("phone: header paper reaches the edges; the keyboard keeps the phone layout", paperW >= 390 && kb.vp === "narrow" && kb.kb === "open" && kb.barBottom === 400 && kb.after === "closed", JSON.stringify({ paperW, kb }))
+}
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

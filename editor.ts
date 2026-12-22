@@ -98,6 +98,10 @@ const EDITABLE = (() => {
 })()
 const editableAttrs = (label: string, multiline = false) =>
     `contenteditable="${EDITABLE}" role="textbox" aria-label="${label}" spellcheck="false"${multiline ? ' aria-multiline="true"' : ""}`
+/** The collection's name while it is edited: the title itself, editable
+ *  (same element and type as when it isn't, so nothing moves). */
+export const collectionTitleAttrs = () => editableAttrs("Collection name")
+const titleEl = () => document.querySelector<HTMLElement>("#collection-title-input")
 /** A field's text (a note keeps its line breaks). */
 export function fieldText(el: Element | null | undefined): string {
     if (!el) return ""
@@ -192,7 +196,7 @@ export function keepEditorAcrossRedraw(): () => void {
     const editors = () => [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")]
     const idOf = (ed: HTMLElement) => ed.closest<HTMLElement>("[data-id]")?.dataset.id ?? ""
     const kept = new Map(editors().map((ed) => [idOf(ed), readEdits(ed)] as const))
-    const title = document.querySelector<HTMLInputElement>("#collection-title-input")?.value
+    const title = titleEl() ? fieldText(titleEl()) : undefined
     const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
     const activeEd = active?.closest<HTMLElement>(".is-editing")
     const fieldsOf = (ed: HTMLElement) => [...ed.querySelectorAll<HTMLElement>(".ce-text, .ce-def-check")]
@@ -219,8 +223,8 @@ export function keepEditorAcrossRedraw(): () => void {
                 if (field) showRestore(field, f)
             }
         }
-        const titleInput = document.querySelector<HTMLInputElement>("#collection-title-input")
-        if (titleInput && title !== undefined) titleInput.value = title
+        const titleInput = titleEl()
+        if (titleInput && title !== undefined) setFieldText(titleInput, title)
         if (titleFocused) titleInput?.focus({ preventScroll: true })
         else if (at && at.i !== -1) {
             const ed = editors().find((e) => idOf(e) === at.id)
@@ -261,7 +265,7 @@ export function startCollectionEditing() {
 export function finishCollectionEditing(save: boolean, rerender = true): boolean {
     if (!app.editingCollection) return true
     if (save) {
-        const title = document.querySelector<HTMLInputElement>("#collection-title-input")?.value.trim()
+        const title = fieldText(titleEl()).replace(/\s*\n\s*/g, " ").trim()
         if (title && title !== app.currentCollection && !(window as any).renameCurrentCollection(title)) return false
         for (const ed of document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")) {
             const id = ed.closest<HTMLElement>("[data-id]")?.dataset.id
@@ -551,6 +555,13 @@ function showRestore(field: Element, input: HTMLElement) {
         btn?.setAttribute("aria-expanded", "false")
     }
 }
+
+// Enter in the collection's name saves, like Done (it is one line).
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || (e.target as HTMLElement)?.id !== "collection-title-input") return
+    e.preventDefault()
+    finishCollectionEditing(true)
+})
 
 export function setupCardEditor() {
     const grid = document.getElementById("my-cards-grid")!
