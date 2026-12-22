@@ -1790,7 +1790,12 @@ back already landscape */
 :root[data-nav="back"]::view-transition-new(root) { animation: 300ms var(--vt-ease) 60ms both vt-rise-in; }
 /* A new theme or look: the whole screen crossfades instead of flashing. */
 :root[data-nav="theme"]::view-transition-group(*) { animation-duration: 320ms; }
-:root[data-nav="theme"]::view-transition-old(*), :root[data-nav="theme"]::view-transition-new(*) { animation-duration: 320ms; animation-timing-function: ease; }
+/* A theme change is a crossfade, not a fade-through: the old look stays fully
+   drawn while the new one fades in over it, so the screen is never partly
+   uncovered (fading both let the blank canvas flash through, white behind a
+   dark theme). */
+:root[data-nav="theme"]::view-transition-old(*) { animation: none; }
+:root[data-nav="theme"]::view-transition-new(*) { animation: 320ms ease both vt-fade-in; }
 :root[data-nav="swap"]::view-transition-old(root) { animation-duration: 70ms; }
 :root[data-nav="swap"]::view-transition-new(root) { animation-duration: 120ms; animation-delay: 50ms; }
 

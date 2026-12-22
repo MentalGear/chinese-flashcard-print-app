@@ -664,6 +664,24 @@ for (const [open, close] of [
 }
 check("segmented controls: every label centred in its segment", offCentre.length === 0, offCentre.join(", "))
 
+// Previewing a theme in Settings never uncovers the screen: the old look stays
+// drawn while the new one fades in (a fade-through flashed white into dark).
+await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(700)
+const coverage = await page.evaluate(() => new Promise((res) => {
+    const from = document.documentElement.dataset.theme
+    window.setTheme(from === "linen-dark" ? "linen" : "linen-dark")
+    let min = 1, seen = 0; const t0 = performance.now()
+    const tick = () => {
+        const o = (p) => parseFloat(getComputedStyle(document.documentElement, `::view-transition-${p}(root)`).opacity)
+        const a = o("old"), n = o("new")
+        if (!isNaN(a) && !isNaN(n)) { seen++; min = Math.min(min, 1 - (1 - a) * (1 - n)) }
+        if (performance.now() - t0 < 600) requestAnimationFrame(tick); else res({ min: Math.round(min * 100) / 100, seen })
+    }
+    requestAnimationFrame(tick)
+}))
+await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(600)
+check("settings: a theme preview never uncovers the screen (no flash)", coverage.seen > 0 && coverage.min >= 0.99, JSON.stringify(coverage))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
