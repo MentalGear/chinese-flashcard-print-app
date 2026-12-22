@@ -442,7 +442,8 @@ export function finishEditing(save: boolean, animate = true) {
         const showText = () => {
             closingTimers.delete(id)
             if (app.editingCardId === id) return // opened again meanwhile
-            if (app.editingCardId || app.editingCollection) redrawCard(id)
+            // A list row shrinks back by itself (redrawCard); a card crossfades.
+            if (app.editingCardId || app.editingCollection || app.collectionListView) redrawCard(id)
             else runTransition(() => redrawCard(id), "edit")
         }
         if (ed && ed.classList.contains("is-open") && !reduce) {

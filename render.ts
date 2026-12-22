@@ -359,8 +359,22 @@ export function redrawCard(id: string) {
     if (!el || !c) return renderMyCards()
     const t = document.createElement("template")
     t.innerHTML = (app.collectionListView ? cardListHtml(c) : cardHtml(c)).trim()
-    const next = t.content.firstElementChild
-    if (next) el.replaceWith(next)
+    const next = t.content.firstElementChild as HTMLElement | null
+    if (!next) return
+    // A list row becoming its editor (or back) changes height: it grows or
+    // shrinks to the new height instead of jumping, so the rows below glide.
+    const before = app.collectionListView ? el.getBoundingClientRect().height : 0
+    el.replaceWith(next)
+    if (before) growFrom(next, before)
+}
+const ROW_MS = 260
+function growFrom(row: HTMLElement, from: number) {
+    const to = row.getBoundingClientRect().height
+    if (Math.abs(to - from) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    row.style.overflow = "clip"
+    const a = row.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: ROW_MS, easing: "cubic-bezier(.2, 0, 0, 1)" })
+    row.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: ROW_MS * 0.8, easing: "ease-out" })
+    a.onfinish = a.oncancel = () => row.style.removeProperty("overflow")
 }
 
 export function renderMyCards() {
