@@ -4,7 +4,7 @@ import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish } from "./ui.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
-import { renderMyCards } from "./render.ts"
+import { redrawCard, renderMyCards } from "./render.ts"
 import { markForDelete, undoDelete } from "./pending-delete.ts"
 
 ;(window as any).removeCard = (cardId: string) => {
@@ -256,13 +256,29 @@ export function finishCollectionEditing(save: boolean, rerender = true): boolean
     app.editorOpen = false
     document.body.classList.remove("is-editing", "is-editing-collection")
     popDialogEntry("edit")
-    if (rerender) runTransition(renderMyCards, "edit")
+    if (rerender) {
+        // Every card's extra parts slide shut, then the cards show their text.
+        const open = [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing.is-open")]
+        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        if (open.length && !reduce) {
+            for (const ed of open) {
+                ed.classList.remove("is-open")
+                ed.classList.add("is-closing")
+            }
+            setTimeout(() => {
+                if (!app.editingCollection) runTransition(renderMyCards, "edit")
+            }, REVEAL_MS)
+        } else runTransition(renderMyCards, "edit")
+    }
     return true
 }
 ;(window as any).startCollectionEditing = startCollectionEditing
 ;(window as any).finishCollectionEditing = (save: boolean) => finishCollectionEditing(save)
 
 // The card's editor: the same card, with its text fields editable.
+/** The editor being used (not one sliding shut after it was left). */
+const currentEditor = () => document.querySelector<HTMLElement>("#my-cards-grid .is-editing:not(.is-closing)")
+
 export function cardEditorHtml(c: any): string {
     const charCount = c.simp.length
     const fontSize = charCount > 4 ? "3.5rem" : charCount > 2 ? "5.5rem" : "7.5rem"
@@ -315,7 +331,9 @@ export interface FocusTarget {
 }
 export async function startEditing(cardId: string, focus?: FocusTarget) {
     if (app.editingCardId === cardId) return
-    if (app.editingCardId) finishEditing(true, false)
+    // The card being edited closes as it always does (sliding shut) while
+    // this one opens: only the two cards change.
+    if (app.editingCardId) finishEditing(true)
     if (!getMyCards().some((c) => c.id === cardId)) return
     // The editor lists the word's dictionary meanings; usually already loaded.
     if (!dictionaryReady()) {
@@ -330,22 +348,23 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     app.editorOpen = false // opening: drawn shut, then slides open
     document.body.classList.add("is-editing")
     pushDialogEntry("edit")
-    if (closingTimer) clearTimeout(closingTimer)
-    closingTimer = null
-    rerenderCards()
+    // This card may still be sliding shut from a moment ago: it opens again.
+    clearTimeout(closingTimers.get(cardId))
+    closingTimers.delete(cardId)
+    redrawCard(cardId)
     // Next frame: the extra parts slide open (CSS transition).
     requestAnimationFrame(() =>
         requestAnimationFrame(() => {
             if (app.editingCardId !== cardId) return
             app.editorOpen = true
-            document.querySelector("#my-cards-grid .is-editing")?.classList.add("is-open")
+            currentEditor()?.classList.add("is-open")
         }),
     )
     // After the transition has drawn the editor: bring it into view. The
     // cursor goes where the card's text was clicked; otherwise in the pinyin
     // where a keyboard won't pop up over it.
     setTimeout(() => {
-        const ed = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
+        const ed = currentEditor()
         // Scroll only if the editor's top is hidden (under the sticky header,
         // or above the screen); a card tapped in view stays where it is.
         const head = document.querySelector(".collection-view-header")?.getBoundingClientRect().bottom ?? 0
@@ -373,12 +392,16 @@ function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLElement | null {
 }
 
 const REVEAL_MS = 260 // matches .ce-reveal's transition in index.html
-let closingTimer: ReturnType<typeof setTimeout> | null = null
+// Editors sliding shut, by card: each is redrawn as its card when done.
+const closingTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
-// Ends editing. save: keep what was typed. rerender: redraw the cards now
-// (callers that redraw in their own transition pass false).
-export function finishEditing(save: boolean, rerender = true) {
-    const ed = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
+// Ends editing. save: keep what was typed. animate (the default): the editor
+// closes as it opened, its extra parts sliding shut, then the card shows its
+// text; whatever ended editing (Save, Escape, a click elsewhere, another card
+// opened). false only where the caller replaces the cards itself at once
+// (leaving the page, deleting or hiding the card, editing the collection).
+export function finishEditing(save: boolean, animate = true) {
+    const ed = currentEditor()
     const edits = save && ed ? readEdits(ed) : null
     const id = app.editingCardId
     // Data another window saved meanwhile goes in first, so the edits land
@@ -392,18 +415,23 @@ export function finishEditing(save: boolean, rerender = true) {
     app.editorOpen = false
     document.body.classList.remove("is-editing")
     popDialogEntry("edit")
-    if (rerender) {
-        // The extra parts slide shut first; then the card shows its text again.
-        const open = document.querySelector("#my-cards-grid .is-editing.is-open")
+    if (animate && id) {
+        // The extra parts slide shut first; then the card shows its text again
+        // (a crossfade, unless another editor is opening: then a plain swap,
+        // as text and boxes are the same in both).
         const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-        if (open && !reduce) {
-            open.classList.remove("is-open")
-            if (closingTimer) clearTimeout(closingTimer)
-            closingTimer = setTimeout(() => {
-                closingTimer = null
-                runTransition(rerenderCards, "edit")
-            }, REVEAL_MS)
-        } else runTransition(rerenderCards, "edit")
+        const showText = () => {
+            closingTimers.delete(id)
+            if (app.editingCardId === id) return // opened again meanwhile
+            if (app.editingCardId || app.editingCollection) redrawCard(id)
+            else runTransition(() => redrawCard(id), "edit")
+        }
+        if (ed && ed.classList.contains("is-open") && !reduce) {
+            ed.classList.remove("is-open")
+            ed.classList.add("is-closing")
+            clearTimeout(closingTimers.get(id))
+            closingTimers.set(id, setTimeout(showText, REVEAL_MS))
+        } else showText()
     }
     if (hadFocus && id) {
         setTimeout(() => {
@@ -413,7 +441,7 @@ export function finishEditing(save: boolean, rerender = true) {
         }, 360)
     }
 }
-;(window as any).closeEditModal = () => finishEditing(false, false)
+;(window as any).closeEditModal = () => finishEditing(false)
 
 export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[] }
 export function readEdits(ed: HTMLElement): CardEdits {

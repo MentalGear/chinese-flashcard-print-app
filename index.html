@@ -492,13 +492,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     color: var(--ink);
     line-height: 1.4;
 }
+/* The slot before a meaning: the dash when viewing, the checkbox when
+   editing. One width for both, so the meaning's text doesn't move. The box
+   itself has a fixed size: it doesn't grow or shrink with the text sizes. */
+:root { --def-check: 14px; --def-slot: max(1em, var(--def-check)); }
 .definition-item::before {
     content: "—";
     color: var(--label);
     flex-shrink: 0;
-    /* 1em, like the checkbox that takes its place when editing, so the
-       meaning's text doesn't move. */
-    width: 1em;
+    width: var(--def-slot);
     white-space: nowrap;
 }
 
@@ -628,14 +630,17 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .pinyin-value { font-size: 1.3rem; color: var(--primary); }
 .english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
 /* Under the pointer a card brightens slightly; it doesn't move. */
-.card { transition: background-color .18s ease, border-color .18s ease; }
+/* transform: a held card (touch) eases back when let go, as it eased in. */
+.card { transition: background-color .18s ease, border-color .18s ease, transform .2s ease-out; }
 .card:hover { background-color: var(--card-hover-bg); }
 
 .card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
 
 .card-field { margin-bottom: 10px; }
 .card-field-label { font-size: .75rem; color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; margin-bottom: 4px; }
-.card-field-value { font-size: 0.9rem; font-weight: 700; color: var(--ink); line-height: 1.2; }
+/* overflow-wrap: anywhere: no text is ever wider than its card, on screen or
+   printed; a run with no spaces (CL:杯[bēi],壺|壶[hú]) wraps rather than spills. */
+.card-field-value { font-size: 0.9rem; font-weight: 700; color: var(--ink); line-height: 1.2; overflow-wrap: anywhere; }
 .card-field-value.large { font-size: 1.2rem; }
 
 .card-rule { height: 1px; background: var(--border); opacity: 0.45; margin: 20px 0px; }
@@ -968,7 +973,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* Fingers need about 44px: controls grow on touch screens. */
 @media (pointer: coarse) {
   .topbar { --control-h: 40px; }
-  .ce-def-check, .pd-check input { width: 22px; height: 22px; }
+  :root { --def-check: 20px; }
+  .pd-check input { width: 22px; height: 22px; }
   .ce-icon { width: 44px; }
   .ce-actions .btn, .modal-close { min-height: 44px; min-width: 44px; }
   .ce-actions .ce-icon + .ce-icon { margin-left: 8px; }
@@ -976,7 +982,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* ── SEGMENTED CONTROL ───────────────────────── */
 .seg-control { display: inline-flex; align-items: stretch; gap: 2px; padding: 3px; height: var(--control-h); box-sizing: border-box; background: var(--accent); border-radius: var(--radius); }
 .seg-control button {
-  display: inline-flex; align-items: center; gap: 4px;
+  /* Centred whatever width a segment is given (a min-width, or stretched to fill). */
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   border: none; background: transparent; color: var(--label); font: inherit; font-size: .9rem; font-weight: 600;
   padding: 0 12px; border-radius: 6px; cursor: pointer;
 }
@@ -1076,6 +1083,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .print-preview .pp-card { transition: width .22s cubic-bezier(.2, 0, 0, 1), height .22s cubic-bezier(.2, 0, 0, 1); }
 .print-preview .pp-card > .ap-scale { transition: transform .22s cubic-bezier(.2, 0, 0, 1); }
 @media (prefers-reduced-motion: reduce) { .print-preview .pp-card, .print-preview .pp-card > .ap-scale { transition: none; } }
+/* Not while a slider is dragged (dialogs.ts, data-live-input): sizes follow at once. */
+:root[data-live-input] .print-preview .pp-card, :root[data-live-input] .print-preview .pp-card > .ap-scale { transition: none; }
 /* Print preview: words held at the card's width */
 .pp-fit-note { margin: 6px auto 0; max-width: 46ch; text-align: center; font-size: .85rem; color: var(--secondary); }
 .pp-fit-note .zh { font-family: var(--font-chinese), var(--font-head); color: var(--ink); }
@@ -1130,7 +1139,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .pd-row .ap-group { flex: 1 1 280px; }
 .pd-row .seg-control button { white-space: nowrap; }
 .pd-row .seg-control { width: 100%; }
-.pd-row .seg-control button { flex: 1; justify-content: center; }
+.pd-row .seg-control button { flex: 1; }
 .pd-check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: .95rem; color: var(--ink); cursor: pointer; }
 .pd-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--focus); }
 .pd-footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 25px; border-top: 1px solid var(--border); background: var(--card-bg); }
@@ -1168,7 +1177,10 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 [data-english="inline"] .definition-list, .cl-english .definition-list { display: block; }
 [data-english="inline"] .definition-item, .cl-english .definition-item { display: inline; }
 [data-english="inline"] .definition-item::before, .cl-english .definition-item::before { content: none; }
-[data-english="inline"] .definition-item:not(:last-child)::after, .cl-english .definition-item:not(:last-child)::after { content: ";\00a0 "; color: var(--label); }
+/* "; " with a plain space, so a line can break after each meaning. (It was
+   ";\00a0 ": CSS takes one space after a hex escape as the escape's end, so
+   no breakable space was left and the line ran out of the card.) */
+[data-english="inline"] .definition-item:not(:last-child)::after, .cl-english .definition-item:not(:last-child)::after { content: "; "; color: var(--label); }
 [data-english="inline"] .print-back .definition-item:not(:last-child)::after,
 [data-english="inline"] .print-preview .definition-item:not(:last-child)::after { color: var(--print-label); }
 [data-english="inline"] [data-english="list"] .definition-list { display: flex; }
@@ -1227,15 +1239,20 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ce-defs { gap: 2px; }
 .ce-def { align-items: center; }
 .ce-def::before { content: none; }
-/* A meaning's toggle, in the dash's 1em slot (.85em box + .15em margin). */
+/* A meaning's toggle, in the dash's slot (box + the rest of the slot as margin).
+   The negative block margins keep it out of the row's height, so a small text
+   size doesn't make the row taller when editing starts. */
 .ce-def-check {
-  flex: none; position: relative; box-sizing: border-box; width: .85em; height: .85em; margin: 0 .15em 0 0;
-  border: .09em solid var(--label); border-radius: .18em; cursor: pointer;
+  flex: none; position: relative; box-sizing: border-box; width: var(--def-check); height: var(--def-check);
+  margin: calc(var(--def-check) / -2) calc(var(--def-slot) - var(--def-check)) calc(var(--def-check) / -2) 0;
+  border: 1.5px solid var(--label); border-radius: 3px; cursor: pointer;
 }
+/* A bigger target than the box. */
+.ce-def-check::before { content: ""; position: absolute; inset: -8px; }
 .ce-def-check[aria-checked="true"] { background: var(--focus); border-color: var(--focus); }
 .ce-def-check[aria-checked="true"]::after {
   content: ""; position: absolute; left: 32%; top: 10%; width: 26%; height: 52%;
-  border: solid var(--on-action); border-width: 0 .12em .12em 0; transform: rotate(45deg);
+  border: solid var(--on-action); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 .ce-def-check:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ce-def.is-off .ce-def-text { color: var(--label); text-decoration: line-through; }
