@@ -12,10 +12,6 @@ export const app = {
     /** Name of the open collection, or "" on the start and archive pages. */
     currentCollection: "",
     currentView: "start" as "start" | "collection" | "archive" | "progress",
-    /** Cards as picked in the search dialog, saved when it closes. */
-    stagedCards: [] as any[],
-    /** Ids of the collection's cards when the search dialog opened. */
-    stagedFrom: new Set<string>(),
     searchTerm: "",
     currentFilterHsk: "all" as number | "all",
     /** Card being edited in place, if any. */
@@ -33,6 +29,10 @@ export const app = {
     /** Cards or list, on every page. */
     collectionListView: false,
     showHiddenCards: false,
+    /** The collection page is the search for words to add (search-page.ts). */
+    searching: false,
+    /** Ids of the cards added during this search (Undo, and Done's count). */
+    searchAdded: new Set<string>(),
     /** Showing only the words you struggle with (review.ts isStruggling). */
     showStruggling: false,
     /** Choosing cards to print: the ids picked. */

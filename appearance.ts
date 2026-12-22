@@ -4,7 +4,6 @@ import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.t
 import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { cardHtml, updateToggles } from "./render.ts"
-import { updateSearchMore } from "./search-dialog.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
@@ -180,7 +179,6 @@ export function trackViewport() {
         root.style.setProperty("--vvh", `${h}px`)
         root.style.setProperty("--vv-top", `${vv ? vv.offsetTop : 0}px`)
         root.dataset.vp = h < VIEWPORT_SHORT_PX ? "short" : w < VIEWPORT_NARROW_PX ? "narrow" : "wide"
-        updateSearchMore()
         if (document.getElementById("settings-modal")?.classList.contains("open")) fitPreviewFrames()
     }
     update()

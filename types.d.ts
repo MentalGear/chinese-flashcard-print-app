@@ -11,7 +11,6 @@ declare module "chinese-lexicon/statistics" {
 interface Window {
     openCollection(name: string): void
     deleteCollection(name: string): void
-    closeAddModal(): void
     closeEditModal(): void
     closeCollectionNameModal(): void
     closeConfirmModal(): void

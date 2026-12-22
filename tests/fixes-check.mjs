@@ -186,10 +186,10 @@ await page.evaluate(() => window.openCollection("Greetings2")).catch(() => {})
 // Use a collection with two cards
 await page.evaluate(() => { window.newCollection() }); await page.waitForTimeout(200)
 await page.fill("#col-name-input", "Two cards"); await page.click("#btn-save-collection"); await page.waitForTimeout(500)
-await page.evaluate(() => { window.openAddModal() }); await page.waitForTimeout(300)
-await page.fill("#search-input-modal", "water"); await page.waitForTimeout(2500)
-await page.locator(".sr-row .sr-add").nth(0).click(); await page.locator(".sr-row .sr-add").nth(1).click()
-await page.click("#search-done"); await page.waitForTimeout(800)
+await page.evaluate(() => window.startSearch()); await page.waitForTimeout(500)
+await page.fill("#search-page-input", "water"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
+await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200); await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200)
+await page.click("#search-page-done"); await page.waitForTimeout(800)
 const cards = page.locator("#collection-view [data-action=edit-card]")
 await cards.nth(0).click(); await page.waitForTimeout(500)
 await page.locator("#collection-view [data-action=edit-card]").first().click(); await page.waitForTimeout(600)
@@ -218,11 +218,11 @@ check("Back closes the editor and its confirm", await page.evaluate(() => !docum
 const other = await context.newPage()
 await other.goto(BASE, { waitUntil: "domcontentloaded" }); await other.waitForTimeout(800)
 await other.evaluate(() => window.openCollection("Two cards")); await other.waitForTimeout(500)
-await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(300)
+await page.evaluate(() => window.startSearch()); await page.waitForTimeout(500)
 await other.locator("#collection-view [data-action=edit-card]").first().click(); await other.waitForTimeout(500)
 await other.fill("#ce-note", "from the other window"); await other.click("#btn-save-card-edit"); await other.waitForTimeout(800)
-await page.fill("#search-input-modal", "tea"); await page.waitForTimeout(2000)
-await page.locator(".sr-row .sr-add").first().click(); await page.click("#search-done"); await page.waitForTimeout(900)
+await page.fill("#search-page-input", "tea"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
+await page.locator(".sr-ghost [data-sr=add]").first().click(); await page.waitForTimeout(200); await page.click("#search-page-done"); await page.waitForTimeout(900)
 await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(900)
 check("adding words keeps another window's edit", (await page.textContent("#my-cards-grid")).includes("from the other window"))
 await other.close()
@@ -585,10 +585,10 @@ check("editing: no text moves when the editor opens", !!viewLines?.length && mov
 // by sliding it shut (its height goes through values in between), not at once.
 await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(500)
 // Two cards at least: add words through search, as a person would.
-await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(300)
-await page.fill("#search-input-modal", "tea"); await page.waitForTimeout(2500)
-await page.locator(".sr-row:not(.is-staged) .sr-add").nth(0).click(); await page.locator(".sr-row:not(.is-staged) .sr-add").nth(0).click()
-await page.click("#search-done"); await page.waitForTimeout(900)
+await page.evaluate(() => window.startSearch()); await page.waitForTimeout(500)
+await page.fill("#search-page-input", "tea"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
+await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200); await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200)
+await page.click("#search-page-done"); await page.waitForTimeout(900)
 const wrappers = await page.$$eval("#my-cards-grid .card-wrapper[data-id]", (els) => els.map((e) => e.dataset.id))
 let heights = []
 if (wrappers.length >= 2) {
@@ -827,6 +827,37 @@ await page.evaluate(() => window.showStartView()); await page.waitForTimeout(300
 const [download] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => window.exportBackup())])
 const backup = JSON.parse(await (await import("node:fs/promises")).readFile(await download.path(), "utf8"))
 check("backup: has the cards, the study progress and the review log", Object.keys(backup.collections ?? {}).length > 0 && Object.keys(backup.memory ?? {}).length > 0 && Object.keys(backup.log ?? {}).length > 0, JSON.stringify({ collections: Object.keys(backup.collections ?? {}).length, memory: Object.keys(backup.memory ?? {}).length, log: Object.keys(backup.log ?? {}) }))
+
+// Adding cards: the page becomes the search. A word in the collection is its
+// own card; the others are dashed with Add; Add makes one solid (only that
+// one redraws), Undo takes it back; Escape ends the search.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(700)
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(400)
+await page.click("#btn-add-cards"); await page.waitForTimeout(600)
+const opened = await page.evaluate(() => ({ focus: document.activeElement?.id, dialog: !!document.querySelector(".overlay.open") }))
+await page.fill("#search-page-input", "one"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
+const srState = () => page.evaluate(() => ({
+    inCol: [...document.querySelectorAll(".sr-in .big-char-ui")].map((e) => e.textContent.trim()),
+    ghosts: document.querySelectorAll(".sr-ghost").length,
+    added: document.querySelectorAll(".sr-added").length,
+    done: document.getElementById("search-page-done")?.textContent,
+    count: document.getElementById("card-count")?.textContent,
+}))
+const s0 = await srState()
+const firstGhost = await page.getAttribute(".sr-ghost", "data-sr-key")
+await page.evaluate(() => (window.__other = document.querySelectorAll(".sr-card")[document.querySelectorAll(".sr-card").length - 1]))
+await page.click(`[data-sr-key="${firstGhost}"] [data-sr=add]`); await page.waitForTimeout(500)
+const s1 = await srState()
+const othersKept = await page.evaluate(() => document.body.contains(window.__other))
+await page.click(`[data-sr-key="${firstGhost}"] [data-sr=undo]`); await page.waitForTimeout(500)
+const s2 = await srState()
+await page.keyboard.press("Escape"); await page.waitForTimeout(800)
+const ended = await page.evaluate(() => !document.getElementById("search-page-input") && !!document.querySelector("#my-cards-grid [data-action=edit-card]"))
+check("search in the page: own cards, dashed others, Add and Undo in place, Escape ends",
+    opened.focus === "search-page-input" && !opened.dialog && s0.inCol.includes("一") && s0.ghosts > 0 &&
+    s1.added === 1 && s1.ghosts === s0.ghosts - 1 && /1 added/.test(s1.done) && parseInt(s1.count) === parseInt(s0.count) + 1 && othersKept &&
+    s2.added === 0 && s2.ghosts === s0.ghosts && parseInt(s2.count) === parseInt(s0.count) && ended,
+    JSON.stringify({ opened, s0, s1, s2, othersKept, ended }))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
