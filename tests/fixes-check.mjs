@@ -226,7 +226,7 @@ await other.close()
 
 // 19. Study mode: answer every card by key; reviews are saved, the end shows.
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
-await page.click(".ch-study"); await page.waitForTimeout(500)
+await page.click("#btn-study"); await page.waitForTimeout(500)
 const total = await page.evaluate(() => Number(document.getElementById("study-count").textContent.split("/")[1]))
 await page.keyboard.press(" "); await page.waitForTimeout(200)
 const revealed = await page.evaluate(() => document.getElementById("study-top")?.classList.contains("show-1"))
@@ -499,7 +499,7 @@ await page.evaluate(() => window.editCurrentCollection()); await page.waitForTim
 const editAll = await page.evaluate(() => ({ editors: document.querySelectorAll("#my-cards-grid .is-editing").length, cards: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, title: !!document.getElementById("collection-title-input") }))
 await page.fill("#collection-title-input", "Two cards edited")
 await page.fill("#my-cards-grid .is-editing .ce-note", "family")
-await page.click("#bottombar-edit .btn-cta"); await page.waitForTimeout(900)
+await page.click("#btn-save-collection-edit"); await page.waitForTimeout(900)
 const afterSave = await page.evaluate(() => ({ title: document.querySelector(".ch-title")?.textContent, hash: decodeURIComponent(location.hash), editing: document.querySelectorAll("#my-cards-grid .is-editing").length }))
 const noteSaved = await idb(`return recs.flatMap((r) => r.data.cards).some((c) => c.notes === "family")`)
 check("collection editing: all cards and the name, saved together", editAll.editors === editAll.cards && editAll.title && afterSave.title === "Two cards edited" && afterSave.hash.includes("Two cards edited") && !afterSave.editing && noteSaved, JSON.stringify({ editAll, afterSave, noteSaved }))
@@ -692,7 +692,7 @@ const edges = await page.evaluate(() => {
     const r = (s) => { const q = document.querySelector(s)?.getBoundingClientRect(); return q ? [Math.round(q.left), Math.round(q.right)] : null }
     return { head: r("#start-view .section-head"), button: r("#btn-quiz-all"), grid: r("#collections-grid") }
 })
-check("home: heading, rule and button line up with the grid", !!edges.head && edges.grid?.[1] > 0 && Math.abs(edges.head[0] - edges.grid[0]) <= 1 && Math.abs(edges.head[1] - edges.grid[1]) <= 1 && Math.abs(edges.button[1] - edges.grid[1]) <= 1, JSON.stringify(edges))
+check("home: heading and rule line up with the grid", !!edges.head && edges.grid?.[1] > 0 && Math.abs(edges.head[0] - edges.grid[0]) <= 1 && Math.abs(edges.head[1] - edges.grid[1]) <= 1, JSON.stringify(edges))
 
 // Study: Quiz shares Cards' layout (centred on the stage), and it animates:
 // choosing changes the question in place (the solution fades in), and the
@@ -743,6 +743,35 @@ if (yiId) { await page.click(".is-editing .def-more-chip"); await page.waitForTi
 const afterChip = yiId && await visibleMeanings()
 if (yiId) { await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(500) }
 check("long meanings: 4 main ones and a … chip; in the editor the chip opens the rest", !!capped && capped.shown === 4 && capped.chip && beforeChip === 0 && afterChip > 40, JSON.stringify({ capped, beforeChip, afterChip }))
+
+// The two bars: drawn from state on every screen; main actions on top on
+// desktop, at the bottom on phones; Edit turns into Done while editing.
+const bars = () => page.evaluate(() => {
+    const ids = (sel) => [...document.querySelectorAll(sel + " button")].map((b) => b.id || b.dataset.colAction || b.textContent.trim()).filter(Boolean)
+    const r = (sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom)] }
+    return { main: ids("#bar-main-actions"), second: ids("#bar-secondary"), mainY: r("#bar-main"), canvasY: r("#main-canvas"), secondY: r("#bar-secondary"), edit: document.querySelector("#collection-view .ch-edit")?.textContent.trim() ?? null }
+})
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
+const onHome = await bars()
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(800)
+const inColl = await bars()
+await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(800)
+const editingColl = await bars()
+await page.evaluate(() => window.finishCollectionEditing(false)); await page.waitForTimeout(800)
+const has = (list, want) => want.every((w) => list.includes(w))
+check("bars: each screen's main and secondary actions",
+    has(onHome.main, ["btn-quiz-all", "btn-new-collection"]) && has(onHome.second, ["btn-settings", "btn-topbar-nav"]) &&
+    has(inColl.main, ["btn-study", "btn-add-cards"]) && has(inColl.second, ["btn-settings", "btn-print-main", "btn-font-toggle", "view-btn-card"]) &&
+    has(editingColl.main, ["btn-save-collection-edit"]) && has(editingColl.second, ["duplicate", "archive"]) &&
+    inColl.edit === "Edit" && editingColl.edit === "Done",
+    JSON.stringify({ home: onHome.main, coll: inColl.main, collSecond: inColl.second, editing: [editingColl.main, editingColl.second, inColl.edit, editingColl.edit] }))
+check("bars: desktop has the main bar on top, the secondary one at the bottom", inColl.mainY[1] <= inColl.canvasY[0] + 1 && inColl.secondY[0] >= inColl.canvasY[1] - 1, JSON.stringify(inColl))
+const desktopSize = page.viewportSize()
+await page.setViewportSize({ width: 390, height: 760 }); await page.waitForTimeout(800)
+const onPhone = await bars()
+const tabWidths = await page.evaluate(() => [...document.querySelectorAll("#bar-main-actions .btn")].map((b) => Math.round(b.getBoundingClientRect().width)))
+await page.setViewportSize(desktopSize); await page.waitForTimeout(800)
+check("bars: phones swap them, main actions as equal tabs at the bottom", onPhone.secondY[1] <= onPhone.canvasY[0] + 1 && onPhone.mainY[0] >= onPhone.canvasY[1] - 1 && tabWidths.length === 2 && Math.abs(tabWidths[0] - tabWidths[1]) <= 1, JSON.stringify({ onPhone, tabWidths }))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))

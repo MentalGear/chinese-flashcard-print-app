@@ -1,8 +1,9 @@
+import { renderBars } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -233,9 +234,7 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
 
 export function renderCollections() {
     renderCollectionGrid("collections-grid", app.collections, false)
-    const badge = document.getElementById("quiz-all-badge")
-    if (badge) badge.innerHTML = quizAllBadge()
-    document.getElementById("btn-quiz-all")?.toggleAttribute("disabled", !Object.values(app.collections).some((c: any) => c.cards.length))
+    renderBars() // the Study count and whether there is anything to study
 }
 ;(window as any).renderCollections = renderCollections
 
@@ -329,9 +328,6 @@ export function renderMyCards() {
 }
 function drawMyCards() {
     const grid = document.getElementById("my-cards-grid")
-    const barStart = document.getElementById("bottombar-start")
-    const barDefault = document.getElementById("bottombar-default")
-    const barSelection = document.getElementById("bottombar-selection")
     const header = document.querySelector(
         "#collection-view .collection-view-header",
     )
@@ -361,10 +357,8 @@ function drawMyCards() {
         if (app.showHiddenCards) countText = `${hiddenCardsCount} hidden ${hiddenCardsCount === 1 ? "card" : "cards"}`
 
         header.classList.add("ch")
-        const hiddenToggle =
-            hiddenCardsCount > 0
-                ? uiIconButton(app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", app.showHiddenCards ? "Hide hidden cards" : "Show hidden cards", app.showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: var(--control-h); height: var(--control-h);")
-                : ""
+        // Study, Print and the view switches are in the bars (bars.ts); the
+        // header is the collection itself: back, its name, and Edit / Done.
         header.innerHTML = app.editingCollection
             ? `
             <div class="ch-side ch-left"></div>
@@ -373,8 +367,7 @@ function drawMyCards() {
                 <div class="ch-count">${countText}</div>
             </div>
             <div class="ch-side ch-right">
-                <button class="btn btn-secondary ch-btn" data-col-action="duplicate">Duplicate</button>
-                <button class="btn btn-secondary ch-btn" data-col-action="archive">Archive</button>
+                <button class="btn btn-secondary ch-btn ch-edit is-done" onclick="window.finishCollectionEditing(true)" title="Save changes">${ICON_CHECK}<span class="btn-label">Done</span></button>
             </div>`
             : `
             <div class="ch-side ch-left">
@@ -385,23 +378,12 @@ function drawMyCards() {
                 <div class="ch-count" id="card-count">${countText}</div>
             </div>
             <div class="ch-side ch-right">
-                ${hiddenToggle}
-                <button class="btn btn-secondary ch-btn ch-study" onclick="window.studyCollection()" title="Study these cards">${ICON_STUDY}<span class="btn-label">Study</span>${studyBadge()}</button>
-                <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
+                <button class="btn btn-secondary ch-btn ch-edit" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `
     }
 
-    if (barStart)
-        barStart.style.display = app.currentView === "start" ? "flex" : "none"
-    if (barDefault)
-        barDefault.style.display =
-            app.printSelectionMode || app.currentView !== "collection" ? "none" : "flex"
-    if (barSelection)
-        barSelection.style.display = app.printSelectionMode ? "flex" : "none"
-    const barEdit = document.getElementById("bottombar-edit")
-    if (barEdit) barEdit.style.display = app.editingCollection && app.currentView === "collection" ? "flex" : "none"
-    if (barDefault && app.editingCollection) barDefault.style.display = "none"
+    renderBars()
 
     updatePrintArea()
     if (!grid) return
@@ -449,29 +431,9 @@ export function syncViewSwitch() {
     document.getElementById("view-btn-list")?.setAttribute("aria-pressed", String(app.collectionListView))
 }
 
+/** The bars' switches (the 字 style, Cards/List) show the current state. */
 export function updateToggles() {
-    const bottomBar = document.getElementById("bottombar")
-    if (bottomBar) {
-        // Right corner: font toggle (collection view only) + settings
-        const label = "字"
-        const settingsToggleContainer = document.getElementById(
-            "btn-settings-toggle-container",
-        )
-        if (settingsToggleContainer) {
-            const fontHtml =
-                app.currentView === "collection"
-                    ? uiIconButton(
-                          // Drawn in the current hanzi style, so the button shows it.
-                          `<span style="font-size: 1.4rem; font-family: var(--font-chinese), var(--font-head);">${label}</span>`,
-                          "window.cycleChineseFont()",
-                          document.documentElement.style.getPropertyValue("--font-chinese").includes("book") ? "Hanzi style: Book. Switch to Clean" : "Hanzi style: Clean. Switch to Book",
-                          "",
-                          "btn-font-toggle",
-                      )
-                    : ""
-            settingsToggleContainer.innerHTML = fontHtml
-        }
-    }
+    renderBars()
 }
 
 // After studying, the header's Study badge and the cards show the new state.

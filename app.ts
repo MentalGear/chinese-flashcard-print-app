@@ -1,3 +1,4 @@
+import { renderBars } from "./bars.ts"
 import { loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
@@ -57,8 +58,6 @@ export async function init() {
     applyTexture()
     applyTextSizes()
     applyListScale()
-    const switchSlot = document.getElementById("topbar-view-switch")
-    if (switchSlot) switchSlot.innerHTML = viewSwitchHtml()
     applyEnglishLayout()
     window
         .matchMedia?.("(prefers-color-scheme: dark)")
@@ -497,50 +496,13 @@ export function showView(view: "start" | "collection" | "archive") {
         document.getElementById("collection-view")!.style.display =
             view === "collection" ? "block" : "none"
 
-        const topbarNavBtn = document.getElementById(
-            "btn-topbar-nav",
-        ) as HTMLButtonElement
-        if (topbarNavBtn) {
-            if (view === "start") {
-                topbarNavBtn.style.display = "block"
-                topbarNavBtn.textContent = "Archive"
-                topbarNavBtn.onclick = () => (window as any).showArchiveView()
-            } else {
-                // In a collection, the header has its own "Collections" button.
-                topbarNavBtn.style.display =
-                    view === "collection" ? "none" : "block"
-                topbarNavBtn.textContent = "Collections"
-                topbarNavBtn.onclick = () => (window as any).showStartView()
-            }
-        }
-
-        const printTopbarContainer = document.getElementById(
-            "btn-print-topbar-container",
-        )
-        if (printTopbarContainer) {
-            printTopbarContainer.style.display =
-                view === "collection" ? "block" : "none"
-        }
-
-        document.getElementById("bottombar")!.style.display = "flex"
-
-        const barStart = document.getElementById("bottombar-start")
-        const barDefault = document.getElementById("bottombar-default")
-        const barSelection = document.getElementById("bottombar-selection")
-
-        if (barStart)
-            barStart.style.display = view === "start" ? "flex" : "none"
-        if (barDefault)
-            barDefault.style.display = view === "collection" ? "flex" : "none"
-        if (barSelection) barSelection.style.display = "none"
-
         if (view === "start") renderCollections()
         else if (view === "archive") (window as any).renderArchivedCollections()
         else {
             renderMyCards()
             document.getElementById("main-canvas")?.scrollTo(0, 0)
         }
-        updateToggles()
+        renderBars()
     }
 
     if (!firstViewShown) {
