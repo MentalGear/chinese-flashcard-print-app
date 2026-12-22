@@ -7,7 +7,7 @@ import { dueAt, isStruggling, lapsesOf, recallNow } from "./review.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -426,26 +426,23 @@ function drawMyCards() {
         header.classList.add("ch")
         // Study, Print and the view switches are in the bars (bars.ts); the
         // header is the collection itself: back, its name, and Edit / Done.
-        header.innerHTML = app.editingCollection
-            ? `
-            <div class="ch-side ch-left"></div>
-            <div class="ch-mid">
-                <h2 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h2>
-                <div class="ch-count">${countText}</div>
-            </div>
-            <div class="ch-side ch-right">
-                <button class="btn btn-secondary ch-btn ch-edit is-done" onclick="window.finishCollectionEditing(true)" title="Save changes">${ICON_CHECK}<span class="btn-label">Done</span></button>
-            </div>`
-            : `
+        // One layout in both modes, so editing moves nothing: the same three
+        // slots, each button swapping its icon and label in place. A button
+        // holds both its labels (the other one invisible), so it is as wide
+        // as the wider of them either way (.btn-swap).
+        const ed = app.editingCollection
+        const swap = (on: boolean, a: string, b: string) =>
+            `<span class="btn-swap"><span class="btn-label"${on ? "" : " hidden"}>${a}</span><span class="btn-label"${on ? " hidden" : ""}>${b}</span></span>`
+        header.innerHTML = `
             <div class="ch-side ch-left">
-                <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
+                <button class="btn btn-secondary ch-btn ch-back" onclick="${ed ? "window.finishCollectionEditing(false)" : "window.showStartView()"}" title="${ed ? "Cancel changes" : "Back to collections"}">${ed ? ICON_X : ICON_ARROW_LEFT}${swap(!ed, "Collections", "Cancel")}</button>
             </div>
             <div class="ch-mid">
-                <h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h2>
+                ${ed ? `<h2 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h2>` : `<h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h2>`}
                 <div class="ch-count" id="card-count">${countText}</div>
             </div>
             <div class="ch-side ch-right">
-                <button class="btn btn-secondary ch-btn ch-edit" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
+                <button class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swap(!ed, "Edit", "Done")}</button>
             </div>
         `
     }

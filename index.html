@@ -1402,11 +1402,16 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    they keep their boxes in every browser. Only paint changes: the underline
    is a background, never a border, padding or line height. */
 .ce-text { outline: none; cursor: text; min-width: 1ch; overflow-wrap: anywhere; }
+/* The editing marks (underlines, checkboxes) come and go with the editor's
+   open state (is-open, a frame after it is drawn, removed before it closes),
+   so they draw in and fade out rather than snap. */
 .is-editing .ce-text {
   background-image: repeating-linear-gradient(90deg, var(--line) 0 4px, transparent 4px 7px);
-  background-size: 100% 1px; background-position: left bottom; background-repeat: no-repeat;
+  background-size: 0 1px; background-position: left bottom; background-repeat: no-repeat;
+  transition: background-size .28s ease;
 }
-.is-editing .ce-text:focus { background-image: linear-gradient(var(--focus), var(--focus)); background-size: 100% 2px; }
+.is-editing.is-open .ce-text { background-size: 100% 1px; }
+.is-editing.is-open .ce-text:focus { background-image: linear-gradient(var(--focus), var(--focus)); background-size: 100% 2px; }
 .ce-text:empty::before { content: attr(data-placeholder); color: var(--label); opacity: .8; pointer-events: none; }
 /* Keep the whole editor clear of the top and bottom bars when scrolled to. */
 /* Scrolled into view clear of the sticky collection header and the bottom bar. */
@@ -1449,7 +1454,9 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   flex: none; position: relative; box-sizing: border-box; width: var(--def-check); height: var(--def-check);
   margin: calc(var(--def-check) / -2) calc(var(--def-slot) - var(--def-check)) calc(var(--def-check) / -2) 0;
   border: 1.5px solid var(--label); border-radius: 3px; cursor: pointer;
+  opacity: 0; transform: scale(.6); transition: opacity .2s ease, transform .2s ease, background-color .15s, border-color .15s;
 }
+.is-editing.is-open .ce-def-check { opacity: 1; transform: none; }
 /* A bigger target than the box. */
 .ce-def-check::before { content: ""; position: absolute; inset: -8px; }
 .ce-def-check[aria-checked="true"] { background: var(--focus); border-color: var(--focus); }
@@ -1629,6 +1636,11 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 .ch-count { font-size: .9rem; color: var(--label); font-weight: 600; margin-top: 2px; }
 .ch-btn { padding: 0 14px; gap: 6px; }
+/* A button's two labels in one cell: it is as wide as the wider, whichever
+   shows, so swapping them (Edit ↔ Done) moves nothing. */
+.btn-swap { display: inline-grid; }
+.btn-swap > .btn-label { grid-area: 1 / 1; text-align: center; }
+.btn-swap > .btn-label[hidden] { display: block; visibility: hidden; }
 .view-switch button { padding: 0 10px; }
 .ch-btn svg { flex-shrink: 0; }
 @media (max-width: 600px) {
@@ -1636,7 +1648,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   .collection-view-header.ch { gap: 8px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "left mid right"; padding: 10px 0; }
   .ch-left { grid-area: left; } .ch-right { grid-area: right; } .ch-mid { grid-area: mid; }
   .ch-btn { padding: 0 10px; }
-  .ch-btn .btn-label { display: none; }
+  .ch-btn :is(.btn-label, .btn-swap) { display: none; } /* icons only */
   .ch-title { font-size: 1.3rem; }
   .ch-count { font-size: .8rem; }
 }
