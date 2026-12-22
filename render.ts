@@ -5,7 +5,7 @@ import { dueAt, isStruggling, lapsesOf, recallNow } from "./review.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -149,7 +149,7 @@ export function cardHtml(
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">Translation</div>
-                    <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true, true)}</div>
+                    <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true, true, openMeanings.has(c.id))}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
                 ${result ? resultPillHtml(result, c.simp) : ""}
@@ -273,7 +273,7 @@ export function cardListHtml(c: any, result?: SearchResult): string {
         </div>
         <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true, true)}</div>
+        <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true, true, openMeanings.has(c.id))}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>

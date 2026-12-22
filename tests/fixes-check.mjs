@@ -174,7 +174,7 @@ await page.evaluate(() => window.openCollection("Broken")); await page.waitForTi
 await page.click("#collection-view [data-action=edit-card]"); await page.waitForTimeout(500)
 const inPlace = await page.evaluate(() => !!document.querySelector("#my-cards-grid .is-editing #ce-pinyin") && !document.querySelector(".overlay.open"))
 check("tapping a card edits it in place", inPlace)
-await page.fill("#ce-note", "temporary"); await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+if (await page.$(".is-editing .ce-add-note")) await page.click(".is-editing .ce-add-note"); await page.waitForTimeout(300); await page.fill("#ce-note", "temporary"); await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 const noteAfterEsc = await page.evaluate(() => document.querySelector("#my-cards-grid")?.innerText.includes("temporary"))
 check("Escape drops the edits", noteAfterEsc === false)
 
@@ -192,11 +192,11 @@ await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitFor
 await page.click("#search-page-done"); await page.waitForTimeout(800)
 const cards = page.locator("#collection-view [data-action=edit-card]")
 await cards.nth(0).click(); await page.waitForTimeout(500)
-await page.locator("#collection-view [data-action=edit-card]").first().click(); await page.waitForTimeout(600)
+await page.locator("#collection-view [data-action=edit-card] [data-field=pinyin]").first().click(); await page.waitForTimeout(600)
 check("one tap on another card opens it while editing", await page.evaluate(() => document.querySelectorAll("#my-cards-grid .is-editing").length === 1))
 
 // 15. Leaving by keyboard while editing keeps the edits, and Back still works.
-await page.fill("#ce-note", "kept by keyboard")
+if (await page.$(".is-editing .ce-add-note")) await page.click(".is-editing .ce-add-note"); await page.waitForTimeout(300); await page.fill("#ce-note", "kept by keyboard")
 await page.focus("#collection-view .ch-btn"); await page.keyboard.press("Enter"); await page.waitForTimeout(700)
 const kept = await page.evaluate(() => Object.values(window.__appState?.collections ?? {}).length >= 0)
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(600)
@@ -209,7 +209,7 @@ await page.focus("#ce-pinyin"); await page.keyboard.press("Enter"); await page.w
 check("focus returns to the card after Done", await page.evaluate(() => document.activeElement?.dataset?.action === "edit-card"))
 
 // 17. Back while the Hide confirm is open over the editor closes both.
-await page.locator("#collection-view [data-action=edit-card]").first().click(); await page.waitForTimeout(500)
+await page.locator("#collection-view [data-action=edit-card] [data-field=pinyin]").first().click(); await page.waitForTimeout(500)
 await page.click("[data-ce=hide]"); await page.waitForTimeout(300)
 await page.goBack(); await page.waitForTimeout(600)
 check("Back closes the editor and its confirm", await page.evaluate(() => !document.querySelector(".overlay.open") && !document.querySelector(".is-editing")))
@@ -219,8 +219,8 @@ const other = await context.newPage()
 await other.goto(BASE, { waitUntil: "domcontentloaded" }); await other.waitForTimeout(800)
 await other.evaluate(() => window.openCollection("Two cards")); await other.waitForTimeout(500)
 await page.evaluate(() => window.startSearch()); await page.waitForTimeout(500)
-await other.locator("#collection-view [data-action=edit-card]").first().click(); await other.waitForTimeout(500)
-await other.fill("#ce-note", "from the other window"); await other.click("#btn-save-card-edit"); await other.waitForTimeout(800)
+await other.locator("#collection-view [data-action=edit-card] [data-field=pinyin]").first().click(); await other.waitForTimeout(500)
+if (await other.$(".is-editing .ce-add-note")) await other.click(".is-editing .ce-add-note"); await other.waitForTimeout(300); await other.fill("#ce-note", "from the other window"); await other.click("#btn-save-card-edit"); await other.waitForTimeout(800)
 await page.fill("#search-page-input", "tea"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
 await page.locator(".sr-ghost [data-sr=add]").first().click(); await page.waitForTimeout(200); await page.click("#search-page-done"); await page.waitForTimeout(900)
 await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(900)
@@ -326,7 +326,7 @@ await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "card
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(600)
 const eid = await page.getAttribute("#my-cards-grid [data-id]", "data-id")
 await page.evaluate((id) => window.openEditModal(id), eid); await page.waitForTimeout(800)
-await page.fill("#ce-note", "typed before a redraw")
+if (await page.$(".is-editing .ce-add-note")) await page.click(".is-editing .ce-add-note"); await page.waitForTimeout(300); await page.fill("#ce-note", "typed before a redraw")
 await page.evaluate(() => window.renderMyCards ? window.renderMyCards() : document.querySelector("#view-btn-list")?.click()); await page.waitForTimeout(100)
 await page.evaluate(() => { document.querySelector("#view-btn-list")?.click() }); await page.waitForTimeout(700)
 const afterRedraw = await page.evaluate(() => ({
@@ -404,9 +404,9 @@ await page.evaluate(() => window.closePrintDialog()); await page.waitForTimeout(
 // text (the copied-edits bug), and cards it already damaged are repaired.
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
 const ids2 = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .card-wrapper")].map((w) => w.dataset.id))
-await page.locator(`#my-cards-grid [data-id="${ids2[0]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(800)
+await page.locator(`#my-cards-grid [data-id="${ids2[0]}"] [data-action="edit-card"] [data-field="pinyin"]`).click(); await page.waitForTimeout(800)
 const firstPinyin = await page.textContent("#my-cards-grid .is-editing .ce-pinyin")
-await page.locator(`#my-cards-grid [data-id="${ids2[1]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(900)
+await page.locator(`#my-cards-grid [data-id="${ids2[1]}"] [data-action="edit-card"] [data-field="pinyin"]`).click(); await page.waitForTimeout(900)
 const second = await page.evaluate((id) => { const ed = document.querySelector(`#my-cards-grid [data-id="${id}"] .is-editing`); return { pinyin: ed?.querySelector(".ce-pinyin")?.textContent, original: ed?.querySelector(".ce-pinyin")?.dataset.original } }, ids2[1])
 await page.keyboard.press("Escape"); await page.waitForTimeout(600)
 check("editing: the next card opened shows its own text", !!second.pinyin && second.pinyin === second.original && second.pinyin !== firstPinyin, `${firstPinyin} → ${JSON.stringify(second)}`)
@@ -451,7 +451,7 @@ await page.evaluate(() => {
     const orig = document.startViewTransition?.bind(document)
     if (orig) document.startViewTransition = (cb) => { window.__vt.push([...document.querySelectorAll("dialog.overlay")].some((x) => x.open)); return orig(cb) }
 })
-await page.locator("#my-cards-grid [data-action='edit-card']").first().click(); await page.waitForTimeout(800)
+await page.locator("#my-cards-grid [data-action='edit-card'] [data-field=pinyin]").first().click(); await page.waitForTimeout(800)
 await page.evaluate(() => (window.__vt = []))
 await page.click("#btn-settings"); await page.waitForTimeout(900)
 const vtWithDialog = await page.evaluate(() => window.__vt.filter(Boolean).length)
@@ -532,7 +532,7 @@ check("delete: the word's progress stays after its card is deleted", !!delInfo &
 
 // 37. Touch: a tap on a card doesn't edit (says to hold); holding does.
 await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(500)
-const touchCard = "#my-cards-grid .card-wrapper [data-action='edit-card']"
+const touchCard = "#my-cards-grid .card-wrapper [data-action='edit-card'] [data-field='pinyin']"
 await page.evaluate((sel) => {
     const el = document.querySelector(sel)
     const r = el.getBoundingClientRect()
@@ -592,20 +592,22 @@ await page.click("#search-page-done"); await page.waitForTimeout(900)
 const wrappers = await page.$$eval("#my-cards-grid .card-wrapper[data-id]", (els) => els.map((e) => e.dataset.id))
 let heights = []
 if (wrappers.length >= 2) {
-    await page.locator(`#my-cards-grid [data-id="${wrappers[0]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(900)
+    await page.locator(`#my-cards-grid [data-id="${wrappers[0]}"] [data-action="edit-card"] [data-field="pinyin"]`).click(); await page.waitForTimeout(900)
     heights = await page.evaluate(([a, b]) => new Promise((res) => {
         const out = [], t0 = performance.now()
-        document.querySelector(`#my-cards-grid [data-id="${b}"] [data-action="edit-card"]`).click()
+        document.querySelector(`#my-cards-grid [data-id="${b}"] [data-action="edit-card"] [data-field="pinyin"]`).click()
+        // The editor's buttons (a pill on its edge) fade out of the card left.
         const tick = () => {
-            out.push(Math.round(document.querySelector(`#my-cards-grid [data-id="${a}"] .card`).getBoundingClientRect().height))
+            const pill = document.querySelector(`#my-cards-grid [data-id="${a}"] .ce-pill`)
+            out.push(pill ? Math.round(+getComputedStyle(pill).opacity * 100) / 100 : 0)
             if (performance.now() - t0 < 350) requestAnimationFrame(tick); else res(out)
         }
         requestAnimationFrame(tick)
     }), wrappers)
     await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 }
-const between = new Set(heights.filter((h) => h < heights[0] && h > heights[heights.length - 1])).size
-check("editing: the card left for another slides shut", wrappers.length >= 2 && between >= 2, wrappers.length < 2 ? "fewer than two cards" : heights.join(" "))
+const between = new Set(heights.filter((o) => o > 0.02 && o < 0.98)).size
+check("editing: the card left for another closes animated", wrappers.length >= 2 && heights[0] > 0.9 && between >= 2 && heights[heights.length - 1] === 0, wrappers.length < 2 ? "fewer than two cards" : heights.join(" "))
 
 // 41. Sliders: sizes follow the drag at once (no animation of each step),
 // while a discrete change (orientation) still animates.
@@ -735,7 +737,7 @@ await page.evaluate(() => window.setCollectionView("card")); await page.waitForT
 const yiId = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid [data-id]")].find((c) => c.querySelector(".big-char-ui")?.textContent.trim() === "一")?.dataset.id)
 const capped = yiId && await page.evaluate((id) => {
     const card = document.querySelector(`#my-cards-grid [data-id="${id}"]`)
-    return { shown: card.querySelectorAll('[data-field="translation"] li:not(.def-more)').length, chip: !!card.querySelector(".def-more") }
+    return { shown: card.querySelectorAll('[data-field="translation"] > ul > li:not(.def-more)').length, chip: !!card.querySelector(".def-more") }
 }, yiId)
 if (yiId) { await page.evaluate((id) => window.openEditModal(id), yiId); await page.waitForTimeout(700) }
 // The rest are clipped while shut (their own boxes keep their height), so
@@ -873,6 +875,27 @@ const chosen = await page.evaluate(() => document.querySelectorAll(".tp-word inp
 await page.click("#btn-save-collection"); await page.waitForTimeout(900)
 const made = await page.evaluate(() => [document.getElementById("collection-title-text")?.textContent, parseInt(document.getElementById("card-count")?.textContent ?? "0")])
 check("new collection from a topic: suggested by name, levels, words chosen", firstTopic === "doctor:true" && chosen === all - lastChipN && made[0] === "Doctor visit" && made[1] === chosen, JSON.stringify({ firstTopic, all, lastChipN, chosen, made }))
+
+// Clicks: only a field starts editing (not the characters); the "…" chip
+// opens the rest of the meanings in place, and the editor keeps them open;
+// a card with no note gets "+ Note", which opens the field.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(700)
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(400)
+const editingNow = () => page.evaluate(() => document.querySelectorAll("#my-cards-grid .is-editing").length)
+await page.click("#my-cards-grid .card-wrapper[data-id] .big-char-ui"); await page.waitForTimeout(500)
+const afterHanzi = await editingNow()
+// The chip remembers being open (an earlier check opened it): start shut.
+if ((await page.getAttribute("#my-cards-grid .card-wrapper[data-id] [data-action=more-meanings]", "aria-expanded")) === "true") { await page.click("#my-cards-grid .card-wrapper[data-id] [data-action=more-meanings]"); await page.waitForTimeout(400) }
+await page.click("#my-cards-grid .card-wrapper[data-id] [data-action=more-meanings]"); await page.waitForTimeout(500)
+const chipOpen = await page.evaluate(() => ({ editing: document.querySelectorAll("#my-cards-grid .is-editing").length, rest: Math.round(document.querySelector("#my-cards-grid .def-more-reveal")?.getBoundingClientRect().height ?? 0) }))
+await page.click("#my-cards-grid .card-wrapper[data-id] [data-field=pinyin]"); await page.waitForTimeout(800)
+const editorRest = await page.evaluate(() => Math.round(document.querySelector(".is-editing .ce-more-reveal")?.getBoundingClientRect().height ?? 0))
+const noteBefore = await page.evaluate(() => Math.round(document.querySelector(".is-editing .ce-note-reveal")?.getBoundingClientRect().height ?? -1))
+await page.click(".is-editing .ce-add-note"); await page.waitForTimeout(500)
+const noteAfter = await page.evaluate(() => ({ h: Math.round(document.querySelector(".is-editing .ce-note-reveal")?.getBoundingClientRect().height ?? -1), focus: document.activeElement?.classList.contains("ce-note"), button: !!document.querySelector(".is-editing .ce-add-note")?.offsetParent }))
+await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(600)
+await page.click("#my-cards-grid .card-wrapper[data-id] [data-action=more-meanings]"); await page.waitForTimeout(400)
+check("cards: only fields edit; … opens meanings in place; + Note opens the note", afterHanzi === 0 && chipOpen.editing === 0 && chipOpen.rest > 40 && editorRest > 40 && noteBefore === 0 && noteAfter.h > 20 && noteAfter.focus && !noteAfter.button, JSON.stringify({ afterHanzi, chipOpen, editorRest, noteBefore, noteAfter }))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))

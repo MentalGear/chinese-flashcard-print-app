@@ -1,6 +1,6 @@
 import { dictionaryEntryFor, entries, loadDictionary, dictionaryReady } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
-import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish } from "./ui.ts"
+import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish, openMeanings } from "./ui.ts"
 import { shownIndices } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
@@ -71,7 +71,9 @@ function meaningsEditorHtml(c: any): string {
           // (a list item of its own would add the list's gap).
           `<li class="definition-item def-more ce-more"><button type="button" class="def-more-chip" data-ce="more" aria-expanded="false" title="${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}" aria-label="Show ${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}">…</button><div class="ce-reveal ce-more-reveal"><div class="ce-reveal-inner"><ul class="definition-list ce-defs">${rest.map(row).join("")}</ul></div></div></li>`
         : ""
-    return `<ul class="definition-list ce-defs">${items.filter((x: any) => shown.has(x.i)).map(row).join("")}${more}</ul>`
+    // Open as the card's chip was, so starting to edit moves nothing.
+    const open = rest.length > 0 && openMeanings.has(c.id)
+    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${items.filter((x: any) => shown.has(x.i)).map(row).join("")}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"') : more}</ul>`
 }
 
 // A field changed from the dictionary's value gets ↺ at its end; pointing
@@ -161,6 +163,7 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
+                ${!c.notes && !app.collectionListView ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
                 ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>`}
@@ -310,7 +313,7 @@ export function cardEditorHtml(c: any): string {
                 <div class="card-field-label">Translation</div>
                 <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
             </div>
-            ${(c.notes ? (h: string) => h : reveal)(`<div class="card-field" style="margin-top:5px">
+            ${(c.notes ? (h: string) => h : (h: string) => reveal(h, "ce-note-reveal"))(`<div class="card-field" style="margin-top:5px">
                 <div class="card-field-label">Note</div>
                 ${noteEditorHtml(c, "calc(1.1rem * var(--ui-notes, 1))")}
             </div>`)}
@@ -563,12 +566,23 @@ export function setupCardEditor() {
             const id = app.editingCollection ? btn.closest<HTMLElement>("[data-id]")?.dataset.id : app.editingCardId
             if (id) (window as any).removeCard(id)
         }
-        else if (action === "more") {
+        else if (action === "add-note") {
+            // The note field slides open (the card had none) and takes the cursor.
+            const card = btn.closest<HTMLElement>(".ui-card-combined")
+            card?.classList.add("is-note-on")
+            const note = card?.querySelector<HTMLElement>(".ce-note")
+            if (note) {
+                note.focus({ preventScroll: true })
+                setCaret(note, 0)
+            }
+        } else if (action === "more") {
             // The meanings beyond those the card shows slide open (and shut).
             const list = btn.closest(".ce-defs")
             const open = !list?.classList.contains("is-more")
             list?.classList.toggle("is-more", open)
             btn.setAttribute("aria-expanded", String(open))
+            const id = btn.closest<HTMLElement>("[data-id]")?.dataset.id
+            if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
         }
         else if (action === "restore") {
             const panel = btn.parentElement?.querySelector<HTMLElement>(".ce-orig")
