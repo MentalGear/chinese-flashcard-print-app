@@ -1,4 +1,4 @@
-import { dictionaryEntryFor, entries, loadDictionary, dictionaryReady } from "./dictionary.ts"
+import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish, openMeanings } from "./ui.ts"
 import { meaningsText, shownIndices } from "./meanings.ts"
@@ -252,7 +252,8 @@ export function startCollectionEditing() {
         app.editorOpen = true
         document.querySelectorAll("#my-cards-grid .is-editing").forEach((ed) => ed.classList.add("is-open"))
     }
-    loadDictionary()
+    // the cards' dictionary entries (their meanings to pick), usually fetched already
+    ensureEntriesFor(getMyCards())
         .catch((err) => console.warn("Dictionary not loaded for editing:", err))
         .then(() => {
             if (!app.editingCollection) return
@@ -358,10 +359,12 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     // this one opens: only the two cards change.
     if (app.editingCardId) finishEditing(true)
     if (!getMyCards().some((c) => c.id === cardId)) return
-    // The editor lists the word's dictionary meanings; usually already loaded.
-    if (!dictionaryReady()) {
+    // The editor lists the word's dictionary meanings; usually fetched already
+    // (when the collection opened), else fetched now from the dictionary worker.
+    const card = getMyCards().find((c) => c.id === cardId)!
+    if (!entriesFetched(card)) {
         const collection = app.currentCollection
-        await loadDictionary().catch(() => {})
+        await ensureEntriesFor([card]).catch((err) => console.warn("Dictionary lookup failed:", err))
         // While it loaded, the user may have left, opened another card, or
         // the card may have gone: then this request is stale.
         if (app.editingCardId || app.currentView !== "collection" || app.currentCollection !== collection) return

@@ -1,7 +1,7 @@
 import { renderProgress } from "./progress.ts"
 import { loadLog, onLogChange } from "./reviewlog.ts"
 import { renderBars } from "./bars.ts"
-import { loadDictionary } from "./dictionary.ts"
+import { ensureEntriesFor, loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
@@ -23,7 +23,6 @@ import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, appl
 import { updateStorageStatus } from "./backup.ts"
 import "./prefs.ts"
 import "./ui.ts"
-import "./search.ts"
 import "./transitions.ts"
 import "./persist.ts"
 import "./dialogs.ts"
@@ -151,8 +150,9 @@ export async function init() {
     // Give the first entry its page state, so Back to it restores correctly.
     history.replaceState(pageState(), "")
 
-    // Fetch the dictionary once the app is idle, so search and the editor
-    // open without waiting. Startup itself doesn't wait for it.
+    // Start the dictionary (in its worker, off the main thread) once the app
+    // is idle, so search and the editor open without waiting. Startup itself
+    // doesn't wait for it.
     const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
     idle(() =>
         loadDictionary()
@@ -441,18 +441,19 @@ export function setupEventListeners() {
     app.selectedForPrint.clear()
     pushHistory({ view: "collection", name }, `#collection=${encodeURIComponent(name)}`)
     showView("collection")
-    // The card editor lists dictionary meanings: load them while the person
-    // looks at the cards, so tapping one opens its editor at once.
-    const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 600))
-    idle(() => loadDictionary().catch((err: unknown) => console.warn("Dictionary preload failed:", err)))
+    // The card editor lists dictionary meanings: fetch this collection's
+    // while the person looks at the cards, so tapping one opens its editor at
+    // once. The worker answers; nothing waits on the page.
+    ensureEntriesFor(getMyCards()).catch((err: unknown) => console.warn("Dictionary lookup failed:", err))
 }
 
 // Cards that received another card's edits (repair.ts) get their own back.
 // Runs on every start; it finds nothing once they are repaired. The repair
 // is an ordinary change, so sync carries it to the other devices.
-function repairCopiedCards() {
+async function repairCopiedCards() {
     const collections = [...Object.values(app.collections), ...Object.values(app.archivedCollections)] as any[]
     const all = collections.flatMap((col) => col.cards)
+    await ensureEntriesFor(all) // their dictionary meanings, from the worker
     const defsOf = (c: any) => dictionaryEntryFor(c)?.definitions as string[] | undefined
     const found = findCopiedEdits(all, defsOf)
     if (!found.length) return

@@ -22,7 +22,7 @@ import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { chineseVoice, findCard, recordAnswer, sessionCards, speak, studyPool } from "./review.ts"
-import { entries, getStatistics, loadDictionary } from "./dictionary.ts"
+import { quizPool, type Entry } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
 import { readable, syllables, toneVariants } from "./pinyin.ts"
 import { inUse } from "./pending-delete.ts"
@@ -71,18 +71,11 @@ const overlaps = (a: string[], b: string[]) => {
     return b.some((m) => set.has(m.toLowerCase()))
 }
 
-function dictionaryPool(card: any): any[] {
-    const len = card.simp.length
-    const hsk = card.hsk
-    const out: any[] = []
-    for (const e of entries) {
-        if (e.simp.length !== len || e.simp === card.simp) continue
-        if (hsk && getStatistics(e)?.hskLevel !== hsk) continue
-        out.push({ simp: e.simp, pinyin: e.pinyin, english: e.definitions.join("; ") })
-        if (out.length > 400) break
-    }
-    return shuffle(out)
-}
+// Wrong answers from the dictionary, per card: fetched from the dictionary
+// worker when the quiz starts (words of the same length and HSK level).
+let pools = new Map<string, any[]>()
+const dictionaryPool = (card: any): any[] => pools.get(card.id) ?? []
+const asCard = (e: Entry) => ({ simp: e.simp, pinyin: e.pinyin, english: e.definitions.join("; ") })
 
 function distractors(card: any, kind: QuizKind, cards: any[]): string[] {
     if (kind === "tones") return toneVariants(pinyinOf(card))
@@ -120,10 +113,17 @@ export async function startQuiz(all = false) {
     if (!stage) return
     stopQuiz()
     stage.innerHTML = `<p class="quiz-loading">Getting the questions ready…</p>`
-    const [voice] = await Promise.all([chineseVoice(), loadDictionary().catch((err) => console.warn("Quiz: dictionary not loaded", err))])
-    hasVoice = !!voice
     const cards = studyPool().filter(inUse)
     const pick = sessionCards(studyPool(), all).slice(0, QUIZ_LENGTH)
+    const [voice, fetched] = await Promise.all([
+        chineseVoice(),
+        Promise.all(pick.map((c) => quizPool(c.simp, c.hsk, 60).then((list) => [c.id, list.map(asCard)] as const))).catch((err) => {
+            console.warn("Quiz: dictionary not loaded", err) // the collection's own words still make wrong answers
+            return []
+        }),
+    ])
+    hasVoice = !!voice
+    pools = new Map(fetched)
     const kinds = quizKinds()
     const questions = pick.map((c) => question(c, kinds, cards)).filter((q): q is Question => !!q)
     quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all }
