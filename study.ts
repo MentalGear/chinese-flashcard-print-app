@@ -18,6 +18,49 @@ import { ICON_SPEAKER, esc } from "./ui.ts"
 import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./dialogs.ts"
 import { saveState } from "./persist.ts"
 import { answerCard, chineseVoice, countDue, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
+import { startQuiz, stopQuiz } from "./quiz.ts"
+import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setStudyMode, studyMode, type StudyMode } from "./study-prefs.ts"
+
+// ── Mode and options ─────────────────────────────────────────────────────────
+
+;(window as any).setStudyMode = (m: StudyMode) => {
+    if (m === studyMode() && $("study-modal")?.classList.contains("open")) return
+    setStudyMode(m)
+    ;(window as any).openStudy(false)
+}
+function renderStudyOptions() {
+    const say = $("opt-say") as HTMLInputElement | null
+    if (say) say.checked = sayOnPinyin()
+    const on = quizKinds()
+    const box = $("opt-kinds")
+    if (box)
+        box.innerHTML = QUIZ_KINDS.map(
+            (k) => `<label class="study-opt"><input type="checkbox" data-kind="${k.id}" ${on.includes(k.id) ? "checked" : ""}> ${k.label}</label>`,
+        ).join("")
+}
+;(window as any).toggleStudyOptions = () => {
+    const panel = $("study-options")
+    if (!panel) return
+    if (panel.hidden) renderStudyOptions()
+    panel.hidden = !panel.hidden
+    $("study-options-btn")?.setAttribute("aria-expanded", String(!panel.hidden))
+}
+function closeStudyOptions() {
+    const panel = $("study-options")
+    if (panel) panel.hidden = true
+    $("study-options-btn")?.setAttribute("aria-expanded", "false")
+}
+;(window as any).setSayOption = (on: boolean) => setSayOnPinyin(on)
+document.getElementById("opt-kinds")?.addEventListener("change", (e) => {
+    const box = e.target as HTMLInputElement
+    const checked = [...document.querySelectorAll<HTMLInputElement>("#opt-kinds input:checked")].map((i) => i.dataset.kind!)
+    // At least one kind stays on.
+    if (!checked.length) {
+        box.checked = true
+        return
+    }
+    setQuizKinds(checked as any)
+})
 
 type Session = {
     collection: string
@@ -43,6 +86,23 @@ const cardById = (id: string) => getMyCards().find((c) => c.id === id)
 
 ;(window as any).openStudy = (all = false) => {
     if (!app.currentCollection) return
+    const dialog0 = $("study-modal")
+    const mode = studyMode()
+    $("study-mode-cards")?.setAttribute("aria-pressed", String(mode === "cards"))
+    $("study-mode-quiz")?.setAttribute("aria-pressed", String(mode === "quiz"))
+    dialog0?.classList.toggle("is-quiz", mode === "quiz")
+    if (mode === "quiz") {
+        session = null
+        dialog0?.classList.remove("is-finished", "is-empty")
+        if (!dialog0?.classList.contains("open")) {
+            openOverlay("study-modal")
+            pushDialogEntry("study")
+        }
+        chineseVoice().then((v) => $("study-modal")?.classList.toggle("has-voice", !!v))
+        startQuiz(all)
+        return
+    }
+    stopQuiz()
     const cards = sessionCards(getMyCards(), all)
     session = {
         collection: app.currentCollection,
@@ -69,6 +129,8 @@ const cardById = (id: string) => getMyCards().find((c) => c.id === id)
 // redraws with its new due counts.
 document.getElementById("study-modal")?.addEventListener("close", () => {
     session = null
+    stopQuiz()
+    closeStudyOptions()
     if (app.currentView === "collection") (window as any).rerenderAfterStudy?.()
 })
 
@@ -200,6 +262,8 @@ function revealMore() {
     if (!top || !c || reveal >= 2) return
     reveal += 1
     if (!firstRevealAt) firstRevealAt = performance.now()
+    // The pinyin shows: say the word, if that's switched on.
+    if (reveal === 1 && sayOnPinyin() && $("study-modal")?.classList.contains("has-voice")) speak(c.simp)
     top.classList.add(`show-${reveal}`)
     top.setAttribute("aria-label", `${c.simp}: ${reveal === 1 ? c.customPinyin || c.pinyin : "meaning shown"}`)
     top.querySelector(".sc-pinyin")?.setAttribute("aria-hidden", String(reveal < 1))

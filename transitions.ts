@@ -7,7 +7,7 @@ import { OVERLAY_FADE_MS } from "./dialogs.ts"
 // "forward"/"back" move between pages (direction from page depth), "swap"
 // changes the view in place, "cards" animates cards inside a collection (only
 // then does each card get its own transition name).
-export type TransitionKind = "forward" | "back" | "swap" | "cards" | "edit"
+export type TransitionKind = "forward" | "back" | "swap" | "cards" | "edit" | "theme"
 export const PAGE_DEPTH: Record<"start" | "collection" | "archive", number> = { start: 0, archive: 1, collection: 1 }
 // Changes to the cards in a collection (add, remove, hide, show) run as one
 // smooth transition: the changed card fades and shrinks a little in place

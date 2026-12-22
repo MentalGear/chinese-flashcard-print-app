@@ -54,7 +54,7 @@ describe("sync crypto", async () => {
 test("the pairing QR code reads back as the link (what the scanner does)", async () => {
     const { encode } = await import("uqr")
     const jsQR = (await import("jsqr")).default
-    const link = `https://mentalgear.github.io/chinese-flashcard-print-app/#pair=${toBase64Url(newSecret())}`
+    const link = `https://chinese-cards.netlify.app/#pair=${toBase64Url(newSecret())}`
     const { data } = encode(link, { ecc: "M", border: 2 })
     const px = 5
     const size = data.length * px

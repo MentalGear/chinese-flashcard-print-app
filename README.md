@@ -1,5 +1,6 @@
 # Chinese Cards
-[] add quiz mode
+
+**Use it at https://chinese-cards.netlify.app/** (it moved there from GitHub Pages; cards saved at the old address can be brought over with a backup or with sync).
 A web-based application for browsing HSK-leveled dictionary entries, selecting them for study, and printing them as professional-grade A6 cards on A4 paper.
 
 # add some later point
@@ -21,9 +22,10 @@ A web-based application for browsing HSK-leveled dictionary entries, selecting t
 - **Themes:** Linen (default) and Linen Dark, chosen automatically from the system setting, plus the classic Aged Paper, Antique and Warm Sepia. Every theme meets WCAG AA contrast. Printed cards always use light paper colors.
 - **Search & Filter:** Find words by HSK level or search by character, Pinyin, and English.
 - **Study mode:** Tap Study in a collection for a deck of the cards that are due. Tap (or Space) to reveal the pinyin, then the meaning; swipe up (↑) if you knew it, down (↓) to see it again. How you answered sets the grade: knowing it at once without revealing anything counts as easy, a long think (10 s or more) before the first tap as hard, anything else as good. Spaced repetition (FSRS) decides when each card comes back; the review state is stored on the card, so backups keep it. **Hear it** (or S) says the word with the device's Chinese voice, in study and on every card.
+- **Quiz:** In Study, switch from Cards to Quiz for multiple choice: the meaning of the characters, or their pinyin with the right tones by default; meaning → characters and listening can be switched on in Options. Answers count toward the review schedule (a right answer as "good", never "easy"); a missed card is asked again at the end of the round. Options also has "Say the word when its pinyin shows", on by default.
 - **Edit in place:** Tap a card to edit it where it is; tap a word on it to start typing right there. In the list, the row itself turns into the editor, column by column.
 - **Visual Print Preview:** A dedicated preview mode to simulate physical sheets in-browser.
-- **Sync without an account:** **Settings → Sync** keeps your devices the same. Start on one device, then scan its pairing code (or open its link) on the others, or use one passkey on all of them. Each collection travels as one encrypted, signed event through three public [Nostr](https://nostr.com) relays, which store it but can't read it. Every device merges card by card: a card's text comes from the device that edited it last and its study progress from the one that studied it last, so studying on the phone never undoes an edit made on the laptop; deletions are remembered for a year. A device waits for every relay before it publishes, refills a relay that lost data, and corrects its change clock by the web server's time when its own is far off.
+- **Sync without an account:** **Settings → Sync** keeps your devices the same. Start on one device, then scan its pairing code (or open its link) on the others. (Pairing with a passkey is built but switched off for now.) Each collection travels as one encrypted, signed event through three public [Nostr](https://nostr.com) relays, which store it but can't read it. Every device merges card by card: a card's text comes from the device that edited it last and its study progress from the one that studied it last, so studying on the phone never undoes an edit made on the laptop; deletions are remembered for a year. A device waits for every relay before it publishes, refills a relay that lost data, and corrects its change clock by the web server's time when its own is far off.
 - **Persistence:** Your collections are saved in the browser (IndexedDB). Use **Settings → Export backup** to keep a copy, since browsers (Safari especially) may clear site data when disk space runs low. Importing a backup merges it card by card: cards changed since keep their changes, and anything deleted since comes back.
 - **Offline:** After the first visit, a service worker keeps the app working without a network connection.
 
@@ -89,6 +91,7 @@ This produces a single portable file that works without a server or additional a
 - `print.ts`: Print layout, choosing cards to print, PDF.
 - `appearance.ts`: Themes, hanzi style, texture, text sizes, the Settings previews.
 - `dialogs.ts`, `transitions.ts`: Dialogs and history; page and card animations.
+- `quiz.ts`, `pinyin.ts`, `study-prefs.ts`: The quiz, pinyin tones (for its wrong answers), and study settings.
 - `study.ts`, `review.ts`: Study mode (deck, gestures, animations); spaced-repetition scheduling and the Chinese voice.
 - `prefs.ts`, `ui.ts`: Saved preferences and print sizes; icons and small HTML helpers.
 - `persist.ts`, `storage.ts`, `backup.ts`: Saving (IndexedDB, other windows), backup export/import.

@@ -251,7 +251,7 @@ export function cardListHtml(c: any): string {
         <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true)}</div>
-        <div class="cl-note" data-field="note">${esc(c.notes || "")}</div>
+        <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
     </div>`
 }
@@ -419,15 +419,7 @@ export function updateToggles() {
                           "btn-font-toggle",
                       )
                     : ""
-            settingsToggleContainer.innerHTML =
-                fontHtml +
-                uiIconButton(
-                    ICON_PALETTE,
-                    "window.toggleSettingsModal()",
-                    "Appearance",
-                    "",
-                    "btn-settings-toggle",
-                )
+            settingsToggleContainer.innerHTML = fontHtml
         }
     }
 }

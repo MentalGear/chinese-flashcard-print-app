@@ -1,0 +1,56 @@
+// Study settings, kept on this device: Cards or Quiz, which kinds of quiz
+// question to ask, and whether the word is said when its pinyin shows.
+
+export type StudyMode = "cards" | "quiz"
+export type QuizKind = "meaning" | "hanzi" | "tones" | "listen"
+
+export const QUIZ_KINDS: { id: QuizKind; label: string; on: boolean }[] = [
+    { id: "meaning", label: "Characters → meaning", on: true },
+    { id: "tones", label: "Characters → pinyin (tones)", on: true },
+    { id: "hanzi", label: "Meaning → characters", on: false },
+    { id: "listen", label: "Listening → characters", on: false },
+]
+
+const KEYS = {
+    mode: "chinese-cards-study-mode",
+    kinds: "chinese-cards-quiz-kinds",
+    say: "chinese-cards-say-pinyin",
+}
+
+const read = (key: string) => {
+    try {
+        return localStorage.getItem(key)
+    } catch (err) {
+        console.warn("Study settings unreadable:", err)
+        return null
+    }
+}
+const write = (key: string, value: string) => {
+    try {
+        localStorage.setItem(key, value)
+    } catch (err) {
+        console.warn("Study settings not saved:", err)
+    }
+}
+
+export const studyMode = (): StudyMode => (read(KEYS.mode) === "quiz" ? "quiz" : "cards")
+export const setStudyMode = (m: StudyMode) => write(KEYS.mode, m)
+
+/** The kinds switched on (never none: the defaults then). */
+export function quizKinds(): QuizKind[] {
+    try {
+        const saved = JSON.parse(read(KEYS.kinds) || "null")
+        if (Array.isArray(saved)) {
+            const kinds = QUIZ_KINDS.map((k) => k.id).filter((id) => saved.includes(id))
+            if (kinds.length) return kinds
+        }
+    } catch (err) {
+        console.warn("Quiz kinds unreadable:", err)
+    }
+    return QUIZ_KINDS.filter((k) => k.on).map((k) => k.id)
+}
+export const setQuizKinds = (kinds: QuizKind[]) => write(KEYS.kinds, JSON.stringify(kinds))
+
+/** Say the word when its pinyin shows (Cards: on reveal; Quiz: on answering). On by default. */
+export const sayOnPinyin = () => read(KEYS.say) !== "off"
+export const setSayOnPinyin = (on: boolean) => write(KEYS.say, on ? "on" : "off")

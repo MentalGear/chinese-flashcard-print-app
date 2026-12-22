@@ -1,0 +1,321 @@
+// Quiz: multiple choice inside the Study dialog (Study → Quiz).
+//
+// A round is up to QUIZ_LENGTH questions about the cards that are due (or
+// all of them). Each question asks one of four kinds, chosen among those
+// switched on in Options (meaning and tones by default):
+//   meaning  the characters → which meaning
+//   hanzi    a meaning → which characters
+//   tones    the characters → which pinyin (same syllables, other tones)
+//   listen   the word spoken → which characters (needs a Chinese voice)
+// Wrong answers come from the same collection first, then from dictionary
+// words of the same HSK level and length; anything sharing a meaning with
+// the answer is left out.
+//
+// Answers count toward the review schedule: right is "good" (never easy:
+// picking from four is easier than recalling), wrong is "again", and a
+// missed card is asked once more at the end of the round.
+//
+// Keys: 1–4 choose, Enter or Space goes on, S says the word.
+import { app, getMyCards } from "./state.ts"
+import { esc } from "./ui.ts"
+import { saveState } from "./persist.ts"
+import { answerCard, chineseVoice, sessionCards, speak } from "./review.ts"
+import { entries, getStatistics, loadDictionary } from "./dictionary.ts"
+import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
+import { readable, syllables, toneVariants } from "./pinyin.ts"
+
+export const QUIZ_LENGTH = 10
+const OPTIONS = 4
+
+interface Question {
+    card: any
+    kind: QuizKind
+    options: string[]
+    answer: number
+    retry?: boolean
+}
+interface Quiz {
+    collection: string
+    questions: Question[]
+    at: number
+    chosen: number | null // the option picked for the current question
+    right: number
+    asked: number
+    missed: Map<string, any>
+    all: boolean
+}
+let quiz: Quiz | null = null
+let hasVoice = false
+let advanceTimer: ReturnType<typeof setTimeout> | null = null
+
+const $ = (id: string) => document.getElementById(id)
+const meaningsOf = (c: any): string[] =>
+    String(c.customEnglish || c.english || "")
+        .split(";")
+        .map((m) => m.trim())
+        .filter(Boolean)
+const pinyinOf = (c: any): string => String(c.customPinyin || c.pinyin || "")
+const shuffle = <T>(a: T[]) => {
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[a[i], a[j]] = [a[j]!, a[i]!]
+    }
+    return a
+}
+
+// ── Building questions ──────────────────────────────────────────────────────
+
+const overlaps = (a: string[], b: string[]) => {
+    const set = new Set(a.map((m) => m.toLowerCase()))
+    return b.some((m) => set.has(m.toLowerCase()))
+}
+
+function dictionaryPool(card: any): any[] {
+    const len = card.simp.length
+    const hsk = card.hsk
+    const out: any[] = []
+    for (const e of entries) {
+        if (e.simp.length !== len || e.simp === card.simp) continue
+        if (hsk && getStatistics(e)?.hskLevel !== hsk) continue
+        out.push({ simp: e.simp, pinyin: e.pinyin, english: e.definitions.join("; ") })
+        if (out.length > 400) break
+    }
+    return shuffle(out)
+}
+
+function distractors(card: any, kind: QuizKind, cards: any[]): string[] {
+    if (kind === "tones") return toneVariants(pinyinOf(card))
+    const mine = meaningsOf(card)
+    const others = [...shuffle(cards.filter((c) => c.id !== card.id && c.simp !== card.simp)), ...dictionaryPool(card)]
+    const out: string[] = []
+    for (const c of others) {
+        if (out.length >= OPTIONS - 1) break
+        if (overlaps(mine, meaningsOf(c))) continue
+        const text = kind === "meaning" ? meaningsOf(c)[0] : c.simp
+        if (!text || out.includes(text) || text === (kind === "meaning" ? mine[0] : card.simp)) continue
+        out.push(text)
+    }
+    return out
+}
+
+function question(card: any, kinds: QuizKind[], cards: any[]): Question | null {
+    for (const kind of shuffle([...kinds])) {
+        if (kind === "listen" && !hasVoice) continue
+        const right = kind === "meaning" ? meaningsOf(card)[0] : kind === "tones" ? readable(pinyinOf(card)) : card.simp
+        if (!right) continue
+        const wrong = distractors(card, kind, cards)
+        if (wrong.length < 1) continue
+        const options = shuffle([right, ...wrong])
+        return { card, kind, options, answer: options.indexOf(right) }
+    }
+    return null
+}
+
+// ── Running a round ─────────────────────────────────────────────────────────
+
+/** Starts a round in the Study dialog's stage. */
+export async function startQuiz(all = false) {
+    const stage = $("study-stage")
+    if (!stage) return
+    stopQuiz()
+    stage.innerHTML = `<p class="quiz-loading">Getting the questions ready…</p>`
+    const [voice] = await Promise.all([chineseVoice(), loadDictionary().catch((err) => console.warn("Quiz: dictionary not loaded", err))])
+    hasVoice = !!voice
+    const cards = getMyCards().filter((c) => !c.hidden)
+    const pick = sessionCards(getMyCards(), all).slice(0, QUIZ_LENGTH)
+    const kinds = quizKinds()
+    const questions = pick.map((c) => question(c, kinds, cards)).filter((q): q is Question => !!q)
+    quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all }
+    draw()
+}
+
+export function stopQuiz() {
+    if (advanceTimer) clearTimeout(advanceTimer)
+    advanceTimer = null
+    quiz = null
+}
+export const quizRunning = () => !!quiz
+
+function progress() {
+    const q = quiz!
+    const total = q.questions.length
+    const bar = $("study-progress")?.firstElementChild as HTMLElement | null
+    if (bar) bar.style.setProperty("--p", String(total ? Math.min(q.at, total) / total : 1))
+    const count = $("study-count")
+    if (count) count.textContent = total && q.at < total ? `${q.at + 1} / ${total}` : ""
+    $("study-progress")?.classList.toggle("is-empty", !total)
+}
+
+const PROMPTS: Record<QuizKind, string> = {
+    meaning: "What does it mean?",
+    hanzi: "Which characters?",
+    tones: "Which pinyin?",
+    listen: "Which word did you hear?",
+}
+
+function draw() {
+    const stage = $("study-stage")
+    const q = quiz
+    if (!stage || !q) return
+    progress()
+    if (!q.questions.length) return void (stage.innerHTML = emptyHtml())
+    if (q.at >= q.questions.length) return void (stage.innerHTML = resultsHtml())
+    const item = q.questions[q.at]!
+    const c = item.card
+    const answered = q.chosen !== null
+    const big = item.kind === "hanzi" ? "" : item.kind === "listen" ? "" : `<div class="quiz-hanzi">${esc(c.simp)}</div>`
+    const prompt =
+        item.kind === "hanzi"
+            ? `<div class="quiz-meaning-prompt">${esc(meaningsOf(c).join("; "))}</div>`
+            : item.kind === "listen"
+              ? `<button type="button" class="quiz-listen" data-quiz="speak" aria-label="Hear it again">${speakerIcon}<span>Hear it again</span></button>`
+              : big
+    const hear =
+        hasVoice && item.kind !== "listen"
+            ? `<button type="button" class="sc-speak quiz-hear" data-quiz="speak" title="Hear it (S)">${speakerIcon}<span>Hear it</span></button>`
+            : ""
+    const solution = answered
+        ? `<p class="quiz-solution">${item.kind !== "meaning" && item.kind !== "tones" ? `<span class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}</p>`
+        : `<p class="quiz-solution" aria-hidden="true">&nbsp;</p>`
+    const optionHtml = item.options
+        .map((o, i) => {
+            let state = ""
+            if (answered && i === item.answer) state = " is-right"
+            else if (answered && i === q.chosen) state = " is-wrong"
+            const cls = item.kind === "hanzi" || item.kind === "listen" ? " is-hanzi" : ""
+            return `<button type="button" class="quiz-option${cls}${state}" data-quiz="pick" data-i="${i}" ${answered ? 'aria-disabled="true"' : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text">${esc(o)}</span></button>`
+        })
+        .join("")
+    stage.innerHTML = `<div class="quiz">
+        <div class="quiz-card">
+            ${hear}
+            <p class="quiz-ask">${PROMPTS[item.kind]}</p>
+            ${prompt}
+            ${solution}
+        </div>
+        <div class="quiz-options" role="group" aria-label="Answers">${optionHtml}</div>
+        <div class="quiz-next">${
+            answered && q.chosen !== item.answer
+                ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="next">Next</button>`
+                : ""
+        }</div>
+        <p class="quiz-live" aria-live="polite">${answered ? (q.chosen === item.answer ? "Right." : `Not quite: ${esc(item.options[item.answer]!)}.`) : ""}</p>
+    </div>`
+    if (!answered && item.kind === "listen") speak(c.simp)
+    if (answered) stage.querySelector<HTMLElement>('[data-quiz="next"]')?.focus({ preventScroll: true })
+}
+
+function choose(i: number) {
+    const q = quiz
+    if (!q || q.chosen !== null || q.at >= q.questions.length) return
+    const item = q.questions[q.at]!
+    if (i < 0 || i >= item.options.length) return
+    q.chosen = i
+    const right = i === item.answer
+    if (!item.retry) {
+        q.asked++
+        if (right) q.right++
+        // Counts toward the schedule; a retry doesn't count twice.
+        const card = getMyCards().find((c) => c.id === item.card.id)
+        if (card) {
+            answerCard(card, right ? "good" : "again")
+            saveState()
+        }
+    }
+    if (!right) {
+        q.missed.set(item.card.id, item.card)
+        if (!item.retry) {
+            const again = question(item.card, [item.kind], getMyCards().filter((c) => !c.hidden))
+            if (again) q.questions.push({ ...again, retry: true })
+        }
+    }
+    // The pinyin shows now: say the word, if that's switched on.
+    if (sayOnPinyin() && hasVoice && item.kind !== "listen") speak(item.card.simp)
+    draw()
+    if (right) advanceTimer = setTimeout(next, 900)
+}
+
+function next() {
+    if (advanceTimer) clearTimeout(advanceTimer)
+    advanceTimer = null
+    const q = quiz
+    if (!q || q.chosen === null) return
+    q.at++
+    q.chosen = null
+    draw()
+}
+
+function emptyHtml(): string {
+    const visible = getMyCards().filter((c) => !c.hidden).length
+    return `<div class="study-end">
+        <h3>${visible < 2 ? "A quiz needs at least two cards" : "Nothing due for a quiz"}</h3>
+        <p>${visible < 2 ? "Add a few more cards to this collection." : "Every card is up to date."}</p>
+        <div class="study-end-actions">
+            <button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
+            ${visible >= 2 && !quiz?.all ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="all">Quiz all anyway</button>` : ""}
+        </div>
+    </div>`
+}
+
+function resultsHtml(): string {
+    const q = quiz!
+    const r = 34
+    const len = 2 * Math.PI * r
+    const share = q.asked ? q.right / q.asked : 0
+    const missed = [...q.missed.values()]
+    return `<div class="study-end">
+        <svg class="study-ring" width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
+            <circle cx="46" cy="46" r="${r}" class="ring-track"/>
+            <circle cx="46" cy="46" r="${r}" class="ring-fill" style="--len:${len.toFixed(1)}; --off:${(len * (1 - share)).toFixed(1)}"/>
+        </svg>
+        <h3>${q.right} of ${q.asked} right</h3>
+        ${
+            missed.length
+                ? `<p>To look at again:</p><ul class="quiz-missed">${missed
+                      .map((c) => `<li><span class="quiz-sol-hanzi">${esc(c.simp)}</span> <span class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> ${esc(meaningsOf(c)[0] || "")}</li>`)
+                      .join("")}</ul>`
+                : `<p>Every one right on the first try.</p>`
+        }
+        <div class="study-end-actions">
+            <button type="button" class="btn btn-secondary" data-quiz="again">Another round</button>
+            <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button>
+        </div>
+    </div>`
+}
+
+const speakerIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`
+
+// ── Input ───────────────────────────────────────────────────────────────────
+
+document.getElementById("study-modal")?.addEventListener("click", (e) => {
+    if (!quiz) return
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-quiz]")
+    if (!b) return
+    const what = b.dataset.quiz
+    if (what === "pick") choose(Number(b.dataset.i))
+    else if (what === "next") next()
+    else if (what === "speak") {
+        const item = quiz.questions[quiz.at]
+        if (item) speak(item.card.simp)
+    } else if (what === "again") startQuiz(quiz.all)
+    else if (what === "all") startQuiz(true)
+})
+
+document.addEventListener("keydown", (e) => {
+    if (!quiz || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return
+    if (!$("study-modal")?.classList.contains("open")) return
+    const item = quiz.questions[quiz.at]
+    if (!item) return
+    if (/^[1-9]$/.test(e.key)) {
+        e.preventDefault()
+        choose(Number(e.key) - 1)
+    } else if ((e.key === "Enter" || e.key === " ") && quiz.chosen !== null && !(e.target as HTMLElement).closest("button")) {
+        e.preventDefault()
+        next()
+    } else if (e.key === "s" || e.key === "S") {
+        e.preventDefault()
+        speak(item.card.simp)
+    }
+})
+
+export { QUIZ_KINDS }
