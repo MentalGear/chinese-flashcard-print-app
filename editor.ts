@@ -1,7 +1,7 @@
 import { dictionaryEntryFor, entries, loadDictionary, dictionaryReady } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish, openMeanings } from "./ui.ts"
-import { shownIndices } from "./meanings.ts"
+import { meaningsText, shownIndices } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
@@ -50,7 +50,7 @@ export { dictionaryEntryFor }
 function meaningsEditorHtml(c: any): string {
     const entry = dictionaryEntryFor(c)
     if (!entry)
-        return `<div class="card-field-value english-ui ce-static">${formatEnglish(c.customEnglish || c.english, true)}</div>
+        return `<div class="card-field-value english-ui ce-static">${formatEnglish(meaningsText(c), true)}</div>
            <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
     const items = entry.definitions.map((d: string, i: number) => ({
         i,

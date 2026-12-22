@@ -85,7 +85,11 @@
   --overlay:   rgba(42, 36, 32, 0.35);
 
   --bar-h:     68px;
-  --control-h: 40px;  /* buttons and segmented controls share this height */
+  --control-h: 40px;  /* buttons, fields and segmented controls share this height */
+  /* The page's side margins, clear of a landscape iPhone's notch: the canvas
+     pads them, and full-width bands (the collection header) reach across. */
+  --gutter-l: max(24px, env(safe-area-inset-left));
+  --gutter-r: max(24px, env(safe-area-inset-right));
   --radius:    8px;
   --font-head: 'Source Sans 3', 'Segoe UI', sans-serif;
   --head-weight: 600;
@@ -300,7 +304,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bar-main { order: 0; min-height: 60px; padding-top: env(safe-area-inset-top); view-transition-name: top-bar; }
 .bar-secondary { order: 2; min-height: 54px; padding-bottom: env(safe-area-inset-bottom); view-transition-name: bottom-bar; }
 .bar-actions, .bar-group { display: flex; align-items: center; gap: 10px; }
-.bar-actions { margin-left: auto; }
+.bar-actions { margin-left: auto; min-width: 0; } /* may shrink: it can hold a field */
 .bar-group-end { margin-left: auto; }
 .bar-logo {
   border: 0; padding: 0; background: none; cursor: pointer;
@@ -331,7 +335,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .canvas { flex: 1; overflow-y: auto; padding: 0 24px 24px; order: 1; }
 /* Landscape iPhones: keep the bars' and page's content clear of the notch
    (viewport-fit=cover lets the paper run under it). */
-.bar, .canvas { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+.canvas { padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+.bar { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
 /* .view-section { padding-top: 32px; } */
 
 .section-title {
@@ -368,34 +373,27 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     white-space: nowrap;
 }
 
+/* The collection's header: a band the canvas's full width, which stays at
+   the top while the cards scroll under it, holding the header column. The
+   band reaches the screen's edges through the same gutters the canvas pads
+   (--gutter-l/r), so it covers exactly what the cards scroll through. */
+.collection-head {
+    position: sticky; top: 0; z-index: 100;
+    margin: 0 calc(-1 * var(--gutter-r)) 20px calc(-1 * var(--gutter-l));
+    padding: 0 var(--gutter-r) 0 var(--gutter-l);
+    /* Solid, with the page's own paper: scrolled cards never show through. */
+    background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
+}
 .collection-view-header {
     display: flex;
     align-items: center;
     gap: 15px;
     width: 100%;
     max-width: 1200px;
-    margin: 0 auto 20px;
+    margin: 0 auto;
     border-bottom: 2px solid var(--border);
     padding: 10px 0;
-    position: sticky;
-    top: 0px;
-    /* Solid, with the page's own paper: scrolled cards never show through. */
-    background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
-    z-index: 100;
-
 }
-/* Its paper reaches the screen's edges: the header is the content column's
-   width, and cards scrolling under it showed in the gutters beside it. */
-.collection-view-header::before {
-    content: ""; position: absolute; z-index: -1; top: 0; bottom: -2px;
-    left: calc(50% - 50vw); right: calc(50% - 50vw);
-    background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
-    pointer-events: none;
-}
-/* …which would cover the header's own line, so the line is drawn on top,
-   still the column's width (the border keeps its 2px, see-through). */
-.collection-view-header { border-bottom-color: transparent; }
-.collection-view-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--border); pointer-events: none; }
 .btn-back-icon {
     background: none;
     border: none;
@@ -494,22 +492,29 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: var(--head-weight, 700); }
 
-.ui-input {
-  background: var(--accent); 
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  font-family: var(--font-body);
-  font-size: 1rem;
-  color: var(--ink);
-  outline: none;
-  transition: border-color .15s, box-shadow .15s;
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
+/* ── FIELDS ─────────────────────────────────────
+   One look for every text field and menu: .field is the box, the height of
+   the buttons beside it (--control-h). A field with an icon (search) is a
+   label.field holding a bare input (.field-bare), so the box shows the focus
+   and the input inside never draws its own. Text is 16px, because iOS zooms
+   into a smaller field when it is focused. */
+.field {
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0;
+  height: var(--control-h); padding: 0 12px; margin: 0;
+  font-family: var(--font-body); font-size: 1rem; line-height: normal; color: var(--ink);
+  background-color: var(--field-bg, var(--accent)); border: 1px solid var(--border); border-radius: var(--radius);
+  outline: none; transition: border-color .15s, box-shadow .15s;
 }
-
-.ui-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; box-shadow: none; }
+.field:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.field > svg { flex: none; color: var(--label); }
+select.field { display: block; width: auto; flex: none; font-weight: 600; }
+/* width 0 + grow: the input adds nothing to its row's minimum width (an
+   input's own width otherwise keeps the whole row from shrinking). */
+.field-bare {
+  flex: 1 1 0; width: 0; min-width: 0; height: 100%; padding: 0; margin: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; outline: none; font: inherit; color: inherit;
+}
+.field-bare:focus-visible { outline: none; }
 
 .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--label); padding: 5px; line-height: 1; }
 .modal-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px 0; background: var(--card-bg); }
@@ -535,17 +540,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    shows what it found: words in the collection as usual, the others dashed
    with Add on their edge, like the editor's buttons. */
 .bar-main.is-search .bar-actions { flex: 1; justify-content: flex-end; }
-.bar-search {
-  flex: 1; min-width: 0; max-width: 560px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
-  height: var(--control-h); border-radius: var(--radius); background: var(--card-bg); border: 1.5px solid var(--focus); color: var(--label);
-}
-/* The field is the box around it: Safari otherwise draws its own rounded
-   search field and focus ring inside (appearance), so turn that off. */
-.bar-search .search-input { -webkit-appearance: none; appearance: none; flex: 1; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; color: var(--ink); font-size: 1rem; }
-.bar .bar-search .search-input:focus-visible { outline: none; }
-/* The HSK choice in the bar: the bar's height, text centred, not cut off
-   (a field's padding pushed it down and a width cap cut it). */
-.bar-main.is-search .search-hsk { height: var(--control-h); padding: 0 34px 0 12px; line-height: 1.2; font-size: 1rem; font-weight: 600; flex: none; width: auto; max-width: none; }
+/* The search is a .field (FIELDS); in the bar, on the card colour, and
+   ringed while searching, since it is what the bar is doing. */
+.bar { --field-bg: var(--card-bg); }
+.bar-search { flex: 1; max-width: 560px; border-color: var(--focus); }
 :root[data-vp="narrow"] .bar-main.is-search .bar-actions { gap: 6px; }
 :root[data-vp="narrow"] .bar-main.is-search .bar-actions .btn { flex: none; height: var(--control-h); flex-direction: row; padding: 0 12px; font-size: .85rem; border-radius: var(--radius); }
 
@@ -1147,7 +1145,23 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   .ce-actions .ce-icon + .ce-icon { margin-left: 8px; }
 }
 /* ── SEGMENTED CONTROL ───────────────────────── */
-.seg-control { display: inline-flex; align-items: stretch; gap: 2px; padding: 3px; height: var(--control-h); box-sizing: border-box; background: var(--accent); border-radius: var(--radius); }
+/* ── SEGMENTED ── A segmented control never runs past its container: when
+   its segments don't fit it slides sideways, with a soft shadow on a side
+   that has more (scroll shadows: the covers move with the segments, the
+   shadows stay with the box, so a shadow shows only where there is more). */
+.seg-control {
+  display: inline-flex; align-items: stretch; gap: 2px; padding: 3px; height: var(--control-h); box-sizing: border-box; border-radius: var(--radius);
+  max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+  background:
+    linear-gradient(90deg, var(--accent) 40%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(270deg, var(--accent) 40%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--shadow), transparent) left / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--shadow), transparent) right / 10px 100% no-repeat scroll,
+    var(--accent);
+}
+.seg-control::-webkit-scrollbar { display: none; }
+.seg-control > button { flex-shrink: 0; scroll-snap-align: start; }
+.seg-control > button:focus-visible { outline-offset: -2px; } /* inside the box, which clips */
 .seg-control button {
   /* Centred whatever width a segment is given (a min-width, or stretched to fill). */
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -1166,21 +1180,22 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* ── SETTINGS: APPEARANCE ─────────────────────── */
 .modal-settings { max-width: 860px; width: 94vw; height: min(92vh, 790px); max-height: 92vh; }
 .modal-settings .settings-body { flex: 1; }
-.settings-header-row { display: flex; align-items: center; gap: 16px; }
-.settings-tabs { margin: 0 auto; }
-/* Phones: the tabs get their own row under the title, full width, and slide
-   sideways when they don't fit (they ran off the screen's edge). */
-:root[data-vp="narrow"] .settings-header-row { flex-wrap: wrap; row-gap: 10px; padding: 12px 16px; }
-:root[data-vp="narrow"] .settings-header-row .modal-close { margin-left: auto; }
-:root[data-vp="narrow"] .settings-tabs {
-  order: 3; flex: 1 0 100%; max-width: 100%; margin: 0; display: flex;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
-  -webkit-mask-image: linear-gradient(90deg, currentColor calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, currentColor calc(100% - 18px), transparent);
+/* Title, tabs, close in one row; when the header itself is too narrow for
+   that (a container query, not the screen's class), the tabs take a row of
+   their own under the title. Tabs that still don't fit slide (SEGMENTED). */
+.modal-settings .modal-header { container-type: inline-size; }
+.settings-header-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title tabs close";
+  align-items: center; gap: 10px 16px;
 }
-:root[data-vp="narrow"] .settings-tabs::-webkit-scrollbar { display: none; }
-:root[data-vp="narrow"] .settings-tabs button { flex: 1 0 auto; scroll-snap-align: start; }
-/* …and the fade only while there is more to the right. */
-:root[data-vp="narrow"] .settings-tabs.at-end { -webkit-mask-image: none; mask-image: none; }
+.settings-header-row .modal-title { grid-area: title; }
+.settings-header-row .modal-close { grid-area: close; }
+.settings-tabs { grid-area: tabs; justify-self: center; }
+@container (width < 560px) {
+  .settings-header-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title close" "tabs tabs"; padding: 12px 16px; }
+  .settings-tabs { justify-self: stretch; }
+  .settings-tabs button { flex-grow: 1; }
+}
 .settings-body { padding: 0 !important; overflow-y: auto; }
 #settings-backup, #settings-sync { padding: 24px 25px; }
 /* The old GitHub Pages copy says where the app moved (app.ts). */
@@ -1193,11 +1208,6 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .sync-block { padding: 18px 0 6px; border-top: 1px solid var(--line-faint); margin-top: 14px; }
 .sync-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .sync-paste { display: flex; gap: 10px; margin-bottom: 12px; }
-.sync-paste input, .sync-link input {
-  flex: 1; min-width: 0; height: var(--control-h); padding: 0 12px;
-  font: inherit; font-size: .95rem; color: var(--ink); background: var(--card-bg);
-  border: 1px solid var(--border); border-radius: var(--radius);
-}
 .sync-link input { color: var(--label); }
 .sync-state { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
 .sync-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--label); }
@@ -1632,7 +1642,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 /* Short screens (phone in landscape, keyboard up): the header scrolls away
    with the cards instead of staying, and the bars get thinner. */
-:root[data-vp="short"] .collection-view-header { position: static; }
+:root[data-vp="short"] .collection-head { position: static; }
 :root[data-vp="short"] .bar { min-height: 44px; }
 /* While typing on a small screen, the bar at the bottom makes room for the
    keyboard: the main bar on phones, the secondary one on a short screen. */
@@ -1672,8 +1682,7 @@ body, .bar { background-image: var(--paper-texture, none); background-attachment
 :root[data-vp="narrow"] .overlay > .dialog-sheet .modal-body { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* ── SEARCH (shared by the search in the page) ─── */
-.search-input { flex: 1; min-width: 0; font-weight: 600; }
-.search-hsk { width: auto; flex-shrink: 0; }
+.search-input { font-weight: 600; }
 .search-empty { padding: 40px 20px; text-align: center; color: var(--label); }
 .search-empty-title { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.4rem; color: var(--secondary); margin-bottom: 6px; }
 
@@ -1690,6 +1699,9 @@ select {
   cursor: pointer;
 }
 
+/* Search inputs look like every other field: Safari otherwise draws its own
+   rounded field and focus ring (appearance). */
+input[type="search"] { -webkit-appearance: none; appearance: none; }
 /* Clear (×) button in search fields, in the theme's text color */
 input[type="search"]::-webkit-search-cancel-button {
   -webkit-appearance: none; appearance: none; width: 16px; height: 16px; cursor: pointer;
@@ -2067,14 +2079,8 @@ back already landscape */
 
     <!-- COLLECTION VIEW: Items in specific collection -->
     <section id="collection-view" class="view-section" style="display:none;">
-      <div class="collection-view-header">
-        <!-- <button class="btn-back-icon" onclick="window.showStartView()" title="Back to Collections">←</button>
-        <div class="collection-title-clickable section-title" onclick="window.editCurrentCollection()">
-          <span id="collection-title-text">Collection</span>
-          <span class="edit-icon-small" style="flex-shrink: 0;">✎</span>
-        </div> -->
-        <button id="btn-toggle-hidden" class="btn-icon-filled" onclick="window.toggleShowHidden()" style="display:none; width: 38px; height: 38px; flex-shrink: 0;"></button>
-      </div>
+      <!-- drawn by render.ts drawMyCards -->
+      <div class="collection-head"><div class="collection-view-header"></div></div>
       <div class="cards-grid" id="my-cards-grid"></div>
     </section>
   </main>
@@ -2152,7 +2158,7 @@ back already landscape */
     <div class="modal-body" style="padding: 25px; background: var(--card-bg);">
       <div class="form-row">
         <label for="col-name-input">Name</label>
-        <input type="text" id="col-name-input" class="ui-input" placeholder="For example: Trip to Beijing" autocomplete="off">
+        <input type="text" id="col-name-input" class="field" placeholder="For example: Trip to Beijing" autocomplete="off">
       </div>
       <!-- New collection: start from a topic (topics-ui.ts) -->
       <div class="col-topics" id="col-topics" hidden></div>

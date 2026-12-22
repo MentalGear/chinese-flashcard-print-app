@@ -54,7 +54,7 @@ function offHtml(): string {
   ${
       pasting
           ? `<form class="sync-paste" onsubmit="event.preventDefault(); window.syncJoinText(this.elements.code.value)">
-    <input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pairing link or code" aria-label="Pairing link or code">
+    <input class="field" name="code" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pairing link or code" aria-label="Pairing link or code">
     <button class="btn btn-primary">Join</button>
   </form>`
           : ""
@@ -115,7 +115,7 @@ async function drawCode() {
 <div class="sync-qr" role="img" aria-label="Pairing code">${renderSVG(link, { ecc: "M", border: 2, pixelSize: 6 })}</div>
 <div class="sync-pair-side">
   <p class="ap-note"><strong>Anyone with this code can see and change your cards.</strong> Show it only to your own devices.</p>
-  <div class="sync-link"><input readonly value="${esc(link)}" aria-label="Pairing link" onfocus="this.select()"><button class="btn btn-secondary" onclick="window.syncCopyLink(this)">Copy</button></div>
+  <div class="sync-link"><input class="field" readonly value="${esc(link)}" aria-label="Pairing link" onfocus="this.select()"><button class="btn btn-secondary" onclick="window.syncCopyLink(this)">Copy</button></div>
   <p class="ap-note" id="sync-code-left">Hidden in ${left} s. <button class="link-btn" onclick="window.syncHideCode()">Hide now</button></p>
 </div>`
 }

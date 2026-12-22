@@ -70,8 +70,8 @@ function searchBarHtml(): string {
     const levels = ["all", 1, 2, 3, 4, 5, 6]
         .map((l) => `<option value="${l}"${app.currentFilterHsk === l ? " selected" : ""}>${l === "all" ? "Any HSK" : `HSK ${l}`}</option>`)
         .join("")
-    return `<label class="bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="ui-input search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
-        <select id="search-page-hsk" class="ui-input search-hsk" aria-label="HSK level">${levels}</select>
+    return `<label class="field bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="field-bare search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
+        <select id="search-page-hsk" class="field search-hsk" aria-label="HSK level">${levels}</select>
         <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()">${doneLabel(n)}</button>`
 }
 const doneLabel = (n: number) => (n ? `Done · ${n} added` : "Done")

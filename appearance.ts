@@ -1,3 +1,4 @@
+import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
 import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
@@ -432,7 +433,7 @@ export function updateSizeControls() {
 // visible difference: one of the user's own if one qualifies, else a sample.
 const SAMPLE_CARD = { id: "preview", simp: "学习", pinyin: "xuéxí", english: "to learn; to study; learning", hsk: 1, notes: "我在学习中文 — I'm learning Chinese" }
 export function previewCard(): any {
-    const shows = (c: any) => inUse(c) && !!c.notes && (c.customEnglish || c.english || "").split("; ").filter(Boolean).length >= 2
+    const shows = (c: any) => inUse(c) && !!c.notes && cardMeanings(c).length >= 2
     const fromCollection = getMyCards().find(shows)
     const anyCard = Object.values(app.collections)
         .flatMap((col) => col.cards)
@@ -592,7 +593,7 @@ export function fitPreviewFrames() {
         const panel = document.getElementById(`settings-${t}`)
         if (panel) panel.hidden = t !== tab
     }
-    // Phones slide the tab row: keep the chosen tab in view.
+    // The tab row slides when it doesn't fit: keep the chosen tab in view.
     document.getElementById(`settings-tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" })
     if (tab !== "sync") leaveSyncTab()
     if (tab === "sync") showSyncTab()
@@ -640,8 +641,3 @@ if ("speechSynthesis" in window)
     speechSynthesis.addEventListener("voiceschanged", () => {
         if (document.getElementById("settings-voice")?.hidden === false) renderVoicePanel()
     })
-
-// The tab row's fade shows only while there is more to the right.
-const tabsFade = (el: HTMLElement) => el.classList.toggle("at-end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 2)
-document.querySelector<HTMLElement>(".settings-tabs")?.addEventListener("scroll", (e) => tabsFade(e.currentTarget as HTMLElement), { passive: true })
-new ResizeObserver(([e]) => tabsFade(e!.target as HTMLElement)).observe(document.querySelector(".settings-tabs") ?? document.body)

@@ -1,4 +1,4 @@
-import { shownIndices } from "./meanings.ts"
+import { parseMeanings, shownIndices } from "./meanings.ts"
 
 
 
@@ -49,10 +49,7 @@ export function uiIconButton(
  *  meanings and a "…" chip that slides the rest open (meanings.ts); `open`:
  *  the rest are showing (openMeanings, kept across redraws). */
 export function formatEnglish(eng: string, isUI: boolean, cap = false, open = false): string {
-    let cleanEng = eng || ""
-    const hasMore = cleanEng.endsWith(" (...)")
-    if (hasMore) cleanEng = cleanEng.substring(0, cleanEng.length - 6)
-    const parts = cleanEng.split("; ").filter((x) => x.trim())
+    const { list: parts, more: hasMore } = parseMeanings(eng)
     if (parts.length === 0 && !hasMore) return ""
     const keep = cap ? new Set(shownIndices(parts)) : new Set(parts.map((_, i) => i))
     const item = (p: string) => `<li class="definition-item">${esc(p)}</li>`

@@ -1,3 +1,4 @@
+import { cardMeanings, meaningsText } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
 import { renderBars } from "./bars.ts"
@@ -46,7 +47,7 @@ export function cardHtml(
     `
 
     const pinyinToShow = c.customPinyin || c.pinyin
-    const englishToShow = c.customEnglish || c.english
+    const englishToShow = meaningsText(c)
     const hasNotes = !!c.notes
 
     const isPrint = side === "front" || side === "back"
@@ -74,11 +75,7 @@ export function cardHtml(
 
     // A8 back: compact landscape layout with inline definitions and optional notes
     if (isPrint && side === "back" && app.printSize === "a8") {
-        const englishRaw = (c.customEnglish || c.english || "").replace(
-            / \(\.\.\.\)$/,
-            "",
-        )
-        const defs = englishRaw.split("; ").filter((x: string) => x.trim())
+        const defs = cardMeanings(c) // print keeps every meaning (print-fit.ts fits them)
         const defsHtml = defs
             .map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`)
             .join('<span class="a8-def-bullet"> • </span>')
@@ -274,7 +271,7 @@ export function cardListHtml(c: any, result?: SearchResult): string {
         </div>
         <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true, true, openMeanings.has(c.id))}</div>
+        <div class="cl-english" data-field="translation">${formatEnglish(meaningsText(c), true, true, openMeanings.has(c.id))}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
@@ -301,7 +298,7 @@ function resultRowHtml(c: any, r: SearchResult): string {
     <div class="list-row cl-row sr-card sr-${r.state}" data-sr-key="${esc(r.key)}">
         <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english">${formatEnglish(c.customEnglish || c.english, true, true)}</div>
+        <div class="cl-english">${formatEnglish(meaningsText(c), true, true)}</div>
         <div class="cl-note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${r.state === "ghost" ? "" : memoryMeterHtml(c)}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>

@@ -987,7 +987,7 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     const restore = page.viewportSize()
     await page.setViewportSize({ width: 390, height: 750 }); await page.waitForTimeout(600)
     await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
-    const paperW = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#collection-view .collection-view-header"), "::before").width))
+    const paperW = await page.evaluate(() => { const r = document.querySelector("#collection-view .collection-head").getBoundingClientRect(); return r.left <= 0 && r.right >= innerWidth ? Math.round(r.width) : -1 })
     await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(500)
     const kb = await page.evaluate(() => new Promise((res) => {
         document.getElementById("search-page-input").focus()
@@ -1029,8 +1029,13 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(700)
     const tabs = await page.evaluate(() => { const t = document.querySelector(".settings-tabs").getBoundingClientRect(); return { left: Math.round(t.left), right: Math.round(t.right), w: innerWidth, overflowX: getComputedStyle(document.querySelector(".settings-tabs")).overflowX } })
     await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(600)
+    // the search row (field, HSK menu, Done) fits the smallest phone too
+    await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(500)
+    await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(500)
+    tabs.doneRight = await page.evaluate(() => Math.round(document.getElementById("search-page-done").getBoundingClientRect().right))
+    await page.evaluate(() => window.endSearch()); await page.waitForTimeout(500)
     await page.setViewportSize(restore); await page.waitForTimeout(600)
-    check("phone settings: tabs stay on screen and slide", tabs.left >= 0 && tabs.right <= tabs.w && tabs.overflowX === "auto", JSON.stringify(tabs))
+    check("phone settings: tabs stay on screen and slide; the search row fits", tabs.left >= 0 && tabs.right <= tabs.w && tabs.overflowX === "auto" && tabs.doneRight <= tabs.w, JSON.stringify(tabs))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
