@@ -201,6 +201,8 @@ function cardFace(c: any): string {
         <ul class="sc-meaning" aria-hidden="${reveal < 2}">${meanings.map((m, i) => `<li style="--i:${i}">${esc(m)}</li>`).join("")}</ul>
         ${c.notes ? `<p class="sc-note" aria-hidden="${reveal < 2}">${esc(c.notes)}</p>` : ""}
         <p class="sc-hint">${reveal === 0 ? "Tap to see the pinyin" : reveal === 1 ? "Tap again for the meaning" : ""}</p>
+        <span class="sc-tint" data-tint="knew" aria-hidden="true"></span>
+        <span class="sc-tint" data-tint="again" aria-hidden="true"></span>
         <span class="sc-stamp" data-stamp="knew">Knew it</span>
         <span class="sc-stamp" data-stamp="again">Again</span>`
 }
@@ -411,12 +413,25 @@ const FLICK_SPEED = 0.55 // px per ms
 function bindGestures(card: HTMLElement) {
     let startX = 0, startY = 0, x = 0, y = 0, t0 = 0, dragging = false, id = -1
     let samples: { x: number; y: number; t: number }[] = []
-    const stamps = {
-        knew: card.querySelector<HTMLElement>('[data-stamp="knew"]'),
-        again: card.querySelector<HTMLElement>('[data-stamp="again"]'),
+    // While dragging, each frame only moves the card and fades layers
+    // (transform and opacity, which the GPU does without repainting): the
+    // size is read once at the start, moves are drawn once per frame, and the
+    // green/red tint is two layers in the card, not its background recoloured.
+    const fades = [...card.querySelectorAll<HTMLElement>("[data-stamp], [data-tint]")]
+    const fade = (to: "knew" | "again", v: number) => {
+        for (const el of fades) if ((el.dataset.stamp ?? el.dataset.tint) === to) el.style.opacity = String(v)
+    }
+    let w = 0, h = 0, frame = 0
+    const draw = () => {
+        frame = 0
+        card.style.transform = `translate(${x * 0.35}px, ${y}px) rotate(${(x / w) * 4}deg)`
+        // The stamp and tint for where it's heading grow with the distance.
+        const line = h * SWIPE_FRACTION * 0.8
+        const vertical = Math.abs(y) > Math.abs(x) ? 1 : 0.3
+        fade("knew", Math.max(0, Math.min(1, -y / line)) * vertical)
+        fade("again", Math.max(0, Math.min(1, y / line)) * vertical)
     }
     const direction = (dx: number, dy: number): Swipe | null => {
-        const h = card.offsetHeight
         if (Math.abs(dy) > h * SWIPE_FRACTION * 0.8 && Math.abs(dy) > Math.abs(dx)) return dy < 0 ? "knew" : "again"
         return null
     }
@@ -430,7 +445,10 @@ function bindGestures(card: HTMLElement) {
         t0 = performance.now()
         samples = [{ x: 0, y: 0, t: t0 }]
         dragging = false
+        w = card.offsetWidth
+        h = card.offsetHeight
         card.style.transition = "none"
+        card.classList.add("is-dragging")
     })
     card.addEventListener("pointermove", (e) => {
         if (e.pointerId !== id) return
@@ -441,22 +459,14 @@ function bindGestures(card: HTMLElement) {
         const now = performance.now()
         samples.push({ x, y, t: now })
         if (samples.length > 6) samples.shift()
-        const w = card.offsetWidth, h = card.offsetHeight
-        // Mostly vertical: sideways movement is damped.
-        card.style.transform = `translate(${x * 0.35}px, ${y}px) rotate(${(x / w) * 4}deg)`
-        // The stamp for where it's heading grows clearer with the distance.
-        const line = h * SWIPE_FRACTION * 0.8
-        const vertical = Math.abs(y) > Math.abs(x) ? 1 : 0.3
-        const toUp = Math.max(0, Math.min(1, -y / line)) * vertical
-        const toDown = Math.max(0, Math.min(1, y / line)) * vertical
-        stamps.knew?.style.setProperty("opacity", String(toUp))
-        stamps.again?.style.setProperty("opacity", String(toDown))
-        card.style.setProperty("--tint-good", String(toUp))
-        card.style.setProperty("--tint-again", String(toDown))
+        // Mostly vertical: sideways movement is damped (draw).
+        if (!frame) frame = requestAnimationFrame(draw)
     })
     const release = (e: PointerEvent) => {
         if (e.pointerId !== id) return
         id = -1
+        if (frame) cancelAnimationFrame(frame), (frame = 0)
+        card.classList.remove("is-dragging")
         if (!dragging) {
             card.style.transition = ""
             if (performance.now() - t0 < 500) revealMore()
@@ -471,9 +481,9 @@ function bindGestures(card: HTMLElement) {
         // Not far enough: spring back, with a little overshoot.
         card.style.transition = "transform 420ms cubic-bezier(.3,1.4,.5,1)"
         card.style.transform = ""
-        for (const s of Object.values(stamps)) s?.style.setProperty("opacity", "0")
-        card.style.setProperty("--tint-good", "0")
-        card.style.setProperty("--tint-again", "0")
+        // the layers fade back with the card (their transition)
+        fade("knew", 0)
+        fade("again", 0)
     }
     card.addEventListener("pointerup", release)
     card.addEventListener("pointercancel", release)
