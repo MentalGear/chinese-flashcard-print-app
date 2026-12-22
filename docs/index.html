@@ -608,7 +608,14 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 /* Home: how studying is going (progress.ts homeProgressHtml), in the
    collections' column; the whole strip opens Progress. */
 .home-progress:empty { display: none; }
-.home-progress { max-width: 1100px; margin: 0 auto 22px; }
+.home-progress { max-width: 1100px; margin: 24px auto 4px; }
+.home-progress:not(:empty) + .section-head { padding-top: 16px; }
+/* Progress: its main action, first in the content. */
+.pg-study { width: 100%; height: auto; min-height: 64px; padding: 12px 20px; justify-content: center; gap: 14px; margin-bottom: 4px; border-radius: 12px; }
+.pg-study svg { width: 24px; height: 24px; flex: none; }
+.pg-study-text { display: grid; text-align: left; gap: 2px; }
+.pg-study-label { font-size: 1.15rem; letter-spacing: 0; }
+.pg-study-sub { font-size: .85rem; font-weight: 600; opacity: .85; }
 .hp {
   display: grid; gap: 10px; width: 100%; padding: 14px 18px; text-align: left; cursor: pointer;
   font: inherit; color: var(--ink); background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
@@ -2080,7 +2087,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-qpb4svdc.js"></script></head>
+<script type="module" crossorigin src="./index-qzfv8gw4.js"></script></head>
 <body>
 <div class="app">
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
@@ -2093,11 +2100,11 @@ back already landscape */
   <main class="canvas" id="main-canvas">
     <!-- START VIEW: List of collections -->
     <section id="start-view" class="view-section" style="">
+      <!-- how studying is going: progress.ts homeProgressHtml -->
+      <div id="home-progress" class="home-progress"></div>
       <div class="section-head">
         <h2 class="section-title">My Collections</h2>
       </div>
-      <!-- how studying is going: progress.ts homeProgressHtml -->
-      <div id="home-progress" class="home-progress"></div>
       <div class="collections-grid" id="collections-grid"></div>
     </section>
 

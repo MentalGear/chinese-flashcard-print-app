@@ -185,3 +185,18 @@ function shuffle<T>(a: T[]): T[] {
 
 // Speech lives in voice.ts.
 export { chineseVoice, speak } from "./voice.ts"
+
+/** When a review comes due, in words ("in 3 minutes", "tomorrow at 9:00"). */
+export function whenText(d: Date): string {
+    const now = new Date()
+    const mins = Math.round((d.getTime() - now.getTime()) / 60000)
+    if (mins <= 1) return "now"
+    if (mins < 60) return `in ${mins} minutes`
+    const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    const days = Math.round((startOfDay(d) - startOfDay(now)) / 86400000)
+    const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    if (days === 0) return `today at ${time}`
+    if (days === 1) return "tomorrow"
+    if (days < 7) return `on ${d.toLocaleDateString([], { weekday: "long" })}`
+    return `on ${d.toLocaleDateString([], { day: "numeric", month: "short" })}`
+}
