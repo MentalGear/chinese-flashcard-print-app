@@ -1023,7 +1023,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   :root { --def-check: 20px; }
   .pd-check input { width: 22px; height: 22px; }
   .ce-icon { width: 44px; }
-  .ce-actions .btn, .modal-close { min-height: 44px; min-width: 44px; }
+  .modal-close { min-height: 44px; min-width: 44px; }
+  .ce-pill .btn { height: 44px; min-width: 44px; }
   .ce-actions .ce-icon + .ce-icon { margin-left: 8px; }
 }
 /* ── SEGMENTED CONTROL ───────────────────────── */
@@ -1262,8 +1263,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ce-text:empty::before { content: attr(data-placeholder); color: var(--label); opacity: .8; pointer-events: none; }
 /* Keep the whole editor clear of the top and bottom bars when scrolled to. */
 /* Scrolled into view clear of the sticky collection header and the bottom bar. */
-.ui-card-combined.is-editing { scroll-margin: 104px 0 calc(var(--bar-h) + 16px); }
-:root:is([data-vp="narrow"], [data-vp="short"]) .ui-card-combined.is-editing { scroll-margin: 76px 0 12px; }
+.ui-card-combined.is-editing { scroll-margin: 104px 0 44px; } /* below: room for the pill */
+:root:is([data-vp="narrow"], [data-vp="short"]) .ui-card-combined.is-editing { scroll-margin: 76px 0 40px; }
 :root[data-vp="short"] .ui-card-combined.is-editing { scroll-margin-top: 12px; }
 .ce-pinyin-row { display: flex; align-items: center; gap: 6px; }
 /* Display and editor share their boxes: each shown field has the padding,
@@ -1318,8 +1319,25 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .is-editing.is-open .ce-reveal { grid-template-rows: 1fr; opacity: 1; }
 .ce-reveal-row { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .ce-reveal { transition: none; } }
-.ce-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
-.ce-actions .btn { height: var(--control-h); }
+/* The card's buttons: a pill half over the card's bottom edge, in the gap
+   between rows (32px; the pill is at most 56px tall), so it takes no room
+   and nothing moves. It rises and fades in with the editor, and back out. */
+.ce-actions.ce-pill {
+  position: absolute; left: 50%; bottom: 0; z-index: 20;
+  display: flex; align-items: center; gap: 6px; padding: 5px; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card-bg); box-shadow: 0 6px 18px var(--shadow);
+  opacity: 0; pointer-events: none; transform: translate(-50%, calc(50% + 8px));
+  transition: opacity .18s ease, transform .24s var(--vt-ease, ease-out);
+}
+.is-editing.is-open > .ce-pill { opacity: 1; pointer-events: auto; transform: translate(-50%, 50%); }
+.ce-pill .btn { height: 34px; padding: 0 16px; border-radius: 999px; }
+.ce-pill .ce-icon { width: 34px; padding: 0; }
+.ce-pill-gap { width: 6px; }
+/* Editing the whole collection in list view: every row is open, so the
+   pill sits at the row's right end (over the HSK tag), not over the next row. */
+.ce-row > .ce-pill-compact { left: auto; right: 8px; bottom: auto; top: 50%; transform: translate(8px, -50%); }
+.is-editing.is-open.ce-row > .ce-pill-compact { transform: translate(0, -50%); }
+@media (prefers-reduced-motion: reduce) { .ce-actions.ce-pill { transition: none; } }
 .ce-icon { width: var(--control-h); padding: 0; justify-content: center; }
 .ce-spacer { flex: 1; }
 /* In list view the editor opens in the row's place. */
@@ -1341,7 +1359,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 :root .ce-defs .definition-item.ce-def { display: flex; gap: 8px; }
 :root .ce-defs .definition-item.ce-def::after { content: none; }
 .ce-cell-note .ce-note { width: 100%; }
-.ce-row .ce-actions { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; }
+.ce-row { position: relative; }
 
 /* ── LIST VIEW (collections and cards) ─────────── */
 /* Shared table: .list-table / .list-row / .list-head. Each kind of row only

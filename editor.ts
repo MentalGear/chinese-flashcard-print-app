@@ -156,10 +156,14 @@ const noteEditorHtml = (c: any, size: string) =>
 // so the cards below move smoothly instead of jumping.
 const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><div class="ce-reveal-inner">${html}</div></div>`
 
-const actionsHtml = (c: any) => `<div class="ce-actions">
+// The card's buttons: a pill on the card's bottom edge, over the gap below
+// (index.html, EDITOR), so they take no room and nothing below moves. When
+// the whole collection is edited, only Hide and Delete (Cancel and Save are
+// in the main bar).
+const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
-                ${app.editingCollection ? "" : `<span class="ce-spacer"></span>
+                ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>`}
             </div>`
@@ -312,7 +316,7 @@ export function cardEditorHtml(c: any): string {
                 <div class="card-field-label">Note</div>
                 ${noteEditorHtml(c, "calc(1.1rem * var(--ui-notes, 1))")}
             </div>`)}
-            ${reveal(actionsHtml(c))}
+            ${actionsHtml(c)}
         </div>`
 }
 
@@ -326,7 +330,7 @@ export function rowEditorHtml(c: any): string {
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
             <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
             <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
-            ${reveal(actionsHtml(c), "ce-reveal-row")}
+            ${actionsHtml(c)}
         </div>`
 }
 

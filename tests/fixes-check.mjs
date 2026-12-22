@@ -712,13 +712,13 @@ await page.evaluate(() => {
         // The last question is followed by the results, which have no .quiz.
         const q = document.querySelector("#study-stage .quiz")
         window.__log.push({ t: performance.now() - t0, same: q === window.__q, cls: q?.className ?? "none", sol: q ? +getComputedStyle(q.querySelector(".quiz-solution")).opacity : 0 })
-        if (performance.now() - t0 > 2200) clearInterval(id)
+        if (performance.now() - t0 > 3500) clearInterval(id) // a right answer moves on after 900ms; leave room on a slow run
     }, 15)
 })
 await page.locator("#study-stage .quiz-option").first().click()
 await page.waitForTimeout(250)
 const nextBtn = await page.$('[data-quiz="next"]'); if (nextBtn) await nextBtn.click()
-await page.waitForTimeout(2100)
+await page.waitForTimeout(3400)
 const qlog = await page.evaluate(() => window.__log)
 const answeredInPlace = qlog.some((x) => x.same && /is-answered/.test(x.cls) && x.sol > 0.05 && x.sol < 0.95)
 const slidOver = qlog.some((x) => /is-leaving/.test(x.cls)) && qlog.some((x) => !x.same)
@@ -772,6 +772,24 @@ const onPhone = await bars()
 const tabWidths = await page.evaluate(() => [...document.querySelectorAll("#bar-main-actions .btn")].map((b) => Math.round(b.getBoundingClientRect().width)))
 await page.setViewportSize(desktopSize); await page.waitForTimeout(800)
 check("bars: phones swap them, main actions as equal tabs at the bottom", onPhone.secondY[1] <= onPhone.canvasY[0] + 1 && onPhone.mainY[0] >= onPhone.canvasY[1] - 1 && tabWidths.length === 2 && Math.abs(tabWidths[0] - tabWidths[1]) <= 1, JSON.stringify({ onPhone, tabWidths }))
+
+// The card's buttons are a pill over the gap: it takes no room (the card is
+// as tall with it as without), and it stays clear of the next row of cards.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(700)
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+const pillCardId = await page.getAttribute("#my-cards-grid .card-wrapper[data-id]", "data-id")
+await page.evaluate((id) => window.openEditModal(id), pillCardId); await page.waitForTimeout(800)
+const pill = await page.evaluate(() => {
+    const card = document.querySelector("#my-cards-grid .ui-card-combined.is-editing"), p = card?.querySelector(":scope > .ce-pill")
+    if (!card || !p) return null
+    const withPill = card.getBoundingClientRect().height
+    p.style.display = "none"; const without = card.getBoundingClientRect().height; p.style.display = ""
+    const c = card.getBoundingClientRect(), q = p.getBoundingClientRect()
+    const gap = parseFloat(getComputedStyle(document.getElementById("my-cards-grid")).rowGap)
+    return { withPill: Math.round(withPill), without: Math.round(without), overhang: Math.round(q.bottom - c.bottom), gap, opacity: +getComputedStyle(p).opacity }
+})
+await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(600)
+check("editing: the buttons float on the card's edge and take no room", !!pill && pill.withPill === pill.without && pill.overhang > 0 && pill.overhang < pill.gap && pill.opacity === 1, JSON.stringify(pill))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
