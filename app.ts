@@ -1,3 +1,5 @@
+import { renderProgress } from "./progress.ts"
+import { loadLog, onLogChange } from "./reviewlog.ts"
 import { renderBars } from "./bars.ts"
 import { loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
@@ -70,6 +72,7 @@ export async function init() {
     let loaded: storage.AppState
     try {
         loaded = await storage.loadState()
+        await loadLog() // after the database exists (storage.ts creates it)
     } finally {
         document.body.inert = false
     }
@@ -127,6 +130,10 @@ export async function init() {
     // while studying, and once more when study closes.
     const studying = () => !!(document.getElementById("study-modal") as HTMLDialogElement | null)?.open
     onSaved(() => scheduleSend(studying() ? 20000 : 3000))
+    onLogChange(() => {
+        scheduleSend(studying() ? 20000 : 3000)
+        if (app.currentView === "progress") renderProgress()
+    })
     document.getElementById("study-modal")?.addEventListener("close", () => scheduleSend(500))
 
     const pairHash = /^#pair=/.test(window.location.hash) ? window.location.hash : ""
@@ -215,6 +222,8 @@ export async function init() {
                 showView("collection")
             } else if (event.state.view === "archive") {
                 showView("archive")
+            } else if (event.state.view === "progress") {
+                showView("progress")
             } else {
                 showView("start")
             }
@@ -226,6 +235,8 @@ export async function init() {
                 showView("collection")
             } else if (h === "#archive") {
                 showView("archive")
+            } else if (h === "#progress") {
+                showView("progress")
             } else {
                 showView("start")
             }
@@ -475,7 +486,7 @@ function repairCopiedCards() {
 }
 
 export let firstViewShown = false
-export function showView(view: "start" | "collection" | "archive") {
+export function showView(view: "start" | "collection" | "archive" | "progress") {
     // Leaving the page (by any route: button, keyboard, Back) keeps the edits
     // of a card being edited, before the collection is closed.
     if (app.editingCardId) finishEditing(true, false)
@@ -485,7 +496,7 @@ export function showView(view: "start" | "collection" | "archive") {
     const update = () => {
         app.currentView = view
         if (view !== "archive") document.documentElement.classList.remove("archive-empty")
-        if (view === "start" || view === "archive") {
+        if (view === "start" || view === "archive" || view === "progress") {
             app.currentCollection = ""
             app.printSelectionMode = false
             app.selectedForPrint.clear()
@@ -496,9 +507,11 @@ export function showView(view: "start" | "collection" | "archive") {
             view === "archive" ? "block" : "none"
         document.getElementById("collection-view")!.style.display =
             view === "collection" ? "block" : "none"
+        document.getElementById("progress-view")!.style.display = view === "progress" ? "block" : "none"
 
         if (view === "start") renderCollections()
         else if (view === "archive") (window as any).renderArchivedCollections()
+        else if (view === "progress") renderProgress()
         else {
             renderMyCards()
             document.getElementById("main-canvas")?.scrollTo(0, 0)
@@ -520,6 +533,10 @@ export function showView(view: "start" | "collection" | "archive") {
     runTransition(update, kind)
 }
 
+;(window as any).showProgressView = () => {
+    pushHistory({ view: "progress" }, "#progress")
+    showView("progress")
+}
 ;(window as any).showArchiveView = () => {
     pushHistory({ view: "archive" }, "#archive")
     showView("archive")

@@ -13,6 +13,7 @@
 import type { AppState, Collection } from "./storage.ts"
 import { mergeCollection, metaWins, stable, type Entry } from "./merge.ts"
 import { cleanMemory, isShardId, mergeMemory, shardId, shards, type Memory } from "./memory.ts"
+import { currentLog, isLogId, mergeIncomingPart } from "./reviewlog.ts"
 import { checkClock, observeTime, trueNow } from "./changes.ts"
 import * as storage from "./storage.ts"
 import { RelaySet, type NostrEvent, type RelayStatus } from "./relay.ts"
@@ -311,6 +312,12 @@ async function readAll() {
             const held = onRelays.get(parsed.id)
             if (!held || v.at >= held.at) onRelays.set(parsed.id, { text: parsed.canonical, at: v.at })
             any = true
+            if (parsed.log) {
+                // A part of the review log (reviewlog.ts): counts only grow,
+                // so it merges by the larger count, in any order.
+                void mergeIncomingPart(parsed.log, parsed.id)
+                continue
+            }
             if (parsed.memory) {
                 // A part of the study progress (memory.ts): merged per word.
                 const part = cleanMemory(parsed.memory)
@@ -357,8 +364,9 @@ function observeTimes(col: Collection) {
     for (const t of Object.values(col.deleted ?? {})) observeTime(t)
 }
 
-function readPayload(p: any): { id: string; canonical: string; removed?: number; name: string; archived: boolean; col?: Collection; memory?: Memory } | null {
+function readPayload(p: any): { id: string; canonical: string; removed?: number; name: string; archived: boolean; col?: Collection; memory?: Memory; log?: any } | null {
     if (!p || p.v !== 1 || typeof p.id !== "string") return null
+    if (isLogId(p.id)) return p.log && typeof p.log === "object" ? { id: p.id, log: p.log, name: "", archived: false, canonical: canonical(p) } : null
     if (isShardId(p.id)) return p.memory && typeof p.memory === "object" ? { id: p.id, memory: p.memory, name: "", archived: false, canonical: canonical(p) } : null
     if (typeof p.removed === "number") return { id: p.id, removed: p.removed, name: "", archived: false, canonical: canonical(p) }
     if (typeof p.name !== "string" || !p.name.trim() || !p.col || !Array.isArray(p.col.cards)) return null
@@ -373,6 +381,7 @@ function readPayload(p: any): { id: string; canonical: string; removed?: number;
 function canonical(p: any): string {
     if (p.removed != null) return stable({ id: p.id, removed: p.removed })
     if (p.memory) return stable({ id: p.id, memory: p.memory })
+    if (p.log) return stable({ id: p.id, log: p.log })
     const cards = [...p.col.cards].sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     return stable({ id: p.id, name: p.name, archived: !!p.archived, col: { ...p.col, id: undefined, cards } })
 }
@@ -388,6 +397,8 @@ function payloads(state: AppState) {
     shards(state.memory ?? {}).forEach((part, i) => {
         if (Object.keys(part).length) out.push({ v: 1, id: shardId(i), memory: part })
     })
+    // The review log, in its parts (reviewlog.ts).
+    for (const [id, part] of Object.entries(currentLog())) out.push({ v: 1, id, log: part })
     const live = new Set(out.map((p) => p.id))
     // A removal is published only for collections the relays hold.
     for (const [id, t] of Object.entries(state.removedCollections ?? {})) {

@@ -136,6 +136,20 @@ const aMem = await memoryOf(a)
 const word = Object.keys(aMem)[0]
 check("progress on one device reaches the other, per word", !!word && (await until(async () => JSON.stringify((await memoryOf(b))[word]) === JSON.stringify(aMem[word]), 15000)), String(word))
 
+// 3c. The review log (reviewlog.ts): A's day count reaches B, as A's own part.
+const logOf = (p) => p.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => {
+        const store = r.result.transaction("meta").objectStore("meta")
+        const keys = store.getAllKeys(), vals = store.getAll()
+        vals.onsuccess = () => res(Object.fromEntries(keys.result.map((k, i) => [String(k), vals.result[i]]).filter(([k]) => k.startsWith("log-"))))
+    }
+}))
+const aLog = await logOf(a)
+const aPart = Object.keys(aLog)[0]
+const answered = aPart ? Object.values(aLog[aPart].days).flat().slice(0, 4).reduce((x, y) => x + y, 0) : 0
+check("the day's answer count reaches the other device", !!aPart && answered >= 1 && (await until(async () => JSON.stringify((await logOf(b))[aPart]) === JSON.stringify(aLog[aPart]), 15000)), String(aPart))
+
 // 4. A relay loses everything: the devices give it the newest versions again.
 if (RELAY2) {
     const before = await count(RELAY)

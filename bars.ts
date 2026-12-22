@@ -24,6 +24,7 @@ const ICON_GEAR = svg(
 const ICON_PRINT = svg(`<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>`)
 const ICON_ARCHIVE = svg(`<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`)
 const ICON_STRUGGLE = svg(`<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>`) // a line going down
+const ICON_CHART = svg(`<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`)
 const ICON_COPY = svg(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>`)
 
 interface Btn {
@@ -79,12 +80,11 @@ function mainActions(): string {
             button({ id: "btn-study", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() }) +
             button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, primary: true, onclick: "window.openAddModal()", title: "Add cards" })
         )
-    if (v === "start") {
+    if (v === "start" || v === "progress") {
         const any = Object.values(app.collections).some((c: any) => c.cards.length)
-        return (
-            button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" }) +
-            button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, primary: true, onclick: "window.newCollection()" })
-        )
+        const study = button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" })
+        if (v === "progress") return study
+        return study + button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, primary: true, onclick: "window.newCollection()" })
     }
     return ""
 }
@@ -125,9 +125,13 @@ function secondaryActions(): { start: string; end: string } {
             end: struggle + eye + viewSwitchHtml() + hanziToggleHtml(),
         }
     }
-    if (v === "archive")
-        return { start, end: button({ id: "btn-topbar-nav", label: "Collections", icon: ICON_ARROW_LEFT, onclick: "window.showStartView()" }) + viewSwitchHtml() }
-    return { start, end: button({ id: "btn-topbar-nav", label: "Archive", icon: ICON_ARCHIVE, onclick: "window.showArchiveView()" }) + viewSwitchHtml() }
+    const back = button({ id: "btn-topbar-nav", label: "Collections", icon: ICON_ARROW_LEFT, onclick: "window.showStartView()" })
+    if (v === "archive") return { start, end: back + viewSwitchHtml() }
+    if (v === "progress") return { start, end: back }
+    return {
+        start: start + button({ id: "btn-progress", label: "Progress", icon: ICON_CHART, onclick: "window.showProgressView()" }),
+        end: button({ id: "btn-topbar-nav", label: "Archive", icon: ICON_ARCHIVE, onclick: "window.showArchiveView()" }) + viewSwitchHtml(),
+    }
 }
 
 /** Draws both bars for the current screen and state. */

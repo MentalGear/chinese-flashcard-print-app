@@ -1,3 +1,4 @@
+import { currentLog, mergeIncomingPart } from "./reviewlog.ts"
 import { app } from "./state.ts"
 import * as storage from "./storage.ts"
 import { isIOS } from "./ui.ts"
@@ -21,11 +22,17 @@ export async function updateStorageStatus() {
 }
 
 ;(window as any).exportBackup = async () => {
-    const json = storage.buildBackup({
-        collections: app.collections,
-        archivedCollections: app.archivedCollections,
-        currentCollection: app.currentCollection,
-    })
+    // Everything that can't be rebuilt: the cards, the study progress (it
+    // was left out before), and the review log.
+    const json = storage.buildBackup(
+        {
+            collections: app.collections,
+            archivedCollections: app.archivedCollections,
+            currentCollection: app.currentCollection,
+            memory: app.memory,
+        },
+        currentLog(),
+    )
     const date = new Date().toISOString().slice(0, 10)
     const filename = `chinese-cards-backup-${date}.json`
     const file = new File([json], filename, { type: "application/json" })
@@ -63,10 +70,12 @@ export async function updateStorageStatus() {
     if (!file) return
     let incoming: storage.AppState
     let dropped = 0
+    let log: Record<string, any> = {}
     try {
         const parsed = storage.parseBackup(await file.text())
         incoming = parsed.state
         dropped = parsed.dropped
+        log = parsed.log
     } catch (err) {
         console.error(err)
         alert(
@@ -87,6 +96,8 @@ export async function updateStorageStatus() {
     adoptState(state)
     ensureIds()
     saveState()
+    // The review log merges by the larger count, so restoring twice adds nothing.
+    for (const [id, part] of Object.entries(log)) await mergeIncomingPart(part, id)
     showView(app.currentView === "archive" ? "archive" : "start")
     const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
     const parts = [
