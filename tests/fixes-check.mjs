@@ -39,6 +39,7 @@ await page.evaluate((EVIL) => {
             [EVIL]: { cards: [{ id: `q"><img src=x onerror=alert(2)>`, simp: "好", pinyin: "hǎo", english: "good", hsk: "1\" onmouseover=alert(3) x=\"" }], lastModified: 1 },
             "Dup": { cards: [{ id: "d1", simp: "一", pinyin: "yī", english: "one", hsk: 1 }], lastModified: 1 },
             "Broken": { cards: [{ id: "b1", pinyin: "no simp" }, { id: "b2", simp: "二", pinyin: "èr", english: "two" }], lastModified: 1 },
+            "Long meanings": { cards: [{ id: "l1", simp: "一", pinyin: "yī", hsk: 1, english: 'one; 1; single; a (article); as soon as; entire; whole; all; throughout; "one" radical in Chinese characters (Kangxi radical 1); also pr. [yāo] for greater clarity when spelling out numbers digit by digit' }], lastModified: 1 },
         },
         archivedCollections: { "Dup": { cards: [], lastModified: 1 } },
         currentCollection: "",
@@ -557,12 +558,15 @@ const textLines = (sel) => page.evaluate((sel) => {
     if (!card) return null
     const base = card.getBoundingClientRect()
     const out = []
-    const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && !n.parentElement.closest(".ce-reveal, .card-speak, .hsk-badge, button") ? 1 : 2) })
+    const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && !n.parentElement.closest(".ce-reveal, .card-speak, .hsk-badge, button, .def-more") ? 1 : 2) })
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const r = document.createRange(); r.selectNodeContents(n)
         const b = r.getBoundingClientRect()
         out.push([n.textContent.trim().slice(0, 12), Math.round((b.left - base.left) * 2) / 2, Math.round((b.top - base.top) * 2) / 2])
     }
+    // The "…" chip's box: a span on the card, a button in the editor.
+    const chip = card.querySelector(".def-more-chip")?.getBoundingClientRect()
+    if (chip) out.push(["… chip", Math.round((chip.left - base.left) * 2) / 2, Math.round((chip.top - base.top) * 2) / 2])
     return out
 }, sel)
 const cardSel = "#my-cards-grid .card-wrapper[data-id] .ui-card-combined"
@@ -631,7 +635,7 @@ const checkMoves = []
 for (const scale of [0.6, 1.8]) {
     await page.evaluate((s) => document.documentElement.style.setProperty("--ui-english", s), scale); await page.waitForTimeout(200)
     const id = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid [data-id]")].find((c) => c.querySelectorAll('[data-field="translation"] li').length)?.dataset.id)
-    const pos = () => page.evaluate((id) => [...document.querySelectorAll(`[data-id="${id}"] [data-field="translation"] li`)].map((li) => {
+    const pos = () => page.evaluate((id) => [...document.querySelectorAll(`[data-id="${id}"] [data-field="translation"] li.definition-item:not(.def-more):not(.def-more *)`)].map((li) => {
         const r = document.createRange(); r.selectNodeContents(li.querySelector(".ce-def-text") ?? li); const q = r.getClientRects()[0]
         return [Math.round(q.left * 10) / 10, Math.round(q.top * 10) / 10]
     }), id)
@@ -720,6 +724,25 @@ const answeredInPlace = qlog.some((x) => x.same && /is-answered/.test(x.cls) && 
 const slidOver = qlog.some((x) => /is-leaving/.test(x.cls)) && qlog.some((x) => !x.same)
 check("quiz: choosing animates in place; the next question slides out and in", answeredInPlace && slidOver, JSON.stringify({ answeredInPlace, slidOver }))
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
+
+// A long entry shows its main meanings and a "…" chip; the editor shows the
+// same ones (nothing moves) and the chip opens the rest.
+await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(900)
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(700)
+const yiId = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid [data-id]")].find((c) => c.querySelector(".big-char-ui")?.textContent.trim() === "一")?.dataset.id)
+const capped = yiId && await page.evaluate((id) => {
+    const card = document.querySelector(`#my-cards-grid [data-id="${id}"]`)
+    return { shown: card.querySelectorAll('[data-field="translation"] li:not(.def-more)').length, chip: !!card.querySelector(".def-more") }
+}, yiId)
+if (yiId) { await page.evaluate((id) => window.openEditModal(id), yiId); await page.waitForTimeout(700) }
+// The rest are clipped while shut (their own boxes keep their height), so
+// what counts is the height of the area that holds them.
+const visibleMeanings = () => page.evaluate(() => Math.round(document.querySelector(".is-editing .ce-more-reveal")?.getBoundingClientRect().height ?? -1))
+const beforeChip = yiId && await visibleMeanings()
+if (yiId) { await page.click(".is-editing .def-more-chip"); await page.waitForTimeout(500) }
+const afterChip = yiId && await visibleMeanings()
+if (yiId) { await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(500) }
+check("long meanings: 4 main ones and a … chip; in the editor the chip opens the rest", !!capped && capped.shown === 4 && capped.chip && beforeChip === 0 && afterChip > 40, JSON.stringify({ capped, beforeChip, afterChip }))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))

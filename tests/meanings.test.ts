@@ -1,0 +1,28 @@
+import { describe, expect, test } from "bun:test"
+import { MAX_SHOWN, isMinorMeaning, shownMeanings } from "../meanings.ts"
+
+describe("which meanings a card shows", () => {
+    test("一: the main four, in order; notes about the word are left out", () => {
+        const all = ["one", "1", "single", "a (article)", "as soon as", "entire", "whole", "all", "throughout", '"one" radical in Chinese characters (Kangxi radical 1)', "also pr. [yao1] for greater clarity when spelling out numbers digit by digit"]
+        const { shown, hidden } = shownMeanings(all)
+        expect(shown).toEqual(["one", "1", "single", "a (article)"])
+        expect(hidden).toBe(7)
+    })
+    test("二: a dialect use is a note, even with room to spare", () => {
+        expect(shownMeanings(["two", "2", "(Beijing dialect) stupid"])).toEqual({ shown: ["two", "2"], hidden: 1 })
+    })
+    test("a short entry shows whole", () => {
+        expect(shownMeanings(["three", "3"])).toEqual({ shown: ["three", "3"], hidden: 0 })
+    })
+    test("only notes: the first ones show rather than nothing", () => {
+        expect(shownMeanings(["surname Zhao"]).shown).toEqual(["surname Zhao"])
+    })
+    test("a meaning that merely contains a label word is not a note", () => {
+        for (const m of ["radical (politics)", "a (article)", "to see", "variant"]) expect(isMinorMeaning(m)).toBe(false)
+        for (const m of ["(old) to go", "variant of 為|为", "old variant of 才", "CL:個|个", "see 一下", "also written 一"]) expect(isMinorMeaning(m)).toBe(true)
+    })
+    test("never more than MAX_SHOWN", () => {
+        const all = Array.from({ length: 12 }, (_, i) => `m${i}`)
+        expect(shownMeanings(all).shown.length).toBe(MAX_SHOWN)
+    })
+})

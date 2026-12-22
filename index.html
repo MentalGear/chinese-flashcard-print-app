@@ -485,6 +485,25 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     list-style: none;
     padding: 0;
 }
+/* Text for screen readers only. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* More meanings than a card shows (meanings.ts): a "…" chip where the next
+   one would be. Its row keeps the dash's slot, empty, so it lines up. */
+.def-more::before { visibility: hidden; }
+.def-more-chip {
+  display: inline-flex; align-items: center; justify-content: center; height: 1.15em; padding: 0 .45em; margin-top: .15em;
+  border-radius: 999px; background: var(--fill-subtle); color: var(--label); font-weight: 700; line-height: 1; letter-spacing: .05em;
+}
+/* The editor's chip is a button, drawn exactly like the card's. */
+button.def-more-chip { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { background: var(--fill-subtle-hover); color: var(--ink); }
+/* What it opens: shut when the editor opens (whatever opens other reveals),
+   open after a click on the chip. */
+:root .ce-defs .definition-item.ce-more { flex-wrap: wrap; row-gap: 0; }
+.ce-more-reveal { flex-basis: 100%; }
+.is-editing.is-open .ce-defs:not(.is-more) .ce-more-reveal { grid-template-rows: 0fr; opacity: 0; }
+.is-editing.is-open .ce-defs.is-more .ce-more-reveal { grid-template-rows: 1fr; opacity: 1; }
+[data-english="inline"] .definition-item:not(:last-child):has(+ .def-more)::after, .cl-english .definition-item:not(:last-child):has(+ .def-more)::after { content: " "; }
 .definition-item {
     display: flex;
     gap: 8px;
