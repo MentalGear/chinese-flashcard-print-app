@@ -8,6 +8,9 @@
 - Audio: the browser's Mandarin voices, with a voice and speed choice in Settings → Voice
 - Sync between devices without accounts (pairing code, encrypted through Nostr relays)
 - Themes, text sizes, hanzi styles, list and card views
+- Searching and adding in the page, topic collections, the Progress page and review log, study sounds
+- Two bars (main actions under the thumb on phones), editing in place with floating buttons
+- iOS: safe areas on every edge, keyboard-aware layout, swipes drawn on the GPU
 
 ## Backlog
 - **Start over with a new pairing**: a "Reset sync" that makes a new pairing secret and asks every device to pair again; the way to shut out a lost device.

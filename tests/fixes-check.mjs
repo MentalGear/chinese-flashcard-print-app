@@ -1006,6 +1006,33 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     check("phone: header paper reaches the edges; the keyboard keeps the phone layout", paperW >= 390 && kb.vp === "narrow" && kb.kb === "open" && kb.barBottom === 400 && kb.after === "closed", JSON.stringify({ paperW, kb }))
 }
 
+// Swiping a study card changes only what the GPU moves: the card's own
+// background stays, the tint is a layer that fades, and all clears after.
+{
+    await page.evaluate(() => { window.setStudyMode("cards"); window.openStudy(true) }); await page.waitForTimeout(1000)
+    const box = await (await page.$(".study-card.is-top")).boundingBox()
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+    const bg0 = await page.evaluate(() => getComputedStyle(document.querySelector(".study-card.is-top")).backgroundColor)
+    await page.mouse.move(cx, cy); await page.mouse.down()
+    for (let i = 1; i <= 6; i++) { await page.mouse.move(cx, cy - i * 12); await page.waitForTimeout(20) }
+    await page.waitForTimeout(60)
+    const mid = await page.evaluate(() => { const c = document.querySelector(".study-card.is-top"); return { bg: getComputedStyle(c).backgroundColor, tint: +getComputedStyle(c.querySelector("[data-tint=knew]")).opacity, moved: !!c.style.transform } })
+    await page.mouse.up(); await page.waitForTimeout(700)
+    const after = await page.evaluate(() => { const c = document.querySelector(".study-card.is-top"); return { tint: +getComputedStyle(c.querySelector("[data-tint=knew]")).opacity, transform: c.style.transform } })
+    await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
+    check("study swipe: moves and fades, never repaints the card", mid.bg === bg0 && mid.tint > 0.3 && mid.moved && after.tint === 0 && after.transform === "", JSON.stringify({ bg0, mid, after }))
+}
+// Phone Settings: the tabs fit the screen on their own row, which slides.
+{
+    const restore = page.viewportSize()
+    await page.setViewportSize({ width: 320, height: 640 }); await page.waitForTimeout(600)
+    await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(700)
+    const tabs = await page.evaluate(() => { const t = document.querySelector(".settings-tabs").getBoundingClientRect(); return { left: Math.round(t.left), right: Math.round(t.right), w: innerWidth, overflowX: getComputedStyle(document.querySelector(".settings-tabs")).overflowX } })
+    await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(600)
+    await page.setViewportSize(restore); await page.waitForTimeout(600)
+    check("phone settings: tabs stay on screen and slide", tabs.left >= 0 && tabs.right <= tabs.w && tabs.overflowX === "auto", JSON.stringify(tabs))
+}
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

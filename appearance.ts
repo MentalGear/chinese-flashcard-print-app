@@ -592,6 +592,8 @@ export function fitPreviewFrames() {
         const panel = document.getElementById(`settings-${t}`)
         if (panel) panel.hidden = t !== tab
     }
+    // Phones slide the tab row: keep the chosen tab in view.
+    document.getElementById(`settings-tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" })
     if (tab !== "sync") leaveSyncTab()
     if (tab === "sync") showSyncTab()
     else if (tab === "voice") renderVoicePanel()
@@ -638,3 +640,8 @@ if ("speechSynthesis" in window)
     speechSynthesis.addEventListener("voiceschanged", () => {
         if (document.getElementById("settings-voice")?.hidden === false) renderVoicePanel()
     })
+
+// The tab row's fade shows only while there is more to the right.
+const tabsFade = (el: HTMLElement) => el.classList.toggle("at-end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 2)
+document.querySelector<HTMLElement>(".settings-tabs")?.addEventListener("scroll", (e) => tabsFade(e.currentTarget as HTMLElement), { passive: true })
+new ResizeObserver(([e]) => tabsFade(e!.target as HTMLElement)).observe(document.querySelector(".settings-tabs") ?? document.body)

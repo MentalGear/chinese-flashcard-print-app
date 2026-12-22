@@ -279,10 +279,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .sans { font-family: var(--font-body) !important; }
 .big-char, .big-char-ui, #delete-card-hanzi { font-family: var(--font-chinese), var(--font-head); }
 /* ── APP SHELL ─────────────────────────────────── */
-.app { display: flex; flex-direction: column; height: 100vh; }
+/* The app is a frame fixed to the screen, not 100vh tall: iOS standalone
+   sometimes measures 100vh wrong at launch, and could leave the page
+   scrolled after the keyboard closed; both cut the app off. */
+.app { display: flex; flex-direction: column; position: fixed; inset: 0; }
 /* With the on-screen keyboard open the app fits the part still visible
    (appearance.ts trackViewport), so the bar sits just above the keyboard. */
-:root[data-kb="open"] .app { height: var(--vvh); transform: translateY(var(--vv-top)); }
+:root[data-kb="open"] .app { bottom: auto; height: var(--vvh); transform: translateY(var(--vv-top)); }
 
 /* ── BARS (bars.ts) ─────────────────────────────
    Two bars in the page's column, around the canvas: the main bar (the
@@ -294,7 +297,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   color: var(--on-bar); z-index: 210; --control-h: 36px;
 }
 .bar .btn { padding: 0 14px; font-size: .85rem; }
-.bar-main { order: 0; min-height: 60px; view-transition-name: top-bar; }
+.bar-main { order: 0; min-height: 60px; padding-top: env(safe-area-inset-top); view-transition-name: top-bar; }
 .bar-secondary { order: 2; min-height: 54px; padding-bottom: env(safe-area-inset-bottom); view-transition-name: bottom-bar; }
 .bar-actions, .bar-group { display: flex; align-items: center; gap: 10px; }
 .bar-actions { margin-left: auto; }
@@ -313,7 +316,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    label; the secondary bar on top shows icons only. */
 :root[data-vp="narrow"] .bar { padding: 0 12px; gap: 8px; }
 :root[data-vp="narrow"] .bar-main { order: 2; min-height: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
-:root[data-vp="narrow"] .bar-secondary { order: 0; min-height: 52px; padding-bottom: 0; }
+/* With the keyboard up, the home indicator is hidden under it. */
+:root[data-kb="open"] .bar-main { padding-bottom: 8px; }
+:root[data-vp="narrow"] .bar-secondary { order: 0; min-height: 52px; padding-top: env(safe-area-inset-top); padding-bottom: 0; }
 :root[data-vp="narrow"] .bar-logo { display: none; }
 :root[data-vp="narrow"] .bar-actions { margin: 0; flex: 1; gap: 8px; }
 :root[data-vp="narrow"] .bar-actions .btn { flex: 1 1 0; min-width: 0; height: 52px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 6px; font-size: .78rem; border-radius: 12px; }
@@ -324,6 +329,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 
 .canvas { flex: 1; overflow-y: auto; padding: 0 24px 24px; order: 1; }
+/* Landscape iPhones: keep the bars' and page's content clear of the notch
+   (viewport-fit=cover lets the paper run under it). */
+.bar, .canvas { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
 /* .view-section { padding-top: 32px; } */
 
 .section-title {
@@ -1023,17 +1031,26 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   transition: transform .34s cubic-bezier(.34, 1.3, .64, 1), opacity .3s ease-out;
 }
 .study-card.is-under > * { opacity: .22; }
-.study-card.is-under :is(.sc-stamp, .sc-hint, .sc-speak) { visibility: hidden; }
+.study-card.is-under :is(.sc-stamp, .sc-tint, .sc-hint, .sc-speak) { visibility: hidden; }
 /* The new top card's face brightens from where the card under it was. */
 .study-card.is-top > :is(.sc-hanzi, .sc-hint) { animation: sc-face-in .22s ease-out both; }
 @keyframes sc-face-in { from { opacity: .22; } }
 .is-advancing .study-card.is-under { transform: translateY(calc((var(--d) - 1) * 14px)) scale(calc(1 - (var(--d) - 1) * .05)); opacity: calc(1 - (var(--d) - 1) * .3); }
 .study-card.is-top {
   z-index: 3; cursor: grab; touch-action: none; outline: none;
-  /* Tinted toward the answer it is being dragged to: green up, red down. */
-  background: color-mix(in srgb, var(--good-ink) calc(var(--tint-good, 0) * 30%), color-mix(in srgb, var(--danger-ink) calc(var(--tint-again, 0) * 30%), var(--card-bg)));
-  border-color: color-mix(in srgb, var(--good-ink) calc(var(--tint-good, 0) * 100%), color-mix(in srgb, var(--danger-ink) calc(var(--tint-again, 0) * 100%), var(--border)));
+  /* Its own GPU layer: dragging moves it without repainting (study.ts). */
+  will-change: transform;
 }
+/* Tinted toward the answer it is being dragged to, green up, red down: two
+   layers that fade (opacity), under the text (z-index -1 inside the card),
+   each with the coloured edge, so the card is never repainted mid-drag. */
+.sc-tint {
+  position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none;
+  opacity: 0; will-change: opacity; transition: opacity .3s ease;
+}
+.study-card.is-dragging .sc-tint { transition: none; } /* follows the finger */
+.sc-tint[data-tint="knew"] { background: color-mix(in srgb, var(--good-ink) 30%, var(--card-bg)); box-shadow: inset 0 0 0 1px var(--good-ink); }
+.sc-tint[data-tint="again"] { background: color-mix(in srgb, var(--danger-ink) 30%, var(--card-bg)); box-shadow: inset 0 0 0 1px var(--danger-ink); }
 .study-card.is-top:active { cursor: grabbing; }
 .study-card.is-top:focus-visible { box-shadow: 0 0 0 3px var(--focus), 0 10px 30px var(--shadow); }
 .sc-hanzi { font-family: var(--font-chinese), var(--font-head); color: var(--primary); line-height: 1.1; }
@@ -1151,6 +1168,19 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .modal-settings .settings-body { flex: 1; }
 .settings-header-row { display: flex; align-items: center; gap: 16px; }
 .settings-tabs { margin: 0 auto; }
+/* Phones: the tabs get their own row under the title, full width, and slide
+   sideways when they don't fit (they ran off the screen's edge). */
+:root[data-vp="narrow"] .settings-header-row { flex-wrap: wrap; row-gap: 10px; padding: 12px 16px; }
+:root[data-vp="narrow"] .settings-header-row .modal-close { margin-left: auto; }
+:root[data-vp="narrow"] .settings-tabs {
+  order: 3; flex: 1 0 100%; max-width: 100%; margin: 0; display: flex;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+  -webkit-mask-image: linear-gradient(90deg, currentColor calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, currentColor calc(100% - 18px), transparent);
+}
+:root[data-vp="narrow"] .settings-tabs::-webkit-scrollbar { display: none; }
+:root[data-vp="narrow"] .settings-tabs button { flex: 1 0 auto; scroll-snap-align: start; }
+/* …and the fade only while there is more to the right. */
+:root[data-vp="narrow"] .settings-tabs.at-end { -webkit-mask-image: none; mask-image: none; }
 .settings-body { padding: 0 !important; overflow-y: auto; }
 #settings-backup, #settings-sync { padding: 24px 25px; }
 /* The old GitHub Pages copy says where the app moved (app.ts). */
@@ -1626,6 +1656,7 @@ body, .bar { background-image: var(--paper-texture, none); background-attachment
   width: 100vw !important; max-width: none !important;
   height: var(--vvh, 100dvh) !important; max-height: none !important;
   margin-top: var(--vv-top, 0px); border: none; border-radius: 0; box-shadow: none;
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box;
   display: flex; flex-direction: column; overflow-y: auto;
   /* sheets slide up from the bottom, and back down when closed */
   transform: translateY(100%) !important; transition: transform .24s var(--vt-ease) !important;

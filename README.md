@@ -20,11 +20,16 @@ A web-based application for browsing HSK-leveled dictionary entries, selecting t
 - **A6 Dimensions:** All cards are exactly 105mm x 148.5mm (1/4 A4).
 - **Mirrored Duplex Printing:** "Double-Sided" mode automatically mirrors the back-sheet layout for perfect front-to-back alignment on duplex printers.
 - **Themes:** Linen (default) and Linen Dark, chosen automatically from the system setting, plus the classic Aged Paper, Antique and Warm Sepia. Every theme meets WCAG AA contrast. Printed cards always use light paper colors.
-- **Search & Filter:** Find words by HSK level or search by character, Pinyin, and English.
+- **Two bars:** the main bar holds the screen's main actions (Study, Add), the secondary bar Settings, Print and the view switches. On a computer the main bar is on top; on a phone it moves to the bottom, under the thumb, and the secondary bar shows icons on top.
+- **Search and add in the page:** **Add** turns the main bar into a search (English, pinyin or characters, with an HSK filter) and shows what it finds as the collection's own cards or rows: words already in it as usual, the others dashed, with **Add** on their edge and **Undo** after.
+- **Topics:** a new collection can start from a topic (food, travel, shopping and more, 17 in all), narrowed by an HSK range.
+- **Long meanings:** a card shows its main few meanings; minor ones (dialect, old or literary senses, cross-references) wait behind a **…** chip that opens them in place.
+- **Progress:** the Progress page shows answers per day, the study streak and what is coming due; a collection's list shows each word's strength and can show only struggling words. The review log is kept per device and synced.
 - **Study mode:** Tap Study in a collection for a deck of the cards that are due. Tap (or Space) to reveal the pinyin, then the meaning; swipe up (↑) if you knew it, down (↓) to see it again. How you answered sets the grade: knowing it at once without revealing anything counts as easy, a long think (10 s or more) before the first tap as hard, anything else as good. Spaced repetition (FSRS) decides when each card comes back; the review state is stored on the card, so backups keep it. **Hear it** (or S) says the word with the device's Chinese voice, in study and on every card.
+- **Sounds:** Study plays a soft, short sound for each answer (Options → Sounds).
 - **Quiz:** In Study, switch from Cards to Quiz for multiple choice: the meaning of the characters, or their pinyin with the right tones by default; meaning → characters and listening can be switched on in Options. Answers count toward the review schedule (a right answer as "good", never "easy"); a missed card is asked again at the end of the round. Options also has "Say the word when its pinyin shows", on by default.
 - **Voice:** Audio uses the browser's speech voices. Safari and iPhone use Apple's voices on the device; Chrome's Google voices and Edge's "Online (Natural)" voices are made on Google's or Microsoft's servers and need internet. Settings → Voice picks one (Mandarin only; Cantonese voices are left out) and the speed; Automatic prefers a mainland voice, the best-sounding first, and skips online voices while offline.
-- **Editing:** Click a card to edit it where it is (on a touchscreen, press and hold it). The collection's Edit button opens every card and the name at once, saved or cancelled together. Delete asks nothing: the card fades with **Undo delete** over it and goes for good when you leave the collection.
+- **Editing:** Click a field of a card (its pinyin, a meaning, the note) to edit it where it is; on a touchscreen, press and hold. Only the fields show the hand pointer, and only they start editing; the buttons on a card show it too. The card's buttons float on its lower edge, so nothing below moves; a card without a note gets **+ Note**. The collection's Edit button opens every card and the name at once, saved or cancelled together. Delete asks nothing: the card fades with **Undo delete** over it and goes for good when you leave the collection.
 - **Quiz all:** On the home page, a quiz on the words of every collection. A word in several collections is asked once, and an answer counts for every copy.
 - **Progress belongs to the word:** What you remember is kept per word (its characters and reading), not per card. Deleting a card keeps it, adding the word again picks it up, and a word in several collections has one progress. Older data is converted when loaded.
 - **Edit in place:** Tap a card to edit it where it is; tap a word on it to start typing right there. In the list, the row itself turns into the editor, column by column.
@@ -56,7 +61,7 @@ The application will be available at `http://localhost:3000`.
 ```bash
 bun run build
 ```
-Output: `docs/`, which GitHub Pages serves from the `main` branch (`/docs` folder). Commit the updated `docs/` folder to deploy.
+Output: `docs/`. Netlify builds it from source on every push to `main` and serves it at https://chinese-cards.netlify.app/ (`netlify.toml` pins the Bun version). GitHub Pages can still serve the committed `docs/` folder.
 
 The build also writes `docs/sw.js`, a service worker that precaches every built file so the installed app opens offline. Its cache name is a hash of the built files, so each new build replaces the old cache.
 
@@ -90,9 +95,15 @@ This produces a single portable file that works without a server or additional a
 - `state.ts`: The app's shared state (collections, open collection, view and print choices).
 - `render.ts`: Cards, list rows and collection tiles.
 - `editor.ts`: Editing a card in place.
-- `search.ts`, `search-dialog.ts`, `dictionary.ts`: Dictionary search, the add-words dialog, loading the dictionary on demand.
+- `search.ts`, `search-page.ts`, `dictionary.ts`: Dictionary search, searching and adding in the page, loading the dictionary and finding a card's own entry (`dictionaryEntryFor`).
+- `bars.ts`: The main and secondary bars, drawn from the app's state.
+- `meanings.ts`: Which meanings a card shows and which wait behind the … chip.
+- `topics.ts`, `topics-ui.ts`: The topic word lists (generated by `scripts/make-topics.ts`) and choosing one for a new collection.
+- `progress.ts`, `reviewlog.ts`: The Progress page; the review log (answers per day, per device, synced).
+- `sounds.ts`: Study's answer sounds (Web Audio).
+- `viewport.ts`: Which layout a screen gets (phone, short, wide) and whether the on-screen keyboard is open.
 - `collections.ts`: Creating, renaming, archiving, restoring and deleting collections.
-- `print.ts`: Print layout, choosing cards to print, PDF.
+- `print.ts`, `print-fit.ts`: Print layout, choosing cards to print, PDF; fitting long text on the card backs.
 - `appearance.ts`: Themes, hanzi style, texture, text sizes, the Settings previews.
 - `dialogs.ts`, `transitions.ts`: Dialogs and history; page and card animations.
 - `quiz.ts`, `pinyin.ts`, `study-prefs.ts`: The quiz, pinyin tones (for its wrong answers), and study settings.
@@ -110,7 +121,7 @@ This produces a single portable file that works without a server or additional a
 - `scripts/build.ts`, `scripts/dev.ts`, `scripts/test.ts`: Build, development server and test runner.
 - `tests/`: Browser tests.
 - `types.d.ts`: Types for the dictionary package and the functions `index.html` calls.
-- `docs/`: Built site for GitHub Pages (generated, do not edit).
+- `docs/`: The built site (generated, do not edit).
 - `ROADMAP.md`: Prioritized list of future features and improvements.
 
 ## Design rules
@@ -118,6 +129,10 @@ This produces a single portable file that works without a server or additional a
 - **What animates in animates out.** A dialog fades out as it faded in, an editor slides shut as it slid open (whatever ends it), a held card eases back. A CSS transition goes on the element's base rule, not only on the state it enters, or leaving the state snaps. Exceptions are one-shot feedback, like the shake of a wrong quiz answer.
 - **View and edit are the same elements.** Card fields become editable in place (no form controls), so nothing moves when editing starts in any browser. A check measures every text line before and after.
 - **Colours are tokens.** Raw colours appear only in token definitions; a test fails otherwise.
+- **Only fields look clickable.** The hand pointer shows over what a click acts on: a card's fields and its buttons, not the card around them.
+- **Move with transform and opacity.** Anything that follows a finger, like a study card being swiped, changes only those two each frame, which the GPU does without repainting; colours fade in as layers rather than recolouring the element. Pointer moves are drawn once per frame.
+- **Phones keep their layout while typing.** The on-screen keyboard shrinks what is visible, not the screen; the layout is chosen from the height before it opened (viewport.ts), and the app fits the visible part so the bar stays above the keyboard.
+- **Safe areas on every edge.** The app is a frame fixed to the screen (not `100vh`, which iOS can measure wrong at launch). The top bar pads the status bar, the bottom one the home indicator, both the notch in landscape, and full-screen sheets do the same.
 - **No page transition under a dialog.** A View Transition snapshots the whole page, dialogs included; none starts while a dialog fades or is open (transitions.ts).
 
 ## Credits and licenses
