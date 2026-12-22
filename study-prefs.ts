@@ -16,6 +16,7 @@ const KEYS = {
     mode: "chinese-cards-study-mode",
     kinds: "chinese-cards-quiz-kinds",
     say: "chinese-cards-say-pinyin",
+    sounds: "chinese-cards-study-sounds",
 }
 
 const read = (key: string) => {
@@ -55,3 +56,6 @@ export const setQuizKinds = (kinds: QuizKind[]) => write(KEYS.kinds, JSON.string
 /** Say the word when its pinyin shows (Cards: on reveal; Quiz: on answering). On by default. */
 export const sayOnPinyin = () => read(KEYS.say) !== "off"
 export const setSayOnPinyin = (on: boolean) => write(KEYS.say, on ? "on" : "off")
+/** Soft sounds for answers (sounds.ts); on unless switched off. */
+export const soundsOn = () => read(KEYS.sounds) !== "off"
+export const setSoundsOn = (on: boolean) => write(KEYS.sounds, on ? "on" : "off")

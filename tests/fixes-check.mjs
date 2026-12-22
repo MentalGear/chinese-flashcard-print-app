@@ -917,6 +917,20 @@ await page.evaluate(() => window.setCollectionView("card")); await page.waitForT
 const glides = (hs) => { const lo = Math.min(...hs), hi = Math.max(...hs); return hi - lo > 4 && hs.filter((h) => h > lo + 1 && h < hi - 1).length >= 2 }
 check("list view: a row grows into its editor and back", !!rowId && glides(opening) && glides(closing), JSON.stringify({ opening: [...new Set(opening)], closing: [...new Set(closing)] }))
 
+// Study sounds: an answer plays its cue; switched off, none.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
+await page.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); window.__lastCue = null })
+await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+await page.keyboard.press("1"); await page.waitForTimeout(400)
+const cueOn = await page.evaluate(() => window.__lastCue)
+await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
+await page.evaluate(() => { window.setSoundsOption(false); window.__lastCue = null })
+await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+await page.keyboard.press("1"); await page.waitForTimeout(400)
+const cueOff = await page.evaluate(() => window.__lastCue)
+await page.evaluate(() => { window.closeStudy(); window.setSoundsOption(true) }); await page.waitForTimeout(600)
+check("study sounds: an answer plays its cue; switched off, none", (cueOn === "known" || cueOn === "again") && cueOff === null, JSON.stringify({ cueOn, cueOff }))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
