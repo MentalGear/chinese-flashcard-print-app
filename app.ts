@@ -32,7 +32,23 @@ import "./appearance.ts"
 import "./backup.ts"
 import "./study.ts"
 
+// The app moved from GitHub Pages to its own address. Cards saved in the
+// browser belong to the address they were saved at, so the old copy says
+// where the app went and how to take the cards along.
+export const HOME = "https://chinese-cards.netlify.app/"
+function showMovedNotice() {
+    if (!location.hostname.endsWith("github.io")) return
+    const note = document.createElement("div")
+    note.className = "moved-notice"
+    note.setAttribute("role", "note")
+    note.innerHTML = `<p><strong>Chinese Cards has moved to <a href="${HOME}">chinese-cards.netlify.app</a>.</strong>
+      Cards saved here stay here: to take them along, export a backup in Settings → Backup and import it there, or turn on Settings → Sync on both.</p>`
+    document.body.prepend(note)
+}
+
 export async function init() {
+    ;(window as any).__started = true
+    showMovedNotice()
     applyTheme()
     trackViewport()
     applyTexture()
