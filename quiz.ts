@@ -19,10 +19,11 @@
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
-import { answerCard, chineseVoice, sessionCards, speak } from "./review.ts"
+import { chineseVoice, findCard, recordAnswer, sessionCards, speak, studyPool } from "./review.ts"
 import { entries, getStatistics, loadDictionary } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
 import { readable, syllables, toneVariants } from "./pinyin.ts"
+import { inUse } from "./pending-delete.ts"
 
 export const QUIZ_LENGTH = 10
 const OPTIONS = 4
@@ -121,8 +122,8 @@ export async function startQuiz(all = false) {
     stage.innerHTML = `<p class="quiz-loading">Getting the questions ready…</p>`
     const [voice] = await Promise.all([chineseVoice(), loadDictionary().catch((err) => console.warn("Quiz: dictionary not loaded", err))])
     hasVoice = !!voice
-    const cards = getMyCards().filter((c) => !c.hidden)
-    const pick = sessionCards(getMyCards(), all).slice(0, QUIZ_LENGTH)
+    const cards = studyPool().filter(inUse)
+    const pick = sessionCards(studyPool(), all).slice(0, QUIZ_LENGTH)
     const kinds = quizKinds()
     const questions = pick.map((c) => question(c, kinds, cards)).filter((q): q is Question => !!q)
     quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all }
@@ -223,16 +224,13 @@ function choose(i: number) {
         q.asked++
         if (right) q.right++
         // Counts toward the schedule; a retry doesn't count twice.
-        const card = getMyCards().find((c) => c.id === item.card.id)
-        if (card) {
-            answerCard(card, right ? "good" : "again")
-            saveState()
-        }
+        const card = findCard(item.card.id)
+        if (card) recordAnswer(card, right ? "good" : "again")
     }
     if (!right) {
         q.missed.set(item.card.id, item.card)
         if (!item.retry) {
-            const again = question(item.card, [item.kind], getMyCards().filter((c) => !c.hidden))
+            const again = question(item.card, [item.kind], studyPool().filter(inUse))
             if (again) q.questions.push({ ...again, retry: true })
         }
     }
@@ -253,7 +251,7 @@ function next() {
 }
 
 function emptyHtml(): string {
-    const visible = getMyCards().filter((c) => !c.hidden).length
+    const visible = studyPool().filter(inUse).length
     return `<div class="study-end">
         <h3>${visible < 2 ? "A quiz needs at least two cards" : "Nothing due for a quiz"}</h3>
         <p>${visible < 2 ? "Add a few more cards to this collection." : "Every card is up to date."}</p>

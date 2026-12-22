@@ -17,9 +17,10 @@ import { app, getMyCards } from "./state.ts"
 import { ICON_SPEAKER, esc } from "./ui.ts"
 import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./dialogs.ts"
 import { saveState } from "./persist.ts"
-import { answerCard, chineseVoice, countDue, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
+import { recordAnswer, findCard, studyPool, chineseVoice, countDue, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setStudyMode, studyMode, type StudyMode } from "./study-prefs.ts"
+import { inUse } from "./pending-delete.ts"
 
 // ── Mode and options ─────────────────────────────────────────────────────────
 
@@ -120,12 +121,12 @@ let busy = false // a card is flying off
 
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null
-const cardById = (id: string) => getMyCards().find((c) => c.id === id)
+const cardById = (id: string) => findCard(id)
 
 // ── Opening and closing ────────────────────────────────────────────────────
 
 ;(window as any).openStudy = (all = false) => {
-    if (!app.currentCollection) return
+    if (app.studyScope === "collection" && !app.currentCollection) return
     const dialog0 = $("study-modal")
     const mode = studyMode()
     $("study-mode-cards")?.setAttribute("aria-pressed", String(mode === "cards"))
@@ -143,7 +144,7 @@ const cardById = (id: string) => getMyCards().find((c) => c.id === id)
         return
     }
     stopQuiz()
-    const cards = sessionCards(getMyCards(), all)
+    const cards = sessionCards(studyPool(), all)
     session = {
         collection: app.currentCollection,
         queue: cards.map((c) => c.id),
@@ -171,7 +172,9 @@ document.getElementById("study-modal")?.addEventListener("close", () => {
     session = null
     stopQuiz()
     closeStudyOptions()
+    app.studyScope = "collection"
     if (app.currentView === "collection") (window as any).rerenderAfterStudy?.()
+    else (window as any).renderCollections?.()
 })
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
@@ -242,8 +245,8 @@ function focusSoon(el: HTMLElement | null) {
 }
 
 function emptyHtml(): string {
-    const next = nextDue(getMyCards())
-    const all = getMyCards().filter((c) => !c.hidden).length
+    const next = nextDue(studyPool())
+    const all = studyPool().filter(inUse).length
     return `<div class="study-end">
         ${ICON_DONE}
         <h3>All caught up</h3>
@@ -261,7 +264,7 @@ function resultsHtml(): string {
     const share = s.total ? s.done.size / s.total : 0
     const r = 34
     const len = 2 * Math.PI * r
-    const next = nextDue(getMyCards())
+    const next = nextDue(studyPool())
     return `<div class="study-end">
         <svg class="study-ring" width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
             <circle cx="46" cy="46" r="${r}" class="ring-track"/>
@@ -335,10 +338,7 @@ function answer(swipe: Swipe, from?: { x: number; y: number; vx: number; vy: num
         stamp.style.opacity = "1"
     }
     // Save first: the answer counts even if the animation is cut short.
-    answerCard(card, a)
-    const col = app.collections[s.collection]
-    if (col) col.lastModified = Date.now()
-    saveState()
+    recordAnswer(card, a)
 
     s.tally[a] += 1
     s.queue.shift()
@@ -507,6 +507,22 @@ document.addEventListener("keydown", (e) => {
 })
 
 // The Study button's badge: how many cards are waiting.
+// Entry points: a collection's Study button, and Quiz all on the home page.
+;(window as any).studyCollection = () => {
+    app.studyScope = "collection"
+    ;(window as any).openStudy(false)
+}
+;(window as any).quizAll = () => {
+    app.studyScope = "all"
+    setStudyMode("quiz")
+    ;(window as any).openStudy(false)
+}
+/** Words due across every collection (each word once), for Quiz all. */
+export function quizAllBadge(): string {
+    const { due, fresh } = countDue(studyPool("all"))
+    const n = due + fresh
+    return n ? `<span class="study-badge" aria-label="${n} to study">${n}</span>` : ""
+}
 export function studyBadge(): string {
     const { due, fresh } = countDue(getMyCards())
     const n = due + fresh

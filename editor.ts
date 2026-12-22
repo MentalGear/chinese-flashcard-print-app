@@ -3,52 +3,22 @@ import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish } from "./ui.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { confirmDialog, onOverlayOpen, openOverlay, popDialogEntry, pushDialogEntry, setConfirmAction } from "./dialogs.ts"
+import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { renderMyCards } from "./render.ts"
+import { markForDelete, undoDelete } from "./pending-delete.ts"
 
 ;(window as any).removeCard = (cardId: string) => {
-    const myCards = getMyCards()
-    const card = myCards.find((c) => c.id === cardId)
-    if (!card) return
-
-    const titleEl = document.getElementById("confirm-modal-title")
-    const descEl = document.getElementById("confirm-modal-desc")
-    const hanziEl = document.getElementById("confirm-card-hanzi")
-    const englishEl = document.getElementById("confirm-card-english")
-    const hintEl = document.getElementById("confirm-modal-hint")
-    const confirmBtn = document.getElementById("btn-confirm-shared")
-
-    if (titleEl) titleEl.textContent = "Remove Card?"
-    if (descEl)
-        descEl.textContent =
-            "Are you sure you want to remove from this collection?"
-    if (hanziEl) hanziEl.textContent = card.simp
-    if (englishEl) englishEl.textContent = card.customEnglish || card.english
-    if (hintEl) hintEl.style.display = "none"
-    if (confirmBtn) confirmBtn.textContent = "Remove"
-
-    setConfirmAction(() => {
-        const colName = app.currentCollection
-        if (colName && Object.hasOwn(app.collections, colName)) {
-            const idx = app.collections[colName]!.cards.findIndex((c) => c.id === cardId)
-            if (idx !== -1) {
-                window.closeEditModal()
-                // Look the card up again when removing it: the list can
-                // change while the dialog fades (another edit, or leaving).
-                animateCards(() => {
-                        const col = Object.hasOwn(app.collections, colName) ? app.collections[colName] : null
-                        const at = col ? col.cards.findIndex((c) => c.id === cardId) : -1
-                        if (!col || at === -1) return
-                        col.cards.splice(at, 1)
-                        col.lastModified = Date.now()
-                        saveState()
-                        if (app.currentCollection === colName) renderMyCards()
-                })
-            }
-        }
-    })
-
-    openOverlay("shared-confirm-modal")
+    const colName = app.currentCollection
+    if (!colName || !getMyCards().some((c) => c.id === cardId)) return
+    // No question first: the card waits, faded, with Undo over it, and goes
+    // for good when the collection is left (pending-delete.ts).
+    if (app.editingCardId === cardId) finishEditing(true, false)
+    markForDelete(cardId, colName)
+    runTransition(renderMyCards, "cards")
+}
+;(window as any).undoDelete = (cardId: string) => {
+    undoDelete(cardId)
+    runTransition(renderMyCards, "cards")
 }
 
 // ── EDITING A CARD IN PLACE ─────────────────────────────────────────────
@@ -101,12 +71,12 @@ const restoreHtml = (original: string, current: string) =>
      <div class="ce-orig" hidden><span class="ce-orig-label">Original</span> <span class="ce-orig-value">${esc(original)}</span><button type="button" class="ce-orig-use" data-ce="use-original">Restore</button></div>`
 
 const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row ce-restorable">
-                    <input type="text" id="ce-pinyin" class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}" autocomplete="off" spellcheck="false" aria-label="Pinyin">
+                    <input type="text" ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}" autocomplete="off" spellcheck="false" aria-label="Pinyin">
                     ${restoreHtml(c.pinyin || "", c.customPinyin || c.pinyin || "")}
                 </div>`
 
 const noteEditorHtml = (c: any, size: string) =>
-    `<textarea id="ce-note" class="ce-input ce-note" rows="1" placeholder="Add a note" aria-label="Note" style="font-size: ${size}">${esc(c.notes || "")}</textarea>`
+    `<textarea ${app.editingCollection ? "" : 'id="ce-note"'} class="ce-input ce-note" rows="1" placeholder="Add a note" aria-label="Note" style="font-size: ${size}">${esc(c.notes || "")}</textarea>`
 
 // Parts the card doesn't show when not editing (the buttons, an empty note)
 // slide open rather than appear at once: the layout grows a frame at a time,
@@ -116,9 +86,9 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 const actionsHtml = (c: any) => `<div class="ce-actions">
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
-                <span class="ce-spacer"></span>
+                ${app.editingCollection ? "" : `<span class="ce-spacer"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
-                <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>
+                <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>`}
             </div>`
 
 const openClass = () => (app.editorOpen ? " is-open" : "")
@@ -131,49 +101,114 @@ const openClass = () => (app.editorOpen ? " is-open" : "")
 // first, keeping what was typed: opening any overlay except a confirm
 // question (which asks about the card being edited), and leaving the page.
 onOverlayOpen((id) => {
-    if (app.editingCardId && id !== "shared-confirm-modal") finishEditing(true)
+    if (id === "shared-confirm-modal") return
+    if (app.editingCardId) finishEditing(true)
+    if (app.editingCollection) finishCollectionEditing(true)
 })
 
-/** For a redraw while editing: what was typed and where the cursor was,
- *  then put back into the new editor. */
+/** For a redraw while editing: what was typed in every open editor (one
+ *  card, or all of them while the collection is edited), the collection's
+ *  name field, and where the cursor was; put back into the new editors. */
 export function keepEditorAcrossRedraw(): () => void {
-    const ed = app.editingCardId ? document.querySelector<HTMLElement>("#my-cards-grid .is-editing") : null
-    if (!ed) return () => {}
-    const edits = readEdits(ed)
+    if (!app.editingCardId && !app.editingCollection) return () => {}
+    const editors = () => [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")]
+    const idOf = (ed: HTMLElement) => ed.closest<HTMLElement>("[data-id]")?.dataset.id ?? ""
+    const kept = new Map(editors().map((ed) => [idOf(ed), readEdits(ed)] as const))
+    const title = document.querySelector<HTMLInputElement>("#collection-title-input")?.value
     const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
-    const fields = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("#my-cards-grid .is-editing input, #my-cards-grid .is-editing textarea")]
-    const at = active && ed.contains(active) ? fields().indexOf(active) : -1
-    const sel = at !== -1 && "selectionStart" in active! ? [active!.selectionStart, active!.selectionEnd] : null
+    const activeEd = active?.closest<HTMLElement>(".is-editing")
+    const fieldsOf = (ed: HTMLElement) => [...ed.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")]
+    const at = activeEd ? { id: idOf(activeEd), i: fieldsOf(activeEd).indexOf(active!), sel: [active!.selectionStart, active!.selectionEnd] } : null
+    const titleFocused = active?.id === "collection-title-input"
+    if (!kept.size && title === undefined) return () => {}
     return () => {
-        const now = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
-        if (!now) return
-        const pinyin = now.querySelector<HTMLInputElement>("#ce-pinyin")
-        if (pinyin) pinyin.value = edits.pinyin
-        const note = now.querySelector<HTMLTextAreaElement>("#ce-note")
-        if (note) {
-            note.value = edits.notes
-            fitNote(note)
-        }
-        const checks = now.querySelectorAll<HTMLInputElement>(".ce-def-check")
-        const texts = now.querySelectorAll<HTMLInputElement>(".ce-def-text")
-        edits.defs.forEach((d, k) => {
-            if (checks[k]) {
-                checks[k]!.checked = d.on
-                checks[k]!.closest(".ce-def")?.classList.toggle("is-off", !d.on)
+        for (const now of editors()) {
+            const edits = kept.get(idOf(now))
+            if (!edits) continue
+            const pinyin = now.querySelector<HTMLInputElement>(".ce-pinyin")
+            if (pinyin) pinyin.value = edits.pinyin
+            const note = now.querySelector<HTMLTextAreaElement>(".ce-note")
+            if (note) {
+                note.value = edits.notes
+                fitNote(note)
             }
-            if (texts[k]) texts[k]!.value = d.text
-        })
-        for (const f of now.querySelectorAll<HTMLInputElement>("input[data-original]")) {
-            const field = f.closest(".ce-restorable")
-            if (field) showRestore(field, f)
+            const checks = now.querySelectorAll<HTMLInputElement>(".ce-def-check")
+            const texts = now.querySelectorAll<HTMLInputElement>(".ce-def-text")
+            edits.defs.forEach((d, k) => {
+                if (checks[k]) {
+                    checks[k]!.checked = d.on
+                    checks[k]!.closest(".ce-def")?.classList.toggle("is-off", !d.on)
+                }
+                if (texts[k]) texts[k]!.value = d.text
+            })
+            for (const f of now.querySelectorAll<HTMLInputElement>("input[data-original]")) {
+                const field = f.closest(".ce-restorable")
+                if (field) showRestore(field, f)
+            }
         }
-        const back = at !== -1 ? fields()[at] : null
-        if (back) {
-            back.focus({ preventScroll: true })
-            if (sel && "setSelectionRange" in back) back.setSelectionRange(sel[0] ?? null, sel[1] ?? null)
+        const titleInput = document.querySelector<HTMLInputElement>("#collection-title-input")
+        if (titleInput && title !== undefined) titleInput.value = title
+        if (titleFocused) titleInput?.focus({ preventScroll: true })
+        else if (at && at.i !== -1) {
+            const ed = editors().find((e) => idOf(e) === at.id)
+            const back = ed ? fieldsOf(ed)[at.i] : null
+            if (back) {
+                back.focus({ preventScroll: true })
+                if ("setSelectionRange" in back) back.setSelectionRange(at.sel[0] ?? null, at.sel[1] ?? null)
+            }
         }
     }
 }
+
+// ── Editing the whole collection ────────────────────────────────────────────
+// The collection's Edit button opens every card as its editor and the title
+// as a text field; Save keeps all of it, Cancel none. Each card keeps only
+// Hide and Delete (they act at once; Delete can be undone).
+export function startCollectionEditing() {
+    if (app.editingCollection || !app.currentCollection) return
+    if (app.editingCardId) finishEditing(true, false)
+    app.editingCollection = true
+    app.editorOpen = false
+    document.body.classList.add("is-editing", "is-editing-collection")
+    pushDialogEntry("edit")
+    const open = () => {
+        app.editorOpen = true
+        document.querySelectorAll("#my-cards-grid .is-editing").forEach((ed) => ed.classList.add("is-open"))
+    }
+    loadDictionary()
+        .catch((err) => console.warn("Dictionary not loaded for editing:", err))
+        .then(() => {
+            if (!app.editingCollection) return
+            runTransition(() => {
+                renderMyCards()
+                document.querySelectorAll<HTMLTextAreaElement>("#my-cards-grid .ce-note").forEach(fitNote)
+            }, "edit")
+            requestAnimationFrame(() => requestAnimationFrame(() => app.editingCollection && open()))
+        })
+}
+/** Ends editing the collection: save keeps every card's edits and the new
+ *  name. Returns false (and stays) if the new name can't be used. */
+export function finishCollectionEditing(save: boolean, rerender = true): boolean {
+    if (!app.editingCollection) return true
+    if (save) {
+        const title = document.querySelector<HTMLInputElement>("#collection-title-input")?.value.trim()
+        if (title && title !== app.currentCollection && !(window as any).renameCurrentCollection(title)) return false
+        for (const ed of document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")) {
+            const id = ed.closest<HTMLElement>("[data-id]")?.dataset.id
+            const card = id ? getMyCards().find((c) => c.id === id) : null
+            if (card) applyEdits(card, readEdits(ed))
+        }
+    }
+    for (const apply of pendingExternal.splice(0)) apply()
+    app.editingCollection = false
+    app.editorOpen = false
+    document.body.classList.remove("is-editing", "is-editing-collection")
+    popDialogEntry("edit")
+    if (rerender) runTransition(renderMyCards, "edit")
+    return true
+}
+;(window as any).startCollectionEditing = startCollectionEditing
+;(window as any).finishCollectionEditing = (save: boolean) => finishCollectionEditing(save)
 
 // The card's editor: the same card, with its text fields editable.
 export function cardEditorHtml(c: any): string {
@@ -246,7 +281,7 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     if (closingTimer) clearTimeout(closingTimer)
     closingTimer = null
     rerenderCards()
-    const note = document.querySelector<HTMLTextAreaElement>("#my-cards-grid .is-editing #ce-note")
+    const note = document.querySelector<HTMLTextAreaElement>("#my-cards-grid .is-editing .ce-note")
     if (note) fitNote(note)
     // Next frame: the extra parts slide open (CSS transition).
     requestAnimationFrame(() =>
@@ -271,15 +306,15 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
             field.focus({ preventScroll: true })
             const at = Math.min(focus!.offset, field.value.length)
             field.setSelectionRange(at, at)
-        } else if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>("#ce-pinyin")?.focus({ preventScroll: true })
+        } else if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>(".ce-pinyin")?.focus({ preventScroll: true })
         else ed?.focus({ preventScroll: true })
     }, 360)
 }
 
 function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLInputElement | HTMLTextAreaElement | null {
     if (!ed) return null
-    if (f.field === "pinyin") return ed.querySelector("#ce-pinyin")
-    if (f.field === "note") return ed.querySelector("#ce-note")
+    if (f.field === "pinyin") return ed.querySelector(".ce-pinyin")
+    if (f.field === "note") return ed.querySelector(".ce-note")
     const meanings = [...ed.querySelectorAll<HTMLInputElement>(".ce-def-text")]
     return meanings.find((m) => m.value.trim() === f.text?.trim()) ?? meanings.find((m) => !m.closest(".is-off")) ?? null
 }
@@ -337,8 +372,8 @@ export type CardEdits = { pinyin: string; notes: string; defs: { index: number; 
 export function readEdits(ed: HTMLElement): CardEdits {
     const texts = ed.querySelectorAll<HTMLInputElement>(".ce-def-text")
     return {
-        pinyin: ed.querySelector<HTMLInputElement>("#ce-pinyin")?.value.trim() ?? "",
-        notes: ed.querySelector<HTMLTextAreaElement>("#ce-note")?.value.trim() ?? "",
+        pinyin: ed.querySelector<HTMLInputElement>(".ce-pinyin")?.value.trim() ?? "",
+        notes: ed.querySelector<HTMLTextAreaElement>(".ce-note")?.value.trim() ?? "",
         defs: [...ed.querySelectorAll<HTMLInputElement>(".ce-def-check")].map((c, k) => ({
             index: Number(c.dataset.index),
             on: c.checked,
@@ -397,6 +432,17 @@ export function applyEdits(card: any, edits: CardEdits) {
     })
 }
 
+// While the whole collection is edited, Hide is immediate (the card stays,
+// faded, so it can be shown again in the same place).
+function toggleHiddenNow(id: string | undefined) {
+    const card = id ? getMyCards().find((c) => c.id === id) : null
+    if (!card) return
+    card.hidden = !card.hidden
+    app.collections[app.currentCollection]!.lastModified = Date.now()
+    saveState()
+    renderMyCards()
+}
+
 // ↺ shows while a field's value differs from the original.
 function showRestore(field: Element, input: HTMLInputElement) {
     const btn = field.querySelector<HTMLElement>(".ce-restore")
@@ -417,8 +463,13 @@ export function setupCardEditor() {
         const action = btn.dataset.ce
         if (action === "done") finishEditing(true)
         else if (action === "cancel") finishEditing(false)
-        else if (action === "hide") (window as any).toggleCardHiddenInModal()
-        else if (action === "delete") (window as any).removeEditedCard()
+        else if (action === "hide") {
+            if (app.editingCollection) toggleHiddenNow(btn.closest<HTMLElement>("[data-id]")?.dataset.id)
+            else (window as any).toggleCardHiddenInModal()
+        } else if (action === "delete") {
+            const id = app.editingCollection ? btn.closest<HTMLElement>("[data-id]")?.dataset.id : app.editingCardId
+            if (id) (window as any).removeCard(id)
+        }
         else if (action === "restore") {
             const panel = btn.parentElement?.querySelector<HTMLElement>(".ce-orig")
             if (!panel) return
@@ -436,7 +487,7 @@ export function setupCardEditor() {
     })
     grid.addEventListener("input", (e) => {
         const t = e.target as HTMLInputElement
-        if (t.id === "ce-note") fitNote(t as unknown as HTMLTextAreaElement)
+        if (t.classList.contains("ce-note")) fitNote(t as unknown as HTMLTextAreaElement)
         const field = t.dataset.original !== undefined ? t.closest(".ce-restorable") : null
         if (field) showRestore(field, t)
         if (t.classList.contains("ce-def-check")) t.closest(".ce-def")?.classList.toggle("is-off", !t.checked)
