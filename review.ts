@@ -10,6 +10,7 @@
 //
 // Review state belongs to the word, not the card (memory.ts): every card of
 // a word reads and writes the same progress, kept in app.memory.
+import { logAnswer } from "./reviewlog.ts"
 import { createEmptyCard, FSRS, generatorParameters, Rating, State, type Card, type Grade } from "ts-fsrs"
 import { inUse } from "./pending-delete.ts"
 import { wordKey } from "./memory.ts"
@@ -107,8 +108,10 @@ export function studyPool(scope = app.studyScope): any[] {
 export const findCard = (id: string) => allCards().find((c) => c.id === id)
 /** An answer: the word's progress (every card of it shares it), saved. */
 export function recordAnswer(card: any, answer: Answer, now = new Date()) {
+    const fresh = isNew(card)
     answerCard(card, answer, now)
     saveState()
+    void logAnswer(answer, fresh, now) // the day's counts (reviewlog.ts)
 }
 
 /**

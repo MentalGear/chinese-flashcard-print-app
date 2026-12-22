@@ -11,7 +11,7 @@ const check = (name, ok, extra = "") => {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-proxy-server"] })
-const context = await browser.newContext({ serviceWorkers: "block" })
+const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true })
 const page = await context.newPage()
 const errors = []
 const dialogs = []
@@ -805,6 +805,28 @@ const filtered = await page.evaluate(() => [document.querySelectorAll(".cl-row:n
 if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(700) }
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
 check("memory: strength per word in the list; Struggling shows only those", mem.includes("mem-low") && mem.includes("mem-new") && !!hasSwitch && filtered[0] === 1, JSON.stringify({ mem, filtered }))
+
+// Progress: opens from home; an answer adds to the day's count (reviewlog.ts).
+const answersIn30 = async () => {
+    await page.evaluate(() => window.showProgressView()); await page.waitForTimeout(700)
+    const text = await page.evaluate(() => [...document.querySelectorAll(".pg-tile")].map((t) => t.innerText).find((t) => /answers in 30 days/.test(t)) ?? "")
+    return parseInt(text) || 0
+}
+const answersBefore = await answersIn30()
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+await page.keyboard.press("1"); await page.waitForTimeout(500)
+await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(700)
+const answersAfter = await answersIn30()
+check("progress: opens from home; an answer adds to the day's count", answersAfter === answersBefore + 1 && (await page.$("#progress-view .pg-chart")) !== null, `${answersBefore} → ${answersAfter}`)
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+
+// A backup holds everything that can't be rebuilt: the cards, the study
+// progress (it was left out) and the review log.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(300)
+const [download] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => window.exportBackup())])
+const backup = JSON.parse(await (await import("node:fs/promises")).readFile(await download.path(), "utf8"))
+check("backup: has the cards, the study progress and the review log", Object.keys(backup.collections ?? {}).length > 0 && Object.keys(backup.memory ?? {}).length > 0 && Object.keys(backup.log ?? {}).length > 0, JSON.stringify({ collections: Object.keys(backup.collections ?? {}).length, memory: Object.keys(backup.memory ?? {}).length, log: Object.keys(backup.log ?? {}) }))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))

@@ -450,7 +450,7 @@ export async function isPersisted(): Promise<boolean> {
 
 const BACKUP_FORMAT = "chinese-flashcards-backup"
 
-export function buildBackup(state: AppState): string {
+export function buildBackup(state: AppState, log: Record<string, unknown> = {}): string {
     return JSON.stringify(
         {
             format: BACKUP_FORMAT,
@@ -459,13 +459,14 @@ export function buildBackup(state: AppState): string {
             collections: state.collections,
             archivedCollections: state.archivedCollections,
             memory: state.memory ?? {},
+            log,
         },
         null,
         2,
     )
 }
 
-export function parseBackup(text: string): { state: AppState; dropped: number } {
+export function parseBackup(text: string): { state: AppState; dropped: number; log: Record<string, unknown> } {
     const raw = JSON.parse(text)
     if (raw?.format !== BACKUP_FORMAT && !raw?.collections) {
         throw new Error("This file is not a Chinese Cards backup.")
@@ -476,6 +477,8 @@ export function parseBackup(text: string): { state: AppState; dropped: number } 
     const report = { dropped: 0 }
     const state = normalizeState(raw, report)
     state.currentCollection = ""
-    return { state, dropped: report.dropped }
+    // The review log is checked part by part where it is merged (reviewlog.ts).
+    const log = raw.log && typeof raw.log === "object" && !Array.isArray(raw.log) ? raw.log : {}
+    return { state, dropped: report.dropped, log }
 }
 

@@ -11,7 +11,7 @@ export const app = {
     removedCollections: {} as Record<string, number>,
     /** Name of the open collection, or "" on the start and archive pages. */
     currentCollection: "",
-    currentView: "start" as "start" | "collection" | "archive",
+    currentView: "start" as "start" | "collection" | "archive" | "progress",
     /** Cards as picked in the search dialog, saved when it closes. */
     stagedCards: [] as any[],
     /** Ids of the collection's cards when the search dialog opened. */
