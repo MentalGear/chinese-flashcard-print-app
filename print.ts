@@ -5,13 +5,14 @@ import { saveState } from "./persist.ts"
 import { closeOverlay, openOverlay, OVERLAY_FADE_MS, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { fitPrintPreview, renderPrintPreview, updateSizeControls } from "./appearance.ts"
 import { cardHtml, renderMyCards } from "./render.ts"
+import { inUse } from "./pending-delete.ts"
 
 export function updatePrintArea() {
     const printArea = document.getElementById("print-area")
     if (!printArea) return
     const myCards = getMyCards()
     const cardsToPrint = myCards.filter((c) => {
-        if (c.hidden) return false
+        if (!inUse(c)) return false
         if (!app.printSelectionMode) return true
         return app.selectedForPrint.has(c.id)
     })
@@ -101,7 +102,7 @@ export function updatePrintDialog() {
     const cuts = document.getElementById("pd-cuts") as HTMLInputElement | null
     if (notes) notes.checked = app.includeNotesInPrint
     if (cuts) cuts.checked = app.showCutLines
-    const n = getMyCards().filter((c: any) => !c.hidden).length
+    const n = getMyCards().filter(inUse).length
     const what = `${n} card${n === 1 ? "" : "s"}`
     const print = document.getElementById("pd-print") as HTMLButtonElement | null
     const pdf = document.getElementById("pd-pdf") as HTMLButtonElement | null
@@ -229,10 +230,12 @@ export async function downloadPdf(): Promise<void> {
             format: "a4",
         })
 
+        // The paper colour is a token (--print-paper in index.html), read here.
+        const paper = getComputedStyle(document.documentElement).getPropertyValue("--print-paper").trim() || "#fff"
         for (let i = 0; i < sheets.length; i++) {
             const canvas = await snapdom.toCanvas(sheets[i]!, {
                 scale: 2,
-                backgroundColor: "#ffffff",
+                backgroundColor: paper,
                 embedFonts: true,
             })
             if (i > 0) pdf.addPage()
@@ -372,7 +375,7 @@ export function stampPrintedCards() {
 }
 
 ;(window as any).setPrintSelection = (mode: "new" | "manual" | "all") => {
-    const myCards = getMyCards().filter((c: any) => !c.hidden)
+    const myCards = getMyCards().filter(inUse)
 
     // iOS always uses PDF regardless of toggle
     if (isIOS()) app.pdfDownloadMode = true

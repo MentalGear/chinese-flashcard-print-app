@@ -99,10 +99,35 @@ export let isRenameMode = false
     openOverlay("shared-confirm-modal")
 }
 ;(window as any).editCurrentCollection = () => {
-    if (app.currentCollection) {
-        ;(window as any).renameCollection(app.currentCollection)
-    }
+    if (app.currentCollection) (window as any).startCollectionEditing()
 }
+/** Renames the open collection (collection editing's Save). False if the
+ *  name is taken, after saying so. */
+;(window as any).renameCurrentCollection = (name: string): boolean => {
+    const old = app.currentCollection
+    if (!old || name === old) return true
+    if (nameTaken(name)) {
+        alert(nameTakenMessage(name))
+        return false
+    }
+    app.collections[name] = app.collections[old]!
+    app.collections[name]!.lastModified = Date.now()
+    delete app.collections[old]
+    app.currentCollection = name
+    replaceHistory({ view: "collection", name }, `#collection=${encodeURIComponent(name)}`)
+    saveState()
+    return true
+}
+// The collection's own actions while it is edited (in its header).
+document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-col-action]")
+    if (!b || !app.currentCollection) return
+    const name = app.currentCollection
+    // Keep what was edited, then act on the collection.
+    if (!(window as any).finishCollectionEditing(true)) return
+    if (b.dataset.colAction === "archive") (window as any).archiveCollection(app.currentCollection || name)
+    else if (b.dataset.colAction === "duplicate") (window as any).duplicateCollection(app.currentCollection || name)
+})
 ;(window as any).closeCollectionNameModal = () => {
     closeOverlay("collection-name-modal")
     popDialogEntry("collection")

@@ -1,4 +1,4 @@
-import { ICON_STUDY, studyBadge } from "./study.ts"
+import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { app, getMyCards } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
@@ -6,6 +6,7 @@ import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIS
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
+import { isPendingDelete } from "./pending-delete.ts"
 
 // `preview` cards (in Settings) are not clickable and take no part in view
 // transitions, so their names never clash with the real card's.
@@ -113,14 +114,16 @@ export function cardHtml(
         const editable = !checkboxMode && !preview
 
         const isHidden = !!c.hidden
-        const editing = !preview && c.id === app.editingCardId
+        const deleting = !preview && isPendingDelete(c.id)
+        const editing = !preview && !deleting && (c.id === app.editingCardId || app.editingCollection)
         return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}" data-id="${cardId}" style="${isHidden && !app.showHiddenCards ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
+        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}" data-id="${cardId}" style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
             ${editable && !editing ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
-            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${editable || checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
+            ${deleting ? pendingDeleteHtml(c) : ""}
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${editable || checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
                 <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
@@ -166,8 +169,8 @@ export function renderCollectionGrid(
             const hidden = map[k]!.cards.filter((c) => c.hidden).length
             let countStr =
                 hidden > 0
-                    ? `${total} cards (${hidden} hidden)`
-                    : `${total} cards`
+                    ? `${total} ${total === 1 ? "card" : "cards"} (${hidden} hidden)`
+                    : `${total} ${total === 1 ? "card" : "cards"}`
 
             if (isArchive) {
                 countStr = `${total} archived Cards`
@@ -231,20 +234,25 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
 
 export function renderCollections() {
     renderCollectionGrid("collections-grid", app.collections, false)
+    const badge = document.getElementById("quiz-all-badge")
+    if (badge) badge.innerHTML = quizAllBadge()
+    document.getElementById("btn-quiz-all")?.toggleAttribute("disabled", !Object.values(app.collections).some((c: any) => c.cards.length))
 }
+;(window as any).renderCollections = renderCollections
 
 export function cardListHtml(c: any): string {
     const cardId = esc(c.id || "")
     // The row being edited opens the same card editor as the grid.
-    if (c.id === app.editingCardId && !app.printSelectionMode)
+    if ((c.id === app.editingCardId || (app.editingCollection && !isPendingDelete(c.id))) && !app.printSelectionMode)
         return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${rowEditorHtml(c)}</div>`
     const isHidden = !!c.hidden
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = app.printSelectionMode
+    const deleting = isPendingDelete(c.id)
     return `
-    <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}"
-         data-id="${cardId}" ${checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
-         style="${isHidden && !app.showHiddenCards ? "display:none;" : ""} --vt-name: card-${cardId}">
+    <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}${deleting ? " is-pending-delete" : ""}"
+         data-id="${cardId}" ${deleting ? "" : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
+         style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none;" : ""} --vt-name: card-${cardId}">
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
@@ -253,6 +261,14 @@ export function cardListHtml(c: any): string {
         <div class="cl-english" data-field="translation">${formatEnglish(c.customEnglish || c.english, true)}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+        ${deleting ? pendingDeleteHtml(c) : ""}
+    </div>`
+}
+// Over a card waiting to be deleted: what will happen, and the way back.
+function pendingDeleteHtml(c: any): string {
+    return `<div class="pd-overlay" role="status">
+        <p>This card will be deleted when you leave this collection.</p>
+        <button type="button" class="btn btn-secondary" data-action="undo-delete" aria-label="Undo delete ${esc(c.simp)}">Undo delete</button>
     </div>`
 }
 // The archive with nothing in it says what it is for.
@@ -311,7 +327,7 @@ function drawMyCards() {
     const rawCards = [...getMyCards()].sort(
         (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
     )
-    const totalCardsCount = rawCards.length
+    const totalCardsCount = rawCards.filter((c) => !isPendingDelete(c.id)).length
     const hiddenCardsCount = rawCards.filter((c) => c.hidden).length
 
     let myCards = rawCards
@@ -326,8 +342,8 @@ function drawMyCards() {
     if (header) {
         let countText =
             hiddenCardsCount > 0
-                ? `${totalCardsCount} cards (${hiddenCardsCount} hidden)`
-                : `${totalCardsCount} cards`
+                ? `${totalCardsCount} ${totalCardsCount === 1 ? "card" : "cards"} (${hiddenCardsCount} hidden)`
+                : `${totalCardsCount} ${totalCardsCount === 1 ? "card" : "cards"}`
 
         // Showing hidden cards: the subtitle says what is shown.
         if (app.showHiddenCards) countText = `${hiddenCardsCount} hidden ${hiddenCardsCount === 1 ? "card" : "cards"}`
@@ -337,7 +353,18 @@ function drawMyCards() {
             hiddenCardsCount > 0
                 ? uiIconButton(app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF, "window.toggleShowHidden()", app.showHiddenCards ? "Hide hidden cards" : "Show hidden cards", app.showHiddenCards ? "toggle-active" : "", "btn-toggle-hidden", "width: var(--control-h); height: var(--control-h);")
                 : ""
-        header.innerHTML = `
+        header.innerHTML = app.editingCollection
+            ? `
+            <div class="ch-side ch-left"></div>
+            <div class="ch-mid">
+                <input class="ch-title-input" id="collection-title-input" value="${esc(app.currentCollection)}" aria-label="Collection name" autocomplete="off" spellcheck="false">
+                <div class="ch-count">${countText}</div>
+            </div>
+            <div class="ch-side ch-right">
+                <button class="btn btn-secondary ch-btn" data-col-action="duplicate">Duplicate</button>
+                <button class="btn btn-secondary ch-btn" data-col-action="archive">Archive</button>
+            </div>`
+            : `
             <div class="ch-side ch-left">
                 <button class="btn btn-secondary ch-btn" onclick="window.showStartView()" title="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>
             </div>
@@ -347,7 +374,7 @@ function drawMyCards() {
             </div>
             <div class="ch-side ch-right">
                 ${hiddenToggle}
-                <button class="btn btn-secondary ch-btn ch-study" onclick="window.openStudy()" title="Study these cards">${ICON_STUDY}<span class="btn-label">Study</span>${studyBadge()}</button>
+                <button class="btn btn-secondary ch-btn ch-study" onclick="window.studyCollection()" title="Study these cards">${ICON_STUDY}<span class="btn-label">Study</span>${studyBadge()}</button>
                 <button class="btn btn-secondary ch-btn" onclick="window.editCurrentCollection()" title="Edit collection">${ICON_EDIT}<span class="btn-label">Edit</span></button>
             </div>
         `
@@ -360,6 +387,9 @@ function drawMyCards() {
             app.printSelectionMode || app.currentView !== "collection" ? "none" : "flex"
     if (barSelection)
         barSelection.style.display = app.printSelectionMode ? "flex" : "none"
+    const barEdit = document.getElementById("bottombar-edit")
+    if (barEdit) barEdit.style.display = app.editingCollection && app.currentView === "collection" ? "flex" : "none"
+    if (barDefault && app.editingCollection) barDefault.style.display = "none"
 
     updatePrintArea()
     if (!grid) return

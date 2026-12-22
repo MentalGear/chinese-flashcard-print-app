@@ -10,7 +10,7 @@
         {
             "src": "app-icons/favicon.ico",
             "type": "image/x-icon",
-            "sizes": "16x16 32x32"
+            "sizes": "16x16 32x32 48x48"
         },
         { "src": "app-icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
         { "src": "app-icons/icon-512.png", "type": "image/png", "sizes": "512x512" },

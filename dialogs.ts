@@ -24,9 +24,60 @@ const beforeOverlay: ((id: string) => void)[] = []
 export function onOverlayOpen(f: (id: string) => void) {
     beforeOverlay.push(f)
 }
+// ── Dialogs change size smoothly ───────────────────────────────────────────
+// A dialog's height follows its content, which CSS can't transition. So each
+// dialog box is watched, and when its content makes it larger or smaller (the
+// Print dialog switching orientation, a Settings tab, search results) it
+// animates from the old size to the new one instead of jumping. Not when the
+// window itself was resized, and not with reduced motion.
+const RESIZE_MS = 220
+const watched = new WeakSet<HTMLElement>()
+function animateSizeChanges(box: HTMLElement) {
+    if (watched.has(box) || typeof ResizeObserver === "undefined") return
+    watched.add(box)
+    let last: { w: number; h: number; vw: number; vh: number } | null = null
+    let running: Animation | null = null
+    new ResizeObserver(() => {
+        const r = box.getBoundingClientRect()
+        const now = { w: r.width, h: r.height, vw: innerWidth, vh: innerHeight }
+        const before = last
+        last = now
+        if (running || !before || !r.width) return // mid-animation, or first sight / hidden
+        if (before.vw !== now.vw || before.vh !== now.vh) return // the window changed, not the content
+        if (Math.abs(before.h - now.h) < 2 && Math.abs(before.w - now.w) < 2) return
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+        const overflow = box.style.overflow
+        box.style.overflow = "hidden"
+        running = box.animate(
+            [
+                { width: `${before.w}px`, height: `${before.h}px` },
+                { width: `${now.w}px`, height: `${now.h}px` },
+            ],
+            { duration: RESIZE_MS, easing: "cubic-bezier(.2, 0, 0, 1)" },
+        )
+        running.finished
+            .catch(() => {})
+            .finally(() => {
+                running = null
+                box.style.overflow = overflow
+                const end = box.getBoundingClientRect()
+                last = { w: end.width, h: end.height, vw: innerWidth, vh: innerHeight }
+            })
+    }).observe(box)
+}
+
+// When a dialog last started opening or closing: while it fades, nothing
+// else may animate the page (see runTransition).
+let fadingUntil = 0
+export const overlayFading = () => performance.now() < fadingUntil
+export const anyOverlayOpen = () => !!document.querySelector("dialog.overlay.open")
+
 export function openOverlay(id: string) {
     const el = document.getElementById(id) as HTMLDialogElement | null
     if (!el) return
+    if (!el.classList.contains("open")) fadingUntil = performance.now() + OVERLAY_FADE_MS
+    const box = el.querySelector<HTMLElement>(".dialog")
+    if (box) animateSizeChanges(box)
     if (!el.open) for (const f of beforeOverlay) f(id)
     clearTimeout(closingTimers.get(id))
     if (!el.open) {
@@ -46,6 +97,7 @@ export function closeOverlay(id: string) {
     const el = document.getElementById(id) as HTMLDialogElement | null
     if (!el) return
     if (overlayStack.includes(id)) overlayStack.splice(overlayStack.indexOf(id), 1)
+    if (el.classList.contains("open")) fadingUntil = performance.now() + OVERLAY_FADE_MS
     el.classList.remove("open")
     clearTimeout(closingTimers.get(id))
     closingTimers.set(id, setTimeout(() => el.open && !el.classList.contains("open") && el.close(), OVERLAY_FADE_MS))

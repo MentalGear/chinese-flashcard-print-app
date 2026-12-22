@@ -13,7 +13,7 @@ import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finis
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { renderDictionary, scheduleSearch, searchChanges, startStaging, updateSearchMore } from "./search-dialog.ts"
-import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
+import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
 import { speak, chineseVoice } from "./review.ts"
 import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, applyTheme, setupThemePicker, trackViewport } from "./appearance.ts"
@@ -32,6 +32,7 @@ import "./collections.ts"
 import "./appearance.ts"
 import "./backup.ts"
 import "./study.ts"
+import { applyPendingDeletes, isPendingDelete } from "./pending-delete.ts"
 
 // The app moved from GitHub Pages to its own address. Cards saved in the
 // browser belong to the address they were saved at, so the old copy says
@@ -75,6 +76,8 @@ export async function init() {
     }
     adoptState({ ...loaded, currentCollection: app.currentCollection })
     rememberSaved(loaded)
+    // Cards left waiting for deletion when the app last closed go now.
+    applyPendingDeletes()
     storage.requestPersistence().then(() => updateStorageStatus())
 
     // Another window (installed app or browser tab) saved: take its data.
@@ -89,7 +92,7 @@ export async function init() {
                 showView("start")
             } else rerenderCurrentView()
         }
-        if (app.editingCardId) deferUntilEditorCloses(apply)
+        if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(apply)
         else apply()
     })
 
@@ -108,7 +111,7 @@ export async function init() {
                     showView("start")
                 } else rerenderCurrentView()
             }
-            if (app.editingCardId) deferUntilEditorCloses(apply)
+            if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(apply)
             else apply()
         },
     })
@@ -153,6 +156,12 @@ export async function init() {
         // Back while editing a card keeps the edits and closes the editor.
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
+        if (app.editingCollection) {
+            // Back while the collection is edited keeps the edits.
+            document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
+            if (!finishCollectionEditing(true)) pushDialogEntry("edit") // name taken: stay
+            return
+        }
         if (app.editingCardId) {
             // A dialog the editor opened (Hide or Delete) closes with it.
             document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
@@ -281,6 +290,57 @@ function clickedText(e: MouseEvent): FocusTarget | undefined {
     return { field: fieldEl.dataset.field as FocusTarget["field"], text: item?.textContent ?? undefined, offset }
 }
 
+// ── Hold to edit (touch) ─────────────────────────────────────────────────────
+let lastPointer = ""
+let holdOpenedAt = 0
+const HOLD_MS = 450
+document.addEventListener("pointerdown", (e) => (lastPointer = e.pointerType), true)
+function hintHold(card: HTMLElement) {
+    card.classList.remove("hint-hold")
+    void card.offsetWidth // restart the hint's animation
+    card.classList.add("hint-hold")
+    setTimeout(() => card.classList.remove("hint-hold"), 1600)
+}
+export function setupHoldToEdit() {
+    const grid = document.getElementById("my-cards-grid")
+    if (!grid) return
+    let hold: { timer: ReturnType<typeof setTimeout>; x: number; y: number; el: HTMLElement } | null = null
+    const stop = () => {
+        if (!hold) return
+        clearTimeout(hold.timer)
+        hold.el.classList.remove("is-holding")
+        hold = null
+    }
+    grid.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "touch" || app.printSelectionMode) return
+        const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action='edit-card']")
+        const id = el?.closest<HTMLElement>("[data-id]")?.dataset.id
+        if (!el || !id || isPendingDelete(id)) return
+        stop()
+        el.classList.add("is-holding")
+        const at = { target: e.target, clientX: e.clientX, clientY: e.clientY, detail: 1 } as unknown as MouseEvent
+        hold = {
+            el,
+            x: e.clientX,
+            y: e.clientY,
+            timer: setTimeout(() => {
+                stop()
+                holdOpenedAt = Date.now()
+                navigator.vibrate?.(12)
+                startEditing(id, clickedText(at))
+            }, HOLD_MS),
+        }
+    })
+    grid.addEventListener("pointermove", (e) => {
+        if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) stop() // scrolling, not holding
+    })
+    for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) grid.addEventListener(type, stop)
+    // Holding a card is not asking for the text menu.
+    grid.addEventListener("contextmenu", (e) => {
+        if (lastPointer === "touch" && (e.target as HTMLElement).closest("[data-action='edit-card']")) e.preventDefault()
+    })
+}
+
 // Clicks on content built from user data (collection names, card ids,
 // dictionary entries) are handled here, reading data-* attributes, so no
 // user text ever becomes JavaScript.
@@ -290,7 +350,18 @@ export function setupDelegatedActions() {
         "archived-options": (el) => (window as any).openArchivedCollectionOptions(el.dataset.name || ""),
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
-            if (id) startEditing(id, clickedText(e))
+            if (!id || isPendingDelete(id)) return
+            // Touch: a tap doesn't edit (cards are easy to tap while scrolling);
+            // holding does (setupHoldToEdit). The tap says so.
+            if (lastPointer === "touch" && e.detail) {
+                if (Date.now() > holdOpenedAt + 800) hintHold(el)
+                return
+            }
+            startEditing(id, clickedText(e))
+        },
+        "undo-delete": (el) => {
+            const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
+            if (id) (window as any).undoDelete(id)
         },
         speak: (el) => {
             const card = getMyCards().find((c) => c.id === el.closest<HTMLElement>("[data-id]")?.dataset.id)
@@ -331,6 +402,7 @@ export function setupDelegatedActions() {
 export function setupEventListeners() {
     setupDelegatedActions()
     setupCardEditor()
+    setupHoldToEdit()
     setupThemePicker()
     const si = document.getElementById("search-input-modal") as HTMLInputElement
     if (si) {
@@ -395,7 +467,7 @@ function repairCopiedCards() {
         console.info(`Repaired ${found.length} card(s) that had another card's pinyin and meanings:`, found.map((f) => `${f.card.simp} (had ${f.from.simp}'s)`).join(", "))
     }
     // Not under an open editor: wait until it closes.
-    if (app.editingCardId) deferUntilEditorCloses(run)
+    if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(run)
     else run()
 }
 
@@ -404,6 +476,9 @@ export function showView(view: "start" | "collection" | "archive") {
     // Leaving the page (by any route: button, keyboard, Back) keeps the edits
     // of a card being edited, before the collection is closed.
     if (app.editingCardId) finishEditing(true, false)
+    if (app.editingCollection) finishCollectionEditing(true, false)
+    // Leaving a collection (or opening another) carries out its deletions.
+    applyPendingDeletes()
     const update = () => {
         app.currentView = view
         if (view !== "archive") document.documentElement.classList.remove("archive-empty")

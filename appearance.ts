@@ -7,6 +7,7 @@ import { cardHtml, updateToggles } from "./render.ts"
 import { updateSearchMore } from "./search-dialog.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
+import { inUse } from "./pending-delete.ts"
 
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
@@ -117,7 +118,7 @@ function refreshAppearanceControls() {
             applyTextSizes()
             updateToggles()
         }, "theme")
-    }, OVERLAY_FADE_MS)
+    }, OVERLAY_FADE_MS + 20) // after the fade, or runTransition leaves the crossfade out
 }
 // Closed without Done (✕, Escape, Back): the draft is dropped.
 settingsDialog()?.addEventListener("close", () => {
@@ -418,7 +419,7 @@ export function updateSizeControls() {
 // visible difference: one of the user's own if one qualifies, else a sample.
 const SAMPLE_CARD = { id: "preview", simp: "学习", pinyin: "xuéxí", english: "to learn; to study; learning", hsk: 1, notes: "我在学习中文 — I'm learning Chinese" }
 export function previewCard(): any {
-    const shows = (c: any) => !c.hidden && !!c.notes && (c.customEnglish || c.english || "").split("; ").filter(Boolean).length >= 2
+    const shows = (c: any) => inUse(c) && !!c.notes && (c.customEnglish || c.english || "").split("; ").filter(Boolean).length >= 2
     const fromCollection = getMyCards().find(shows)
     const anyCard = Object.values(app.collections)
         .flatMap((col) => col.cards)
@@ -441,6 +442,13 @@ export function renderScreenPreview() {
 export function renderPrintPreview() {
     const print = document.getElementById("preview-print")
     if (!print) return
+    // The new cards start at the old cards' size, so the CSS transition can
+    // move them to the new one (fitPrintPreview) instead of jumping.
+    const was = [...print.querySelectorAll<HTMLElement>(".pp-card")].map((c) => ({
+        w: c.style.width,
+        h: c.style.height,
+        t: c.querySelector<HTMLElement>(".ap-scale")?.style.transform ?? "",
+    }))
     const draw = (card: any) => {
         const layout = app.printSize === "a8" ? "a8-layout" : ""
         const orient = app.printOrientation === "landscape" ? "landscape-orientation" : ""
@@ -449,11 +457,22 @@ export function renderPrintPreview() {
         print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
     }
     draw(previewCard())
+    const carryOver = () =>
+        print.querySelectorAll<HTMLElement>(".pp-card").forEach((c, i) => {
+            const w = was[i]
+            if (!w?.w) return
+            c.style.width = w.w
+            c.style.height = w.h
+            const sc = c.querySelector<HTMLElement>(".ap-scale")
+            if (sc) sc.style.transform = w.t
+        })
     // Words that reach the card's width stop growing there (index.html,
     // --hz-card-w). If any card to print does, the preview shows the longest
     // one, so what happens to it is in view, and says which ones.
     const held = cardsAtCardWidth()
     if (held.length) draw(held[0])
+    carryOver()
+    void print.offsetWidth // the old size is drawn before the new one is set
     const cap = document.getElementById("preview-print-caption")
     if (cap) cap.textContent = `Front and back, ${printSizeText(app.printSize)}`
     const note = document.getElementById("preview-print-fit")
@@ -474,7 +493,7 @@ function cardsAtCardWidth(): any[] {
     const big = front?.querySelector<HTMLElement>(".big-char")
     const outer = front?.querySelector<HTMLElement>(".print-card-outer")
     if (!front || !big || !outer) return []
-    const printed = getMyCards().filter((c: any) => !c.hidden && c.simp)
+    const printed = getMyCards().filter((c: any) => inUse(c) && c.simp)
     const byLength = new Map<number, any>()
     for (const c of printed) if (!byLength.has(c.simp.length)) byLength.set(c.simp.length, c)
     const keep = [big.textContent, big.style.getPropertyValue("--char-count")] as const

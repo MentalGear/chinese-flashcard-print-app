@@ -463,10 +463,6 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   width: 100%;
   box-sizing: border-box;
 }
-/* .ui-input:focus {
-  border-color: var(--secondary);
-  box-shadow: 0 0 0 2px rgba(141, 110, 99, 0.2);
-} */
 
 .ui-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; box-shadow: none; }
 
@@ -566,7 +562,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   }
   .dashed-add-card {
     border: 3px dashed var(--border) !important;
-    background: rgba(0,0,0,0.02) !important;
+    background: transparent !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
@@ -574,7 +570,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     cursor: pointer;
     box-shadow: none !important;
   }
-  .dashed-add-card:hover { background: rgba(0,0,0,0.05) !important; border-color: var(--secondary) !important; }
+  .dashed-add-card:hover { background: var(--fill-hover) !important; border-color: var(--secondary) !important; }
   .big-plus { font-size: 5rem; color: var(--secondary); line-height: 1; }
   .add-text { font-size: 1.2rem; font-weight: 600; color: var(--secondary); margin-top: 10px; }
   .card-outer-ui {
@@ -951,7 +947,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 @keyframes study-ring { from { stroke-dashoffset: var(--len); } }
 /* The Study button's count */
 .ch-study { position: relative; }
-.study-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--focus); color: var(--on-action, #fff); font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; }
+.study-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--focus); color: var(--on-action); font-size: .72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; }
 @media (max-width: 600px) { .study-badge { position: absolute; top: -5px; right: -5px; margin: 0; } }
 :root[data-vp="short"] .study-card { width: min(70vw, 420px); padding: 16px 20px 30px; }
 :root[data-vp="short"] .study-card .sc-hanzi { font-size: 3.6rem !important; }
@@ -1023,7 +1019,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .sync-dot.is-off { background: transparent; border: 2px solid var(--label); }
 .sync-pair { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
 /* The code stays dark on white in every theme, so cameras read it. */
-.sync-qr { flex: none; background: #fff; padding: 8px; border-radius: var(--radius); border: 1px solid var(--border); line-height: 0; }
+.sync-qr { flex: none; background: var(--qr-light); padding: 8px; border-radius: var(--radius); border: 1px solid var(--border); line-height: 0; }
 .sync-qr svg { width: 196px; height: 196px; }
 .sync-pair-side { flex: 1 1 240px; min-width: 0; }
 .sync-link { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -1035,9 +1031,51 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .sync-stop { padding-top: 14px; border-top: 1px solid var(--line-faint); }
 .sync-error { color: var(--danger-ink); font-weight: 600; margin: 8px 0 0; }
 .sync-scan { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.sync-scan video { width: min(100%, 420px); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: #000; }
+.sync-scan video { width: min(100%, 420px); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); background: var(--media-bg); }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--action); text-decoration: underline; cursor: pointer; }
 .ap-note { font-size: .9rem; color: var(--label); margin: 0 0 12px; }
+/* Home: the heading with Quiz all beside it. */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.section-head .section-title { flex: 1; min-width: 0; }
+.section-actions { display: flex; gap: 10px; }
+.section-actions .btn { white-space: nowrap; position: relative; }
+/* Touch: hold a card to edit it (app.ts, setupHoldToEdit). */
+@media (pointer: coarse) {
+  [data-action="edit-card"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+[data-action="edit-card"].is-holding { transform: scale(.97); background-color: var(--card-hover-bg); transition: transform .45s ease-out, background-color .45s; }
+.hint-hold { position: relative; }
+.hint-hold::after {
+  content: "Hold to edit"; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--card-bg); font: 600 .85rem var(--font-body); white-space: nowrap;
+  animation: hint-hold 1.6s ease both;
+}
+@keyframes hint-hold { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-action="edit-card"].is-holding { transition: none; } .hint-hold::after { animation-duration: .01s; animation-fill-mode: none; opacity: 1; } }
+/* Editing the whole collection: the title is a text field in its own type. */
+.ch-title-input {
+  font: inherit; font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 2rem; line-height: 1.15; letter-spacing: -0.01em;
+  color: var(--primary); text-align: center; width: min(100%, 22ch); padding: 0 4px; border: none; border-bottom: 1px dashed var(--line); background: transparent; border-radius: 0;
+}
+.ch-title-input:focus { outline: none; border-bottom: 2px solid var(--focus); }
+/* A card waiting to be deleted (pending-delete.ts): small, faded, with Undo. */
+.card-wrapper.is-pending-delete, .cl-row.is-pending-delete { position: relative; }
+.card-wrapper.is-pending-delete > .card { transform: scale(.9); opacity: .3; filter: grayscale(.5); pointer-events: none; transition: transform .25s cubic-bezier(.2, 0, 0, 1), opacity .25s; }
+.cl-row.is-pending-delete > :not(.pd-overlay) { opacity: .25; }
+.pd-overlay {
+  position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; text-align: center; color: var(--ink);
+}
+.pd-overlay p { margin: 0; max-width: 22ch; font-size: .95rem; font-weight: 600; line-height: 1.4; }
+.cl-row .pd-overlay { flex-direction: row; gap: 16px; padding: 0 16px; }
+.cl-row .pd-overlay p { max-width: none; font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) { .card-wrapper.is-pending-delete > .card { transition: none; } }
+/* The print preview's cards get pixel sizes from fitPrintPreview: they move
+   to a new size (orientation, card size) instead of jumping, and the controls
+   below follow smoothly. The card turns with it. */
+.print-preview .pp-card { transition: width .22s cubic-bezier(.2, 0, 0, 1), height .22s cubic-bezier(.2, 0, 0, 1); }
+.print-preview .pp-card > .ap-scale { transition: transform .22s cubic-bezier(.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .print-preview .pp-card, .print-preview .pp-card > .ap-scale { transition: none; } }
 /* Print preview: words held at the card's width */
 .pp-fit-note { margin: 6px auto 0; max-width: 46ch; text-align: center; font-size: .85rem; color: var(--secondary); }
 .pp-fit-note .zh { font-family: var(--font-chinese), var(--font-head); color: var(--ink); }
@@ -1078,7 +1116,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 #preview-screen .print-checkbox-wrapper { display: none !important; }
 .print-preview { background: transparent; }
 .print-preview .pp-pair { display: flex; gap: 10px; }
-.print-preview .pp-card { position: relative; overflow: hidden; background: #fff; border: 1px dashed #b8ae9f; border-radius: 3px; }
+.print-preview .pp-card { position: relative; overflow: hidden; background: var(--print-paper); border: 1px dashed var(--print-rule); border-radius: 3px; }
 .ap-controls { padding: 14px 25px 6px; display: flex; flex-direction: column; gap: 14px; }
 .ap-row { display: flex; gap: 32px; flex-wrap: wrap; }
 .ap-label { font-size: .9rem; font-weight: 600; color: var(--secondary); margin: 0 0 8px; }
@@ -1119,7 +1157,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ap-swatch:hover { border-color: var(--border); }
 .ap-swatch[aria-checked="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .ap-swatch[aria-checked="true"]::after { content: ""; position: absolute; right: 12px; bottom: 15px; width: 10px; height: 6px; border: solid var(--focus); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
-.theme-chip { width: 26px; height: 20px; flex: none; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid rgba(0,0,0,.2); background: var(--bg); position: relative; }
+.theme-chip { width: 26px; height: 20px; flex: none; border-radius: 5px; display: flex; overflow: hidden; border: 1px solid var(--line); background: var(--bg); position: relative; }
 .theme-chip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 11px; height: 8px; border-radius: 2px; background: var(--card-bg); }
 .theme-chip b { flex: 1; background: var(--bg); }
 
@@ -1164,11 +1202,15 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ui-card-combined [data-field="pinyin"] { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.2; }
 .ui-card-combined [data-field="translation"] .definition-item { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.4; }
 .ui-card-combined [data-field="note"] { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.35; white-space: pre-wrap; }
-.ce-def-text { padding: 2px 0; line-height: 1.4; flex: 1; min-width: 0; width: auto; }
+.ce-def-text { padding: 2px 0; line-height: 1.4; }
 .ce-defs.definition-list { gap: 6px; }
 .ce-note { min-height: 0; resize: none; overflow: hidden; display: block; }
-/* Restore an original value (editor.ts restoreHtml). */
+/* Restore an original value (editor.ts restoreHtml). A restorable row may
+   wrap, so the Original panel can drop to a line of its own; its field takes
+   the room left beside ↺, never the whole line (which would push ↺ down).
+   One rule for every such field: pinyin, meanings, in cards and in rows. */
 .ce-restorable { flex-wrap: wrap; }
+.ce-restorable > input.ce-input { flex: 1 1 0; min-width: 0; width: auto; }
 .ce-restore {
   flex: none; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; cursor: pointer;
   background: var(--fill-subtle); color: var(--label); font-size: .95rem; line-height: 1;
@@ -1210,7 +1252,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 .ce-row:focus { outline: none; }
 .ce-row .cl-hanzi, .ce-row .cl-hsk { align-self: center; }
-.ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); width: 100%; }
+.ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); }
 .ce-cell-english { font-size: calc(1.02rem * var(--list-scale, 1) * var(--ui-english, 1)); }
 .ce-cell-english .ce-defs { display: grid; gap: 0; }
 /* Meanings stay one per line while editing, even with "One line" chosen. */
@@ -1469,6 +1511,12 @@ input[type="search"]::-webkit-search-cancel-button:hover { opacity: .9; }
   --print-label: #8b7a66;  /* HSK badge, separators */
   --print-rule:  #bdb29a;  /* rules between fields */
   --print-cut:   #ccc;     /* dashed cut lines */
+  --print-paper: #fff;     /* the sheet itself, and fades into it */
+  /* Fixed by what they show, not by theme: */
+  --qr-light:    #fff;     /* a QR code needs a white quiet zone to scan */
+  --media-bg:    #000;     /* behind the camera picture */
+  --scrim:       rgba(0, 0, 0, .55); /* over the page while a PDF is made */
+  --on-scrim:    #fff;
 }
 
 /* ══════════════════════════════════════════════════
@@ -1617,7 +1665,7 @@ html.pdf-rendering * { box-sizing: border-box !important; -webkit-print-color-ad
 :is(html.pdf-rendering, html.printing, .print-preview) .a8-def-fade {
   position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
   height: 14px !important;
-  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1)) !important;
+  background: linear-gradient(to bottom, transparent, var(--print-paper)) !important;
   pointer-events: none !important;
 }
 :is(html.pdf-rendering, html.printing, .print-preview) .a8-notes {
@@ -1792,7 +1840,12 @@ back already landscape */
   <main class="canvas" id="main-canvas">
     <!-- START VIEW: List of collections -->
     <section id="start-view" class="view-section" style="">
-      <h2 class="section-title">My Collections</h2>
+      <div class="section-head">
+        <h2 class="section-title">My Collections</h2>
+        <div class="section-actions">
+          <button class="btn btn-secondary" id="btn-quiz-all" onclick="window.quizAll()" title="A quiz on the words of every collection">Quiz all<span id="quiz-all-badge"></span></button>
+        </div>
+      </div>
       <div class="collections-grid" id="collections-grid"></div>
     </section>
 
@@ -1834,6 +1887,10 @@ back already landscape */
         <span style="font-size: 1.2rem; margin-right: 4px;">＋</span> Add Cards
       </button>
     </div>
+    <div id="bottombar-edit" style="display: none; gap: 16px; align-items: center;">
+        <button class="btn btn-secondary" onclick="window.finishCollectionEditing(false)">Cancel</button>
+        <button class="btn btn-primary btn-cta" onclick="window.finishCollectionEditing(true)">Save changes</button>
+    </div>
     <div id="bottombar-selection" style="display: none; gap: 16px; align-items: center;">
         <button class="btn btn-secondary" onclick="window.cancelPrintSelection()">Cancel</button>
         <button class="btn btn-secondary" id="btn-confirm-pdf" onclick="window.confirmPrintSelection('pdf')" disabled>Save PDF</button>
@@ -1859,15 +1916,15 @@ back already landscape */
     /* PDF loading overlay */
     #pdf-loading-overlay {
       position: fixed; inset: 0;
-      background: rgba(0,0,0,0.55);
+      background: var(--scrim);
       z-index: 9999;
       align-items: center; justify-content: center; flex-direction: column; gap: 14px;
     }
-    #pdf-loading-overlay p { color: #fff; font-size: 1rem; margin: 0; }
+    #pdf-loading-overlay p { color: var(--on-scrim); font-size: 1rem; margin: 0; }
     .pdf-spinner {
       width: 44px; height: 44px;
-      border: 4px solid rgba(255,255,255,0.3);
-      border-top-color: #fff;
+      border: 4px solid color-mix(in srgb, var(--on-scrim) 30%, transparent);
+      border-top-color: var(--on-scrim);
       border-radius: 50%;
       animation: pdf-spin 0.75s linear infinite;
     }
