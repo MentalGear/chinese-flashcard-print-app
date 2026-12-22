@@ -8,12 +8,15 @@ export const MAX_SHOWN = 4
 
 // A meaning that is a note about the word rather than what it means.
 const MINOR = [
-    /^\(/, // a label first: (Beijing dialect) …, (old) …, (math.) …
+    // A label for a register or region first: (Beijing dialect) …, (old) …,
+    // (slang) …. A subject label is a real meaning: (computing) to suspend.
+    // "(Taiwan pr. […]) able to bear" is a meaning with a reading note: shown.
+    /^\((?![^)]*\bpr\.)(?:[^)]*\b)?(dialect|cantonese|tw|taiwan|old|archaic|classical|literary|slang|obsolete|vulgar|derog|euphemism|loanword)\b[^)]*\)/i,
     /^also (pr\.|pronounced|written|called)\b/i,
     /^(old |archaic |japanese |ancient |erroneous )?variant of\b/i,
     /^surname\b/i,
     /^abbr\. (for|of)\b/i,
-    /^see\b/i,
+    /^see (also )?[\u3400-\u9fff]/i, // a cross-reference (see 一下), not "see you again"
     /^used in\b/i,
     /^cl:/i,
     /^classifier for\b/i,

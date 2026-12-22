@@ -1346,10 +1346,10 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .cl-editor { padding: 6px 20px 14px; border-top: 1px solid var(--line-faint); box-shadow: inset 3px 0 0 var(--focus); }
 /* The editing row keeps the table's columns: each cell becomes its field. */
 .cl-editor { padding: 0; }
-.ce-row {
-  display: grid; gap: 6px 18px; align-items: start; padding: 12px 20px 14px;
-  grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5rem;
-}
+.ce-row { display: grid; gap: 6px 18px; align-items: start; padding: 12px 20px 14px; }
+/* The list's columns, once for the rows, the head and the editing row, so
+   they line up: hanzi, pinyin, translation, note, memory, HSK. */
+.cl-row, .ce-row { grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 4.5rem 3.5rem; }
 .ce-row:focus { outline: none; }
 .ce-row .cl-hanzi, .ce-row .cl-hsk { align-self: center; }
 .ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); }
@@ -1392,7 +1392,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 
 /* Card rows. --list-scale comes from the "Hanzi size" slider; --ui-* from Appearance. */
 .list-table { --hanzi-col: calc(7.5rem * var(--list-scale, 1) * var(--ui-hanzi, 1)); }
-.cl-row { grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 3.5rem; padding-top: calc(12px * var(--list-scale, 1)); padding-bottom: calc(12px * var(--list-scale, 1)); }
+.cl-row { padding-top: calc(12px * var(--list-scale, 1)); padding-bottom: calc(12px * var(--list-scale, 1)); }
 .cl-hanzi {
   font-family: var(--font-chinese), var(--font-head); line-height: 1.15; color: var(--primary); white-space: nowrap; text-align: right;
   /* 2.6rem at 100%; long words shrink to fit the column */
@@ -1407,6 +1407,16 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .cl-note { font-size: calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1)); color: var(--secondary); align-self: stretch; display: flex; align-items: center; min-width: 0; min-height: 1.4em; }
 .cl-note > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-hsk { text-align: right; }
+/* Memory (render.ts memoryMeterHtml): a bar filled to today's chance of
+   recall; green when solid, red when struggling. */
+.cl-mem { display: flex; align-items: center; justify-content: flex-end; }
+.ce-row .cl-mem { align-self: center; }
+.mem-bar { display: block; width: 3.2rem; height: 6px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.mem-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--focus); }
+.mem-high .mem-bar > span { background: var(--good-ink); }
+.mem-low .mem-bar > span { background: var(--danger-ink); }
+.mem-new { font-size: .78rem; color: var(--label); }
+.struggle-badge { background: var(--danger-ink); }
 .hsk-tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--tag-bg, var(--accent)); color: var(--tag-ink, var(--ink)); }
 .list-table.selecting .cl-row { padding-left: 64px; }
 .list-table .print-checkbox-wrapper { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); }
@@ -1421,19 +1431,19 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 @media (max-width: 700px) {
   .list-head { display: none; }
   .cl-row {
-    grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 14px; padding: 10px 14px;
-    grid-template-areas: "hanzi pinyin hsk" "hanzi english english" "hanzi note note";
+    gap: 2px 14px; padding: 10px 14px;
+    grid-template-areas: "hanzi pinyin mem hsk" "hanzi english english english" "hanzi note note note";
   }
+  .cl-row, .ce-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .cl-hanzi { grid-area: hanzi; } .cl-pinyin { grid-area: pinyin; } .cl-english { grid-area: english; }
-  .cl-note { grid-area: note; } .cl-hsk { grid-area: hsk; }
+  .cl-note { grid-area: note; } .cl-hsk { grid-area: hsk; } .cl-mem { grid-area: mem; }
   .cl-note:empty { display: none; }
   .ce-row {
-    grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; padding: 12px 14px;
-    grid-template-areas: "hanzi pinyin hsk" "english english english" "note note note" "actions actions actions";
+    gap: 8px 14px; padding: 12px 14px;
+    grid-template-areas: "hanzi pinyin mem hsk" "english english english english" "note note note note";
   }
   .ce-row .cl-hanzi { grid-area: hanzi; } .ce-cell-pinyin { grid-area: pinyin; align-self: center; }
-  .ce-cell-english { grid-area: english; } .ce-cell-note { grid-area: note; } .ce-row .cl-hsk { grid-area: hsk; }
-  .ce-row > .ce-reveal-row { grid-area: actions; }
+  .ce-cell-english { grid-area: english; } .ce-cell-note { grid-area: note; } .ce-row .cl-hsk { grid-area: hsk; } .ce-row .cl-mem { grid-area: mem; }
   .coll-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 14px; }
   .coll-date { grid-column: 1; font-size: .85rem; }
 }

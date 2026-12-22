@@ -437,6 +437,7 @@ export function setupEventListeners() {
 
 ;(window as any).showStartView = () => {
     app.showHiddenCards = false
+    app.showStruggling = false
     pushHistory({ view: "start" }, "#start")
     showView("start")
 }
@@ -526,10 +527,20 @@ export function showView(view: "start" | "collection" | "archive") {
 ;(window as any).toggleShowHidden = () => {
     const update = () => {
         app.showHiddenCards = !app.showHiddenCards
+        if (app.showHiddenCards) app.showStruggling = false
         renderMyCards()
     }
 
     runTransition(update, "swap")
+}
+// Only the words you struggle with (forgotten twice or more, or likely
+// forgotten now), and back.
+;(window as any).toggleShowStruggling = () => {
+    runTransition(() => {
+        app.showStruggling = !app.showStruggling
+        if (app.showStruggling) app.showHiddenCards = false
+        renderMyCards()
+    }, "swap")
 }
 ;(window as any).renderArchivedCollections = () => {
     renderCollectionGrid("archived-collections-grid", app.archivedCollections, true)

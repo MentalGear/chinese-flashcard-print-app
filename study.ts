@@ -283,7 +283,7 @@ function resultsHtml(): string {
     </div>`
 }
 
-function whenText(d: Date): string {
+export function whenText(d: Date): string {
     const now = new Date()
     const mins = Math.round((d.getTime() - now.getTime()) / 60000)
     if (mins <= 1) return "now"

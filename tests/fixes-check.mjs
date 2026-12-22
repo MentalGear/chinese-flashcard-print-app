@@ -39,6 +39,9 @@ await page.evaluate((EVIL) => {
             [EVIL]: { cards: [{ id: `q"><img src=x onerror=alert(2)>`, simp: "好", pinyin: "hǎo", english: "good", hsk: "1\" onmouseover=alert(3) x=\"" }], lastModified: 1 },
             "Dup": { cards: [{ id: "d1", simp: "一", pinyin: "yī", english: "one", hsk: 1 }], lastModified: 1 },
             "Broken": { cards: [{ id: "b1", pinyin: "no simp" }, { id: "b2", simp: "二", pinyin: "èr", english: "two" }], lastModified: 1 },
+            // Forgotten three times (struggling), but not due for a century, so no
+            // study session asks it and changes that.
+            "Studied long ago": { cards: [{ id: "sl1", simp: "谢谢", pinyin: "xiè xie", english: "thanks", hsk: 1, review: { due: "2120-01-01T00:00:00.000Z", stability: 36500, difficulty: 8, elapsed_days: 0, scheduled_days: 36500, reps: 8, lapses: 3, learning_steps: 0, state: 2, last_review: "2020-01-01T00:00:00.000Z" } }, { id: "sl2", simp: "朋友", pinyin: "péng you", english: "friend", hsk: 1 }], lastModified: 1 },
             "Long meanings": { cards: [{ id: "l1", simp: "一", pinyin: "yī", hsk: 1, english: 'one; 1; single; a (article); as soon as; entire; whole; all; throughout; "one" radical in Chinese characters (Kangxi radical 1); also pr. [yāo] for greater clarity when spelling out numbers digit by digit' }], lastModified: 1 },
         },
         archivedCollections: { "Dup": { cards: [], lastModified: 1 } },
@@ -516,8 +519,8 @@ check("quiz all: opens from home; progress is kept per word, not per card", !!as
 
 // 38. Deleting a card keeps its word's progress; adding the word back has it.
 const memBefore = await storedMemory()
-// A studied word that still has a card.
-const delInfo = await idb(`const keys = ${JSON.stringify(Object.keys(memBefore))}; for (const r of recs) for (const c of r.data.cards) if (!r.archived && keys.includes(c.simp + "|" + c.pinyin)) return { col: r.name, id: c.id, key: c.simp + "|" + c.pinyin }; return null`)
+// A studied word that still has a card (not the memory check's own words).
+const delInfo = await idb(`const keys = ${JSON.stringify(Object.keys(memBefore))}; for (const r of recs) for (const c of r.data.cards) if (!r.archived && r.name !== "Studied long ago" && keys.includes(c.simp + "|" + c.pinyin)) return { col: r.name, id: c.id, key: c.simp + "|" + c.pinyin }; return null`)
 const studiedKey = delInfo?.key
 if (delInfo) {
     await page.evaluate((n) => window.openCollection(n), delInfo.col); await page.waitForTimeout(500)
@@ -790,6 +793,18 @@ const pill = await page.evaluate(() => {
 })
 await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(600)
 check("editing: the buttons float on the card's edge and take no room", !!pill && pill.withPill === pill.without && pill.overhang > 0 && pill.overhang < pill.gap && pill.opacity === 1, JSON.stringify(pill))
+
+// Memory: the list shows each word's strength; a word likely forgotten is
+// struggling, and the Struggling switch shows only those.
+await page.evaluate(() => window.openCollection("Studied long ago")); await page.waitForTimeout(700)
+await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(600)
+const mem = await page.evaluate(() => [...document.querySelectorAll(".cl-row:not(.list-head) .cl-mem .mem")].map((m) => m.className.replace("mem ", "")))
+const hasSwitch = await page.$("#btn-struggling")
+if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(700) }
+const filtered = await page.evaluate(() => [document.querySelectorAll(".cl-row:not(.list-head)").length, document.querySelector("#card-count")?.textContent])
+if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(700) }
+await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+check("memory: strength per word in the list; Struggling shows only those", mem.includes("mem-low") && mem.includes("mem-new") && !!hasSwitch && filtered[0] === 1, JSON.stringify({ mem, filtered }))
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))

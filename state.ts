@@ -33,6 +33,8 @@ export const app = {
     /** Cards or list, on every page. */
     collectionListView: false,
     showHiddenCards: false,
+    /** Showing only the words you struggle with (review.ts isStruggling). */
+    showStruggling: false,
     /** Choosing cards to print: the ids picked. */
     printSelectionMode: false,
     selectedForPrint: new Set<string>(),
