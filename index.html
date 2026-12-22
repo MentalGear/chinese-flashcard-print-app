@@ -1042,8 +1042,14 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--action); text-decoration: underline; cursor: pointer; }
 .ap-note { font-size: .9rem; color: var(--label); margin: 0 0 12px; }
 /* Home: the heading with Quiz all beside it. */
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.section-head .section-title { flex: 1; min-width: 0; }
+/* A heading with actions: the head is the content column (the same width
+   and rule as a lone .section-title), so title, rule, actions and the grid
+   below share one set of edges. The title inside is only text. */
+.section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  max-width: 1100px; margin: 0 auto 20px; padding: 28px 0 12px; border-bottom: 1px solid var(--border);
+}
+.section-head .section-title { flex: 1; min-width: 0; max-width: none; margin: 0; padding: 0; border-bottom: 0; }
 .section-actions { display: flex; gap: 10px; }
 .section-actions .btn { white-space: nowrap; position: relative; }
 /* Touch: hold a card to edit it (app.ts, setupHoldToEdit). */

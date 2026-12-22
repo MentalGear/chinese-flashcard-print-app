@@ -682,6 +682,14 @@ const coverage = await page.evaluate(() => new Promise((res) => {
 await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(600)
 check("settings: a theme preview never uncovers the screen (no flash)", coverage.seen > 0 && coverage.min >= 0.99, JSON.stringify(coverage))
 
+// Home: the heading, its rule and its button share the collection grid's edges.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(800)
+const edges = await page.evaluate(() => {
+    const r = (s) => { const q = document.querySelector(s)?.getBoundingClientRect(); return q ? [Math.round(q.left), Math.round(q.right)] : null }
+    return { head: r("#start-view .section-head"), button: r("#btn-quiz-all"), grid: r("#collections-grid") }
+})
+check("home: heading, rule and button line up with the grid", !!edges.head && edges.grid?.[1] > 0 && Math.abs(edges.head[0] - edges.grid[0]) <= 1 && Math.abs(edges.head[1] - edges.grid[1]) <= 1 && Math.abs(edges.button[1] - edges.grid[1]) <= 1, JSON.stringify(edges))
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
