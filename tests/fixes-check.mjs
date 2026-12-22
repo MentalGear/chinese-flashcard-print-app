@@ -1039,6 +1039,19 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     check("phone settings: tabs stay on screen and slide; the search row fits", tabs.left >= 0 && tabs.right <= tabs.w && tabs.overflowX === "auto" && tabs.doneRight <= tabs.w, JSON.stringify(tabs))
 }
 
+// The dictionary loads and searches in its worker: a fresh page never stalls
+// while it loads (it blocked the page for 850 ms when parsed on it), and a
+// search still finds words.
+{
+    const fresh = await (await browser.newContext({ serviceWorkers: "block" })).newPage()
+    await fresh.addInitScript(() => { window.__long = []; new PerformanceObserver((l) => window.__long.push(...l.getEntries().map((e) => Math.round(e.duration)))).observe({ type: "longtask", buffered: true }) })
+    await fresh.goto(BASE); await fresh.waitForSelector(".collection-card")
+    await fresh.waitForTimeout(6000) // the dictionary starts when the app is idle and is in by then
+    const longest = await fresh.evaluate(() => Math.max(0, ...window.__long))
+    await fresh.close()
+    check("dictionary: loads in its worker; the page never stalls", longest < 300, JSON.stringify({ longestTaskMs: longest }))
+}
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

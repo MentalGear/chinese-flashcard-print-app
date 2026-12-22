@@ -41,6 +41,10 @@ const outdir = join(root, process.env.OUTDIR || "docs")
 
 await rm(outdir, { recursive: true, force: true })
 await $`bun build index.html --outdir ${outdir} --minify --splitting`.cwd(root)
+// The dictionary worker, its own file next to the page (dictionary.ts starts
+// it by this name): the dictionary is parsed and searched there, off the
+// page's main thread.
+await $`bun build dictionary-worker.ts --outdir ${outdir} --minify --target browser --entry-naming dictionary-worker.js`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
 // Tell GitHub Pages to serve the files as they are (no Jekyll processing).
 await writeFile(join(outdir, ".nojekyll"), "")

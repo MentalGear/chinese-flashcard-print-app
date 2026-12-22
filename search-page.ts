@@ -5,10 +5,9 @@
 // collection is drawn as usual; one that isn't is drawn dashed, with Add on
 // its edge. Add puts it in the collection at once (it turns solid, with
 // Undo); Done, Escape or leaving the page ends the search.
-import { dictionaryEntryFor, entries, entriesFor, getStatistics, loadDictionary, dictionaryReady } from "./dictionary.ts"
+import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
-import { search } from "./search.ts"
 import { saveState } from "./persist.ts"
 import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult } from "./render.ts"
 import { runTransition } from "./transitions.ts"
@@ -22,33 +21,44 @@ let inputTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Adds a word as a card the way the search always has: up to five
  *  meanings, "(...)" when there are more. */
-function cardFor(e: any): any {
-    const stats = getStatistics(e)
+function cardFor(e: Entry): any {
     let english = e.definitions.slice(0, 5).join("; ")
     if (e.definitions.length > 5) english += " (...)"
-    return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, english, hsk: stats?.hskLevel, addedAt: Date.now() }
+    return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, english, hsk: e.hsk, addedAt: Date.now() }
 }
 
-function found(): any[] {
-    const term = app.searchTerm.trim()
-    if (!term) return []
-    return search(term, entries, 100)
-        .filter((e: any) => {
-            if (/[a-zA-Z]/.test(e.simp)) return false
-            const stats = getStatistics(e)
-            if (!stats || stats.hskLevel > 6) return false
-            return app.currentFilterHsk === "all" || stats.hskLevel === app.currentFilterHsk
-        })
-        .slice(0, MAX_RESULTS)
-        // search() returns copies (with a score); the dictionary's own entry
-        // is what cards are matched against (dictionaryEntryFor).
-        .map((r: any) => entriesFor(r.simp, r.pinyin).find((x) => x.definitions === r.definitions) ?? r)
+// The dictionary searches in its worker. The page shows the last results it
+// has until the ones for what is typed now arrive, then draws again.
+type Results = { key: string; list: Entry[] }
+let results: Results | null = null
+let asking = "" // the search being answered
+let searchFailed = false
+const wanted = () => ({ term: app.searchTerm.trim(), hsk: app.currentFilterHsk as number | "all", key: `${app.searchTerm.trim()}\u0000${app.currentFilterHsk}` })
+function ask() {
+    const w = wanted()
+    if (asking === w.key) return
+    asking = w.key
+    searchDictionary(w.term, w.hsk, MAX_RESULTS).then(
+        (list) => {
+            if (asking !== w.key) return // typed on since
+            asking = ""
+            searchFailed = false
+            results = { key: w.key, list }
+            if (app.searching) renderMyCards()
+        },
+        (err) => {
+            if (asking === w.key) asking = ""
+            console.warn("Search failed:", err)
+            searchFailed = true
+            if (app.searching) renderMyCards()
+        },
+    )
 }
 
 // The results drawn last, by key. A key is the word plus its place among
 // entries with the same characters and reading (药 yào is two entries).
 const shown = new Map<string, any>()
-function keyOf(e: any): string {
+function keyOf(e: Entry): string {
     const k = wordKey(e)
     const same = entriesFor(e.simp, e.pinyin)
     return same.length > 1 ? `${k}#${same.indexOf(e)}` : k
@@ -72,14 +82,13 @@ const note = (title: string, text: string) => `<div class="search-empty sr-note-
 /** The cards area while searching (render.ts draws it in place of the cards). */
 export function searchPageHtml(): string {
     if (!app.searchTerm.trim()) return note("Find words to add", "Search by English, pinyin or characters, then press Add on a word to put it in this collection.")
-    if (!dictionaryReady()) {
-        loadDictionary().then(
-            () => app.searching && renderMyCards(),
-            () => app.searching && renderMyCards(),
-        )
-        return note("Getting the dictionary…", "One moment.")
+    const w = wanted()
+    if (results?.key !== w.key) ask()
+    if (!results) {
+        if (searchFailed) return note("The dictionary didn't load", "Check the connection, then search again.")
+        return note(dictionaryReady() ? "Searching…" : "Getting the dictionary…", "One moment.")
     }
-    const list = found()
+    const list = results.list
     shown.clear()
     if (!list.length) {
         const where = app.currentFilterHsk === "all" ? "" : ` in HSK ${app.currentFilterHsk}`
@@ -138,6 +147,10 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
 ;(window as any).startSearch = () => {
     if (!app.currentCollection || app.searching) return
     loadDictionary().catch(() => {})
+    // to tell the collection's own words among the results (inCollection)
+    ensureEntriesFor(getMyCards()).catch((err) => console.warn("Dictionary lookup failed:", err))
+    results = null
+    searchFailed = false
     runTransition(() => {
         app.searching = true
         app.searchTerm = ""
@@ -160,6 +173,8 @@ export function endSearch(animate = true) {
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        results = null
+        asking = ""
         if (app.currentView === "collection") renderMyCards()
     }
     if (animate) runTransition(end, "cards")
