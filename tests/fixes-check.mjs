@@ -270,7 +270,7 @@ const word = await page.evaluate(() => {
 })
 if (word) {
     await page.mouse.click(word.x, word.y); await page.waitForTimeout(900)
-    const f = await page.evaluate(() => ({ cls: document.activeElement?.className || "", val: document.activeElement?.value }))
+    const f = await page.evaluate(() => ({ cls: document.activeElement?.className || "", val: document.activeElement?.textContent }))
     check("tapping a meaning puts the cursor in that meaning", f.cls.includes("ce-def-text") && f.val === word.text, JSON.stringify(f))
     await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 } else check("tapping a meaning puts the cursor in that meaning", false, "no meaning on the card")
@@ -304,7 +304,7 @@ await def.fill("my own words")
 await page.locator(".ce-def .ce-restore").first().click()
 const shownOriginal = await page.locator(".ce-def .ce-orig-value").first().textContent()
 await page.locator(".ce-def .ce-orig-use").first().click()
-check("editing: ↺ shows the original and restores it", hiddenAtFirst && shownOriginal === original && (await def.inputValue()) === original, `${original}`)
+check("editing: ↺ shows the original and restores it", hiddenAtFirst && shownOriginal === original && (await def.textContent()) === original, `${original}`)
 await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 
 // 24. Quiz: an answer counts toward the schedule.
@@ -327,7 +327,7 @@ await page.evaluate(() => window.renderMyCards ? window.renderMyCards() : docume
 await page.evaluate(() => { document.querySelector("#view-btn-list")?.click() }); await page.waitForTimeout(700)
 const afterRedraw = await page.evaluate(() => ({
     open: !!document.querySelector("#my-cards-grid .is-editing.is-open"),
-    note: document.querySelector("#ce-note")?.value,
+    note: document.querySelector("#ce-note")?.textContent,
 }))
 await page.evaluate(() => { document.querySelector("#view-btn-card")?.click() }); await page.waitForTimeout(700)
 check("editing: a redraw keeps the editor open and the typing", afterRedraw.open && afterRedraw.note === "typed before a redraw", JSON.stringify(afterRedraw))
@@ -401,9 +401,9 @@ await page.evaluate(() => window.closePrintDialog()); await page.waitForTimeout(
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
 const ids2 = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .card-wrapper")].map((w) => w.dataset.id))
 await page.locator(`#my-cards-grid [data-id="${ids2[0]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(800)
-const firstPinyin = await page.inputValue("#my-cards-grid .is-editing .ce-pinyin")
+const firstPinyin = await page.textContent("#my-cards-grid .is-editing .ce-pinyin")
 await page.locator(`#my-cards-grid [data-id="${ids2[1]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(900)
-const second = await page.evaluate((id) => { const ed = document.querySelector(`#my-cards-grid [data-id="${id}"] .is-editing`); return { pinyin: ed?.querySelector(".ce-pinyin")?.value, original: ed?.querySelector(".ce-pinyin")?.dataset.original } }, ids2[1])
+const second = await page.evaluate((id) => { const ed = document.querySelector(`#my-cards-grid [data-id="${id}"] .is-editing`); return { pinyin: ed?.querySelector(".ce-pinyin")?.textContent, original: ed?.querySelector(".ce-pinyin")?.dataset.original } }, ids2[1])
 await page.keyboard.press("Escape"); await page.waitForTimeout(600)
 check("editing: the next card opened shows its own text", !!second.pinyin && second.pinyin === second.original && second.pinyin !== firstPinyin, `${firstPinyin} → ${JSON.stringify(second)}`)
 
@@ -456,7 +456,7 @@ check("transitions: none while a dialog opens over the editor", vtWithDialog ===
 
 // 33. ↺ sits beside its field (pinyin and meanings), in cards and in rows.
 const besideCheck = async () => page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-restorable")].map((row) => {
-    const input = row.querySelector("input.ce-input"), btn = row.querySelector(".ce-restore")
+    const input = row.querySelector(".ce-text"), btn = row.querySelector(".ce-restore")
     if (!input || !btn || btn.hidden) return null
     const a = input.getBoundingClientRect(), b = btn.getBoundingClientRect()
     return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 6 && b.left >= a.right - 1
@@ -547,6 +547,32 @@ await page.waitForTimeout(900)
 const held = await page.evaluate(() => document.querySelectorAll("#my-cards-grid .is-editing").length)
 await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 check("touch: tap hints, hold opens the editor", tapped.editing === 0 && tapped.hint && held === 1, JSON.stringify({ tapped, held }))
+
+// 39. Entering edit mode moves no text: every line (hanzi, labels, pinyin,
+// meanings) is where it was, measured on the text itself.
+await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(600)
+await page.evaluate(() => document.querySelector("#view-btn-card")?.click()); await page.waitForTimeout(400)
+const textLines = (sel) => page.evaluate((sel) => {
+    const card = document.querySelector(sel)
+    if (!card) return null
+    const base = card.getBoundingClientRect()
+    const out = []
+    const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && !n.parentElement.closest(".ce-reveal, .card-speak, .hsk-badge, button") ? 1 : 2) })
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const r = document.createRange(); r.selectNodeContents(n)
+        const b = r.getBoundingClientRect()
+        out.push([n.textContent.trim().slice(0, 12), Math.round((b.left - base.left) * 2) / 2, Math.round((b.top - base.top) * 2) / 2])
+    }
+    return out
+}, sel)
+const cardSel = "#my-cards-grid .card-wrapper[data-id] .ui-card-combined"
+const viewLines = await textLines(cardSel)
+const shiftId = await page.getAttribute("#my-cards-grid .card-wrapper[data-id]", "data-id")
+await page.evaluate((id) => window.openEditModal(id), shiftId); await page.waitForTimeout(900)
+const editLines = await textLines(`#my-cards-grid [data-id="${shiftId}"] .ui-card-combined`)
+await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+const moved = (viewLines ?? []).filter(([t, x, y]) => { const e = editLines?.find((l) => l[0] === t); return !e || Math.abs(e[1] - x) > 0.5 || Math.abs(e[2] - y) > 0.5 })
+check("editing: no text moves when the editor opens", !!viewLines?.length && moved.length === 0, moved.length ? JSON.stringify(moved.map(([t, x, y]) => [t, x, y, editLines?.find((l) => l[0] === t)?.slice(1)])) : `${viewLines?.length} lines`)
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))

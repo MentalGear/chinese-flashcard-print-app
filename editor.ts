@@ -53,8 +53,8 @@ function meaningsEditorHtml(c: any): string {
                   const on = c.selectedDefs ? c.selectedDefs.includes(i) : true
                   const text = c.definitionOverrides?.[i] || d
                   return `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}">
-                    <input type="checkbox" class="ce-def-check" data-index="${i}" ${on ? "checked" : ""} aria-label="Show this meaning on the card">
-                    <input type="text" class="ce-input ce-def-text" data-index="${i}" data-original="${esc(d)}" value="${esc(text)}" aria-label="Meaning ${i + 1}">
+                    <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${i}" aria-checked="${on}" aria-label="Show this meaning on the card"></span>
+                    <span class="ce-text ce-def-text" data-index="${i}" data-original="${esc(d)}" ${editableAttrs(`Meaning ${i + 1}`)}>${esc(text)}</span>
                     ${restoreHtml(d, text)}
                   </li>`
               })
@@ -70,13 +70,73 @@ const restoreHtml = (original: string, current: string) =>
     `<button type="button" class="ce-restore" data-ce="restore" title="Original: ${esc(original)}" aria-label="Show the original: ${esc(original)}" aria-expanded="false" ${current.trim() === original.trim() ? "hidden" : ""}>↺</button>
      <div class="ce-orig" hidden><span class="ce-orig-label">Original</span> <span class="ce-orig-value">${esc(original)}</span><button type="button" class="ce-orig-use" data-ce="use-original">Restore</button></div>`
 
+// ── Fields: the card's own text, made editable ─────────────────────────────
+// A field in the editor is the same kind of element, with the same classes
+// and sizes, as the text the card shows: a <div> or <span> that becomes
+// editable, not a form control put in its place. Form controls are drawn by
+// each browser in its own way (padding, line height, vertical centring), so
+// a text line and an input can only be matched per browser; the same element
+// is the same in every browser, and nothing moves when editing starts.
+// Underlines are painted (a background), never borders, for the same reason.
+const EDITABLE = (() => {
+    const d = document.createElement("div")
+    d.contentEditable = "plaintext-only"
+    return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"
+})()
+const editableAttrs = (label: string, multiline = false) =>
+    `contenteditable="${EDITABLE}" role="textbox" aria-label="${label}" spellcheck="false"${multiline ? ' aria-multiline="true"' : ""}`
+/** A field's text (a note keeps its line breaks). */
+export function fieldText(el: Element | null | undefined): string {
+    if (!el) return ""
+    const t = el.classList.contains("ce-note") ? (el as HTMLElement).innerText : (el.textContent ?? "")
+    return t.replace(/\u00a0/g, " ")
+}
+function setFieldText(el: Element, text: string) {
+    el.textContent = text
+}
+const isOn = (toggle: Element | null | undefined) => toggle?.getAttribute("aria-checked") === "true"
+function setOn(toggle: Element, on: boolean) {
+    toggle.setAttribute("aria-checked", String(on))
+    toggle.closest(".ce-def")?.classList.toggle("is-off", !on)
+}
+/** The caret in a field, as character offsets (null: not in it). */
+function caretIn(el: Element): [number, number] | null {
+    const sel = getSelection()
+    if (!sel?.rangeCount || !el.contains(sel.anchorNode)) return null
+    const r = sel.getRangeAt(0)
+    const before = document.createRange()
+    before.selectNodeContents(el)
+    before.setEnd(r.startContainer, r.startOffset)
+    const start = before.toString().length
+    return [start, start + r.toString().length]
+}
+/** Puts the caret at a character offset (clamped to the text). */
+function setCaret(el: HTMLElement, start: number, end = start) {
+    const at = (offset: number): [Node, number] => {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let left = offset
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const len = n.textContent?.length ?? 0
+            if (left <= len) return [n, left]
+            left -= len
+        }
+        return [el, el.childNodes.length]
+    }
+    const r = document.createRange()
+    r.setStart(...at(start))
+    r.setEnd(...at(Math.max(start, end)))
+    const sel = getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(r)
+}
+
 const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row ce-restorable">
-                    <input type="text" ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="ce-input ce-pinyin" value="${esc(c.customPinyin || c.pinyin || "")}" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}" autocomplete="off" spellcheck="false" aria-label="Pinyin">
+                    <div ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="card-field-value ce-text ce-pinyin" data-field="pinyin" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}; color: var(--primary)" ${editableAttrs("Pinyin")}>${esc(c.customPinyin || c.pinyin || "")}</div>
                     ${restoreHtml(c.pinyin || "", c.customPinyin || c.pinyin || "")}
                 </div>`
 
 const noteEditorHtml = (c: any, size: string) =>
-    `<textarea ${app.editingCollection ? "" : 'id="ce-note"'} class="ce-input ce-note" rows="1" placeholder="Add a note" aria-label="Note" style="font-size: ${size}">${esc(c.notes || "")}</textarea>`
+    `<div ${app.editingCollection ? "" : 'id="ce-note"'} class="card-field-value ce-text ce-note" data-field="note" data-placeholder="Add a note" style="font-size: ${size}; font-weight: normal; color: var(--secondary)" ${editableAttrs("Note", true)}>${esc(c.notes || "")}</div>`
 
 // Parts the card doesn't show when not editing (the buttons, an empty note)
 // slide open rather than appear at once: the layout grows a frame at a time,
@@ -117,31 +177,26 @@ export function keepEditorAcrossRedraw(): () => void {
     const title = document.querySelector<HTMLInputElement>("#collection-title-input")?.value
     const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
     const activeEd = active?.closest<HTMLElement>(".is-editing")
-    const fieldsOf = (ed: HTMLElement) => [...ed.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")]
-    const at = activeEd ? { id: idOf(activeEd), i: fieldsOf(activeEd).indexOf(active!), sel: [active!.selectionStart, active!.selectionEnd] } : null
+    const fieldsOf = (ed: HTMLElement) => [...ed.querySelectorAll<HTMLElement>(".ce-text, .ce-def-check")]
+    const activeField = active?.closest<HTMLElement>(".ce-text, .ce-def-check")
+    const at = activeEd && activeField ? { id: idOf(activeEd), i: fieldsOf(activeEd).indexOf(activeField), sel: caretIn(activeField) } : null
     const titleFocused = active?.id === "collection-title-input"
     if (!kept.size && title === undefined) return () => {}
     return () => {
         for (const now of editors()) {
             const edits = kept.get(idOf(now))
             if (!edits) continue
-            const pinyin = now.querySelector<HTMLInputElement>(".ce-pinyin")
-            if (pinyin) pinyin.value = edits.pinyin
-            const note = now.querySelector<HTMLTextAreaElement>(".ce-note")
-            if (note) {
-                note.value = edits.notes
-                fitNote(note)
-            }
-            const checks = now.querySelectorAll<HTMLInputElement>(".ce-def-check")
-            const texts = now.querySelectorAll<HTMLInputElement>(".ce-def-text")
+            const pinyin = now.querySelector(".ce-pinyin")
+            if (pinyin) setFieldText(pinyin, edits.pinyin)
+            const note = now.querySelector(".ce-note")
+            if (note) setFieldText(note, edits.notes)
+            const checks = now.querySelectorAll(".ce-def-check")
+            const texts = now.querySelectorAll(".ce-def-text")
             edits.defs.forEach((d, k) => {
-                if (checks[k]) {
-                    checks[k]!.checked = d.on
-                    checks[k]!.closest(".ce-def")?.classList.toggle("is-off", !d.on)
-                }
-                if (texts[k]) texts[k]!.value = d.text
+                if (checks[k]) setOn(checks[k]!, d.on)
+                if (texts[k]) setFieldText(texts[k]!, d.text)
             })
-            for (const f of now.querySelectorAll<HTMLInputElement>("input[data-original]")) {
+            for (const f of now.querySelectorAll<HTMLElement>(".ce-text[data-original]")) {
                 const field = f.closest(".ce-restorable")
                 if (field) showRestore(field, f)
             }
@@ -154,7 +209,7 @@ export function keepEditorAcrossRedraw(): () => void {
             const back = ed ? fieldsOf(ed)[at.i] : null
             if (back) {
                 back.focus({ preventScroll: true })
-                if ("setSelectionRange" in back) back.setSelectionRange(at.sel[0] ?? null, at.sel[1] ?? null)
+                if (at.sel && back.classList.contains("ce-text")) setCaret(back, at.sel[0], at.sel[1])
             }
         }
     }
@@ -179,10 +234,7 @@ export function startCollectionEditing() {
         .catch((err) => console.warn("Dictionary not loaded for editing:", err))
         .then(() => {
             if (!app.editingCollection) return
-            runTransition(() => {
-                renderMyCards()
-                document.querySelectorAll<HTMLTextAreaElement>("#my-cards-grid .ce-note").forEach(fitNote)
-            }, "edit")
+            runTransition(renderMyCards, "edit")
             requestAnimationFrame(() => requestAnimationFrame(() => app.editingCollection && open()))
         })
 }
@@ -225,7 +277,7 @@ export function cardEditorHtml(c: any): string {
             </div>
             <div class="card-field">
                 <div class="card-field-label">Translation</div>
-                <div class="english-ui" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
+                <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
             </div>
             ${(c.notes ? (h: string) => h : reveal)(`<div class="card-field" style="margin-top:5px">
                 <div class="card-field-label">Note</div>
@@ -281,8 +333,6 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     if (closingTimer) clearTimeout(closingTimer)
     closingTimer = null
     rerenderCards()
-    const note = document.querySelector<HTMLTextAreaElement>("#my-cards-grid .is-editing .ce-note")
-    if (note) fitNote(note)
     // Next frame: the extra parts slide open (CSS transition).
     requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -304,25 +354,22 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         const field = focus && fieldFor(ed, focus)
         if (field) {
             field.focus({ preventScroll: true })
-            const at = Math.min(focus!.offset, field.value.length)
-            field.setSelectionRange(at, at)
-        } else if (window.matchMedia?.("(pointer: fine)").matches) ed?.querySelector<HTMLInputElement>(".ce-pinyin")?.focus({ preventScroll: true })
+            setCaret(field, Math.min(focus!.offset, fieldText(field).length))
+        } else if (window.matchMedia?.("(pointer: fine)").matches) {
+            const pinyin = ed?.querySelector<HTMLElement>(".ce-pinyin")
+            pinyin?.focus({ preventScroll: true })
+            if (pinyin) setCaret(pinyin, fieldText(pinyin).length)
+        }
         else ed?.focus({ preventScroll: true })
     }, 360)
 }
 
-function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLInputElement | HTMLTextAreaElement | null {
+function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLElement | null {
     if (!ed) return null
     if (f.field === "pinyin") return ed.querySelector(".ce-pinyin")
     if (f.field === "note") return ed.querySelector(".ce-note")
-    const meanings = [...ed.querySelectorAll<HTMLInputElement>(".ce-def-text")]
-    return meanings.find((m) => m.value.trim() === f.text?.trim()) ?? meanings.find((m) => !m.closest(".is-off")) ?? null
-}
-
-// The note box is as tall as its text, like the note shown on the card.
-function fitNote(t: HTMLTextAreaElement) {
-    t.style.height = "auto"
-    t.style.height = `${t.scrollHeight + (t.offsetHeight - t.clientHeight)}px`
+    const meanings = [...ed.querySelectorAll<HTMLElement>(".ce-def-text")]
+    return meanings.find((m) => fieldText(m).trim() === f.text?.trim()) ?? meanings.find((m) => !m.closest(".is-off")) ?? null
 }
 
 const REVEAL_MS = 260 // matches .ce-reveal's transition in index.html
@@ -370,14 +417,15 @@ export function finishEditing(save: boolean, rerender = true) {
 
 export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[] }
 export function readEdits(ed: HTMLElement): CardEdits {
-    const texts = ed.querySelectorAll<HTMLInputElement>(".ce-def-text")
+    const texts = ed.querySelectorAll(".ce-def-text")
+    const oneLine = (el: Element | null | undefined) => fieldText(el).replace(/\s*\n\s*/g, " ").trim()
     return {
-        pinyin: ed.querySelector<HTMLInputElement>(".ce-pinyin")?.value.trim() ?? "",
-        notes: ed.querySelector<HTMLTextAreaElement>(".ce-note")?.value.trim() ?? "",
-        defs: [...ed.querySelectorAll<HTMLInputElement>(".ce-def-check")].map((c, k) => ({
+        pinyin: oneLine(ed.querySelector(".ce-pinyin")),
+        notes: fieldText(ed.querySelector(".ce-note")).trim(),
+        defs: [...ed.querySelectorAll<HTMLElement>(".ce-def-check")].map((c, k) => ({
             index: Number(c.dataset.index),
-            on: c.checked,
-            text: texts[k]?.value.trim() ?? "",
+            on: isOn(c),
+            text: oneLine(texts[k]),
         })),
     }
 }
@@ -444,10 +492,10 @@ function toggleHiddenNow(id: string | undefined) {
 }
 
 // ↺ shows while a field's value differs from the original.
-function showRestore(field: Element, input: HTMLInputElement) {
+function showRestore(field: Element, input: HTMLElement) {
     const btn = field.querySelector<HTMLElement>(".ce-restore")
     const panel = field.querySelector<HTMLElement>(".ce-orig")
-    const differs = input.value.trim() !== (input.dataset.original || "").trim()
+    const differs = fieldText(input).trim() !== (input.dataset.original || "").trim()
     if (btn) btn.hidden = !differs
     if (panel && !differs) {
         panel.hidden = true
@@ -478,30 +526,59 @@ export function setupCardEditor() {
             if (!panel.hidden) panel.querySelector<HTMLElement>(".ce-orig-use")?.focus()
         } else if (action === "use-original") {
             const field = btn.closest(".ce-restorable")
-            const input = field?.querySelector<HTMLInputElement>("input[data-original]")
+            const input = field?.querySelector<HTMLElement>(".ce-text[data-original]")
             if (!field || !input) return
-            input.value = input.dataset.original || ""
+            setFieldText(input, input.dataset.original || "")
             showRestore(field, input)
             input.focus()
+            setCaret(input, fieldText(input).length)
         }
     })
     grid.addEventListener("input", (e) => {
-        const t = e.target as HTMLInputElement
-        if (t.classList.contains("ce-note")) fitNote(t as unknown as HTMLTextAreaElement)
+        const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-text")
+        if (!t) return
+        // Emptied by the browser, a field may keep a stray <br>: then it
+        // isn't :empty, and its placeholder wouldn't show.
+        if (!fieldText(t).trim() && t.innerHTML !== "") t.innerHTML = ""
         const field = t.dataset.original !== undefined ? t.closest(".ce-restorable") : null
         if (field) showRestore(field, t)
-        if (t.classList.contains("ce-def-check")) t.closest(".ce-def")?.classList.toggle("is-off", !t.checked)
+    })
+    // A meaning's toggle: shown on the card or not (click, Space, Enter).
+    const toggle = (el: HTMLElement) => setOn(el, !isOn(el))
+    grid.addEventListener("click", (e) => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-def-check")
+        if (t) toggle(t)
     })
     grid.addEventListener("keydown", (e) => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-def-check")
+        if (t && (e.key === " " || e.key === "Enter")) {
+            e.preventDefault()
+            e.stopPropagation()
+            toggle(t)
+        }
+    })
+    // Fields take plain text only (where the browser has no plaintext-only).
+    grid.addEventListener("paste", (e) => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-text")
+        if (!t || EDITABLE === "plaintext-only") return
+        e.preventDefault()
+        const text = e.clipboardData?.getData("text/plain") ?? ""
+        document.execCommand("insertText", false, t.classList.contains("ce-note") ? text : text.replace(/\s*\n\s*/g, " "))
+    })
+    grid.addEventListener("keydown", (e) => {
+        const target = e.target as HTMLElement
+        // Enter in a one-line field (pinyin, a meaning) never adds a line:
+        // it saves the card (or, editing the whole collection, does nothing).
+        const oneLineField = target.closest(".ce-text:not(.ce-note)")
+        if (e.key === "Enter" && oneLineField && !e.isComposing) e.preventDefault()
         if (!app.editingCardId) return
-        const inEditor = (e.target as HTMLElement).closest(".is-editing")
+        const inEditor = target.closest(".is-editing")
         if (!inEditor) return
         if (e.key === "Escape") {
             e.preventDefault()
             e.stopPropagation()
             finishEditing(false)
-        } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).type === "text") {
-            e.preventDefault()
+        } else if (e.key === "Enter" && oneLineField && !e.isComposing) {
             finishEditing(true)
         }
     })
