@@ -1,3 +1,4 @@
+import { canSay, sayWord } from "./audio.ts"
 import { renderProgress } from "./progress.ts"
 import { loadLog, onLogChange } from "./reviewlog.ts"
 import { renderBars } from "./bars.ts"
@@ -237,8 +238,8 @@ export async function init() {
     app.showCutLines = localStorage.getItem(PREF_KEYS.cutLines) === "1"
     if (localStorage.getItem(PREF_KEYS.printSize) === "a8") app.printSize = "a8"
     if (localStorage.getItem(PREF_KEYS.printOrientation) === "landscape") app.printOrientation = "landscape"
-    // Speaker buttons show only where a Chinese voice is installed.
-    chineseVoice().then((v) => document.documentElement.classList.toggle("has-voice", !!v))
+    // Speaker buttons show where words can be said: recordings, or a Chinese voice.
+    canSay().then((v) => document.documentElement.classList.toggle("has-voice", v))
     // iOS can't print from a web app: PDF only, Print buttons hidden.
     if (isIOS()) {
         document.body.classList.add("is-ios")
@@ -375,7 +376,7 @@ export function setupDelegatedActions() {
         },
         speak: (el) => {
             const card = getMyCards().find((c) => c.id === el.closest<HTMLElement>("[data-id]")?.dataset.id)
-            if (card) speak(card.simp)
+            if (card) sayWord(card.simp)
         },
         // Choosing cards to print: a tap anywhere on the card picks it.
         "select-card": (el) => {

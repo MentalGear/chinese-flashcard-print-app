@@ -5,7 +5,8 @@
 - Backup export and import (merged card by card)
 - Card customization: pinyin and meanings, with the dictionary's originals one tap away
 - Study: swipe cards with spaced repetition (FSRS), and a multiple-choice quiz
-- Audio: the browser's Mandarin voices, with a voice and speed choice in Settings → Voice
+- Audio: recorded words from audio-cmn where available, else the browser's Mandarin voices, with a voice and speed choice in Settings → Voice
+- The dictionary in a Web Worker (no main-thread stalls)
 - Sync between devices without accounts (pairing code, encrypted through Nostr relays)
 - Themes, text sizes, hanzi styles, list and card views
 - Searching and adding in the page, topic collections, the Progress page and review log, study sounds

@@ -21,6 +21,7 @@ export const PREF_KEYS = {
     printSession: "chinese-flashcards-print-session",
     voice: "chinese-cards-voice",
     voiceRate: "chinese-cards-voice-rate",
+    recorded: "chinese-cards-recorded-voice", // "off": always the device's voice
 } as const
 
 // Card sizes on an A4 page: the one definition used by the print layout, the

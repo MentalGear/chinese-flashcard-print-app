@@ -1,3 +1,4 @@
+import { canSay, recordedWords, recordingsOn, setRecordingsOn, trySample } from "./audio.ts"
 import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
@@ -36,6 +37,7 @@ interface Draft {
     sizes?: Record<SizeField, number>
     voice?: string // "auto" or a voiceURI
     rate?: number
+    recorded?: boolean // recorded voice where available (audio.ts)
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
@@ -48,6 +50,7 @@ const shown = {
     sizes: () => draft?.sizes ?? textSizes.screen,
     voice: () => draft?.voice ?? voicePref(),
     rate: () => draft?.rate ?? ratePref(),
+    recorded: () => draft?.recorded ?? recordingsOn(),
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
@@ -59,7 +62,7 @@ function changeDraft(change: Draft, crossfade = false) {
     else apply()
 }
 // Voice and speed have no look: they only change the draft.
-function changeVoiceDraft(change: Pick<Draft, "voice" | "rate">) {
+function changeVoiceDraft(change: Pick<Draft, "voice" | "rate" | "recorded">) {
     draft = { ...draft, ...change }
 }
 // The draft's look, on one element (the Settings dialog). Only the values
@@ -105,6 +108,10 @@ function refreshAppearanceControls() {
     if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
+    if (d.recorded !== undefined) {
+        setRecordingsOn(d.recorded)
+        canSay().then((v) => document.documentElement.classList.toggle("has-voice", v))
+    }
     if (d.sizes) {
         textSizes.screen = d.sizes
         localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
@@ -611,14 +618,17 @@ export function fitPreviewFrames() {
 }
 
 // ── Settings → Voice ────────────────────────────────────────────────────────
+let recordedCount = 0
 function renderVoicePanel() {
     const box = document.getElementById("voice-panel")
-    if (box) box.innerHTML = voicePanelHtml(shown.voice(), shown.rate())
+    if (box) box.innerHTML = voicePanelHtml(shown.voice(), shown.rate(), shown.recorded(), recordedCount)
+    if (!recordedCount) recordedWords().then((w) => { recordedCount = w.size; if (w.size && document.getElementById("settings-voice")?.hidden === false) renderVoicePanel() })
 }
 const voicePanel = document.getElementById("voice-panel")
 voicePanel?.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement
     if (t.name === "voice-choice") changeVoiceDraft({ voice: t.value })
+    if (t.id === "voice-recorded") changeVoiceDraft({ recorded: (t as HTMLInputElement).checked })
 })
 voicePanel?.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement
@@ -634,7 +644,8 @@ voicePanel?.addEventListener("click", (e) => {
     if (!b) return
     e.preventDefault() // inside a label: don't also pick the voice
     const which = b.dataset.try!
-    speak(SAMPLE_TEXT, { voice: which === "current" ? shown.voice() : which, rate: shown.rate() })
+    if (which === "recording") trySample("学习", shown.rate())
+    else speak(SAMPLE_TEXT, { voice: which === "current" ? shown.voice() : which, rate: shown.rate() })
 })
 // The list fills in late in some browsers.
 if ("speechSynthesis" in window)

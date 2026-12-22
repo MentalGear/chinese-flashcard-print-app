@@ -1052,6 +1052,36 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     check("dictionary: loads in its worker; the page never stalls", longest < 300, JSON.stringify({ longestTaskMs: longest }))
 }
 
+// Recorded audio (audio.ts): a word with a recording plays it; a word left
+// out (several readings: 上 shàng/shǎng) or a clip that fails falls back to
+// the device's voice. The test browser has no internet: jsDelivr is played
+// by a route with a short MP3 (tests/fixtures/clip.mp3), sent with CORS.
+{
+    const { readFileSync } = await import("node:fs")
+    const mp3 = readFileSync(new URL("./fixtures/clip.mp3", import.meta.url))
+    let failClips = false
+    const asked = []
+    await context.route(/cdn\.jsdelivr\.net\/gh\/hugolpz\/audio-cmn@/, (route) => {
+        asked.push(decodeURIComponent(route.request().url().split("/").pop()))
+        return failClips ? route.abort() : route.fulfill({ status: 200, body: mp3, headers: { "Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*" } })
+    })
+    // through the card's own speaker button, as a person would
+    await page.evaluate(() => { window.openCollection("Studied long ago"); window.setCollectionView("card") }); await page.waitForTimeout(700)
+    const press = async (word) => {
+        await page.evaluate(() => { window.__lastSaid = null })
+        const card = page.locator("#my-cards-grid .card-wrapper", { hasText: word }).first()
+        await card.locator("[data-action=speak]").first().click()
+        await page.waitForFunction(() => window.__lastSaid !== null, null, { timeout: 4000 }).catch(() => {})
+        return page.evaluate(() => window.__lastSaid?.how ?? "nothing")
+    }
+    const xiexie = await press("谢谢") // 你好 has no recording in audio-cmn
+    failClips = true
+    const failed = await press("朋友")
+    failClips = false
+    await context.unroute(/cdn\.jsdelivr\.net/)
+    check("recorded audio: a recording where there is one, else the device's voice", xiexie === "recording" && failed !== "recording" && asked.includes("cmn-谢谢.mp3"), JSON.stringify({ xiexie, failed, asked }))
+}
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
