@@ -16,6 +16,7 @@
 // missed card is asked once more at the end of the round.
 //
 // Keys: 1–4 choose, Enter or Space goes on, S says the word.
+import { recordedWords, recordingsOn, sayWord } from "./audio.ts"
 import { cardMainMeanings } from "./meanings.ts"
 import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
@@ -48,7 +49,10 @@ interface Quiz {
     all: boolean
 }
 let quiz: Quiz | null = null
-let hasVoice = false
+let hasVoice = false // a Chinese voice on this device
+let recorded = new Set<string>() // words with a recording (audio.ts), when recordings are on
+/** Whether this word can be said: its recording, or the device's voice. */
+const sayable = (c: any) => hasVoice || recorded.has(c.simp)
 let advanceTimer: ReturnType<typeof setTimeout> | null = null
 
 const $ = (id: string) => document.getElementById(id)
@@ -94,7 +98,7 @@ function distractors(card: any, kind: QuizKind, cards: any[]): string[] {
 
 function question(card: any, kinds: QuizKind[], cards: any[]): Question | null {
     for (const kind of shuffle([...kinds])) {
-        if (kind === "listen" && !hasVoice) continue
+        if (kind === "listen" && !sayable(card)) continue
         const right = kind === "meaning" ? meaningsOf(card)[0] : kind === "tones" ? readable(pinyinOf(card)) : card.simp
         if (!right) continue
         const wrong = distractors(card, kind, cards)
@@ -115,14 +119,16 @@ export async function startQuiz(all = false) {
     stage.innerHTML = `<p class="quiz-loading">Getting the questions ready…</p>`
     const cards = studyPool().filter(inUse)
     const pick = sessionCards(studyPool(), all).slice(0, QUIZ_LENGTH)
-    const [voice, fetched] = await Promise.all([
+    const [voice, words, fetched] = await Promise.all([
         chineseVoice(),
+        recordingsOn() ? recordedWords() : Promise.resolve(new Set<string>()),
         Promise.all(pick.map((c) => quizPool(c.simp, c.hsk, 60).then((list) => [c.id, list.map(asCard)] as const))).catch((err) => {
             console.warn("Quiz: dictionary not loaded", err) // the collection's own words still make wrong answers
             return []
         }),
     ])
     hasVoice = !!voice
+    recorded = words
     pools = new Map(fetched)
     const kinds = quizKinds()
     const questions = pick.map((c) => question(c, kinds, cards)).filter((q): q is Question => !!q)
@@ -181,7 +187,7 @@ function draw() {
               ? `<button type="button" class="quiz-listen" data-quiz="speak" aria-label="Hear it again">${speakerIcon}<span>Hear it again</span></button>`
               : big
     const hear =
-        hasVoice && item.kind !== "listen"
+        sayable(c) && item.kind !== "listen"
             ? `<button type="button" class="sc-speak quiz-hear" data-quiz="speak" title="Hear it (S)">${speakerIcon}<span>Hear it</span></button>`
             : ""
     const optionHtml = item.options
@@ -201,7 +207,7 @@ function draw() {
         <div class="quiz-next">${answered ? nextHtml() : ""}</div>
         <p class="quiz-live" aria-live="polite">${answered ? esc(liveText()) : ""}</p>
     </div>`
-    if (!answered && item.kind === "listen") speak(c.simp)
+    if (!answered && item.kind === "listen") sayWord(c.simp)
     if (answered) stage.querySelector<HTMLElement>('[data-quiz="next"]')?.focus({ preventScroll: true })
 }
 
@@ -268,7 +274,7 @@ function choose(i: number) {
     }
     playCue(right ? "known" : "again")
     // The pinyin shows now: say the word, if that's switched on.
-    if (sayOnPinyin() && hasVoice && item.kind !== "listen") speak(item.card.simp)
+    if (sayOnPinyin() && sayable(item.card) && item.kind !== "listen") sayWord(item.card.simp)
     reveal()
     if (right) advanceTimer = setTimeout(next, 900)
 }
@@ -344,7 +350,7 @@ document.getElementById("study-modal")?.addEventListener("click", (e) => {
     else if (what === "next") next()
     else if (what === "speak") {
         const item = quiz.questions[quiz.at]
-        if (item) speak(item.card.simp)
+        if (item) sayWord(item.card.simp)
     } else if (what === "again") startQuiz(quiz.all)
     else if (what === "all") startQuiz(true)
 })
@@ -362,7 +368,7 @@ document.addEventListener("keydown", (e) => {
         next()
     } else if (e.key === "s" || e.key === "S") {
         e.preventDefault()
-        speak(item.card.simp)
+        sayWord(item.card.simp)
     }
 })
 

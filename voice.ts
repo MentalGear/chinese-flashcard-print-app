@@ -117,7 +117,7 @@ function detail(v: SpeechSynthesisVoice): string {
     return `${REGION_TEXT[region(v)]} · ${v.localService ? "on this device" : "online, needs internet"}`
 }
 
-export function voicePanelHtml(choice: string, rate: number): string {
+export function voicePanelHtml(choice: string, rate: number, recorded: boolean, recordedCount: number): string {
     const voices = mandarinVoices()
     const auto = resolveVoice("auto")
     const ratePct = Math.round(rate * 100)
@@ -142,6 +142,16 @@ export function voicePanelHtml(choice: string, rate: number): string {
             <p>In Microsoft Edge, its online Chinese voices work without installing anything.</p>
           </div>`
     return `
+        <div class="ap-group">
+            <div class="voice-recorded">
+                <label class="voice-recorded-label" for="voice-recorded">
+                    <span class="voice-name">Recorded voice where available</span>
+                    <span class="voice-sub">A person says the word${recordedCount ? ` (${recordedCount.toLocaleString("en")} words recorded for audio-cmn)` : ""}; the voice below says the rest.</span>
+                </label>
+                <button type="button" class="voice-try" data-try="recording" aria-label="Hear a recording">${SPEAKER}</button>
+                <input type="checkbox" role="switch" class="switch" id="voice-recorded"${recorded ? " checked" : ""}>
+            </div>
+        </div>
         <div class="ap-group">
             <p class="ap-label" id="voice-label">Voice</p>
             ${list}

@@ -5,13 +5,18 @@
 // fonts address used by index.html. In development (VERSION
 // "dev") every request goes to the network first, so code changes show up
 // on reload.
-const VERSION = "45ceff73c88a";
-const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./dictionary-worker.js","./favicon-fx3qbtt6.ico","./html2canvas-8d0874sq.js","./index-a58anx71.js","./index-fd4pxp0q.js","./index-jef20mh4.js","./index.es-24r26m29.js","./index.html","./jsQR-jjys8g9e.js","./jspdf.es.min-ze93rfx5.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
+const VERSION = "bbbc725d1027";
+const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker.js","./favicon-fx3qbtt6.ico","./html2canvas-41xcyg5k.js","./index-e15pargx.js","./index-fd4pxp0q.js","./index-jef20mh4.js","./index.es-a10km1vj.js","./index.html","./jsQR-jsf0prn2.js","./jspdf.es.min-19arfr0m.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
 
 const CACHE_NAME = `chinese-cards-${VERSION}`;
 const FONT_CACHE = "chinese-cards-fonts";
 const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&family=Noto+Sans+SC:wght@400;700&family=Noto+Serif+SC:wght@500&display=swap";
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
+// Recorded words (audio.ts): kept the first time each plays, so it plays
+// offline after. Each address is pinned to one commit of audio-cmn, so a
+// kept clip is never out of date; the cache outlives app updates.
+const AUDIO_CACHE = "chinese-cards-audio";
+const isClip = (url) => url.hostname === "cdn.jsdelivr.net" && url.pathname.startsWith("/gh/hugolpz/audio-cmn@");
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -39,7 +44,7 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE)
+          .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE && key !== AUDIO_CACHE)
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
@@ -84,6 +89,16 @@ async function fontRequest(request) {
   return cached || update;
 }
 
+async function clipRequest(request) {
+  const cache = await caches.open(AUDIO_CACHE);
+  const cached = await cache.match(request.url);
+  if (cached) return cached;
+  const res = await fetch(request);
+  // Only whole, readable answers (the page fetches clips with CORS).
+  if (res.ok && res.status === 200) cache.put(request.url, res.clone());
+  return res;
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -91,6 +106,10 @@ self.addEventListener("fetch", (event) => {
 
   if (FONT_HOSTS.includes(url.hostname)) {
     event.respondWith(fontRequest(request));
+    return;
+  }
+  if (isClip(url)) {
+    event.respondWith(clipRequest(request));
     return;
   }
   if (url.origin !== self.location.origin) return;
