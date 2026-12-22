@@ -5,7 +5,7 @@ import { PREF_KEYS } from "./prefs.ts"
 import { ICON_ARROW_LEFT, ICON_EDIT, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
-import { cardEditorHtml, rowEditorHtml } from "./editor.ts"
+import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
 
 // `preview` cards (in Settings) are not clickable and take no part in view
 // transitions, so their names never clash with the real card's.
@@ -292,6 +292,14 @@ export const listToolbar = () => `<div class="cl-toolbar">
 }
 
 export function renderMyCards() {
+    const restoreEditor = keepEditorAcrossRedraw()
+    try {
+        drawMyCards()
+    } finally {
+        restoreEditor()
+    }
+}
+function drawMyCards() {
     const grid = document.getElementById("my-cards-grid")
     const barStart = document.getElementById("bottombar-start")
     const barDefault = document.getElementById("bottombar-default")
@@ -321,9 +329,8 @@ export function renderMyCards() {
                 ? `${totalCardsCount} cards (${hiddenCardsCount} hidden)`
                 : `${totalCardsCount} cards`
 
-        if (app.showHiddenCards) {
-            countText = "Show Active Cards"
-        }
+        // Showing hidden cards: the subtitle says what is shown.
+        if (app.showHiddenCards) countText = `${hiddenCardsCount} hidden ${hiddenCardsCount === 1 ? "card" : "cards"}`
 
         header.classList.add("ch")
         const hiddenToggle =
@@ -412,9 +419,10 @@ export function updateToggles() {
             const fontHtml =
                 app.currentView === "collection"
                     ? uiIconButton(
-                          `<span style="font-size: 1.4rem;">${label}</span>`,
+                          // Drawn in the current hanzi style, so the button shows it.
+                          `<span style="font-size: 1.4rem; font-family: var(--font-chinese), var(--font-head);">${label}</span>`,
                           "window.cycleChineseFont()",
-                          "Switch hanzi style (Clean / Book)",
+                          document.documentElement.style.getPropertyValue("--font-chinese").includes("book") ? "Hanzi style: Book. Switch to Clean" : "Hanzi style: Clean. Switch to Book",
                           "",
                           "btn-font-toggle",
                       )

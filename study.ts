@@ -18,24 +18,39 @@ import { ICON_SPEAKER, esc } from "./ui.ts"
 import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./dialogs.ts"
 import { saveState } from "./persist.ts"
 import { answerCard, chineseVoice, countDue, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
-import { startQuiz, stopQuiz } from "./quiz.ts"
+import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setStudyMode, studyMode, type StudyMode } from "./study-prefs.ts"
 
 // ── Mode and options ─────────────────────────────────────────────────────────
 
+// Options belong to the mode: Cards has the audio switch; Quiz adds which
+// kinds of question to ask. The panel closes on a mode switch, a click
+// outside it, or Escape.
 ;(window as any).setStudyMode = (m: StudyMode) => {
+    closeStudyOptions()
     if (m === studyMode() && $("study-modal")?.classList.contains("open")) return
     setStudyMode(m)
     ;(window as any).openStudy(false)
 }
+const SPEAKER = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`
 function renderStudyOptions() {
+    const quizMode = studyMode() === "quiz"
     const say = $("opt-say") as HTMLInputElement | null
     if (say) say.checked = sayOnPinyin()
+    const sayName = $("opt-say-name")
+    if (sayName) sayName.textContent = quizMode ? "Say the word after each answer" : "Say the word when its pinyin shows"
+    const quizPart = $("so-quiz")
+    if (quizPart) quizPart.hidden = !quizMode
+    const note = $("so-kinds-note")
+    if (note) note.textContent = ""
     const on = quizKinds()
     const box = $("opt-kinds")
     if (box)
         box.innerHTML = QUIZ_KINDS.map(
-            (k) => `<label class="study-opt"><input type="checkbox" data-kind="${k.id}" ${on.includes(k.id) ? "checked" : ""}> ${k.label}</label>`,
+            (k) => `<button type="button" class="so-kind" data-kind="${k.id}" aria-pressed="${on.includes(k.id)}">
+                <span class="so-kind-name">${k.name}</span>
+                <span class="so-kind-eg">${k.ask ? `<span${/[\u4e00-\u9fff]/.test(k.ask) ? ' class="zh"' : ""}>${k.ask}</span>` : SPEAKER}<span aria-hidden="true">→</span><span${/[\u4e00-\u9fff]/.test(k.answer) ? ' class="zh"' : ""}>${k.answer}</span></span>
+            </button>`,
         ).join("")
 }
 ;(window as any).toggleStudyOptions = () => {
@@ -50,17 +65,42 @@ function closeStudyOptions() {
     if (panel) panel.hidden = true
     $("study-options-btn")?.setAttribute("aria-expanded", "false")
 }
+const optionsOpen = () => $("study-options")?.hidden === false
 ;(window as any).setSayOption = (on: boolean) => setSayOnPinyin(on)
-document.getElementById("opt-kinds")?.addEventListener("change", (e) => {
-    const box = e.target as HTMLInputElement
-    const checked = [...document.querySelectorAll<HTMLInputElement>("#opt-kinds input:checked")].map((i) => i.dataset.kind!)
-    // At least one kind stays on.
-    if (!checked.length) {
-        box.checked = true
+document.getElementById("opt-kinds")?.addEventListener("click", (e) => {
+    const tile = (e.target as HTMLElement).closest<HTMLElement>(".so-kind")
+    if (!tile) return
+    const note = $("so-kinds-note")
+    const turningOff = tile.getAttribute("aria-pressed") === "true"
+    const pressed = [...document.querySelectorAll<HTMLElement>('#opt-kinds .so-kind[aria-pressed="true"]')]
+    if (turningOff && pressed.length === 1) {
+        if (note) note.textContent = "Keep at least one kind of question."
         return
     }
-    setQuizKinds(checked as any)
+    tile.setAttribute("aria-pressed", String(!turningOff))
+    setQuizKinds([...document.querySelectorAll<HTMLElement>('#opt-kinds .so-kind[aria-pressed="true"]')].map((t) => t.dataset.kind!) as any)
+    const restarted = restartUnansweredQuiz()
+    if (note) note.textContent = restarted ? "" : "The next round uses these."
 })
+document.addEventListener("pointerdown", (e) => {
+    if (!optionsOpen()) return
+    const t = e.target as HTMLElement
+    if (t.closest("#study-options, #study-options-btn")) return
+    closeStudyOptions()
+})
+// Escape closes the panel first, then Study (caught before the app's own
+// Escape handling, which would close Study).
+window.addEventListener(
+    "keydown",
+    (e) => {
+        if (e.key !== "Escape" || !optionsOpen()) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        closeStudyOptions()
+        $("study-options-btn")?.focus()
+    },
+    true,
+)
 
 type Session = {
     collection: string

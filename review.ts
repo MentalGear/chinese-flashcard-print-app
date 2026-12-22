@@ -107,42 +107,5 @@ function shuffle<T>(a: T[]): T[] {
     return a
 }
 
-// ── Voice ───────────────────────────────────────────────────────────────────
-// A voice that can really speak Chinese, or null. The speech API exists in
-// every modern browser, but the installed voices are the device's: without a
-// Chinese one it says nothing or reads hanzi in the wrong language.
-let voicePending: Promise<SpeechSynthesisVoice | null> | null = null
-const pickVoice = () => speechSynthesis.getVoices().find((v) => /^(zh|cmn)\b/i.test(v.lang)) ?? null
-export function chineseVoice(): Promise<SpeechSynthesisVoice | null> {
-    if (!("speechSynthesis" in window)) return Promise.resolve(null)
-    if (voicePending) return voicePending
-    const now = pickVoice()
-    if (now || speechSynthesis.getVoices().length > 0) return (voicePending = Promise.resolve(now))
-    // An empty list means "not loaded yet", not "none installed".
-    const loading = new Promise<SpeechSynthesisVoice | null>((resolve) => {
-        const done = (v: SpeechSynthesisVoice | null) => {
-            clearTimeout(timer)
-            speechSynthesis.removeEventListener("voiceschanged", onChange)
-            resolve(v)
-        }
-        const onChange = () => done(pickVoice())
-        const timer = setTimeout(() => done(null), 1500)
-        speechSynthesis.addEventListener("voiceschanged", onChange)
-    }).then((v) => {
-        if (!v) voicePending = null // a slow list is no proof that none exists
-        return v
-    })
-    voicePending = loading
-    return loading
-}
-export async function speak(text: string) {
-    const voice = await chineseVoice()
-    if (!voice) return false
-    speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.voice = voice
-    u.lang = voice.lang
-    u.rate = 0.85
-    speechSynthesis.speak(u)
-    return true
-}
+// Speech lives in voice.ts.
+export { chineseVoice, speak } from "./voice.ts"

@@ -3,7 +3,7 @@ import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish } from "./ui.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { confirmDialog, openOverlay, popDialogEntry, pushDialogEntry, setConfirmAction } from "./dialogs.ts"
+import { confirmDialog, onOverlayOpen, openOverlay, popDialogEntry, pushDialogEntry, setConfirmAction } from "./dialogs.ts"
 import { renderMyCards } from "./render.ts"
 
 ;(window as any).removeCard = (cardId: string) => {
@@ -121,12 +121,66 @@ const actionsHtml = (c: any) => `<div class="ce-actions">
                 <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>
             </div>`
 
+const openClass = () => (app.editorOpen ? " is-open" : "")
+
+// ── Editing is a state, not a page detail ───────────────────────────────────
+// States: closed → opening → open → closed. app.editingCardId and
+// app.editorOpen hold it; everything on the page is drawn from them, so a
+// redraw at any moment shows the editor exactly as it was, typing included
+// (keepEditorAcrossRedraw). Anything that covers the collection ends editing
+// first, keeping what was typed: opening any overlay except a confirm
+// question (which asks about the card being edited), and leaving the page.
+onOverlayOpen((id) => {
+    if (app.editingCardId && id !== "shared-confirm-modal") finishEditing(true)
+})
+
+/** For a redraw while editing: what was typed and where the cursor was,
+ *  then put back into the new editor. */
+export function keepEditorAcrossRedraw(): () => void {
+    const ed = app.editingCardId ? document.querySelector<HTMLElement>("#my-cards-grid .is-editing") : null
+    if (!ed) return () => {}
+    const edits = readEdits(ed)
+    const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
+    const fields = () => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("#my-cards-grid .is-editing input, #my-cards-grid .is-editing textarea")]
+    const at = active && ed.contains(active) ? fields().indexOf(active) : -1
+    const sel = at !== -1 && "selectionStart" in active! ? [active!.selectionStart, active!.selectionEnd] : null
+    return () => {
+        const now = document.querySelector<HTMLElement>("#my-cards-grid .is-editing")
+        if (!now) return
+        const pinyin = now.querySelector<HTMLInputElement>("#ce-pinyin")
+        if (pinyin) pinyin.value = edits.pinyin
+        const note = now.querySelector<HTMLTextAreaElement>("#ce-note")
+        if (note) {
+            note.value = edits.notes
+            fitNote(note)
+        }
+        const checks = now.querySelectorAll<HTMLInputElement>(".ce-def-check")
+        const texts = now.querySelectorAll<HTMLInputElement>(".ce-def-text")
+        edits.defs.forEach((d, k) => {
+            if (checks[k]) {
+                checks[k]!.checked = d.on
+                checks[k]!.closest(".ce-def")?.classList.toggle("is-off", !d.on)
+            }
+            if (texts[k]) texts[k]!.value = d.text
+        })
+        for (const f of now.querySelectorAll<HTMLInputElement>("input[data-original]")) {
+            const field = f.closest(".ce-restorable")
+            if (field) showRestore(field, f)
+        }
+        const back = at !== -1 ? fields()[at] : null
+        if (back) {
+            back.focus({ preventScroll: true })
+            if (sel && "setSelectionRange" in back) back.setSelectionRange(sel[0] ?? null, sel[1] ?? null)
+        }
+    }
+}
+
 // The card's editor: the same card, with its text fields editable.
 export function cardEditorHtml(c: any): string {
     const charCount = c.simp.length
     const fontSize = charCount > 4 ? "3.5rem" : charCount > 2 ? "5.5rem" : "7.5rem"
     return `
-        <div class="card ui-card-combined is-editing" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
+        <div class="card ui-card-combined is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
             <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
             <div class="card-rule"></div>
@@ -150,7 +204,7 @@ export function cardEditorHtml(c: any): string {
 // its field, in the same place and size, with the actions beneath.
 export function rowEditorHtml(c: any): string {
     return `
-        <div class="ce-row is-editing" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
+        <div class="ce-row is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
             <div class="ce-cell ce-cell-pinyin">${pinyinEditorHtml(c, "calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1))")}</div>
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
@@ -186,6 +240,7 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         if (!getMyCards().some((c) => c.id === cardId)) return
     }
     app.editingCardId = cardId
+    app.editorOpen = false // opening: drawn shut, then slides open
     document.body.classList.add("is-editing")
     pushDialogEntry("edit")
     if (closingTimer) clearTimeout(closingTimer)
@@ -195,7 +250,11 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     if (note) fitNote(note)
     // Next frame: the extra parts slide open (CSS transition).
     requestAnimationFrame(() =>
-        requestAnimationFrame(() => document.querySelector("#my-cards-grid .is-editing")?.classList.add("is-open")),
+        requestAnimationFrame(() => {
+            if (app.editingCardId !== cardId) return
+            app.editorOpen = true
+            document.querySelector("#my-cards-grid .is-editing")?.classList.add("is-open")
+        }),
     )
     // After the transition has drawn the editor: bring it into view. The
     // cursor goes where the card's text was clicked; otherwise in the pinyin
@@ -248,6 +307,7 @@ export function finishEditing(save: boolean, rerender = true) {
     // Keyboard focus was inside the editor: give it back to the card itself.
     const hadFocus = !!ed?.contains(document.activeElement)
     app.editingCardId = null
+    app.editorOpen = false
     document.body.classList.remove("is-editing")
     popDialogEntry("edit")
     if (rerender) {
@@ -337,6 +397,18 @@ export function applyEdits(card: any, edits: CardEdits) {
     })
 }
 
+// ↺ shows while a field's value differs from the original.
+function showRestore(field: Element, input: HTMLInputElement) {
+    const btn = field.querySelector<HTMLElement>(".ce-restore")
+    const panel = field.querySelector<HTMLElement>(".ce-orig")
+    const differs = input.value.trim() !== (input.dataset.original || "").trim()
+    if (btn) btn.hidden = !differs
+    if (panel && !differs) {
+        panel.hidden = true
+        btn?.setAttribute("aria-expanded", "false")
+    }
+}
+
 export function setupCardEditor() {
     const grid = document.getElementById("my-cards-grid")!
     grid.addEventListener("click", (e) => {
@@ -362,17 +434,6 @@ export function setupCardEditor() {
             input.focus()
         }
     })
-    // ↺ shows while the value differs from the original.
-    const showRestore = (field: Element, input: HTMLInputElement) => {
-        const btn = field.querySelector<HTMLElement>(".ce-restore")
-        const panel = field.querySelector<HTMLElement>(".ce-orig")
-        const differs = input.value.trim() !== (input.dataset.original || "").trim()
-        if (btn) btn.hidden = !differs
-        if (panel && !differs) {
-            panel.hidden = true
-            btn?.setAttribute("aria-expanded", "false")
-        }
-    }
     grid.addEventListener("input", (e) => {
         const t = e.target as HTMLInputElement
         if (t.id === "ce-note") fitNote(t as unknown as HTMLTextAreaElement)

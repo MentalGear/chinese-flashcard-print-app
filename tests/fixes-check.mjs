@@ -308,6 +308,85 @@ const hasReview = await page.evaluate(() => new Promise((res) => {
 check("quiz: answering marks the right option and schedules the card", quizMarked && hasReview)
 await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "cards"))
 
+// 25. Editing is a state: Study (or any overlay) ends it and keeps the typing;
+// a redraw while editing keeps the editor open and what was typed.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(600)
+const eid = await page.getAttribute("#my-cards-grid [data-id]", "data-id")
+await page.evaluate((id) => window.openEditModal(id), eid); await page.waitForTimeout(800)
+await page.fill("#ce-note", "typed before a redraw")
+await page.evaluate(() => window.renderMyCards ? window.renderMyCards() : document.querySelector("#view-btn-list")?.click()); await page.waitForTimeout(100)
+await page.evaluate(() => { document.querySelector("#view-btn-list")?.click() }); await page.waitForTimeout(700)
+const afterRedraw = await page.evaluate(() => ({
+    open: !!document.querySelector("#my-cards-grid .is-editing.is-open"),
+    note: document.querySelector("#ce-note")?.value,
+}))
+await page.evaluate(() => { document.querySelector("#view-btn-card")?.click() }); await page.waitForTimeout(700)
+check("editing: a redraw keeps the editor open and the typing", afterRedraw.open && afterRedraw.note === "typed before a redraw", JSON.stringify(afterRedraw))
+await page.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); window.openStudy(true) }); await page.waitForTimeout(900)
+await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(900)
+const afterStudy = await page.evaluate((id) => ({
+    editing: document.querySelectorAll("#my-cards-grid .is-editing").length,
+    bodyEditing: document.body.classList.contains("is-editing"),
+}), eid)
+const savedNote = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => { const g = r.result.transaction("collections").objectStore("collections").getAll(); g.onsuccess = () => res(g.result.flatMap((x) => x.data.cards).some((c) => c.notes === "typed before a redraw")) }
+}))
+check("editing: opening Study ends editing and keeps the typing", afterStudy.editing === 0 && !afterStudy.bodyEditing && savedNote, JSON.stringify({ ...afterStudy, savedNote }))
+await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "cards"))
+
+// 26. Study keeps one column width in both modes; Options close on a switch
+// and show what belongs to the mode.
+await page.evaluate(() => window.openStudy(true)); await page.waitForTimeout(800)
+const headAt = () => page.evaluate(() => { const b = document.querySelector("#study-options-btn").getBoundingClientRect(); return Math.round(b.left) })
+const cardsHead = await headAt()
+await page.click("#study-options-btn"); await page.waitForTimeout(200)
+const cardsPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, label: document.getElementById("opt-say-name").textContent }))
+await page.click("#study-mode-quiz"); await page.waitForTimeout(1200)
+const quizHead = await headAt()
+const panelClosed = await page.evaluate(() => document.getElementById("study-options").hidden)
+await page.click("#study-options-btn"); await page.waitForTimeout(200)
+const quizPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, tiles: document.querySelectorAll(".so-kind").length }))
+await page.keyboard.press("Escape"); await page.waitForTimeout(200)
+const escClosesPanelOnly = await page.evaluate(() => document.getElementById("study-options").hidden && document.getElementById("study-modal").classList.contains("open"))
+check("study: header stays put across modes", cardsHead === quizHead, `${cardsHead} / ${quizHead}`)
+check("study: Options per mode, closed on switch, Escape closes the panel first", !cardsPanel.quizPart && quizPanel.quizPart && quizPanel.tiles === 4 && panelClosed && escClosesPanelOnly, JSON.stringify({ cardsPanel, quizPanel, panelClosed, escClosesPanelOnly }))
+await page.evaluate(() => { window.setStudyMode("cards"); window.closeStudy() }); await page.waitForTimeout(600)
+
+// 27. Settings: dragging a slider doesn't scroll the dialog.
+await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab("appearance") }); await page.waitForTimeout(500)
+await page.evaluate(() => { document.querySelector(".settings-body").scrollTop = 0 })
+const slider = page.locator("#size-screen-pinyin")
+const box = await slider.boundingBox()
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down()
+await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200)
+const scrolled = await page.evaluate(() => document.querySelector(".settings-body").scrollTop)
+check("settings: a slider drag doesn't scroll the dialog", scrolled === 0, `scrollTop ${scrolled}`)
+
+// 28. Settings → Voice lists Mandarin voices only and applies on Done.
+await page.evaluate(() => {
+    const v = (name, lang, local, uri) => ({ name, lang, localService: local, voiceURI: uri, default: false })
+    speechSynthesis.getVoices = () => [v("Sinji", "zh-HK", true, "sinji"), v("Meijia", "zh-TW", true, "meijia"), v("Tingting", "zh-CN", true, "tingting"), v("Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)", "zh-CN", false, "xiaoxiao"), v("Samantha", "en-US", true, "sam")]
+    window.showSettingsTab("voice")
+})
+await page.waitForTimeout(200)
+const voices = await page.evaluate(() => [...document.querySelectorAll('#voice-panel input[name="voice-choice"]')].map((i) => i.value))
+await page.check('#voice-panel input[value="meijia"]')
+await page.evaluate(() => window.saveSettings()); await page.waitForTimeout(500)
+const savedVoice = await page.evaluate(() => localStorage.getItem("chinese-cards-voice"))
+check("voice: Mandarin voices only, best first, saved on Done", JSON.stringify(voices) === JSON.stringify(["auto", "xiaoxiao", "tingting", "meijia"]) && savedVoice === "meijia", `${voices} → ${savedVoice}`)
+
+// 29. Print: notes on the back by default; words at the card's width are named.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+await page.evaluate(() => window.openPrintDialog()); await page.waitForTimeout(700)
+const notesOn = await page.evaluate(() => document.getElementById("pd-notes").checked)
+await page.evaluate(() => { window.setTextSize("print", "hanzi", "150"); window.renderPrintPreview?.() }); await page.waitForTimeout(300)
+const fit = await page.evaluate(() => { const n = document.getElementById("preview-print-fit"); return { shown: !n.hidden, text: n.textContent } })
+await page.evaluate(() => window.resetTextSizes("print")); await page.waitForTimeout(200)
+const fitAt100 = await page.evaluate(() => document.getElementById("preview-print-fit").hidden)
+check("print: notes on by default; held words named at 150%, none at 100%", notesOn && fit.shown && fitAt100, fit.text)
+await page.evaluate(() => window.closePrintDialog()); await page.waitForTimeout(500)
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
