@@ -13,7 +13,8 @@ import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finis
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { renderDictionary, scheduleSearch, searchChanges, startStaging, updateSearchMore } from "./search-dialog.ts"
-import { deferUntilEditorCloses, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
+import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
+import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
 import { speak, chineseVoice } from "./review.ts"
 import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, applyTheme, setupThemePicker, trackViewport } from "./appearance.ts"
 import { updateStorageStatus } from "./backup.ts"
@@ -145,7 +146,11 @@ export async function init() {
     // Fetch the dictionary once the app is idle, so search and the editor
     // open without waiting. Startup itself doesn't wait for it.
     const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
-    idle(() => loadDictionary().catch(() => {}))
+    idle(() =>
+        loadDictionary()
+            .then(repairCopiedCards)
+            .catch((err: unknown) => console.warn("Dictionary preload or card repair failed:", err)),
+    )
 
     window.addEventListener("popstate", (event) => {
         // Back while editing a card keeps the edits and closes the editor.
@@ -443,6 +448,27 @@ export function setupEventListeners() {
     // looks at the cards, so tapping one opens its editor at once.
     const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 600))
     idle(() => loadDictionary().catch((err: unknown) => console.warn("Dictionary preload failed:", err)))
+}
+
+// Cards that received another card's edits (repair.ts) get their own back.
+// Runs on every start; it finds nothing once they are repaired. The repair
+// is an ordinary change, so sync carries it to the other devices.
+function repairCopiedCards() {
+    const collections = [...Object.values(app.collections), ...Object.values(app.archivedCollections)] as any[]
+    const all = collections.flatMap((col) => col.cards)
+    const defsOf = (c: any) => dictionaryEntryFor(c)?.definitions as string[] | undefined
+    const found = findCopiedEdits(all, defsOf)
+    if (!found.length) return
+    const run = () => {
+        for (const { card, from } of found) restoreFromDictionary(card, from, defsOf(card))
+        for (const col of collections) if (col.cards.some((c: any) => found.some((f) => f.card === c))) col.lastModified = Date.now()
+        saveState()
+        rerenderCurrentView()
+        console.info(`Repaired ${found.length} card(s) that had another card's pinyin and meanings:`, found.map((f) => `${f.card.simp} (had ${f.from.simp}'s)`).join(", "))
+    }
+    // Not under an open editor: wait until it closes.
+    if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(run)
+    else run()
 }
 
 export let firstViewShown = false

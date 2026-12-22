@@ -387,6 +387,48 @@ const fitAt100 = await page.evaluate(() => document.getElementById("preview-prin
 check("print: notes on by default; held words named at 150%, none at 100%", notesOn && fit.shown && fitAt100, fit.text)
 await page.evaluate(() => window.closePrintDialog()); await page.waitForTimeout(500)
 
+// 30. Opening a card right after another doesn't give it the first card's
+// text (the copied-edits bug), and cards it already damaged are repaired.
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
+const ids2 = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .card-wrapper")].map((w) => w.dataset.id))
+await page.locator(`#my-cards-grid [data-id="${ids2[0]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(800)
+const firstPinyin = await page.inputValue("#my-cards-grid .is-editing .ce-pinyin")
+await page.locator(`#my-cards-grid [data-id="${ids2[1]}"] [data-action="edit-card"]`).click(); await page.waitForTimeout(900)
+const second = await page.evaluate((id) => { const ed = document.querySelector(`#my-cards-grid [data-id="${id}"] .is-editing`); return { pinyin: ed?.querySelector(".ce-pinyin")?.value, original: ed?.querySelector(".ce-pinyin")?.dataset.original } }, ids2[1])
+await page.keyboard.press("Escape"); await page.waitForTimeout(600)
+check("editing: the next card opened shows its own text", !!second.pinyin && second.pinyin === second.original && second.pinyin !== firstPinyin, `${firstPinyin} → ${JSON.stringify(second)}`)
+
+// 31. A card damaged by that bug is repaired at the next start.
+const damage = await page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => {
+        const db = r.result
+        const tx = db.transaction("collections", "readwrite")
+        const store = tx.objectStore("collections")
+        const g = store.getAll()
+        g.onsuccess = () => {
+            const rec = g.result.find((x) => x.data.cards.length >= 2)
+            const [a, b] = rec.data.cards
+            const aMeanings = a.english.replace(/ \(\.\.\.\)$/, "").split("; ")
+            b.customPinyin = a.customPinyin || a.pinyin
+            b.definitionOverrides = { 0: aMeanings[0] }
+            b.english = aMeanings[0]
+            store.put(rec)
+            tx.oncomplete = () => res({ name: rec.name ?? rec.id, a: a.simp, b: b.simp, bPinyin: b.pinyin })
+        }
+    }
+}))
+await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row, #my-cards-grid .card-wrapper, #my-cards-grid .cl-row")
+await page.waitForTimeout(6000) // the repair runs after the dictionary loads
+const repaired = await page.evaluate((b) => new Promise((res) => {
+    const r = indexedDB.open("chinese-flashcards")
+    r.onsuccess = () => {
+        const g = r.result.transaction("collections").objectStore("collections").getAll()
+        g.onsuccess = () => { const c = g.result.flatMap((x) => x.data.cards).find((c) => c.simp === b); res({ customPinyin: c.customPinyin, overrides: c.definitionOverrides, english: c.english }) }
+    }
+}), damage.b)
+check("repair: a card with another card's pinyin and meanings gets its own back", !repaired.customPinyin && !Object.keys(repaired.overrides || {}).length && !repaired.english.startsWith("("), `${damage.b} ← ${damage.a}: ${JSON.stringify(repaired)}`)
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 
