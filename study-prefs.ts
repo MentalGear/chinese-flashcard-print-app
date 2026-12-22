@@ -4,11 +4,12 @@
 export type StudyMode = "cards" | "quiz"
 export type QuizKind = "meaning" | "hanzi" | "tones" | "listen"
 
-export const QUIZ_KINDS: { id: QuizKind; label: string; on: boolean }[] = [
-    { id: "meaning", label: "Characters → meaning", on: true },
-    { id: "tones", label: "Characters → pinyin (tones)", on: true },
-    { id: "hanzi", label: "Meaning → characters", on: false },
-    { id: "listen", label: "Listening → characters", on: false },
+export const QUIZ_KINDS: { id: QuizKind; label: string; name: string; ask: string; answer: string; on: boolean }[] = [
+    // ask/answer: the example shown in Options ("listen" asks with a sound).
+    { id: "meaning", label: "Characters → meaning", name: "Meaning", ask: "你好", answer: "hello", on: true },
+    { id: "tones", label: "Characters → pinyin (tones)", name: "Tones", ask: "你好", answer: "nǐ hǎo", on: true },
+    { id: "hanzi", label: "Meaning → characters", name: "Characters", ask: "hello", answer: "你好", on: false },
+    { id: "listen", label: "Listening → characters", name: "Listening", ask: "", answer: "你好", on: false },
 ]
 
 const KEYS = {

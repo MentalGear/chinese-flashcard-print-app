@@ -226,7 +226,7 @@ export async function init() {
     if (ensureIds() || unstamped) saveState()
 
     // Print options, restored (the Print dialog shows them when opened).
-    app.includeNotesInPrint = localStorage.getItem(PREF_KEYS.printNotes) === "1"
+    app.includeNotesInPrint = localStorage.getItem(PREF_KEYS.printNotes) !== "0" // on unless switched off
     app.showCutLines = localStorage.getItem(PREF_KEYS.cutLines) === "1"
     if (localStorage.getItem(PREF_KEYS.printSize) === "a8") app.printSize = "a8"
     if (localStorage.getItem(PREF_KEYS.printOrientation) === "landscape") app.printOrientation = "landscape"
@@ -241,15 +241,20 @@ export async function init() {
 
 // Which text of a card was clicked, if any: the field, the meaning (for a
 // translation) and the character position, so the editor can put the
-// cursor there. Only a click on the text itself counts, not the space
-// around it.
+// cursor there. A click on a field's row but beside its text (after a
+// short meaning, say) edits that field, with the cursor at the end.
 function clickedText(e: MouseEvent): FocusTarget | undefined {
     const target = e.target as HTMLElement
     const fieldEl = target.closest<HTMLElement>("[data-field]")
     if (!fieldEl || !e.detail) return undefined // keyboard: the usual first field
     // The note cell (list view) counts as a whole, empty or not: a click in
     // it means "write a note", with the cursor at the end.
-    const atNoteEnd: FocusTarget | undefined = fieldEl.dataset.field === "note" ? { field: "note", offset: 1e9 } : undefined
+    const rowItem = target.closest("li")
+    const atNoteEnd: FocusTarget | undefined = {
+        field: fieldEl.dataset.field as FocusTarget["field"],
+        text: rowItem && fieldEl.contains(rowItem) ? (rowItem.textContent ?? undefined) : undefined,
+        offset: 1e9,
+    }
     const doc = document as any
     let node: Node | null = null
     let offset = 0

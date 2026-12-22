@@ -6,6 +6,7 @@ import { runTransition } from "./transitions.ts"
 import { cardHtml, updateToggles } from "./render.ts"
 import { updateSearchMore } from "./search-dialog.ts"
 import { updateStorageStatus } from "./backup.ts"
+import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
@@ -31,6 +32,8 @@ interface Draft {
     hanzi?: HanziStyle
     english?: "list" | "inline"
     sizes?: Record<SizeField, number>
+    voice?: string // "auto" or a voiceURI
+    rate?: number
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
@@ -41,6 +44,8 @@ const shown = {
     hanzi: () => draft?.hanzi ?? effectiveHanziStyle(),
     english: () => draft?.english ?? englishLayout(),
     sizes: () => draft?.sizes ?? textSizes.screen,
+    voice: () => draft?.voice ?? voicePref(),
+    rate: () => draft?.rate ?? ratePref(),
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
@@ -50,6 +55,10 @@ function changeDraft(change: Draft, crossfade = false) {
     }
     if (crossfade) runTransition(apply, "theme")
     else apply()
+}
+// Voice and speed have no look: they only change the draft.
+function changeVoiceDraft(change: Pick<Draft, "voice" | "rate">) {
+    draft = { ...draft, ...change }
 }
 // The draft's look, on one element (the Settings dialog). Only the values
 // the draft changed are set; the rest come from the page as usual.
@@ -92,6 +101,8 @@ function refreshAppearanceControls() {
     if (d.texture) localStorage.setItem(PREF_KEYS.texture, d.texture)
     if (d.hanzi) localStorage.setItem(PREF_KEYS.hanzi, d.hanzi)
     if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
+    if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
+    if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
     if (d.sizes) {
         textSizes.screen = d.sizes
         localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
@@ -277,11 +288,27 @@ export function renderThemeSwatches() {
     const list = document.getElementById("theme-swatches")
     if (!list) return
     const current = shown.theme()
-    list.innerHTML = THEMES.map(
-        (t) =>
-            `<button type="button" class="ap-swatch" role="radio" data-theme-id="${t.id}" aria-checked="${t.id === current}" tabindex="${t.id === current ? 0 : -1}">${themeChip(t.id)}<span>${t.name}</span></button>`,
-    ).join("")
-    list.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    if (list.children.length !== THEMES.length)
+        list.innerHTML = THEMES.map(
+            (t) => `<button type="button" class="ap-swatch" role="radio" data-theme-id="${t.id}">${themeChip(t.id)}<span>${t.name}</span></button>`,
+        ).join("")
+    let chosen: HTMLElement | null = null
+    for (const b of list.querySelectorAll<HTMLElement>(".ap-swatch")) {
+        const on = b.dataset.themeId === current
+        b.setAttribute("aria-checked", String(on))
+        b.tabIndex = on ? 0 : -1
+        if (on) chosen = b
+    }
+    if (chosen) revealInRow(list, chosen)
+}
+// Scrolls the row sideways to show el. Not scrollIntoView: that also
+// scrolls every scrolling ancestor, so the Settings dialog jumped down to
+// the theme row whenever anything in it changed (a slider drag, say).
+function revealInRow(row: HTMLElement, el: HTMLElement) {
+    const r = row.getBoundingClientRect()
+    const e = el.getBoundingClientRect()
+    if (e.left < r.left) row.scrollLeft -= r.left - e.left + 8
+    else if (e.right > r.right) row.scrollLeft += e.right - r.right + 8
 }
 export function setupThemePicker() {
     const list = document.getElementById("theme-swatches")
@@ -371,7 +398,7 @@ export function updateSizeControls() {
     applyTextSizes()
     updateSizeControls()
     if (t === "screen") fitScreenPreview()
-    else fitPrintPreview()
+    else renderPrintPreview() // redrawn: which words reach the card's width may change
 }
 ;(window as any).resetTextSizes = (t: SizeTarget) => {
     if (t === "screen" && inSettings()) {
@@ -383,7 +410,7 @@ export function updateSizeControls() {
     applyTextSizes()
     updateSizeControls()
     if (t === "screen") fitScreenPreview()
-    else fitPrintPreview()
+    else renderPrintPreview() // redrawn: which words reach the card's width may change
 }
 
 // The previews always show a card with several meanings and a note, so
@@ -414,15 +441,55 @@ export function renderScreenPreview() {
 export function renderPrintPreview() {
     const print = document.getElementById("preview-print")
     if (!print) return
-    const card = previewCard()
-    const layout = app.printSize === "a8" ? "a8-layout" : ""
-    const orient = app.printOrientation === "landscape" ? "landscape-orientation" : ""
-    const side = (s: "front" | "back") =>
-        `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, s, { preview: true })}</div></div></span></span>`
-    print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
+    const draw = (card: any) => {
+        const layout = app.printSize === "a8" ? "a8-layout" : ""
+        const orient = app.printOrientation === "landscape" ? "landscape-orientation" : ""
+        const side = (s: "front" | "back") =>
+            `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, s, { preview: true })}</div></div></span></span>`
+        print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
+    }
+    draw(previewCard())
+    // Words that reach the card's width stop growing there (index.html,
+    // --hz-card-w). If any card to print does, the preview shows the longest
+    // one, so what happens to it is in view, and says which ones.
+    const held = cardsAtCardWidth()
+    if (held.length) draw(held[0])
     const cap = document.getElementById("preview-print-caption")
     if (cap) cap.textContent = `Front and back, ${printSizeText(app.printSize)}`
+    const note = document.getElementById("preview-print-fit")
+    if (note) {
+        note.hidden = !held.length
+        const first = held[0]?.simp ?? ""
+        const others = held.length - 1
+        note.innerHTML = held.length
+            ? `<span class="zh">${first.replace(/[&<>"]/g, "")}</span>${others ? ` and ${others} other ${others === 1 ? "word" : "words"}` : ""} ${held.length === 1 ? "fills" : "fill"} the card's width, so ${held.length === 1 ? "it stays" : "they stay"} this size. A bigger Hanzi size only enlarges shorter words.`
+            : ""
+    }
     fitPrintPreview()
+}
+// The cards to print whose hanzi are held at the card's width, longest first.
+// Measured in the preview card itself, so it follows the print CSS exactly.
+function cardsAtCardWidth(): any[] {
+    const front = document.querySelector<HTMLElement>("#preview-print .print-front")
+    const big = front?.querySelector<HTMLElement>(".big-char")
+    const outer = front?.querySelector<HTMLElement>(".print-card-outer")
+    if (!front || !big || !outer) return []
+    const printed = getMyCards().filter((c: any) => !c.hidden && c.simp)
+    const byLength = new Map<number, any>()
+    for (const c of printed) if (!byLength.has(c.simp.length)) byLength.set(c.simp.length, c)
+    const keep = [big.textContent, big.style.getPropertyValue("--char-count")] as const
+    const heldLengths = new Set<number>()
+    for (const [n, c] of byLength) {
+        big.textContent = c.simp
+        big.style.setProperty("--char-count", String(n))
+        const range = document.createRange()
+        range.selectNodeContents(big)
+        const ratio = range.getBoundingClientRect().width / outer.getBoundingClientRect().width
+        if (ratio >= 0.895) heldLengths.add(n)
+    }
+    big.textContent = keep[0]
+    big.style.setProperty("--char-count", keep[1])
+    return printed.filter((c: any) => heldLengths.has(c.simp.length)).sort((a: any, b: any) => b.simp.length - a.simp.length)
 }
 // Room to fit in: the frame's container width, and a height that leaves the
 // controls reachable (less on short screens).
@@ -463,15 +530,16 @@ export function fitPreviewFrames() {
     fitPrintPreview()
 }
 
-;(window as any).showSettingsTab = (tab: "appearance" | "sync" | "backup") => {
+;(window as any).showSettingsTab = (tab: "appearance" | "voice" | "sync" | "backup") => {
     const isAppearance = tab === "appearance"
-    for (const t of ["appearance", "sync", "backup"]) {
+    for (const t of ["appearance", "voice", "sync", "backup"]) {
         document.getElementById(`settings-tab-${t}`)?.setAttribute("aria-selected", String(t === tab))
         const panel = document.getElementById(`settings-${t}`)
         if (panel) panel.hidden = t !== tab
     }
     if (tab !== "sync") leaveSyncTab()
     if (tab === "sync") showSyncTab()
+    else if (tab === "voice") renderVoicePanel()
     else if (isAppearance) {
         applyTexture()
         renderThemeSwatches()
@@ -483,3 +551,35 @@ export function fitPreviewFrames() {
         updateStorageStatus()
     }
 }
+
+// ── Settings → Voice ────────────────────────────────────────────────────────
+function renderVoicePanel() {
+    const box = document.getElementById("voice-panel")
+    if (box) box.innerHTML = voicePanelHtml(shown.voice(), shown.rate())
+}
+const voicePanel = document.getElementById("voice-panel")
+voicePanel?.addEventListener("change", (e) => {
+    const t = e.target as HTMLInputElement
+    if (t.name === "voice-choice") changeVoiceDraft({ voice: t.value })
+})
+voicePanel?.addEventListener("input", (e) => {
+    const t = e.target as HTMLInputElement
+    if (t.id !== "voice-rate") return
+    const pct = Number(t.value)
+    changeVoiceDraft({ rate: pct / 100 })
+    const out = document.getElementById("voice-rate-out")
+    if (out) out.textContent = `${pct}%`
+    t.setAttribute("aria-valuetext", `${pct}% of normal speed`)
+})
+voicePanel?.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>(".voice-try")
+    if (!b) return
+    e.preventDefault() // inside a label: don't also pick the voice
+    const which = b.dataset.try!
+    speak(SAMPLE_TEXT, { voice: which === "current" ? shown.voice() : which, rate: shown.rate() })
+})
+// The list fills in late in some browsers.
+if ("speechSynthesis" in window)
+    speechSynthesis.addEventListener("voiceschanged", () => {
+        if (document.getElementById("settings-voice")?.hidden === false) renderVoicePanel()
+    })

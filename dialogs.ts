@@ -19,9 +19,15 @@ export function collectionFromHash(hash: string): string | null {
 export const OVERLAY_FADE_MS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dialog-fade")) || 180
 export const closingTimers = new Map<string, ReturnType<typeof setTimeout>>()
 export const overlayStack: string[] = [] // open dialogs, last = on top
+// Run before any overlay opens (the card editor uses it to end editing).
+const beforeOverlay: ((id: string) => void)[] = []
+export function onOverlayOpen(f: (id: string) => void) {
+    beforeOverlay.push(f)
+}
 export function openOverlay(id: string) {
     const el = document.getElementById(id) as HTMLDialogElement | null
     if (!el) return
+    if (!el.open) for (const f of beforeOverlay) f(id)
     clearTimeout(closingTimers.get(id))
     if (!el.open) {
         el.showModal?.()

@@ -20,13 +20,17 @@ export const app = {
     currentFilterHsk: "all" as number | "all",
     /** Card being edited in place, if any. */
     editingCardId: null as string | null,
+    /** The editor's extra parts (note, actions) are open. Part of the state,
+     *  not only a class on the page, so a redraw while editing draws the
+     *  editor as it was instead of half of it. */
+    editorOpen: false,
     /** Cards or list, on every page. */
     collectionListView: false,
     showHiddenCards: false,
     /** Choosing cards to print: the ids picked. */
     printSelectionMode: false,
     selectedForPrint: new Set<string>(),
-    includeNotesInPrint: false,
+    includeNotesInPrint: true,
     showCutLines: false,
     pdfDownloadMode: false,
     printSize: "a6" as PrintSize,
