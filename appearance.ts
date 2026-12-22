@@ -8,6 +8,7 @@ import { updateSearchMore } from "./search-dialog.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
+import { copyFit, fitPrintArea } from "./print-fit.ts"
 
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
@@ -470,21 +471,44 @@ export function renderPrintPreview() {
     // --hz-card-w). If any card to print does, the preview shows the longest
     // one, so what happens to it is in view, and says which ones.
     const held = cardsAtCardWidth()
-    if (held.length) draw(held[0])
+    // Backs with more text than room (print-fit.ts), measured on the print
+    // layout itself. The preview shows the one most affected.
+    const fit = fitPrintArea()
+    const byId = new Map(getMyCards().map((c: any) => [String(c.id), c]))
+    const cut = fit.cut.map((id) => byId.get(id)).filter(Boolean)
+    const smaller = fit.smaller.map((id) => byId.get(id)).filter(Boolean)
+    const shown = cut[0] ?? held[0] ?? smaller[0]
+    if (shown) draw(shown)
     carryOver()
     void print.offsetWidth // the old size is drawn before the new one is set
     const cap = document.getElementById("preview-print-caption")
     if (cap) cap.textContent = `Front and back, ${printSizeText(app.printSize)}`
     const note = document.getElementById("preview-print-fit")
     if (note) {
-        note.hidden = !held.length
-        const first = held[0]?.simp ?? ""
-        const others = held.length - 1
-        note.innerHTML = held.length
-            ? `<span class="zh">${first.replace(/[&<>"]/g, "")}</span>${others ? ` and ${others} other ${others === 1 ? "word" : "words"}` : ""} ${held.length === 1 ? "fills" : "fill"} the card's width, so ${held.length === 1 ? "it stays" : "they stay"} this size. A bigger Hanzi size only enlarges shorter words.`
-            : ""
+        const zh = (c: any) => `<span class="zh">${String(c.simp).replace(/[&<>"]/g, "")}</span>`
+        const who = (list: any[], noun: string) => {
+            const others = list.length - 1
+            return `${zh(list[0])}${others ? ` and ${others} other ${others === 1 ? noun : noun + "s"}` : ""}`
+        }
+        const parts: string[] = []
+        if (held.length)
+            parts.push(`${who(held, "word")} ${held.length === 1 ? "fills" : "fill"} the card's width, so ${held.length === 1 ? "it stays" : "they stay"} this size. A bigger Hanzi size only enlarges shorter words.`)
+        if (smaller.length)
+            parts.push(`${who(smaller, "card")}: the back has more text than fits, so it prints a little smaller.`)
+        if (cut.length)
+            parts.push(`${who(cut, "card")}: the back is too long even at the smallest size, so it ends early with a fade. A shorter note or fewer meanings will print in full.`)
+        note.hidden = !parts.length
+        note.innerHTML = parts.map((t) => `<span class="pp-fit-line">${t}</span>`).join(" ")
     }
     fitPrintPreview()
+    // The preview shows the back as it will print: the fit measured on the
+    // print area (the preview itself is drawn scaled and turned).
+    const measured = shown && document.querySelector<HTMLElement>(`#print-area .print-back .print-card-outer[data-card="${CSS.escape(String(shown.id))}"]`)
+    const back = print.querySelector<HTMLElement>(".print-back .print-card-outer")
+    if (back) {
+        if (measured) copyFit(measured, back)
+        else copyFit(document.createElement("div"), back)
+    }
 }
 // The cards to print whose hanzi are held at the card's width, longest first.
 // Measured in the preview card itself, so it follows the print CSS exactly.

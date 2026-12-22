@@ -6,6 +6,7 @@ import { closeOverlay, openOverlay, OVERLAY_FADE_MS, popDialogEntry, pushDialogE
 import { fitPrintPreview, renderPrintPreview, updateSizeControls } from "./appearance.ts"
 import { cardHtml, renderMyCards } from "./render.ts"
 import { inUse } from "./pending-delete.ts"
+import { fitPrintArea } from "./print-fit.ts"
 
 export function updatePrintArea() {
     const printArea = document.getElementById("print-area")
@@ -66,7 +67,7 @@ export function updatePrintArea() {
         for (const offset of mirroredOffsets) {
             const c = padded[startIdx + offset]
             html += c
-                ? `<div class="print-card-outer">${cardHtml(c, "back")}</div>`
+                ? `<div class="print-card-outer" data-card="${String(c.id).replace(/[&<>"]/g, "")}">${cardHtml(c, "back")}</div>`
                 : `<div class="print-card-outer empty" style="visibility:hidden"></div>`
         }
         html += "</div>"
@@ -219,6 +220,7 @@ export async function downloadPdf(): Promise<void> {
             requestAnimationFrame(() => requestAnimationFrame(() => r())),
         )
 
+        fitPrintArea()
         const [{ snapdom }, { jsPDF }] = await Promise.all([
             import("@zumer/snapdom"),
             import("jspdf"),
@@ -439,6 +441,7 @@ export function stampPrintedCards() {
 // however printing was started (Print button or the browser's own menu).
 window.addEventListener("beforeprint", () => {
     updatePrintArea()
+    fitPrintArea() // backs that need it get smaller text, or end with a fade
     document.documentElement.classList.add("printing")
 })
 window.addEventListener("afterprint", () => document.documentElement.classList.remove("printing"))

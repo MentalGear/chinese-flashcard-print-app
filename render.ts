@@ -49,7 +49,7 @@ export function cardHtml(
             <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
                 <div class="card-sig" style="${isPrint && app.includeNotesInPrint && c.notes ? "" : "display:none"}">
                     <div class="card-sig-label">Notes</div>
-                    <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
+                    <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1) * var(--fit, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
                 </div>
             </div>
         </div>
@@ -79,7 +79,6 @@ export function cardHtml(
                     <div class="card-rule" style="flex-shrink:0"></div>
                     <div class="a8-def-wrapper">
                         <div class="a8-def-text">${defsHtml}</div>
-                        ${showNotes ? '<div class="a8-def-fade"></div>' : ""}
                     </div>
                     ${
                         showNotes
