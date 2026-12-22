@@ -15,6 +15,10 @@
   // __started once it is running.
   window.addEventListener("error", function (e) {
     if (window.__started || document.getElementById("startup-error")) return
+    // A stylesheet, font or image that fails to load (offline, say) is not
+    // a failure to start: only the app's scripts count.
+    var t = e.target
+    if (t && t !== window && t.tagName !== "SCRIPT") return
     var p = document.createElement("p")
     p.id = "startup-error"
     p.setAttribute("role", "alert")
