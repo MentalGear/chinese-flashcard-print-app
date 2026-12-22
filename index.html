@@ -817,8 +817,12 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 /* Quiz (quiz.ts): its own answers replace the swipe buttons. */
 .is-quiz .study-actions, .is-quiz .study-keys { display: none; }
-.is-quiz .study-stage { place-items: start center; overflow-y: auto; padding: 8px 2px 12px; }
-.quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: 0 auto; }
+/* One stage for both modes: content sits in the middle, like a study card.
+   The quiz centres by its auto margins, which fall to 0 when it is taller
+   than the stage, so it then starts at the top and scrolls from its first
+   line (centring alone would push its top out of reach). */
+.is-quiz .study-stage { overflow-y: auto; padding: 8px 2px 12px; }
+.quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: auto; align-self: start; }
 .quiz-loading { color: var(--label); text-align: center; margin-top: 30px; }
 .quiz-card {
   position: relative; width: 100%; padding: 56px 20px 16px; text-align: center; border-radius: 14px;
@@ -833,20 +837,37 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   background: var(--fill-subtle); color: var(--secondary); font: 600 1rem var(--font-body);
 }
 .quiz-listen:hover { background: var(--fill-subtle-hover); color: var(--ink); }
-.quiz-solution { margin: 8px 0 0; min-height: 1.5em; color: var(--secondary); font-size: 1rem; }
+.quiz-solution { margin: 8px 0 0; min-height: 1.5em; color: var(--secondary); font-size: 1rem; opacity: 0; transform: translateY(4px); transition: opacity .22s ease, transform .22s var(--vt-ease, ease-out); }
+.quiz-solution.is-shown { opacity: 1; transform: none; }
+/* A question slides in, and the answered one slides out before the next
+   (quiz.ts next(), QUIZ_LEAVE_MS). */
+.quiz { animation: quiz-in .24s var(--vt-ease, ease-out) both; }
+.quiz.is-leaving { animation: quiz-out .16s ease-in both; }
+@keyframes quiz-in { from { opacity: 0; transform: translateX(18px); } }
+@keyframes quiz-out { to { opacity: 0; transform: translateX(-18px); } }
 .quiz-sol-pinyin { color: var(--primary); font-weight: 700; }
 .quiz-sol-hanzi { font-family: var(--font-chinese), var(--font-head); font-size: 1.2em; color: var(--primary); }
 .quiz-options { display: grid; gap: 8px; width: 100%; }
 .quiz-option {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; text-align: left; cursor: pointer;
   font: 500 1.05rem var(--font-body); color: var(--ink); background: var(--card-bg);
-  border: 1px solid var(--line); border-radius: var(--radius); transition: background-color .15s, border-color .15s;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  transition: background-color .2s, border-color .2s, opacity .25s, transform .12s ease-out;
 }
+.quiz-option:active:not([aria-disabled="true"]) { transform: scale(.98); }
+/* Answered: the right one and the one chosen stay; the rest step back. */
+.quiz-option.is-other { opacity: .5; }
+.quiz-option::after { content: ""; margin-left: auto; transform: scale(.4); opacity: 0; transition: transform .25s var(--vt-ease, ease-out), opacity .2s; }
+.quiz-option:is(.is-right, .is-wrong)::after { transform: none; opacity: 1; }
+.quiz-option.is-right { animation: quiz-pop .3s var(--vt-ease, ease-out); }
 .quiz-option:hover { background: var(--card-hover-bg); border-color: var(--border); }
 .quiz-option.is-hanzi .quiz-text { font-family: var(--font-chinese), var(--font-head); font-size: 1.5rem; }
 .quiz-key { flex: none; width: 22px; font-size: .8rem; color: var(--label); }
 .quiz-option.is-right { border-color: var(--focus); background: var(--tint-focus-solid); }
 .quiz-option.is-right::after { content: "✓"; margin-left: auto; color: var(--focus); font-weight: 700; }
+.quiz-next .btn { animation: quiz-fade-up .22s var(--vt-ease, ease-out) .08s both; }
+@keyframes quiz-pop { 50% { transform: scale(1.025); } }
+@keyframes quiz-fade-up { from { opacity: 0; transform: translateY(6px); } }
 .quiz-option.is-wrong { border-color: var(--danger-ink); background: color-mix(in srgb, var(--danger-ink) 10%, var(--card-bg)); animation: quiz-shake .3s; }
 .quiz-option.is-wrong::after { content: "✕"; margin-left: auto; color: var(--danger-ink); font-weight: 700; }
 .quiz-option[aria-disabled="true"] { cursor: default; }
@@ -854,7 +875,10 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .quiz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .quiz-missed { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 6px; text-align: left; }
 @keyframes quiz-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-@media (prefers-reduced-motion: reduce) { .quiz-option.is-wrong { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .quiz-option.is-wrong, .quiz-option.is-right, .quiz, .quiz.is-leaving, .quiz-next .btn { animation: none; }
+  .quiz-solution, .quiz-option, .quiz-option::after { transition: none; }
+}
 .study-progress { flex: 1; height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
 .study-progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--focus); border-radius: inherit; transition: width .45s var(--vt-ease, ease-out); }
 .study-count { font-size: .9rem; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }

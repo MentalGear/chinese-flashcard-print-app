@@ -690,6 +690,37 @@ const edges = await page.evaluate(() => {
 })
 check("home: heading, rule and button line up with the grid", !!edges.head && edges.grid?.[1] > 0 && Math.abs(edges.head[0] - edges.grid[0]) <= 1 && Math.abs(edges.head[1] - edges.grid[1]) <= 1 && Math.abs(edges.button[1] - edges.grid[1]) <= 1, JSON.stringify(edges))
 
+// Study: Quiz shares Cards' layout (centred on the stage), and it animates:
+// choosing changes the question in place (the solution fades in), and the
+// next question comes after the answered one slides out.
+await page.evaluate(() => window.openCollection(document.querySelector("[data-collection]").dataset.collection)); await page.waitForTimeout(900)
+await page.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) })
+await page.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await page.waitForTimeout(500)
+const quizCentre = await page.evaluate(() => {
+    const st = document.getElementById("study-stage"), q = st.querySelector(".quiz")
+    const a = st.getBoundingClientRect(), b = q.getBoundingClientRect()
+    return { off: Math.round((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2), fits: st.scrollHeight <= st.clientHeight + 1 }
+})
+check("quiz: centred on the stage like a study card", quizCentre.fits && Math.abs(quizCentre.off) <= 6, JSON.stringify(quizCentre))
+await page.evaluate(() => {
+    window.__q = document.querySelector("#study-stage .quiz"); window.__log = []; const t0 = performance.now()
+    const id = setInterval(() => {
+        // The last question is followed by the results, which have no .quiz.
+        const q = document.querySelector("#study-stage .quiz")
+        window.__log.push({ t: performance.now() - t0, same: q === window.__q, cls: q?.className ?? "none", sol: q ? +getComputedStyle(q.querySelector(".quiz-solution")).opacity : 0 })
+        if (performance.now() - t0 > 2200) clearInterval(id)
+    }, 15)
+})
+await page.locator("#study-stage .quiz-option").first().click()
+await page.waitForTimeout(250)
+const nextBtn = await page.$('[data-quiz="next"]'); if (nextBtn) await nextBtn.click()
+await page.waitForTimeout(2100)
+const qlog = await page.evaluate(() => window.__log)
+const answeredInPlace = qlog.some((x) => x.same && /is-answered/.test(x.cls) && x.sol > 0.05 && x.sol < 0.95)
+const slidOver = qlog.some((x) => /is-leaving/.test(x.cls)) && qlog.some((x) => !x.same)
+check("quiz: choosing animates in place; the next question slides out and in", answeredInPlace && slidOver, JSON.stringify({ answeredInPlace, slidOver }))
+await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

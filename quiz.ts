@@ -133,6 +133,8 @@ export async function startQuiz(all = false) {
 export function stopQuiz() {
     if (advanceTimer) clearTimeout(advanceTimer)
     advanceTimer = null
+    if (leaveTimer) clearTimeout(leaveTimer)
+    leaveTimer = null
     quiz = null
 }
 export const quizRunning = () => !!quiz
@@ -182,35 +184,65 @@ function draw() {
         hasVoice && item.kind !== "listen"
             ? `<button type="button" class="sc-speak quiz-hear" data-quiz="speak" title="Hear it (S)">${speakerIcon}<span>Hear it</span></button>`
             : ""
-    const solution = answered
-        ? `<p class="quiz-solution">${item.kind !== "meaning" && item.kind !== "tones" ? `<span class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}</p>`
-        : `<p class="quiz-solution" aria-hidden="true">&nbsp;</p>`
     const optionHtml = item.options
         .map((o, i) => {
-            let state = ""
-            if (answered && i === item.answer) state = " is-right"
-            else if (answered && i === q.chosen) state = " is-wrong"
             const cls = item.kind === "hanzi" || item.kind === "listen" ? " is-hanzi" : ""
-            return `<button type="button" class="quiz-option${cls}${state}" data-quiz="pick" data-i="${i}" ${answered ? 'aria-disabled="true"' : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text">${esc(o)}</span></button>`
+            return `<button type="button" class="quiz-option${cls}${answered ? optionState(i) : ""}" data-quiz="pick" data-i="${i}" ${answered ? 'aria-disabled="true"' : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text">${esc(o)}</span></button>`
         })
         .join("")
-    stage.innerHTML = `<div class="quiz">
+    stage.innerHTML = `<div class="quiz${answered ? " is-answered" : ""}">
         <div class="quiz-card">
             ${hear}
             <p class="quiz-ask">${PROMPTS[item.kind]}</p>
             ${prompt}
-            ${solution}
+            <p class="quiz-solution${answered ? " is-shown" : ""}">${answered ? solutionHtml() : "&nbsp;"}</p>
         </div>
         <div class="quiz-options" role="group" aria-label="Answers">${optionHtml}</div>
-        <div class="quiz-next">${
-            answered && q.chosen !== item.answer
-                ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="next">Next</button>`
-                : ""
-        }</div>
-        <p class="quiz-live" aria-live="polite">${answered ? (q.chosen === item.answer ? "Right." : `Not quite: ${esc(item.options[item.answer]!)}.`) : ""}</p>
+        <div class="quiz-next">${answered ? nextHtml() : ""}</div>
+        <p class="quiz-live" aria-live="polite">${answered ? esc(liveText()) : ""}</p>
     </div>`
     if (!answered && item.kind === "listen") speak(c.simp)
     if (answered) stage.querySelector<HTMLElement>('[data-quiz="next"]')?.focus({ preventScroll: true })
+}
+
+// ── The answered state, drawn into the question already on screen ───────────
+// Choosing changes the elements in place (not a redraw), so the colours,
+// marks, solution and Next button can transition from how they were.
+const current = () => quiz!.questions[quiz!.at]!
+function optionState(i: number): string {
+    const item = current()
+    if (i === item.answer) return " is-right"
+    if (i === quiz!.chosen) return " is-wrong"
+    return " is-other"
+}
+function solutionHtml(): string {
+    const c = current().card
+    const kind = current().kind
+    return `${kind !== "meaning" && kind !== "tones" ? `<span class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
+}
+const nextHtml = () => (quiz!.chosen !== current().answer ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="next">Next</button>` : "")
+// Plain text: escaped where it goes into HTML, set as text in reveal().
+const liveText = () => (quiz!.chosen === current().answer ? "Right." : `Not quite: ${current().options[current().answer]!}.`)
+function reveal() {
+    const root = $("study-stage")?.querySelector<HTMLElement>(".quiz")
+    if (!root || root.classList.contains("is-answered")) return draw()
+    root.classList.add("is-answered")
+    root.querySelectorAll<HTMLElement>(".quiz-option").forEach((b, i) => {
+        b.classList.add(optionState(i).trim())
+        b.setAttribute("aria-disabled", "true")
+    })
+    const sol = root.querySelector<HTMLElement>(".quiz-solution")
+    if (sol) {
+        sol.innerHTML = solutionHtml()
+        sol.removeAttribute("aria-hidden")
+        void sol.offsetWidth // start the transition from hidden
+        sol.classList.add("is-shown")
+    }
+    const nextBox = root.querySelector<HTMLElement>(".quiz-next")
+    if (nextBox) nextBox.innerHTML = nextHtml()
+    const live = root.querySelector<HTMLElement>(".quiz-live")
+    if (live) live.textContent = liveText()
+    root.querySelector<HTMLElement>('[data-quiz="next"]')?.focus({ preventScroll: true })
 }
 
 function choose(i: number) {
@@ -236,7 +268,7 @@ function choose(i: number) {
     }
     // The pinyin shows now: say the word, if that's switched on.
     if (sayOnPinyin() && hasVoice && item.kind !== "listen") speak(item.card.simp)
-    draw()
+    reveal()
     if (right) advanceTimer = setTimeout(next, 900)
 }
 
@@ -247,8 +279,18 @@ function next() {
     if (!q || q.chosen === null) return
     q.at++
     q.chosen = null
-    draw()
+    // The answered question slides out, then the next one slides in (.quiz's
+    // entrance animation in index.html).
+    const old = $("study-stage")?.querySelector<HTMLElement>(".quiz")
+    if (!old || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw()
+    old.classList.add("is-leaving")
+    leaveTimer = setTimeout(() => {
+        leaveTimer = null
+        if (quiz === q) draw()
+    }, QUIZ_LEAVE_MS)
 }
+const QUIZ_LEAVE_MS = 160 // matches .quiz.is-leaving in index.html
+let leaveTimer: ReturnType<typeof setTimeout> | null = null
 
 function emptyHtml(): string {
     const visible = studyPool().filter(inUse).length
