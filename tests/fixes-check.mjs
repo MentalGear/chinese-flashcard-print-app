@@ -1048,8 +1048,11 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     await fresh.goto(BASE); await fresh.waitForSelector(".collection-card")
     await fresh.waitForTimeout(6000) // the dictionary starts when the app is idle and is in by then
     const longest = await fresh.evaluate(() => Math.max(0, ...window.__long))
+    // nothing studied on a fresh start: no progress strip on the home page
+    const freshStrip = await fresh.evaluate(() => document.getElementById("home-progress")?.innerHTML.trim().length ?? -1)
     await fresh.close()
     check("dictionary: loads in its worker; the page never stalls", longest < 300, JSON.stringify({ longestTaskMs: longest }))
+    check("home: no progress strip before anything is studied", freshStrip === 0, JSON.stringify({ freshStrip }))
 }
 
 // Recorded audio (audio.ts): a word with a recording plays it; a word left
@@ -1080,6 +1083,24 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     failClips = false
     await context.unroute(/cdn\.jsdelivr\.net/)
     check("recorded audio: a recording where there is one, else the device's voice", xiexie === "recording" && failed !== "recording" && asked.includes("cmn-谢谢.mp3"), JSON.stringify({ xiexie, failed, asked }))
+}
+
+// Home: the progress strip (streak, due today, answers, words by strength)
+// opens Progress; the bar's switch adds each collection's own progress,
+// and is remembered.
+{
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+    const strip = await page.evaluate(() => document.querySelector("#home-progress .hp")?.getAttribute("aria-label") ?? null)
+    const tiles = () => page.evaluate(() => ({ withProgress: document.querySelectorAll("#collections-grid .cp").length, pressed: document.getElementById("btn-tile-progress")?.getAttribute("aria-pressed"), saved: localStorage.getItem("chinese-cards-tile-progress") }))
+    const before = await tiles()
+    await page.click("#btn-tile-progress"); await page.waitForTimeout(400)
+    const on = await tiles()
+    await page.click("#btn-tile-progress"); await page.waitForTimeout(400)
+    const off = await tiles()
+    await page.click("#home-progress .hp"); await page.waitForTimeout(700)
+    const opened = await page.evaluate(() => document.getElementById("progress-view")?.style.display !== "none")
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
+    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /due today/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened, JSON.stringify({ strip, before, on, off, opened }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

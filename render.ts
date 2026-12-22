@@ -1,3 +1,4 @@
+import { collectionProgressHtml, homeProgressHtml } from "./progress.ts"
 import { cardMeanings, meaningsText } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
@@ -194,7 +195,7 @@ export function renderCollectionGrid(
             <div class="collection-card" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
-                ${isArchive ? `<div class="card-archived-banner">archived</div>` : ""}
+                ${isArchive ? `<div class="card-archived-banner">archived</div>` : collectionProgressHtml(map[k]!.cards)}
             </div>
         `
         })
@@ -234,7 +235,7 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
             const total = col.cards.length
             const hidden = col.cards.filter((c) => c.hidden).length
             return `<div class="list-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
-                <div class="coll-name" data-collection="${esc(k)}">${esc(k)}</div>
+                <div class="coll-name" data-collection="${esc(k)}">${esc(k)}${isArchive ? "" : collectionProgressHtml(col.cards)}</div>
                 <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
             </div>`
@@ -247,6 +248,8 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
 }
 
 export function renderCollections() {
+    const strip = document.getElementById("home-progress")
+    if (strip) strip.innerHTML = homeProgressHtml()
     renderCollectionGrid("collections-grid", app.collections, false)
     renderBars() // the Study count and whether there is anything to study
 }

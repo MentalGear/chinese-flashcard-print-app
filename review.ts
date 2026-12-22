@@ -91,7 +91,9 @@ export function answerCard(c: any, answer: Answer, now = new Date()): Date {
 export function allCards(): any[] {
     return Object.values(app.collections).flatMap((col: any) => col.cards)
 }
-function oneCardPerWord(cards: any[], now = new Date()): any[] {
+/** One card per word (the one due soonest): a word's progress is shared by
+ *  all its cards, so it is counted once. */
+export function oneCardPerWord(cards: any[], now = new Date()): any[] {
     const best = new Map<string, any>()
     const rank = (c: any) => (isNew(c) ? Infinity : dueAt(c, now).getTime())
     for (const c of cards.filter(inUse)) {

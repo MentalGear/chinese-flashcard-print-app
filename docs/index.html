@@ -605,6 +605,26 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 .pg-bar-empty { fill: var(--line-soft); }
 .pg-axis { display: flex; justify-content: space-between; color: var(--label); font-size: .8rem; margin-top: 6px; }
 .pg-segs { display: flex; gap: 3px; height: 14px; border-radius: 7px; overflow: hidden; }
+/* Home: how studying is going (progress.ts homeProgressHtml), in the
+   collections' column; the whole strip opens Progress. */
+.home-progress:empty { display: none; }
+.home-progress { max-width: 1100px; margin: 0 auto 22px; }
+.hp {
+  display: grid; gap: 10px; width: 100%; padding: 14px 18px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--ink); background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+  transition: background-color .15s;
+}
+.hp:hover { background: var(--card-hover-bg); }
+.hp-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; color: var(--label); font-size: .9rem; }
+.hp-stat b { font-size: 1.35rem; color: var(--ink); font-variant-numeric: tabular-nums; margin-right: 3px; }
+.hp-bar { height: 8px; gap: 2px; }
+.hp-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .82rem; color: var(--label); }
+.hp-open { color: var(--action); font-weight: 600; }
+/* A collection's own progress (the bar's switch): due now and its bar. */
+.cp { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 12px; }
+.cp-bar { flex: 1; height: 5px; gap: 1px; border-radius: 3px; }
+.cp-due { flex: none; font-size: .75rem; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--tint-focus-solid); color: var(--ink); }
+.coll-name .cp { margin-top: 6px; max-width: 260px; }
 .pg-seg { flex: 1 1 0; min-width: 4px; }
 .is-known { background: var(--good-ink); }
 .is-learning { background: var(--focus); }
@@ -2060,7 +2080,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-e15pargx.js"></script></head>
+<script type="module" crossorigin src="./index-qpb4svdc.js"></script></head>
 <body>
 <div class="app">
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
@@ -2076,6 +2096,8 @@ back already landscape */
       <div class="section-head">
         <h2 class="section-title">My Collections</h2>
       </div>
+      <!-- how studying is going: progress.ts homeProgressHtml -->
+      <div id="home-progress" class="home-progress"></div>
       <div class="collections-grid" id="collections-grid"></div>
     </section>
 

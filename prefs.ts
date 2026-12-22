@@ -15,6 +15,7 @@ export const PREF_KEYS = {
     listScale: "chinese-flashcards-list-scale",
     texture: "chinese-flashcards-texture",
     printNotes: "chinese-flashcards-print-notes",
+    tileProgress: "chinese-cards-tile-progress", // "1": progress on each collection
     cutLines: "chinese-flashcards-cut-lines",
     printSize: "chinese-flashcards-print-size",
     printOrientation: "chinese-flashcards-print-orientation",
