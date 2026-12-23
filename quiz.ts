@@ -16,6 +16,7 @@
 // missed card is asked once more at the end of the round.
 //
 // Keys: 1–4 choose, Enter or Space goes on, S says the word.
+import { wordRowsHtml } from "./render.ts"
 import { recordedWords, recordingsOn, sayWord } from "./audio.ts"
 import { cardMainMeanings } from "./meanings.ts"
 import { playCue } from "./sounds.ts"
@@ -325,9 +326,7 @@ function resultsHtml(): string {
         <h3>${q.right} of ${q.asked} right</h3>
         ${
             missed.length
-                ? `<p>To look at again:</p><ul class="quiz-missed">${missed
-                      .map((c) => `<li><span class="quiz-sol-hanzi">${esc(c.simp)}</span> <span class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> ${esc(meaningsOf(c)[0] || "")}</li>`)
-                      .join("")}</ul>`
+                ? `<p>To look at again:</p>${wordRowsHtml(missed)}`
                 : `<p>Every one right on the first try.</p>`
         }
         <div class="study-end-actions">

@@ -51,8 +51,8 @@ export function uiIconButton(
  *  meanings and a "…" chip that slides the rest open (meanings.ts); `open`:
  *  the rest are showing (openMeanings, kept across redraws). */
 export function formatEnglish(eng: string, isUI: boolean, cap = false, open = false): string {
-    const { list: parts, more: hasMore } = parseMeanings(eng)
-    if (parts.length === 0 && !hasMore) return ""
+    const { list: parts } = parseMeanings(eng)
+    if (parts.length === 0) return ""
     const keep = cap ? new Set(shownIndices(parts)) : new Set(parts.map((_, i) => i))
     const item = (p: string) => `<li class="definition-item">${esc(p)}</li>`
     let listHtml = parts.filter((_, i) => keep.has(i)).map(item).join("")
@@ -62,10 +62,9 @@ export function formatEnglish(eng: string, isUI: boolean, cap = false, open = fa
         // editor's chip does, so the two look the same.
         const label = `${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}`
         listHtml += `<li class="definition-item def-more${open ? " is-open" : ""}"><button type="button" class="def-more-chip" data-action="more-meanings" aria-expanded="${open}" aria-label="Show ${label}" title="${label}">…</button><div class="ce-reveal def-more-reveal"><div class="ce-reveal-inner"><ul class="definition-list">${rest.map(item).join("")}</ul></div></div></li>`
-    } else if (isUI && hasMore) {
-        // Meanings left out when the card was added: the editor has them.
-        listHtml += `<li class="definition-item def-more" title="More meanings: edit the card to pick them"><span class="def-more-chip" aria-hidden="true">…</span><span class="sr-only">More meanings</span></li>`
     }
+    // Meanings switched off (" (...)") are left out of the card altogether:
+    // the editor lists them, and the card shows no "…" for them.
     return `<ul class="definition-list">${listHtml}</ul>`
 }
 /** Cards whose "…" chip is open (by id), so a redraw or the editor keeps it. */

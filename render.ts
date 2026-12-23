@@ -281,6 +281,19 @@ export function cardListHtml(c: any, result?: SearchResult): string {
         ${deleting ? pendingDeleteHtml(c) : ""}
     </div>`
 }
+/** Words to look at, not to edit, as the list view's rows (the quiz's "to
+ *  look at again"): characters, pinyin and the main meanings, in the list's
+ *  two-line layout whatever the screen's width. No strength meter: right
+ *  after an answer every word reads as well known, missed ones included. */
+export function wordRowsHtml(cards: any[]): string {
+    const row = (c: any) => `<div class="list-row cl-row cl-row-static">
+        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div class="cl-english">${formatEnglish(meaningsText(c), false, true)}</div>
+    </div>`
+    return `<div class="list-table word-rows">${cards.map(row).join("")}</div>`
+}
+
 // How well the word is known: a bar filled to the chance of recalling it
 // now (FSRS), red when struggling. The details are in its tooltip.
 export function memoryMeterHtml(c: any): string {
