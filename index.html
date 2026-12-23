@@ -596,7 +596,9 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
    never goes below (the bar's other controls don't shrink into it either). */
 .bar-search { flex: 1 1 0; min-width: min(10rem, 40vw); max-width: 560px; border-color: var(--focus); }
 #search-page-done { position: relative; overflow: visible; }
-#search-page-done .search-added { position: absolute; top: 50%; right: -9px; transform: translateY(-50%); margin: 0; box-shadow: 0 0 0 2px var(--bar-bg, var(--bg)); }
+/* On the button's top corner, over its edge and clear of its label: centred
+   on the right edge, +12 covered the "e" of Done. */
+#search-page-done .search-added { position: absolute; top: -7px; right: -7px; margin: 0; box-shadow: 0 0 0 2px var(--bar-bg, var(--bg)); }
 :root[data-vp="narrow"] .bar-main.is-search .bar-actions { gap: 6px; }
 :root[data-vp="narrow"] .bar-main.is-search .bar-actions .btn { flex: none; height: var(--control-h); flex-direction: row; padding: 0 12px; font-size: .85rem; border-radius: var(--radius); }
 
@@ -752,13 +754,17 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
    off) opens with the "Add a meaning" line, once the editor is settled, and
    stays while it is open; shut, it takes back the list's gap above it, so
    entering edit mode adds no row. */
-.ce-more-late { transition: margin-top .26s cubic-bezier(.4, 0, .2, 1); }
+.ce-more-late { transition: margin-top .26s cubic-bezier(.4, 0, .2, 1), padding .26s cubic-bezier(.4, 0, .2, 1); }
+/* Its chip wraps onto a line of its own (inside the reveal), so the hidden
+   dash that lines other chips up would sit alone on a first line: 28 px
+   that stayed while the row was shut, growing the card on entering edit. */
+:root .ce-defs .definition-item.ce-more-late::before { content: none; }
 .ce-late-reveal { flex-basis: 100%; }
 .ce-late-reveal > .ce-reveal-inner { display: flex; flex-wrap: wrap; }
-.is-editing.is-open .ce-more-late { margin-top: calc(-1 * var(--defs-gap, 6px)); }
+.is-editing.is-open .ce-defs .definition-item.ce-more-late { margin-top: calc(-1 * var(--defs-gap, 6px)); padding-block: 0; border-bottom-width: 0; }
 .is-editing.is-open .ce-more-late > .ce-late-reveal { grid-template-rows: 0fr; opacity: 0; }
-.is-editing.is-open.is-settled :is([data-field="translation"], .ce-cell-english):focus-within .ce-more-late,
-.is-editing.is-open .ce-defs.is-more > .ce-more-late { margin-top: 0; }
+.is-editing.is-open.is-settled :is([data-field="translation"], .ce-cell-english):focus-within .ce-defs .definition-item.ce-more-late,
+.is-editing.is-open .ce-defs.is-more > .definition-item.ce-more-late { margin-top: 0; padding-block: var(--meaning-pad, 0); }
 .is-editing.is-open.is-settled :is([data-field="translation"], .ce-cell-english):focus-within .ce-more-late > .ce-late-reveal,
 .is-editing.is-open .ce-defs.is-more > .ce-more-late > .ce-late-reveal { grid-template-rows: 1fr; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ce-more-late { transition: none; } }
@@ -1581,7 +1587,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    line height and (transparent) underline of its input, so entering edit
    mode changes how fields look, not where they are. */
 .ui-card-combined [data-field="pinyin"] { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.2; }
-.ui-card-combined [data-field="translation"] .definition-item { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.4; }
+.ui-card-combined [data-field="translation"] { --meaning-pad: 2px; }
+.ui-card-combined [data-field="translation"] .definition-item { padding: var(--meaning-pad) 0; border-bottom: 1px solid transparent; line-height: 1.4; }
 .ui-card-combined [data-field="note"] { padding: 2px 0; border-bottom: 1px solid transparent; line-height: 1.35; white-space: pre-wrap; }
 .ce-defs.definition-list { gap: 6px; }
 /* Restore an original value (editor.ts restoreHtml). A restorable row may
@@ -1629,7 +1636,9 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    it wraps to: placed from the top by half a line (lh) less half their own
    height, and taking no height of their own. */
 .ce-def { align-items: flex-start; }
-.ce-def > .ce-restore { align-self: center; }
+/* ↺ too: 28px against a meaning's ~27px line, it grew an edited meaning's
+   row by 1px the moment editing started. */
+.ce-def > .ce-restore { align-self: flex-start; margin-block: calc(.5lh - 14px) calc(-.5lh - 14px); }
 .ce-def::before { content: none; }
 /* An own meaning's slot: the checkbox's place, empty (editor.ts ownRow). */
 .ce-def-slot { flex: none; width: var(--def-check); margin-right: calc(var(--def-slot) - var(--def-check)); }

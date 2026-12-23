@@ -145,6 +145,9 @@ export async function init() {
     })
     document.getElementById("study-modal")?.addEventListener("close", () => scheduleSend(500))
 
+    // The saved view is read before the first page is drawn: read after,
+    // a reload in list view drew cards under a pressed List switch.
+    app.collectionListView = localStorage.getItem(PREF_KEYS.listView) === "1"
     const pairHash = /^#pair=/.test(window.location.hash) ? window.location.hash : ""
     if (pairHash) replaceHistory({ view: "start" }, "#start")
     const name = collectionFromHash(window.location.hash)
@@ -234,8 +237,6 @@ export async function init() {
         }
     })
 
-    app.collectionListView =
-        localStorage.getItem(PREF_KEYS.listView) === "1"
     setupEventListeners()
     updateToggles()
 
@@ -301,7 +302,28 @@ const onField = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?
 let lastPointer = ""
 let holdOpenedAt = 0
 const HOLD_MS = 450
+// The finger that held a card open is still down when the editor appears
+// under it, so its release would act on whatever is there now: its click
+// ticked a meaning off, and the mouse events a touch release brings
+// focused a meaning, which opened the "Add a meaning" line (32 px). The
+// touch that opened the editor ends with no effect: its touchend is
+// cancelled, which cancels the click and the mouse events with it. The
+// listener sits on the touched element itself: a touch's events go to
+// the element it began on, which the editor has just replaced, and a
+// removed element's events never reach the document.
+let holdTouchOpen = false
 document.addEventListener("pointerdown", (e) => (lastPointer = e.pointerType), true)
+function endHoldQuietly(target: EventTarget | null) {
+    target?.addEventListener(
+        "touchend",
+        (e) => {
+            if (!holdTouchOpen) return
+            holdTouchOpen = false
+            e.preventDefault()
+        },
+        { once: true, passive: false },
+    )
+}
 function hintHold(card: HTMLElement) {
     card.classList.remove("hint-hold")
     void card.offsetWidth // restart the hint's animation
@@ -324,6 +346,8 @@ export function setupHoldToEdit() {
         const id = el?.closest<HTMLElement>("[data-id]")?.dataset.id
         if (!el || !id || isPendingDelete(id) || !onField(e.target)) return
         stop()
+        holdTouchOpen = false
+        endHoldQuietly(e.target)
         el.classList.add("is-holding")
         const at = { target: e.target, clientX: e.clientX, clientY: e.clientY, detail: 1 } as unknown as MouseEvent
         hold = {
@@ -333,6 +357,7 @@ export function setupHoldToEdit() {
             timer: setTimeout(() => {
                 stop()
                 holdOpenedAt = Date.now()
+                holdTouchOpen = true
                 navigator.vibrate?.(12)
                 startEditing(id, clickedText(at))
             }, HOLD_MS),

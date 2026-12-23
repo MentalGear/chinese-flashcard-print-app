@@ -49,7 +49,7 @@ await page.evaluate((EVIL) => {
     }))
 }, EVIL)
 await page.goto(BASE, { waitUntil: "domcontentloaded" })
-await page.waitForSelector(".collection-card, .coll-row")
+await page.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 
 // 1. A name with an apostrophe opens.
 await page.locator(`[data-name="Mom's words"]`).first().click()
@@ -58,7 +58,7 @@ check("collection with an apostrophe opens", (await page.textContent("#collectio
 
 // 2. A name built to run code just opens, and its card's id and level are harmless.
 await page.goBack(); await page.waitForTimeout(500)
-await page.locator(".collection-card, .coll-row").filter({ hasText: "alert(1)" }).first().click()
+await page.locator(".collection-card, .coll-row:not(.list-head)").filter({ hasText: "alert(1)" }).first().click()
 await page.waitForTimeout(600)
 check("code-like collection name opens as text", (await page.textContent("#collection-title-text")) === EVIL)
 const card = await page.evaluate(() => {
@@ -140,7 +140,7 @@ check("Back to a deleted collection shows the collections page", await page.eval
 
 // 9. Keyboard: Tab to a collection tile and press Enter.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
-await page.focus(".collection-card, .coll-row")
+await page.focus(".collection-card, .coll-row:not(.list-head)")
 await page.keyboard.press("Enter"); await page.waitForTimeout(500)
 check("Enter on a collection tile opens it", await page.evaluate(() => document.getElementById("collection-view").style.display !== "none"))
 
@@ -160,7 +160,7 @@ check("no view-transition errors after Settings", vtErrors.length === 0, vtError
 // 12. Two windows: a collection made in one shows up in the other.
 const page2 = await context.newPage()
 await page2.goto(BASE, { waitUntil: "domcontentloaded" })
-await page2.waitForSelector(".collection-card, .coll-row")
+await page2.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(300)
 await page.evaluate(() => window.newCollection()); await page.waitForTimeout(200)
 await page.fill("#col-name-input", "From the other window")
@@ -1333,7 +1333,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
         "Long": { lastModified: 1, cards: [{ id: "g1", simp: "一", pinyin: "yī", hsk: 1, english: 'one; 1; single; a (article); as soon as; entire; whole; all; throughout; "one" radical in Chinese characters (Kangxi radical 1)' }] },
     } } })
     await p.goto(BASE, { waitUntil: "domcontentloaded" })
-    await p.waitForSelector(".collection-card, .coll-row")
+    await p.waitForSelector(".collection-card, .coll-row:not(.list-head)")
     await p.waitForTimeout(400)
     return { p, ctx }
 }
@@ -1579,7 +1579,7 @@ const r2Page = async ({ width = 1280, height = 800, list = false, mobile = false
         ] } } }))
     }, list)
     await p.goto(BASE, { waitUntil: "domcontentloaded" })
-    await p.waitForSelector(".collection-card, .coll-row")
+    await p.waitForSelector(".collection-card, .coll-row:not(.list-head)")
     await p.evaluate(() => window.openCollection("Trip")); await p.waitForTimeout(900)
     return { p, ctx }
 }
@@ -1723,6 +1723,83 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     const all = [...card, ...row, ...editor]
     check("the … chip's dots are centred in it on cards, rows and in the editor; a row keeps its chip whole", card.length > 0 && row.length > 0 && editor.length > 0 && all.every((d) => Math.abs(d) <= 0.5) && rowChipWhole, JSON.stringify({ card, row, editor, rowChipWhole }))
     check("dialogs open and close at their final size (scale and fade), the second time too", sizes.every(([, , , seen]) => seen.length <= 1), JSON.stringify(sizes))
+}
+// ── Final test round ────────────────────────────────────────────────────────
+// Holding a meaning on a phone opens the editor and nothing else: the
+// release lands on the new tick box under the finger, and must neither
+// switch it off nor focus it (which opened the "Add a meaning" line).
+{
+    const { p, ctx } = await r2Page({ width: 390, height: 844, mobile: true })
+    await p.waitForTimeout(2500) // the dictionary, for the editor
+    const cdp = await ctx.newCDPSession(p)
+    const out = []
+    for (const id of ["w4", "w2"]) {
+        const card = p.locator(`#my-cards-grid [data-id="${id}"]`)
+        await card.evaluate((e) => e.querySelector("[data-field=translation]").scrollIntoView({ block: "center" })); await p.waitForTimeout(400) // clear of the bottom bar
+        const h0 = await card.evaluate((e) => e.getBoundingClientRect().height)
+        // At the start of the first meaning's text: once the editor is open,
+        // its tick box and line are under the finger.
+        const pt = await card.evaluate((e) => { const li = e.querySelector("[data-field=translation] > ul > li"); const r = document.createRange(); r.selectNodeContents(li); const t = r.getBoundingClientRect(); return { x: t.left + 3, y: t.top + t.height / 2 } })
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt] }); await p.waitForTimeout(650)
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(900)
+        out.push(await card.evaluate((e, h0) => ({ open: !!e.querySelector(".is-editing.is-open"), offShown: e.querySelectorAll('[data-field=translation] > .ce-defs > .ce-def > .ce-def-check[aria-checked="false"]').length, settled: !!e.querySelector(".is-settled"), grew: +(e.getBoundingClientRect().height - h0).toFixed(1) }), h0))
+        await p.keyboard.press("Escape"); await p.waitForTimeout(600)
+    }
+    await ctx.close()
+    check("holding a meaning on a phone opens the editor; the release ticks nothing off and grows nothing", out.every((r) => r.open && r.offShown === 0 && !r.settled && Math.abs(r.grew) < 0.5), JSON.stringify(out))
+}
+// A card saved with a meaning switched off and one changed (↺) enters edit
+// at its height: the shut chip row and ↺ take none.
+{
+    const { p, ctx } = await r2Page()
+    await p.waitForTimeout(2500)
+    await p.evaluate(() => window.openEditModal("w1")); await p.waitForSelector("#my-cards-grid .is-editing.is-open"); await p.waitForTimeout(500)
+    const ed = p.locator("#my-cards-grid .is-editing").first()
+    await ed.locator(".ce-def-check").nth(1).click() // river off
+    await ed.locator(".ce-def-text").first().click(); await p.keyboard.press("End"); await p.keyboard.type(" (drink)")
+    await p.click("#btn-save-card-edit"); await p.waitForTimeout(900)
+    const h = () => p.evaluate(() => [...document.querySelectorAll("#my-cards-grid [data-id]")].map((c) => +c.getBoundingClientRect().height.toFixed(1)))
+    const before = await h()
+    await p.locator('#my-cards-grid [data-id="w1"] [data-field=translation] li').first().click(); await p.waitForTimeout(900)
+    const during = await h()
+    const late = await p.evaluate(() => !!document.querySelector(".is-editing .ce-more-late"))
+    await p.keyboard.press("Escape"); await p.waitForTimeout(500)
+    // Labels follow the order on screen: 菜's shown lines first, its hidden ones after.
+    await p.evaluate(() => window.openEditModal("w2")); await p.waitForSelector("#my-cards-grid .is-editing.is-open"); await p.waitForTimeout(500)
+    const labels = await p.evaluate(() => [...document.querySelectorAll(".is-editing .ce-def-text, .is-editing .ce-own-text")].map((e) => [e.getAttribute("aria-label"), !!e.closest("[inert]")]))
+    await p.keyboard.press("Escape"); await p.waitForTimeout(400)
+    await ctx.close()
+    check("a card with a meaning off and one changed enters edit at its height", late && before.length > 0 && before.every((v, i) => Math.abs(v - during[i]) < 0.5), JSON.stringify({ late, before, during }))
+    const shown = labels.filter(([, hid]) => !hid).map(([l]) => l)
+    check("meanings are numbered in the order they appear", labels.length > 0 && labels.every(([l], i) => l === `Meaning ${i + 1}`) && shown.length > 0 && labels.slice(0, shown.length).every(([, hid]) => !hid), JSON.stringify(labels))
+}
+// A reload in list view draws the list (the saved view was read after the
+// first page was drawn: cards under a pressed List switch).
+{
+    const { p, ctx } = await r2Page()
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(600)
+    await p.reload({ waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500)
+    const v = await p.evaluate(() => ({ rows: document.querySelectorAll("#my-cards-grid .cl-row").length, cards: document.querySelectorAll("#my-cards-grid .ui-card-combined").length, pressed: document.getElementById("view-btn-list")?.getAttribute("aria-pressed") }))
+    await ctx.close()
+    check("a reload in list view draws the list", v.rows > 0 && v.cards === 0 && v.pressed === "true", JSON.stringify(v))
+}
+// The count of words added sits on Done's corner, clear of its label.
+{
+    const { p, ctx } = await r2Page({ width: 390, height: 844, mobile: true })
+    await p.click("#btn-add-cards"); await p.waitForTimeout(600)
+    await p.fill("#search-page-input", "water"); await p.waitForSelector('[data-sr="add"]', { timeout: 15000 }).catch(() => {})
+    for (let i = 0; i < 12; i++) { const b = p.locator('[data-sr="add"]').first(); if (!(await b.count())) break; await b.click(); await p.waitForTimeout(120) }
+    await p.waitForTimeout(400)
+    const d = await p.evaluate(() => {
+        const btn = document.getElementById("search-page-done"), badge = btn?.querySelector(".search-added")
+        const tn = btn && [...btn.childNodes].find((n) => n.nodeType === 3)
+        if (!badge || !tn) return null
+        const r = document.createRange(); r.selectNodeContents(tn)
+        const t = r.getBoundingClientRect(), b = badge.getBoundingClientRect()
+        return { n: badge.textContent, overlap: b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top }
+    })
+    await ctx.close()
+    check("the added count sits on Done's corner, clear of its label", !!d && !d.overlap && /^\+\d\d?$/.test(d.n), JSON.stringify(d))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

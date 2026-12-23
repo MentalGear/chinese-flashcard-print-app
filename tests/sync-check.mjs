@@ -60,7 +60,7 @@ const openSync = async (page) => {
 // 1. Device A starts syncing and shows a pairing code.
 const a = await device("A")
 await a.goto(BASE, { waitUntil: "domcontentloaded" })
-await a.waitForSelector(".collection-card, .coll-row")
+await a.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 await openSync(a)
 await a.click("text=Start syncing")
 await a.waitForSelector(".sync-qr svg", { timeout: 8000 })
@@ -71,7 +71,7 @@ check("A is syncing", await until(async () => (await a.textContent(".sync-state"
 // 2. Device B has its own cards, then opens the link and joins.
 const b = await device("B")
 await b.goto(BASE, { waitUntil: "domcontentloaded" })
-await b.waitForSelector(".collection-card, .coll-row")
+await b.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 await b.evaluate(() => window.newCollection())
 await b.fill("#col-name-input", "From B")
 await b.press("#col-name-input", "Enter")
@@ -170,7 +170,7 @@ check("stopping keeps the cards", keptOnB > 3, String(keptOnB))
 {
     const page = await device("P")
     await page.goto(BASE, { waitUntil: "domcontentloaded" })
-    await page.waitForSelector(".collection-card, .coll-row")
+    await page.waitForSelector(".collection-card, .coll-row:not(.list-head)")
     await openSync(page)
     check("passkey options are hidden while switched off", (await page.locator("text=/passkey/i").count()) === 0)
     await page.context().close()

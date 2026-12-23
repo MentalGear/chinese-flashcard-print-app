@@ -81,6 +81,9 @@ function meaningsEditorHtml(c: any, now?: CardEdits): string {
     // opens once the editor is settled, with the "Add a meaning" line, so
     // entering edit mode adds no row (CSS, .ce-more-late).
     const late = !cardFace(c).rest.length
+    // The shown lines first, so they are numbered in the order they appear
+    // (built after, the hidden ones took 1–3 and the shown ones 4–7).
+    const mainHtml = state.main.filter((l) => typeof l === "string" || l < defs.length).map(line).join("")
     const more = rest.length
         ? // In the chip's own row, wrapped under it: shut, it adds no height
           // (a list item of its own would add the list's gap), and its lines
@@ -89,7 +92,7 @@ function meaningsEditorHtml(c: any, now?: CardEdits): string {
         : ""
     // Open as the card's chip was, so starting to edit moves nothing.
     const open = rest.length > 0 && openMeanings.has(c.id)
-    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${state.main.filter((l) => typeof l === "string" || l < defs.length).map(line).join("")}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"').replace(" inert>", ">") : more}</ul>${addMeaningHtml()}`
+    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${mainHtml}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"').replace(" inert>", ">") : more}</ul>${addMeaningHtml()}`
 }
 const defRow = (i: number, original: string, text: string, on: boolean, n: number, movable: boolean) => `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}">
                     <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${i}" aria-checked="${on}" aria-label="Show meaning ${n} on the card"></span>
@@ -826,8 +829,11 @@ export function keepClearOfPill(delay = 0) {
         const active = document.activeElement?.closest<HTMLElement>(".ce-text")
         const add = ed.querySelector<HTMLElement>(".ce-add-meaning")
         const targets = [active && ed.contains(active) ? active : null, add && add.getBoundingClientRect().height > 8 ? add : null]
+        // Clear means above the pill: a field wholly below it (a note just
+        // opened at the card's foot, the pill following above it) is as
+        // hidden as one under it, so the only test is where it ends.
         const clear = p.top - 8
-        const lowest = Math.max(0, ...targets.filter((t): t is HTMLElement => !!t).map((t) => t.getBoundingClientRect()).filter((r) => r.bottom > clear && r.top < p.bottom).map((r) => r.bottom))
+        const lowest = Math.max(0, ...targets.filter((t): t is HTMLElement => !!t).map((t) => t.getBoundingClientRect().bottom))
         if (lowest > clear) canvas.scrollBy({ top: lowest - clear, behavior: "smooth" })
     }, delay)
 }
@@ -852,6 +858,10 @@ export function setupCardEditor() {
     // it then grew a card by a line the moment editing started (32 px).
     grid.addEventListener("focusin", () => keepClearOfPill(300))
     grid.addEventListener("input", () => keepClearOfPill(30))
+    // The keyboard opening (often well after the focus) shrinks the page
+    // and brings the pill up over the field: checked again when it does.
+    window.visualViewport?.addEventListener("resize", () => keepClearOfPill(60))
+    window.addEventListener("resize", () => keepClearOfPill(60))
     grid.addEventListener("focusin", (e) => {
         if (openingFocus) return
         const t = e.target as HTMLElement
