@@ -19,7 +19,7 @@ export interface Collection {
     id?: string
     /** When the name or archived state last changed. */
     metaUpdatedAt?: number
-    /** Deleted card id -> when (kept 90 days, so merging doesn't bring it back). */
+    /** Deleted card id -> when (kept a year, changes.ts, so merging doesn't bring it back). */
     deleted?: Record<string, number>
 }
 
@@ -165,13 +165,19 @@ function readLegacy(): AppState | null {
     return null
 }
 
+// An open that never answers (another tab holding an old version open, a
+// stuck browser) fails after this long, with a message, rather than leaving
+// the page waiting for good.
+const OPEN_TIMEOUT_MS = 10000
 function openDb(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         if (typeof indexedDB === "undefined") {
             reject(new Error("IndexedDB is not available"))
             return
         }
+        const timer = setTimeout(() => reject(new Error("the saved cards took too long to open")), OPEN_TIMEOUT_MS)
         const req = indexedDB.open(DB_NAME, DB_VERSION)
+        req.onblocked = () => console.warn("IndexedDB open is waiting for another tab to close an older version")
         req.onupgradeneeded = () => {
             const d = req.result
             if (!d.objectStoreNames.contains(STORE_COLLECTIONS)) {
@@ -189,9 +195,13 @@ function openDb(): Promise<IDBDatabase> {
                 db = null
                 saveBlockedReason = "The app was updated in another tab. Reload this page to keep saving."
             }
+            clearTimeout(timer)
             resolve(d)
         }
-        req.onerror = () => reject(req.error)
+        req.onerror = () => {
+            clearTimeout(timer)
+            reject(req.error)
+        }
     })
 }
 
@@ -316,12 +326,20 @@ export function onOtherWindowSaved(apply: (state: AppState, adopt: () => void) =
 }
 
 export async function loadState(): Promise<AppState> {
+    // No IndexedDB in this browser at all: localStorage, as the app always
+    // has there. IndexedDB that exists but failed to open is a failure to
+    // load, not a fresh start: starting on the starter collections would
+    // hide the person's cards, and what they did would be saved elsewhere.
+    if (typeof indexedDB === "undefined") {
+        console.warn("IndexedDB not available, using localStorage")
+        backend = "localstorage"
+        return readLegacy() ?? starterState()
+    }
     try {
         db = await openDb()
     } catch (e) {
-        console.warn("IndexedDB unavailable, using localStorage", e)
-        backend = "localstorage"
-        return readLegacy() ?? starterState()
+        saveBlockedReason = "Your saved cards could not be opened, so nothing is saved, to protect them. Reload the page to try again."
+        throw e
     }
     backend = "indexeddb"
 

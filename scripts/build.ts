@@ -40,11 +40,14 @@ const outdir = join(root, process.env.OUTDIR || "docs")
 }
 
 await rm(outdir, { recursive: true, force: true })
-await $`bun build index.html --outdir ${outdir} --minify --splitting`.cwd(root)
-// The dictionary worker, its own file next to the page (dictionary.ts starts
-// it by this name): the dictionary is parsed and searched there, off the
-// page's main thread.
-await $`bun build dictionary-worker.ts --outdir ${outdir} --minify --target browser --entry-naming dictionary-worker.js`.cwd(root)
+// The dictionary worker, its own file next to the page: the dictionary is
+// parsed and searched there, off the page's main thread. Its name carries a
+// content hash, like every built file, so the service worker keeps it across
+// versions until it changes; the page learns the name from the build.
+await $`bun build dictionary-worker.ts --outdir ${outdir} --minify --target browser --entry-naming dictionary-worker-[hash].[ext]`.cwd(root)
+const workerFile = (await readdir(outdir)).find((f) => /^dictionary-worker-[a-z0-9]+\.js$/.test(f))
+if (!workerFile) throw new Error("dictionary worker not built")
+await $`bun build index.html --outdir ${outdir} --minify --splitting --define ${`__DICT_WORKER__=${JSON.stringify(workerFile)}`}`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
 // Tell GitHub Pages to serve the files as they are (no Jekyll processing).
 await writeFile(join(outdir, ".nojekyll"), "")

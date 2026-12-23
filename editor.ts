@@ -213,7 +213,7 @@ function setCaret(el: HTMLElement, start: number, end = start) {
 }
 
 const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row ce-restorable">
-                    <div ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="card-field-value ce-text ce-pinyin" data-field="pinyin" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}; color: var(--primary)" ${editableAttrs("Pinyin")}>${esc(c.customPinyin || c.pinyin || "")}</div>
+                    <div ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="card-field-value ce-text ce-pinyin" lang="zh-Latn-pinyin" data-field="pinyin" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}; color: var(--primary)" ${editableAttrs("Pinyin")}>${esc(c.customPinyin || c.pinyin || "")}</div>
                     ${restoreHtml(c.pinyin || "", c.customPinyin || c.pinyin || "")}
                 </div>`
 
@@ -331,16 +331,25 @@ export function startCollectionEditing() {
  *  name. Returns false (and stays) if the new name can't be used. */
 export function finishCollectionEditing(save: boolean, rerender = true): boolean {
     if (!app.editingCollection) return true
+    // As finishEditing: read what was typed, take in what other windows saved
+    // meanwhile, then put the edits (and the new name) on that.
+    const title = save ? fieldText(titleEl()).replace(/\s*\n\s*/g, " ").trim() : ""
+    // what was typed, and each editor as it opened (the edits are what differs)
+    const typed = save
+        ? [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")].map((ed) => {
+              const id = ed.closest<HTMLElement>("[data-id]")?.dataset.id
+              const card = id ? getMyCards().find((c) => c.id === id) : null
+              return [id, readEdits(ed), card ? untouchedEdits(card) : null] as const
+          })
+        : []
+    for (const apply of pendingExternal.splice(0)) apply()
     if (save) {
-        const title = fieldText(titleEl()).replace(/\s*\n\s*/g, " ").trim()
         if (title && title !== app.currentCollection && !(window as any).renameCurrentCollection(title)) return false
-        for (const ed of document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")) {
-            const id = ed.closest<HTMLElement>("[data-id]")?.dataset.id
+        for (const [id, edits, base] of typed) {
             const card = id ? getMyCards().find((c) => c.id === id) : null
-            if (card) applyEdits(card, readEdits(ed))
+            if (card && base) applyEdits(card, edits, base)
         }
     }
-    for (const apply of pendingExternal.splice(0)) apply()
     app.editingCollection = false
     app.editorOpen = false
     document.body.classList.remove("is-editing", "is-editing-collection")
@@ -374,7 +383,7 @@ export function cardEditorHtml(c: any): string {
     return `
         <div class="card ui-card-combined is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
-            <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+            <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
@@ -397,7 +406,7 @@ export function cardEditorHtml(c: any): string {
 export function rowEditorHtml(c: any): string {
     return `
         <div class="ce-row is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
-            <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+            <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
             <div class="ce-cell ce-cell-pinyin">${pinyinEditorHtml(c, "calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1))")}</div>
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
             <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
@@ -496,11 +505,15 @@ export function finishEditing(save: boolean, animate = true) {
     const ed = currentEditor()
     const edits = save && ed ? readEdits(ed) : null
     const id = app.editingCardId
+    // The editor as it opened (before another window's copy comes in): the
+    // edits are what differs from it.
+    const opened = id ? getMyCards().find((c) => c.id === id) : null
+    const base = edits && opened ? untouchedEdits(opened) : null
     // Data another window saved meanwhile goes in first, so the edits land
     // on its copy and nothing it changed is written back over.
     for (const apply of pendingExternal.splice(0)) apply()
     const card = id ? getMyCards().find((c) => c.id === id) : null
-    if (card && edits) applyEdits(card, edits)
+    if (card && edits && base) applyEdits(card, edits, base)
     // Keyboard focus was inside the editor: give it back to the card itself.
     const hadFocus = !!ed?.contains(document.activeElement)
     app.editingCardId = null
@@ -537,6 +550,9 @@ export function finishEditing(save: boolean, animate = true) {
 ;(window as any).closeEditModal = () => finishEditing(false)
 
 export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[]; own: string[] }
+/** One meaning stays one: "; " separates a card's meanings (meanings.ts),
+ *  so inside one it becomes ", ". */
+const oneMeaning = (t: string) => t.replace(/\s*;\s*/g, ", ").trim()
 export function readEdits(ed: HTMLElement): CardEdits {
     const texts = ed.querySelectorAll(".ce-def-text")
     const oneLine = (el: Element | null | undefined) => fieldText(el).replace(/\s*\n\s*/g, " ").trim()
@@ -546,9 +562,9 @@ export function readEdits(ed: HTMLElement): CardEdits {
         defs: [...ed.querySelectorAll<HTMLElement>(".ce-def-check")].map((c, k) => ({
             index: Number(c.dataset.index),
             on: isOn(c),
-            text: oneLine(texts[k]),
+            text: oneMeaning(oneLine(texts[k])),
         })),
-        own: [...ed.querySelectorAll(".ce-own-text")].map(oneLine).filter(Boolean),
+        own: [...ed.querySelectorAll(".ce-own-text")].map(oneLine).map(oneMeaning).filter(Boolean),
     }
 }
 /** What an editor opened on this card reads, untouched: drawn off the page
@@ -562,16 +578,23 @@ function untouchedEdits(card: any): CardEdits {
 }
 const sameEdits = (a: CardEdits, b: CardEdits) => JSON.stringify(a) === JSON.stringify(b)
 
-export function applyEdits(card: any, edits: CardEdits) {
-    // Closed without a change: the card stays exactly as it was (no rewrite,
-    // no new change time that would win a sync over a real edit elsewhere).
-    if (sameEdits(edits, untouchedEdits(card))) return
+/** The edits, applied as changes: only what differs from `base` (the editor
+ *  as it opened, untouched) is written, each part on its own (pinyin, note,
+ *  meanings). A part not touched keeps the card's own value, which may have
+ *  come from another window or device meanwhile; closed without a change,
+ *  the card stays exactly as it was (no rewrite, no new change time that
+ *  would win a sync over a real edit elsewhere). */
+export function applyEdits(card: any, edits: CardEdits, base: CardEdits = untouchedEdits(card)) {
+    if (sameEdits(edits, base)) return
     const entry = dictionaryEntryFor(card)
     const { pinyin, notes } = edits
     const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.english, card.customEnglish])
-    card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
-    card.notes = notes
-    if (entry && edits.defs.length) {
+    if (pinyin !== base.pinyin) card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
+    if (notes !== base.notes) card.notes = notes
+    const meaningsChanged = JSON.stringify([edits.defs, edits.own]) !== JSON.stringify([base.defs, base.own])
+    if (!meaningsChanged) {
+        // nothing to do for the meanings
+    } else if (entry && edits.defs.length) {
         // In the dictionary's order, whatever order the editor lists them in.
         card.selectedDefs = edits.defs.filter((d) => d.on).map((d) => d.index).sort((a, b) => a - b)
         card.definitionOverrides = {}
@@ -583,7 +606,7 @@ export function applyEdits(card: any, edits: CardEdits) {
         else delete card.ownMeanings
         card.english = [...card.selectedDefs.map((i: number) => card.definitionOverrides[i] || entry.definitions[i]), ...edits.own].join("; ")
         if (card.selectedDefs.length < entry.definitions.length) card.english += " (...)"
-    } else if (!entry && entriesFetched(card) && edits.own.length) {
+    } else if (meaningsChanged && !entry && entriesFetched(card) && edits.own.length) {
         // Not in the dictionary: its meanings are all its own (a card keeps one at least).
         const text = edits.own.join("; ")
         if (card.customEnglish) card.customEnglish = text

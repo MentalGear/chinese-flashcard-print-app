@@ -11,7 +11,9 @@ import { app } from "./state.ts"
 import { saveState } from "./persist.ts"
 
 const KEY = "chinese-cards-pending-deletes"
-type Pending = Record<string, string> // card id → collection name
+// card id → the collection's id (older lists held its name). By id, a delete
+// waiting in a collection that is then renamed or archived still happens.
+type Pending = Record<string, string>
 
 function load(): Pending {
     try {
@@ -36,8 +38,18 @@ export const isPendingDelete = (id: string | undefined) => !!id && Object.hasOwn
 export const inUse = (c: any) => !!c && !c.hidden && !isPendingDelete(c.id)
 
 export function markForDelete(cardId: string, collection: string) {
-    pending[cardId] = collection
+    const col = app.collections[collection] ?? app.archivedCollections[collection]
+    pending[cardId] = col?.id || collection
     store()
+}
+/** The collection a waiting delete belongs to, wherever it is now. */
+function holder(ref: string): { col: any; name: string; archived: boolean } | null {
+    for (const [map, archived] of [[app.collections, false], [app.archivedCollections, true]] as const)
+        for (const [name, col] of Object.entries(map)) if ((col as any).id === ref) return { col, name, archived }
+    // an older list: by name
+    if (Object.hasOwn(app.collections, ref)) return { col: app.collections[ref], name: ref, archived: false }
+    if (Object.hasOwn(app.archivedCollections, ref)) return { col: app.archivedCollections[ref], name: ref, archived: true }
+    return null
 }
 export function undoDelete(cardId: string) {
     delete pending[cardId]
@@ -47,17 +59,15 @@ export function undoDelete(cardId: string) {
 /** Removes every card waiting for deletion. Returns how many went. */
 export function applyPendingDeletes(): number {
     let removed = 0
-    const touched = new Set<string>()
-    for (const [id, name] of Object.entries(pending)) {
-        const col = Object.hasOwn(app.collections, name) ? app.collections[name] : null
-        const at = col ? col.cards.findIndex((c: any) => c.id === id) : -1
-        if (col && at !== -1) {
-            col.cards.splice(at, 1)
-            touched.add(name)
+    for (const [id, ref] of Object.entries(pending)) {
+        const h = holder(ref)
+        const at = h ? h.col.cards.findIndex((c: any) => c.id === id) : -1
+        if (h && at !== -1) {
+            h.col.cards.splice(at, 1)
+            h.col.lastModified = Date.now()
             removed++
         }
     }
-    for (const name of touched) app.collections[name]!.lastModified = Date.now()
     pending = {}
     store()
     if (removed) saveState()

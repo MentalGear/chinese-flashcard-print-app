@@ -9,6 +9,10 @@ import { pickEntry, spellingKey, type Entry } from "./dictionary-core.ts"
 import type { Request } from "./dictionary-worker.ts"
 export type { Entry }
 
+// The worker's file: hashed by the build (scripts/build.ts defines it); the
+// plain name in development (scripts/dev.ts serves it).
+declare const __DICT_WORKER__: string | undefined
+const WORKER_FILE = typeof __DICT_WORKER__ === "string" ? __DICT_WORKER__ : "dictionary-worker.js"
 let worker: Worker | null = null
 let ready: Promise<void> | null = null
 let isReady = false
@@ -18,7 +22,7 @@ const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: unknown
 function ask<T>(req: Request): Promise<T> {
     if (!worker) {
         // Built next to the page (scripts/build.ts; scripts/dev.ts in development).
-        worker = new Worker(new URL("dictionary-worker.js", document.baseURI), { type: "module" })
+        worker = new Worker(new URL(WORKER_FILE, document.baseURI), { type: "module" })
         worker.onmessage = (e) => {
             const w = waiting.get(e.data.seq)
             if (!w) return

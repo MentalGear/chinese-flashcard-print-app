@@ -140,11 +140,11 @@ export function cardHtml(
             ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
-                <div class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+                <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
-                    <div class="card-field-value" data-field="pinyin" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
+                    <div class="card-field-value" lang="zh-Latn-pinyin" data-field="pinyin" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">Translation</div>
@@ -203,8 +203,8 @@ export function renderCollectionGrid(
 
     if (!isArchive) {
         html += `
-            <div class="collection-card dashed" onclick="window.newCollection()">
-                <div class="collection-card-title">＋ New Collection</div>
+            <div class="collection-card dashed" role="button" tabindex="0" onclick="window.newCollection()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="collection-card-title">＋ New collection</div>
             </div>
         `
     } else if (keys.length === 0) {
@@ -272,8 +272,8 @@ export function cardListHtml(c: any, result?: SearchResult): string {
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
-        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin" lang="zh-Latn-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english" data-field="translation">${formatEnglish(meaningsText(c), true, true, openMeanings.has(c.id))}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
@@ -287,8 +287,8 @@ export function cardListHtml(c: any, result?: SearchResult): string {
  *  after an answer every word reads as well known, missed ones included. */
 export function wordRowsHtml(cards: any[]): string {
     const row = (c: any) => `<div class="list-row cl-row cl-row-static">
-        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english">${formatEnglish(meaningsText(c), false, true)}</div>
     </div>`
     return `<div class="list-table word-rows">${cards.map(row).join("")}</div>`
@@ -312,8 +312,8 @@ export function memoryMeterHtml(c: any): string {
 function resultRowHtml(c: any, r: SearchResult): string {
     return `
     <div class="list-row cl-row sr-card sr-${r.state}" data-sr-key="${esc(r.key)}">
-        <div class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english">${formatEnglish(meaningsText(c), true, true)}</div>
         <div class="cl-note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${r.state === "ghost" ? "" : memoryMeterHtml(c)}</div>
@@ -334,7 +334,7 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
     <p class="empty-note-title">Nothing archived</p>
     <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
 </div>`
-export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div class="cl-hanzi">Hanzi</div><div class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
+export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div lang="zh-Hans" class="cl-hanzi">Hanzi</div><div lang="zh-Latn-pinyin" class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
 export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Cards</button>`
 // Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
 export function listScale(): number {
@@ -475,9 +475,9 @@ function drawMyCards() {
 
     const addBoxHtml = `
         <div class="card-wrapper mode-both">
-            <div class="card dashed-add-card" onclick="window.openAddModal()">
+            <div class="card dashed-add-card" role="button" tabindex="0" onclick="window.openAddModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                 <div class="big-plus">＋</div>
-                <div class="add-text">Add Cards</div>
+                <div class="add-text">Add cards</div>
             </div>
         </div>
     `
@@ -509,6 +509,7 @@ export function viewSwitchHtml(): string {
 export function rerenderCurrentView() {
     if (app.currentView === "collection") renderMyCards()
     else if (app.currentView === "archive") renderCollectionGrid("archived-collections-grid", app.archivedCollections, true)
+    else if (app.currentView === "progress") (window as any).renderProgress?.() // after a sync, say
     else renderCollections()
 }
 export function syncViewSwitch() {

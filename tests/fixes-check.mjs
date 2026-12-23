@@ -225,7 +225,7 @@ await page.fill("#search-page-input", "tea"); await page.waitForSelector(".sr-gh
 await page.locator(".sr-ghost [data-sr=add]").first().click(); await page.waitForTimeout(200); await page.click("#search-page-done"); await page.waitForTimeout(900)
 await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(900)
 check("adding words keeps another window's edit", (await page.textContent("#my-cards-grid")).includes("from the other window"))
-await other.close()
+await other.close(); await page.bringToFront()
 
 // 19. Study mode: answer every card by key; reviews are saved, the end shows.
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
@@ -1234,6 +1234,83 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     const end = await page.evaluate(() => ({ ended: !!document.querySelector(".study-end"), missed: /look at again/.test(document.querySelector(".study-end")?.textContent ?? ""), rows: document.querySelectorAll(".study-end .word-rows .cl-row").length, oldList: !!document.querySelector(".quiz-missed") }))
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     check("quiz: words to look at again are list rows", end.ended && (!end.missed || end.rows > 0) && !end.oldList, JSON.stringify(end))
+}
+
+// Review fixes.
+// A collection with two cards at least (earlier checks rename and empty some).
+const pickCol = async () => {
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
+    return page.evaluate(() => [...document.querySelectorAll(".collection-card[data-name]")].find((c) => parseInt(c.querySelector(".collection-card-count")?.textContent ?? "0") >= 2)?.dataset.name)
+}
+// Collection Done keeps its edits when another window saved meanwhile: that
+// window's copy is merged in first, card by card, then the edits go on it.
+{
+    await page.evaluate(() => { window.closeStudy?.(); window.endSearch?.(); window.closeEditModal?.(); window.finishCollectionEditing?.(false); window.showStartView() }); await page.waitForTimeout(700)
+    // any collection with two cards at least (earlier checks rename some)
+    const colName = await page.evaluate(() => [...document.querySelectorAll(".collection-card[data-name]")].find((c) => parseInt(c.querySelector(".collection-card-count")?.textContent ?? "0") >= 2)?.dataset.name)
+    await page.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, colName); await page.waitForTimeout(700)
+    await page.evaluate(() => window.editCurrentCollection())
+    await page.waitForSelector("#my-cards-grid .is-editing .ce-note", { state: "attached", timeout: 15000 }); await page.waitForTimeout(600)
+    // here: type a note on the first card
+    const firstId = await page.evaluate(() => { const ed = document.querySelector("#my-cards-grid .is-editing"); ed.querySelector(".ce-note").textContent = "edited here"; return ed.closest("[data-id]").dataset.id })
+    // the other window: a note on the second card, saved
+    const w2 = await context.newPage()
+    await w2.goto(BASE); await w2.waitForSelector(".collection-card"); await w2.waitForTimeout(2500)
+    await w2.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, colName); await w2.waitForTimeout(800)
+    const secondId = await w2.evaluate((first) => [...document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]")].map((w) => w.dataset.id).find((id) => id !== first), firstId)
+    await w2.locator(`#my-cards-grid [data-id="${secondId}"] [data-field=pinyin]`).click(); await w2.waitForTimeout(800)
+    if (await w2.$(".is-editing .ce-add-note")) await w2.click(".is-editing .ce-add-note")
+    await w2.waitForTimeout(300); await w2.fill("#ce-note", "from the other window"); await w2.click("#btn-save-card-edit"); await w2.waitForTimeout(1200)
+    await w2.close(); await page.bringToFront()
+    // here: Done
+    await page.click("#collection-view .ch-edit"); await page.waitForTimeout(1000)
+    const text = await page.textContent("#my-cards-grid")
+    check("collection Done keeps its edits and another window's", text.includes("edited here") && text.includes("from the other window"), JSON.stringify({ here: text.includes("edited here"), other: text.includes("from the other window") }))
+}
+// A delete waiting in a collection that is renamed still happens; a
+// duplicate's cards are its own (new ids).
+{
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+    const delCol = await page.evaluate(() => [...document.querySelectorAll(".collection-card[data-name]")].find((c) => parseInt(c.querySelector(".collection-card-count")?.textContent ?? "0") >= 2)?.dataset.name)
+    await page.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, delCol); await page.waitForTimeout(700)
+    const before = await page.evaluate(() => document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length)
+    const gone = await page.evaluate(() => { const id = document.querySelector("#my-cards-grid .card-wrapper[data-id]").dataset.id; window.removeCard(id); return id })
+    await page.waitForTimeout(500)
+    await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(700)
+    await page.evaluate(() => { document.getElementById("collection-title-input").textContent = "Renamed with a delete waiting" })
+    await page.click("#collection-view .ch-edit"); await page.waitForTimeout(700)
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
+    await page.evaluate(() => window.openCollection("Renamed with a delete waiting")); await page.waitForTimeout(700)
+    const after = await page.evaluate((gone) => ({ n: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, still: !!document.querySelector(`#my-cards-grid [data-id="${gone}"]`) }), gone)
+    check("a waiting delete survives renaming its collection", after.n === before - 1 && !after.still, JSON.stringify({ before, after }))
+}
+// A quiz left while it gets ready draws nothing over the cards.
+{
+    const qCol = await pickCol()
+    await page.evaluate((n) => { window.openCollection(n); window.setStudyMode("quiz"); window.openStudy(true); window.setStudyMode("cards") }, qCol); await page.waitForTimeout(2500)
+    const stage = await page.evaluate(() => ({ quiz: !!document.querySelector("#study-stage .quiz"), card: !!document.querySelector("#study-stage .study-card") }))
+    await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
+    check("a quiz left while it gets ready draws nothing", !stage.quiz && stage.card, JSON.stringify(stage))
+}
+// Chinese is marked as Chinese: characters zh-Hans, pinyin zh-Latn-pinyin.
+{
+    const lCol = await pickCol()
+    await page.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, lCol); await page.waitForTimeout(600)
+    const langs = await page.evaluate(() => ({ hanzi: document.querySelector("#my-cards-grid .big-char-ui")?.lang, pinyin: document.querySelector("#my-cards-grid [data-field=pinyin]")?.lang }))
+    check("Chinese text is marked as Chinese", langs.hanzi === "zh-Hans" && langs.pinyin === "zh-Latn-pinyin", JSON.stringify(langs))
+}
+// Saved cards that fail to open are a failure to load (said, nothing saved),
+// not a fresh start on the starter collections.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block" })
+    const p3 = await ctx.newPage()
+    await p3.addInitScript(() => { const open = indexedDB.open.bind(indexedDB); indexedDB.open = (...a) => { const r = open(...a); setTimeout(() => { Object.defineProperty(r, "error", { value: new Error("simulated") }); r.onsuccess = null; r.onerror?.(new Event("error")) }, 0); return r } })
+    let alerted = ""
+    p3.on("dialog", (d) => { alerted = d.message(); d.dismiss() })
+    await p3.goto(BASE); await p3.waitForTimeout(2500)
+    const starters = await p3.evaluate(() => document.querySelectorAll(".collection-card[data-name]").length)
+    await ctx.close()
+    check("a failed storage open says so instead of showing the starters", /could not load/i.test(alerted) && starters === 0, JSON.stringify({ alerted, starters }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
