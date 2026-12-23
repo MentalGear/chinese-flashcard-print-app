@@ -5,7 +5,7 @@ import { searchPageHtml } from "./search-page.ts"
 import { renderBars } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { dueAt, isStruggling, lapsesOf, recallNow } from "./review.ts"
-import { app, getMyCards } from "./state.ts"
+import { app, getMyCards, listShown } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
@@ -282,11 +282,12 @@ export function cardListHtml(c: any, result?: SearchResult): string {
     </div>`
 }
 /** Words to look at, not to edit, as the list view's rows (the quiz's "to
- *  look at again"): characters, pinyin and the main meanings, in the list's
- *  two-line layout whatever the screen's width. No strength meter: right
- *  after an answer every word reads as well known, missed ones included. */
+ *  look at again"): characters, pinyin and the main meanings. Their table is
+ *  narrow, so its container query gives them the two-line layout. No
+ *  strength meter: right after an answer every word reads as well known,
+ *  missed ones included. */
 export function wordRowsHtml(cards: any[]): string {
-    const row = (c: any) => `<div class="list-row cl-row cl-row-static">
+    const row = (c: any) => `<div class="list-row cl-row">
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english">${formatEnglish(meaningsText(c), false, true)}</div>
@@ -318,8 +319,17 @@ function resultRowHtml(c: any, r: SearchResult): string {
         <div class="cl-note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${r.state === "ghost" ? "" : memoryMeterHtml(c)}</div>
         <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
-        ${resultPillHtml(r, c.simp)}
+        ${resultCellHtml(r, c.simp)}
     </div>`
+}
+// A result row's Add or Undo: a column of its own at the row's end (the
+// pill over a card's edge would cover the HSK tag here). Every result row
+// has the cell, so the columns line up; the button holds both labels, so
+// Add ↔ Undo keeps its width (.btn-swap).
+function resultCellHtml(r: SearchResult, word: string): string {
+    if (r.state === "in") return `<div class="sr-act"></div>`
+    const add = r.state === "ghost"
+    return `<div class="sr-act"><button type="button" class="btn ${add ? "btn-primary" : "btn-secondary"}" data-sr="${add ? "add" : "undo"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Undo adding"} ${esc(word)}"><span class="btn-swap" aria-hidden="true"><span class="btn-label"${add ? "" : " hidden"}>＋ Add</span><span class="btn-label"${add ? " hidden" : ""}>Undo</span></span></button></div>`
 }
 // Over a card waiting to be deleted: what will happen, and the way back.
 function pendingDeleteHtml(c: any): string {
@@ -336,7 +346,7 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
 </div>`
 export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div lang="zh-Hans" class="cl-hanzi">Hanzi</div><div lang="zh-Latn-pinyin" class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
 export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add cards</button>`
-// Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
+// Row size for the list view (percent; scales the whole row: characters, text, padding), separate from the card text sizes.
 export function listScale(): number {
     const v = Number(localStorage.getItem(PREF_KEYS.listScale))
     return v >= 70 && v <= 200 ? v : 100
@@ -351,12 +361,21 @@ export function applyListScale() {
     if (out) out.textContent = `${value}%`
 }
 export const listToolbar = () => `<div class="cl-toolbar">
-    <label for="list-scale">Hanzi size</label>
+    <label for="list-scale">Row size</label>
     <input type="range" id="list-scale" min="70" max="160" step="10" value="${listScale()}" oninput="window.setListScale(this.value)">
     <output id="list-scale-out" for="list-scale">${listScale()}%</output>
 </div>`
 
 ;(window as any).setCollectionView = (mode: "card" | "list") => {
+    // While searching the switch is the search's own: the collection's
+    // saved choice comes back when the search ends.
+    if (app.searching) {
+        if (listShown() === (mode === "list")) return
+        app.searchView = mode
+        syncViewSwitch()
+        runTransition(rerenderCurrentView, "swap")
+        return
+    }
     if (app.collectionListView === (mode === "list")) return
     app.collectionListView = mode === "list"
     syncViewSwitch()
@@ -502,8 +521,8 @@ function drawMyCards() {
 
 export function viewSwitchHtml(): string {
     return `<div class="seg-control view-switch" role="group" aria-label="Show cards as">
-        <button type="button" id="view-btn-card" aria-pressed="${!app.collectionListView}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}</button>
-        <button type="button" id="view-btn-list" aria-pressed="${app.collectionListView}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}</button>
+        <button type="button" id="view-btn-card" aria-pressed="${!listShown()}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}</button>
+        <button type="button" id="view-btn-list" aria-pressed="${listShown()}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}</button>
     </div>`
 }
 export function rerenderCurrentView() {
@@ -513,8 +532,8 @@ export function rerenderCurrentView() {
     else renderCollections()
 }
 export function syncViewSwitch() {
-    document.getElementById("view-btn-card")?.setAttribute("aria-pressed", String(!app.collectionListView))
-    document.getElementById("view-btn-list")?.setAttribute("aria-pressed", String(app.collectionListView))
+    document.getElementById("view-btn-card")?.setAttribute("aria-pressed", String(!listShown()))
+    document.getElementById("view-btn-list")?.setAttribute("aria-pressed", String(listShown()))
 }
 
 /** The bars' switches (the 字 style, Cards/List) show the current state. */

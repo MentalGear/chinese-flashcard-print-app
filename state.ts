@@ -31,6 +31,10 @@ export const app = {
     showHiddenCards: false,
     /** The collection page is the search for words to add (search-page.ts). */
     searching: false,
+    /** The search's own Cards/List choice, or null for the collection's. On
+     *  a phone the search starts as rows (about 7 a screen instead of one
+     *  card); the switch changes it for this search only (listShown). */
+    searchView: null as "card" | "list" | null,
     /** Ids of the cards added during this search (Undo, and Done's count). */
     searchAdded: new Set<string>(),
     /** Showing only the words you struggle with (review.ts isStruggling). */
@@ -44,6 +48,10 @@ export const app = {
     printSize: "a6" as PrintSize,
     printOrientation: "portrait" as "portrait" | "landscape",
 }
+
+/** Whether the cards area shows rows: the search's own choice while
+ *  searching, else the saved Cards/List choice. */
+export const listShown = () => (app.searching && app.searchView ? app.searchView === "list" : app.collectionListView)
 
 export function getMyCards(): any[] {
     return app.currentCollection ? app.collections[app.currentCollection]?.cards || [] : []

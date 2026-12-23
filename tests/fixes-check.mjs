@@ -725,7 +725,7 @@ await page.evaluate(() => {
 })
 await page.locator("#study-stage .quiz-option").first().click()
 await page.waitForTimeout(250)
-const nextBtn = await page.$('[data-quiz="next"]'); if (nextBtn) await nextBtn.click()
+const nextBtn = await page.$('#quiz-foot.has-next [data-quiz="next"]'); if (nextBtn) await nextBtn.click()
 await page.waitForTimeout(3400)
 const qlog = await page.evaluate(() => window.__log)
 const answeredInPlace = qlog.some((x) => x.same && /is-answered/.test(x.cls) && x.sol > 0.05 && x.sol < 0.95)
@@ -790,6 +790,8 @@ await page.evaluate((id) => window.openEditModal(id), pillCardId); await page.wa
 const pill = await page.evaluate(() => {
     const card = document.querySelector("#my-cards-grid .ui-card-combined.is-editing"), p = card?.querySelector(":scope > .ce-pill")
     if (!card || !p) return null
+    // with the card's lower edge in view (off screen, the pill rides up the card to stay in reach)
+    card.scrollIntoView({ block: "end" })
     const withPill = card.getBoundingClientRect().height
     p.style.display = "none"; const without = card.getBoundingClientRect().height; p.style.display = ""
     const c = card.getBoundingClientRect(), q = p.getBoundingClientRect()
@@ -1298,6 +1300,169 @@ const pickCol = async () => {
     await page.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, lCol); await page.waitForTimeout(600)
     const langs = await page.evaluate(() => ({ hanzi: document.querySelector("#my-cards-grid .big-char-ui")?.lang, pinyin: document.querySelector("#my-cards-grid [data-field=pinyin]")?.lang }))
     check("Chinese text is marked as Chinese", langs.hanzi === "zh-Hans" && langs.pinyin === "zh-Latn-pinyin", JSON.stringify(langs))
+}
+// ── Design round 1 ──────────────────────────────────────────────────────────
+// A page of its own, with words of one and two characters, some studied.
+const designPage = async ({ width = 1280, height = 800, list = false, mobile = false } = {}) => {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
+    const p = await ctx.newPage()
+    p.on("pageerror", (e) => errors.push("design: " + String(e)))
+    const iso = (d) => new Date(Date.now() + d * 864e5).toISOString()
+    const rv = (d, lapses = 0) => ({ due: iso(d), stability: 5, difficulty: 5, elapsed_days: 1, scheduled_days: 3, reps: 3, lapses, learning_steps: 0, state: 2, last_review: iso(-2) })
+    await p.goto(BASE + "manifest.json")
+    await p.evaluate(({ data, list }) => {
+        localStorage.clear()
+        localStorage.setItem("chinese-flashcards-v2", JSON.stringify(data))
+        localStorage.setItem("chinese-flashcards-list-view", list ? "1" : "0")
+        localStorage.setItem("chinese-cards-tile-progress", "1")
+    }, { list, data: { currentCollection: "", archivedCollections: {}, collections: {
+        "Basics": { lastModified: 1, cards: [
+            { id: "d1", simp: "好", pinyin: "hǎo", english: "good; well", hsk: 1, review: rv(-1) },
+            { id: "d2", simp: "朋友", pinyin: "péng you", english: "friend", hsk: 1, review: rv(0.2) },
+            { id: "d3", simp: "谢谢", pinyin: "xiè xie", english: "to thank; thanks", hsk: 1, review: rv(3, 3) },
+            { id: "d4", simp: "人", pinyin: "rén", english: "person; people", hsk: 1 },
+            { id: "d5", simp: "学生", pinyin: "xué sheng", english: "student", hsk: 1 },
+            { id: "d6", simp: "大", pinyin: "dà", english: "big; large", hsk: 1, note: "Opposite: 小" },
+        ] },
+        "Food": { lastModified: 1, cards: [{ id: "f1", simp: "米饭", pinyin: "mǐ fàn", english: "(cooked) rice", hsk: 1, review: rv(-2) }, { id: "f2", simp: "茶", pinyin: "chá", english: "tea", hsk: 1 }] },
+    } } })
+    await p.goto(BASE, { waitUntil: "domcontentloaded" })
+    await p.waitForSelector(".collection-card, .coll-row")
+    await p.waitForTimeout(400)
+    return { p, ctx }
+}
+// 1. One count of what there is to study: the bar's badge, the home strip,
+//    Progress's Study now and each tile say the same number.
+{
+    const { p, ctx } = await designPage()
+    const home = await p.evaluate(() => ({
+        badge: document.querySelector("#btn-quiz-all .study-badge")?.textContent,
+        strip: [...document.querySelectorAll("#home-progress .hp-stat")].find((x) => /to study/.test(x.textContent))?.querySelector("b")?.textContent,
+        tiles: Object.fromEntries([...document.querySelectorAll(".collection-card[data-name]")].map((t) => [t.dataset.name, t.querySelector(".cp-due")?.textContent ?? ""])),
+    }))
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(800)
+    const basics = await p.evaluate(() => document.querySelector("#btn-study .study-badge")?.textContent)
+    await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(600)
+    const progress = await p.evaluate(() => document.querySelector("#pg-study .pg-study-sub")?.textContent)
+    await ctx.close()
+    // Basics: 2 due (好 overdue, 朋友 later today counts only by the end of the day) → 1 due now + 3 new = 4
+    check("one count to study: badge, home strip, Progress and tiles agree", home.badge === "6" && home.strip === "6" && /^6 to study/.test(progress ?? "") && home.tiles.Basics === "4 to study" && basics === "4" && home.tiles.Food === "2 to study", JSON.stringify({ home, basics, progress }))
+}
+// 2. List rows align by construction: one hanzi column for every row, chosen
+//    by the table's width (a container), on a phone and at the quiz's end.
+{
+    const { p, ctx } = await designPage({ width: 390, height: 844, list: true, mobile: true })
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .cl-row:not(.list-head)")].map((r) => ({ id: r.dataset.id, pinyin: Math.round(r.querySelector(".cl-pinyin").getBoundingClientRect().x), english: Math.round(r.querySelector(".cl-english").getBoundingClientRect().x) })))
+    const label = await p.evaluate(() => document.querySelector(".cl-toolbar label")?.textContent)
+    // the editing row keeps its meanings beside the characters, and has + Note instead of an empty note line
+    const engBefore = rows.find((r) => r.id === "d2")?.english
+    await p.evaluate(() => window.openEditModal("d2")); await p.waitForTimeout(800)
+    const ed = await p.evaluate(() => { const r = document.querySelector(".ce-row"); return { english: Math.round(r.querySelector(".ce-cell-english").getBoundingClientRect().x), addNote: !!r.querySelector(".ce-add-note"), noteH: Math.round(r.querySelector(".ce-cell-note").getBoundingClientRect().height) } })
+    await p.click(".ce-row .ce-add-note"); await p.waitForTimeout(400)
+    const noteOpen = await p.evaluate(() => ({ h: Math.round(document.querySelector(".ce-row .ce-cell-note").getBoundingClientRect().height), focused: document.activeElement?.classList.contains("ce-note") }))
+    await p.keyboard.press("Escape"); await p.waitForTimeout(500)
+    await ctx.close()
+    const xs = new Set(rows.map((r) => r.pinyin))
+    check("list rows: pinyin and meanings start at one x for 1- and 2-character words", rows.length === 6 && xs.size === 1 && new Set(rows.map((r) => r.english)).size === 1 && label === "Row size", JSON.stringify({ rows, label }))
+    check("list editor on a phone: meanings stay beside the hanzi; + Note opens the note", ed.english === engBefore && ed.addNote && ed.noteH === 0 && noteOpen.h > 10 && noteOpen.focused, JSON.stringify({ engBefore, ed, noteOpen }))
+}
+{
+    // The quiz's end rows are narrow because their table is (no template of their own).
+    const { p, ctx } = await designPage({ width: 1280, height: 800 })
+    const box = await p.evaluate(() => {
+        const host = document.createElement("div")
+        host.style.cssText = "width: 440px; position: absolute; top: 0; left: 0"
+        host.innerHTML = `<div class="list-table word-rows"><div class="list-row cl-row"><div class="cl-hanzi" style="--char-count: 2">一</div><div class="cl-pinyin">yī</div><div class="cl-english">one</div></div><div class="list-row cl-row"><div class="cl-hanzi" style="--char-count: 2">朋友</div><div class="cl-pinyin">péng you</div><div class="cl-english">friend</div></div></div>`
+        document.body.append(host)
+        const r = [...host.querySelectorAll(".cl-row")].map((row) => ({ pinyin: Math.round(row.querySelector(".cl-pinyin").getBoundingClientRect().x), english: Math.round(row.querySelector(".cl-english").getBoundingClientRect().x), englishY: Math.round(row.querySelector(".cl-english").getBoundingClientRect().y - row.querySelector(".cl-pinyin").getBoundingClientRect().y) }))
+        host.remove()
+        return r
+    })
+    await ctx.close()
+    check("word rows in a narrow table take the two-line layout, aligned", box[0].pinyin === box[1].pinyin && box[0].english === box[0].pinyin && box[0].englishY > 10, JSON.stringify(box))
+}
+// 3. Search on a phone shows rows (several a screen) with Add in a column of
+//    its own; the switch is the search's; Done restores the collection's view.
+{
+    const { p, ctx } = await designPage({ width: 390, height: 844, mobile: true })
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    await p.evaluate(() => window.startSearch()); await p.waitForTimeout(500)
+    await p.fill("#search-page-input", "water"); await p.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 }); await p.waitForTimeout(300)
+    const s1 = await p.evaluate(() => ({
+        rows: [...document.querySelectorAll("#my-cards-grid .sr-list .cl-row")].filter((r) => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight }).length,
+        pressed: document.getElementById("view-btn-list")?.getAttribute("aria-pressed"),
+        hskFree: [...document.querySelectorAll(".sr-list .cl-row")].slice(0, 5).every((r) => { const t = r.querySelector(".hsk-tag").getBoundingClientRect(); return !!document.elementFromPoint(t.x + t.width / 2, t.y + t.height / 2)?.closest(".hsk-tag") }),
+    }))
+    const key = await p.getAttribute(".sr-ghost", "data-sr-key")
+    const w0 = await p.evaluate((k) => document.querySelector(`[data-sr-key="${k}"] [data-sr]`).getBoundingClientRect().width, key)
+    await p.click(`[data-sr-key="${key}"] [data-sr=add]`); await p.waitForTimeout(400)
+    const w1 = await p.evaluate((k) => document.querySelector(`[data-sr-key="${k}"] [data-sr]`).getBoundingClientRect().width, key)
+    await p.click("#view-btn-card"); await p.waitForTimeout(600)
+    const asCards = await p.evaluate(() => document.querySelectorAll("#my-cards-grid .card-wrapper").length > 0 && !document.querySelector("#my-cards-grid .sr-list"))
+    await p.click("#search-page-done"); await p.waitForTimeout(800)
+    const after = await p.evaluate(() => ({ list: !!document.querySelector("#my-cards-grid .list-table"), saved: localStorage.getItem("chinese-flashcards-list-view"), pressed: document.getElementById("view-btn-card")?.getAttribute("aria-pressed") }))
+    await ctx.close()
+    check("search on a phone: rows, Add in its own column keeping its width, switch live, view restored", s1.rows >= 6 && s1.pressed === "true" && s1.hskFree && Math.abs(w0 - w1) < 0.5 && asCards && !after.list && after.saved === "0" && after.pressed === "true", JSON.stringify({ s1, w0, w1, asCards, after }))
+}
+// 4. Entering edit mode never opens the "Add a meaning" line, even by a
+//    click on a meaning; moving to another meaning does.
+{
+    const { p, ctx } = await designPage()
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    const card = p.locator('#my-cards-grid .card-wrapper[data-id="d1"]')
+    const h0 = await card.evaluate((el) => el.querySelector(".card").getBoundingClientRect().height)
+    await card.locator('[data-field="translation"] .definition-item').first().click()
+    await p.waitForSelector("#my-cards-grid .is-editing.is-open", { timeout: 30000 }); await p.waitForTimeout(700)
+    const opened = await p.evaluate(() => { const ed = document.querySelector("#my-cards-grid .is-editing"); return { h: ed.getBoundingClientRect().height, line: Math.round(ed.querySelector(".ce-add-meaning")?.getBoundingClientRect().height ?? -1), inMeaning: !!document.activeElement?.closest(".ce-def-text") } })
+    await p.locator("#my-cards-grid .is-editing .ce-def-text").nth(1).click(); await p.waitForTimeout(500)
+    const moved = await p.evaluate(() => Math.round(document.querySelector("#my-cards-grid .is-editing .ce-add-meaning").getBoundingClientRect().height))
+    await p.keyboard.press("Escape"); await p.waitForTimeout(500)
+    await ctx.close()
+    check("editing: entering by a meaning keeps the Add a meaning line shut; moving to another opens it", opened.inMeaning && opened.line === 0 && Math.abs(opened.h - h0) < 1 && moved > 10, JSON.stringify({ h0, opened, moved }))
+}
+// 5. One thumb bar on phones: the main bar, study's answers and the quiz's
+//    buttons share it (equal, 52px); the quiz's sit in the sheet's footer,
+//    which keeps its height from the first question.
+{
+    const { p, ctx } = await designPage({ width: 390, height: 844, mobile: true })
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    const sizes = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.bottom)] }), sel)
+    const bar = await sizes("#bar-main-actions > .btn")
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForTimeout(900)
+    const answers = await sizes(".study-actions > .btn")
+    await p.evaluate(() => window.setStudyMode("quiz"))
+    await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(400)
+    const stageH = () => p.evaluate(() => Math.round(document.getElementById("study-stage").getBoundingClientRect().height))
+    const h0 = await stageH()
+    const heights = new Set([h0])
+    let sawNext = false
+    for (let i = 0; i < 30 && (await p.$("#study-stage .quiz")); i++) {
+        // pick a wrong answer when there is one, so Next shows
+        await p.locator("#study-stage .quiz-option").nth(3).click().catch(() => {}); await p.waitForTimeout(350)
+        heights.add(await stageH())
+        if (await p.$("#quiz-foot.has-next .quiz-next-btn")) { sawNext = true; await p.click("#quiz-foot .quiz-next-btn") }
+        await p.waitForTimeout(1000)
+    }
+    const end = await p.evaluate(() => [...document.querySelectorAll("#quiz-foot > .btn")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inView: r.bottom <= innerHeight } }))
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(500)
+    await ctx.close()
+    const equal = (l) => l.length === 2 && Math.abs(l[0][0] - l[1][0]) <= 1 && l.every((b) => b[1] === 52)
+    check("thumb bar on a phone: main bar and Again / Knew it are equal 52px buttons", equal(bar) && equal(answers), JSON.stringify({ bar, answers }))
+    check("quiz: Next, Another round and Done in the sheet's footer; the stage never resizes", sawNext && heights.size === 1 && end.length === 2 && end.every((b) => b.inView && b.h === 52) && Math.abs(end[0].w - end[1].w) <= 1, JSON.stringify({ sawNext, heights: [...heights], end }))
+}
+// The card editor's pill stays in reach when the card's lower edge is off screen.
+{
+    const { p, ctx } = await designPage({ width: 390, height: 844, mobile: true })
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    await p.evaluate(() => window.openEditModal("d1")); await p.waitForSelector("#my-cards-grid .is-editing.is-open", { timeout: 30000 }); await p.waitForTimeout(600)
+    const where = () => p.evaluate(() => { const ed = document.querySelector("#my-cards-grid .is-editing"), r = ed.getBoundingClientRect(), pill = ed.querySelector(".ce-pill").getBoundingClientRect(), cv = document.getElementById("main-canvas").getBoundingClientRect(); return { onEdge: Math.round((pill.top + pill.bottom) / 2 - r.bottom), aboveBar: Math.round(cv.bottom - pill.bottom), edgeOff: r.bottom > cv.bottom } })
+    const inView = await where()
+    await p.setViewportSize({ width: 390, height: 480 }); await p.waitForTimeout(600)
+    const short = await where()
+    await p.keyboard.press("Escape"); await p.waitForTimeout(400)
+    await ctx.close()
+    check("editor pill: on the card's edge in view; above the bar when the edge is off screen", Math.abs(inView.onEdge) <= 2 && short.edgeOff && short.aboveBar >= 8 && short.aboveBar <= 16, JSON.stringify({ inView, short }))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

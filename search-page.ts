@@ -6,7 +6,7 @@
 // its edge. Add puts it in the collection at once (it turns solid, with
 // Undo); Done, Escape or leaving the page ends the search.
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
-import { app, getMyCards } from "./state.ts"
+import { app, getMyCards, listShown } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult } from "./render.ts"
@@ -74,7 +74,7 @@ function resultHtml(e: any): string {
     const mine = inCollection(e)
     const result: SearchResult = { state: mine ? (app.searchAdded.has(mine.id) ? "added" : "in") : "ghost", key }
     const card = mine ?? { ...cardFor(e), id: `sr-${key}` }
-    return app.collectionListView ? cardListHtml(card, result) : cardHtml(card, "both", { result })
+    return listShown() ? cardListHtml(card, result) : cardHtml(card, "both", { result })
 }
 
 const note = (title: string, text: string) => `<div class="search-empty sr-note-block"><p class="search-empty-title">${title}</p><p>${text}</p></div>`
@@ -95,7 +95,7 @@ export function searchPageHtml(): string {
         return note(`No words found for “${esc(app.searchTerm.trim())}”${where}`, "Try English, pinyin without tones, or fewer letters.")
     }
     const rows = list.map(resultHtml).join("")
-    return app.collectionListView ? `<div class="list-table sr-list">${rows}</div>` : rows
+    return listShown() ? `<div class="list-table sr-list">${rows}</div>` : rows
 }
 
 // Only the one result changes after Add or Undo, so the others stay put
@@ -156,6 +156,9 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        // A phone shows one card a screen but about seven rows: results are
+        // rows there, whatever the collection shows (its switch says so).
+        app.searchView = document.documentElement.dataset.vp === "narrow" ? "list" : null
         renderMyCards()
     }, "swap")
     setTimeout(() => document.getElementById("search-page-input")?.focus(), 60)
@@ -173,6 +176,7 @@ export function endSearch(animate = true) {
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        app.searchView = null // the collection's own view again
         results = null
         asking = ""
         if (app.currentView === "collection") renderMyCards()

@@ -149,6 +149,7 @@ export function stopQuiz() {
     if (leaveTimer) clearTimeout(leaveTimer)
     leaveTimer = null
     quiz = null
+    setFoot("")
 }
 export const quizRunning = () => !!quiz
 /** New question kinds: a round with nothing answered yet starts again with
@@ -181,8 +182,8 @@ function draw() {
     const q = quiz
     if (!stage || !q) return
     progress()
-    if (!q.questions.length) return void (stage.innerHTML = emptyHtml())
-    if (q.at >= q.questions.length) return void (stage.innerHTML = resultsHtml())
+    if (!q.questions.length) return void ((stage.innerHTML = emptyHtml()), setFoot(emptyFootHtml()))
+    if (q.at >= q.questions.length) return void ((stage.innerHTML = resultsHtml()), setFoot(resultsFootHtml()))
     const item = q.questions[q.at]!
     const c = item.card
     const answered = q.chosen !== null
@@ -214,11 +215,36 @@ function draw() {
             <p class="quiz-solution${answered ? " is-shown" : ""}">${answered ? solutionHtml() : "&nbsp;"}</p>
         </div>
         <div class="quiz-options" role="group" aria-label="Answers">${optionHtml}</div>
-        <div class="quiz-next">${answered ? nextHtml() : ""}</div>
         <p class="quiz-live" aria-live="polite">${answered ? esc(liveText()) : ""}</p>
     </div>`
+    setFoot(NEXT_HTML, answered && nextShown())
     if (!answered && item.kind === "listen") sayWord(c.simp)
-    if (answered) stage.querySelector<HTMLElement>('[data-quiz="next"]')?.focus({ preventScroll: true })
+    if (answered) focusNext()
+}
+
+// ── The sheet's footer (#quiz-foot) ─────────────────────────────────────────
+// The quiz's buttons sit in the study sheet's footer, where Cards has Again
+// and Knew it: on a phone a thumb bar, always on screen (below the options
+// they fell below the fold at the end of a round). During a question it
+// holds Next, hidden until a wrong answer, so its height is there from the
+// first question and the stage never resizes; Next fades in and out.
+const NEXT_HTML = `<button type="button" class="btn btn-primary btn-cta quiz-next-btn" data-quiz="next" tabindex="-1">Next</button>`
+const foot = () => $("quiz-foot")
+function setFoot(html: string, next = false) {
+    const f = foot()
+    if (!f) return
+    if (f.innerHTML !== html) f.innerHTML = html
+    showNext(next)
+}
+function showNext(on: boolean) {
+    const f = foot()
+    f?.classList.toggle("has-next", on)
+    f?.querySelector(".quiz-next-btn")?.setAttribute("tabindex", on ? "0" : "-1")
+    f?.querySelector(".quiz-next-btn")?.setAttribute("aria-hidden", String(!on))
+}
+function focusNext() {
+    const f = foot()
+    if (f?.classList.contains("has-next")) f.querySelector<HTMLElement>(".quiz-next-btn")?.focus({ preventScroll: true })
 }
 
 // ── The answered state, drawn into the question already on screen ───────────
@@ -236,7 +262,8 @@ function solutionHtml(): string {
     const kind = current().kind
     return `${kind !== "meaning" && kind !== "tones" ? `<span lang="zh-Hans" class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span lang="zh-Latn-pinyin" class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
 }
-const nextHtml = () => (quiz!.chosen !== current().answer ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="next">Next</button>` : "")
+/** Next shows after a wrong answer; a right one moves on by itself. */
+const nextShown = () => quiz!.chosen !== current().answer
 // Plain text: escaped where it goes into HTML, set as text in reveal().
 const liveText = () => (quiz!.chosen === current().answer ? "Right." : `Not quite: ${current().options[current().answer]!}.`)
 function reveal() {
@@ -254,11 +281,10 @@ function reveal() {
         void sol.offsetWidth // start the transition from hidden
         sol.classList.add("is-shown")
     }
-    const nextBox = root.querySelector<HTMLElement>(".quiz-next")
-    if (nextBox) nextBox.innerHTML = nextHtml()
+    showNext(nextShown())
     const live = root.querySelector<HTMLElement>(".quiz-live")
     if (live) live.textContent = liveText()
-    root.querySelector<HTMLElement>('[data-quiz="next"]')?.focus({ preventScroll: true })
+    if (nextShown()) focusNext()
 }
 
 function choose(i: number) {
@@ -296,6 +322,7 @@ function next() {
     if (!q || q.chosen === null) return
     q.at++
     q.chosen = null
+    showNext(false) // fades out as the question slides out
     // The answered question slides out, then the next one slides in (.quiz's
     // entrance animation in index.html).
     const old = $("study-stage")?.querySelector<HTMLElement>(".quiz")
@@ -314,11 +341,12 @@ function emptyHtml(): string {
     return `<div class="study-end">
         <h3>${visible < 2 ? "A quiz needs at least two cards" : "Nothing due for a quiz"}</h3>
         <p>${visible < 2 ? "Add a few more cards to this collection." : "Every card is up to date."}</p>
-        <div class="study-end-actions">
-            <button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
-            ${visible >= 2 && !quiz?.all ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="all">Quiz all anyway</button>` : ""}
-        </div>
     </div>`
+}
+function emptyFootHtml(): string {
+    const visible = studyPool().filter(inUse).length
+    return `<button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
+            ${visible >= 2 && !quiz?.all ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="all">Quiz all anyway</button>` : ""}`
 }
 
 function resultsHtml(): string {
@@ -338,12 +366,10 @@ function resultsHtml(): string {
                 ? `<p>To look at again:</p>${wordRowsHtml(missed)}`
                 : `<p>Every one right on the first try.</p>`
         }
-        <div class="study-end-actions">
-            <button type="button" class="btn btn-secondary" data-quiz="again">Another round</button>
-            <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button>
-        </div>
     </div>`
 }
+const resultsFootHtml = () => `<button type="button" class="btn btn-secondary" data-quiz="again">Another round</button>
+            <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button>`
 
 const speakerIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`
 

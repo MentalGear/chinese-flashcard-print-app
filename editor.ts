@@ -94,8 +94,9 @@ const ownRow = (text: string) => `<li class="definition-item ce-def ce-own">
                   </li>`
 const ownRowsHtml = (list: string[]) => list.map(ownRow).join("")
 // Then a blank line to add one, after the list (inside it, even shut, it
-// would add the list's gap). It opens while a meaning has focus (CSS), so
-// starting to edit moves nothing. Typing in it moves the text into a new
+// would add the list's gap). It opens while a meaning has focus once the
+// editor is settled (CSS, .is-settled), so starting to edit, even by a
+// meaning, moves nothing. Typing in it moves the text into a new
 // meaning above, and the blank line stays last.
 const addMeaningHtml = () => `<div class="ce-reveal ce-add-meaning"><div class="ce-reveal-inner"><div class="definition-item ce-def ce-own-line">
                     <span class="ce-def-slot" aria-hidden="true"></span>
@@ -232,7 +233,7 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
-                ${!c.notes && !app.collectionListView ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
+                ${!c.notes ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
                 ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>`}
@@ -261,6 +262,9 @@ export function keepEditorAcrossRedraw(): () => void {
     const editors = () => [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")]
     const idOf = (ed: HTMLElement) => ed.closest<HTMLElement>("[data-id]")?.dataset.id ?? ""
     const kept = new Map(editors().map((ed) => [idOf(ed), readEdits(ed)] as const))
+    // What the person has opened in it: the note, the "Add a meaning" line.
+    const STATES = ["is-settled", "is-note-on"]
+    const states = new Map(editors().map((ed) => [idOf(ed), STATES.filter((c) => ed.classList.contains(c))] as const))
     const title = titleEl() ? fieldText(titleEl()) : undefined
     const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
     const activeEd = active?.closest<HTMLElement>(".is-editing")
@@ -273,6 +277,7 @@ export function keepEditorAcrossRedraw(): () => void {
         for (const now of editors()) {
             const edits = kept.get(idOf(now))
             if (!edits) continue
+            now.classList.add(...(states.get(idOf(now)) ?? []))
             const pinyin = now.querySelector(".ce-pinyin")
             if (pinyin) setFieldText(pinyin, edits.pinyin)
             const note = now.querySelector(".ce-note")
@@ -296,7 +301,9 @@ export function keepEditorAcrossRedraw(): () => void {
             const ed = editors().find((e) => idOf(e) === at.id)
             const back = ed ? fieldsOf(ed)[at.i] : null
             if (back) {
+                openingFocus = true // put back, not moved: it settles nothing
                 back.focus({ preventScroll: true })
+                openingFocus = false
                 if (at.sel && back.classList.contains("ce-text")) setCaret(back, at.sel[0], at.sel[1])
             }
         }
@@ -409,7 +416,7 @@ export function rowEditorHtml(c: any): string {
             <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
             <div class="ce-cell ce-cell-pinyin">${pinyinEditorHtml(c, "calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1))")}</div>
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
-            <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
+            <div class="ce-cell ce-cell-note">${(c.notes ? (h: string) => h : (h: string) => reveal(h, "ce-note-reveal"))(noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))"))}</div>
             <div class="cl-mem">${memoryMeterHtml(c)}</div>
             <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
             ${actionsHtml(c)}
@@ -473,7 +480,11 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         if (ed && top < head) window.scrollBy({ top: top - head - 12, behavior: "smooth" })
         const field = focus && fieldFor(ed, focus)
         if (field) {
+            // The editor's own opening focus: it doesn't settle the editor
+            // (the "Add a meaning" line stays shut; see setupCardEditor).
+            openingFocus = true
             field.focus({ preventScroll: true })
+            openingFocus = false
             setCaret(field, Math.min(focus!.offset, fieldText(field).length))
         } else if (window.matchMedia?.("(pointer: fine)").matches) {
             const pinyin = ed?.querySelector<HTMLElement>(".ce-pinyin")
@@ -678,8 +689,22 @@ document.addEventListener("keydown", (e) => {
     finishCollectionEditing(true)
 })
 
+// Focus put in a field by the editor itself as it opens (startEditing).
+let openingFocus = false
+
 export function setupCardEditor() {
     const grid = document.getElementById("my-cards-grid")!
+    // The "Add a meaning" line opens only once the editor is settled: the
+    // first time focus comes into the meanings by the person's own move
+    // (another meaning, Tab, Enter, the line itself, which stays focusable
+    // while shut), not by the editor opening at a clicked meaning. Opening
+    // it then grew a card by a line the moment editing started (32 px).
+    grid.addEventListener("focusin", (e) => {
+        if (openingFocus) return
+        const t = e.target as HTMLElement
+        if (!t.closest('[data-field="translation"], .ce-cell-english')) return
+        t.closest(".is-editing")?.classList.add("is-settled")
+    })
     grid.addEventListener("click", (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-ce]")
         if (!btn) return
@@ -695,7 +720,7 @@ export function setupCardEditor() {
         }
         else if (action === "add-note") {
             // The note field slides open (the card had none) and takes the cursor.
-            const card = btn.closest<HTMLElement>(".ui-card-combined")
+            const card = btn.closest<HTMLElement>(".is-editing")
             card?.classList.add("is-note-on")
             const note = card?.querySelector<HTMLElement>(".ce-note")
             if (note) {
