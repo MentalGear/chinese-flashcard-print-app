@@ -243,7 +243,7 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         .join("")
     const head = `<div class="list-row list-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`
     if (isArchive && keys.length === 0) return ARCHIVE_EMPTY
-    const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New Collection</button>`
+    const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New collection</button>`
     return `<div class="list-table">${keys.length ? head : ""}${rows}${add}</div>`
 }
 
@@ -335,7 +335,7 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
     <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
 </div>`
 export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div lang="zh-Hans" class="cl-hanzi">Hanzi</div><div lang="zh-Latn-pinyin" class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
-export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add Cards</button>`
+export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add cards</button>`
 // Hanzi size for the list view (percent; scales the whole row), separate from the card text sizes.
 export function listScale(): number {
     const v = Number(localStorage.getItem(PREF_KEYS.listScale))

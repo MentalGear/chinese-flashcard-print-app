@@ -1092,7 +1092,7 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     check("recorded audio: a recording where there is one, else the device's voice", xiexie === "recording" && failed !== "recording" && asked.includes("cmn-谢谢.mp3"), JSON.stringify({ xiexie, failed, asked }))
 }
 
-// Home: the progress strip (streak, due today, answers, words by strength)
+// Home: the progress strip (streak, to study, answers, words by strength)
 // opens Progress; the bar's switch adds each collection's own progress,
 // and is remembered.
 {
@@ -1113,7 +1113,7 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     const studying = await page.evaluate(() => !!document.querySelector("#study-modal.open"))
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
-    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /due today/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && /^Study (now|anyway) \| /.test(study ?? "") && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, studying }))
+    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /to study/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && /^Study (now|anyway) \| /.test(study ?? "") && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, studying }))
 }
 
 // Cards stay under the header and bars, whatever they animate: the grid is

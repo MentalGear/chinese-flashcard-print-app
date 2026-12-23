@@ -128,12 +128,35 @@ export function sessionCards(cards: any[], all = false, now = new Date()): any[]
     const fresh = visible.filter(isNew).slice(0, NEW_PER_SESSION)
     return [...due, ...fresh]
 }
-export function countDue(cards: any[], now = new Date()) {
+/**
+ * What there is to study in `cards`, the one count every screen shows:
+ *  - toStudy: what a session would hold now (due, then new ones up to
+ *    NEW_PER_SESSION), so the Study badge, the home strip, Progress and a
+ *    collection's tile all say the number Study then brings;
+ *  - due: of those, the words already studied (reviews);
+ *  - dueToday: studied words due by the end of today (overdue too), for
+ *    "more later today" — never mixed into toStudy;
+ *  - fresh: words never studied, however many (a session takes some).
+ * Counting it twice, a different way on each screen, showed "3 due today"
+ * on the home strip beside a Study badge of 8.
+ */
+export function studyOutlook(cards: any[], now = new Date()) {
     const visible = cards.filter(inUse)
-    return {
-        due: visible.filter((c) => isDue(c, now)).length,
-        fresh: Math.min(NEW_PER_SESSION, visible.filter(isNew).length),
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+    let due = 0
+    let dueToday = 0
+    let fresh = 0
+    for (const c of visible) {
+        if (isNew(c)) {
+            fresh++
+            continue
+        }
+        const t = dueAt(c, now).getTime()
+        if (t <= now.getTime()) due++
+        if (t < end) dueToday++
     }
+    const freshInSession = Math.min(NEW_PER_SESSION, fresh)
+    return { toStudy: due + freshInSession, due, freshInSession, dueToday, fresh }
 }
 // ── How well a word is known ────────────────────────────────────────────────
 /** How likely the word is recalled now (0 to 1); null if never studied. */

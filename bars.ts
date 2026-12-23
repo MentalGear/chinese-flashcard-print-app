@@ -14,7 +14,7 @@ import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF, esc } from "./ui.ts"
 import { addedCount } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
-import { dueForecast, isStruggling, nextDue, studyPool } from "./review.ts"
+import { dueForecast, isStruggling, nextDue, studyOutlook, studyPool } from "./review.ts"
 import { whenText } from "./study.ts"
 
 const svg = (paths: string, size = 18) =>
@@ -48,14 +48,16 @@ interface Btn {
 const button = (b: Btn) =>
     `<button type="button" class="btn ${b.primary ? "btn-primary" : "btn-secondary"} bar-btn${b.cls ? " " + b.cls : ""}" ${b.id ? `id="${b.id}"` : ""} ${b.onclick ? `onclick="${b.onclick}"` : ""} ${b.attrs ?? ""} title="${b.title ?? b.label}">${b.icon ?? ""}<span class="bar-label">${b.label}</span>${b.extra ?? ""}</button>`
 
-/** What Study will bring: due now, by tomorrow, this week (its tooltip). */
+/** What Study will bring now (the badge's count, studyOutlook), then what
+ *  comes due by tomorrow and this week (its tooltip). */
 function studyTitle(cards: any[], what: string): string {
+    const { toStudy } = studyOutlook(cards)
     const f = dueForecast(cards)
-    if (!f.dueNow && !f.week) {
+    if (!toStudy && !f.week) {
         const next = nextDue(cards)
-        return next ? `${what}. Nothing due; next review ${whenText(next)}.` : what
+        return next ? `${what}. Nothing to study; next review ${whenText(next)}.` : what
     }
-    return `${what}. Due now: ${f.dueNow}. By tomorrow: ${f.tomorrow}. This week: ${f.week}.`
+    return `${what}. To study now: ${toStudy}. Due by tomorrow: ${f.tomorrow}. This week: ${f.week}.`
 }
 
 /** The 字 switch, drawn in the current hanzi style so it shows it. */

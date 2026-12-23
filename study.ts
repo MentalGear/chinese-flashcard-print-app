@@ -22,7 +22,7 @@ import { app, getMyCards } from "./state.ts"
 import { ICON_SPEAKER, esc } from "./ui.ts"
 import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./dialogs.ts"
 import { saveState } from "./persist.ts"
-import { recordAnswer, findCard, studyPool, chineseVoice, countDue, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
+import { recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
@@ -526,16 +526,10 @@ document.addEventListener("keydown", (e) => {
     setStudyMode("quiz")
     ;(window as any).openStudy(false)
 }
-/** Words due across every collection (each word once), for Quiz all. */
-export function quizAllBadge(): string {
-    const { due, fresh } = countDue(studyPool("all"))
-    const n = due + fresh
-    return n ? `<span class="study-badge" aria-label="${n} to study">${n}</span>` : ""
-}
-export function studyBadge(): string {
-    const { due, fresh } = countDue(getMyCards())
-    const n = due + fresh
-    return n ? `<span class="study-badge" aria-label="${n} to study">${n}</span>` : ""
-}
+/** What a session would hold (studyOutlook: the count every screen shows). */
+const badge = (n: number) => (n ? `<span class="study-badge" aria-label="${n} to study">${n}</span>` : "")
+/** Across every collection (each word once), for Quiz all. */
+export const quizAllBadge = () => badge(studyOutlook(studyPool("all")).toStudy)
+export const studyBadge = () => badge(studyOutlook(getMyCards()).toStudy)
 
 const ICON_DONE = `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="study-done-icon"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>`

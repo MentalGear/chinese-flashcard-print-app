@@ -3,7 +3,7 @@
 // and the words' progress (review.ts: how well each is known now).
 import { currentLog, type Counts } from "./reviewlog.ts"
 import { ICON_STUDY } from "./ui.ts"
-import { allCards, countDue, dueAt, isNew, nextDue, whenText, isStruggling, oneCardPerWord, recallNow, studyPool } from "./review.ts"
+import { allCards, dueAt, isNew, nextDue, whenText, isStruggling, oneCardPerWord, recallNow, studyOutlook, studyPool } from "./review.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -60,13 +60,6 @@ export function strengthOf(words: any[], now = new Date()): Strength {
         else s.learning++
     }
     return s
-}
-
-/** Words due by the end of today (overdue ones too): the home strip and
- *  each collection's count use this one rule. */
-export function dueToday(words: any[], now = new Date()): number {
-    const end = addDays(now, 1).getTime()
-    return words.filter((c) => inUse(c) && !isNew(c) && dueAt(c, now).getTime() < end).length
 }
 
 export function progressData(now = new Date()): ProgressData {
@@ -159,10 +152,11 @@ function comingChart(p: ProgressData): string {
 function studyNowHtml(now = new Date()): string {
     const pool = studyPool("all")
     if (!pool.length) return ""
-    const { due, fresh } = countDue(pool, now)
+    // The same count as the bar's Study badge and the home strip (studyOutlook).
+    const { toStudy, freshInSession } = studyOutlook(pool, now)
     const next = nextDue(pool, now)
-    const holds = [due ? `${due} due` : "", fresh ? `${fresh} new` : ""].filter(Boolean).join(" · ")
-    const sub = holds || (next ? `Nothing due · next review ${whenText(next)}` : "Nothing due")
+    const holds = toStudy ? `${toStudy} to study${freshInSession ? ` · ${freshInSession} new` : ""}` : ""
+    const sub = holds || (next ? `Nothing to study · next review ${whenText(next)}` : "Nothing to study")
     return `<button type="button" class="btn btn-primary pg-study" id="pg-study" onclick="window.quizAll()">${ICON_STUDY}<span class="pg-study-text"><span class="pg-study-label">${holds ? "Study now" : "Study anyway"}</span><span class="pg-study-sub">${sub}</span></span></button>`
 }
 
@@ -192,7 +186,7 @@ export function renderProgress() {
 ;(window as any).renderProgress = renderProgress
 
 // ── Progress on the home page ──────────────────────────────────────────────
-// A strip above the collections: the streak, what is due today, today's
+// A strip above the collections: the streak, what there is to study, today's
 // answers and the words by strength; it opens the Progress page. Shown once
 // something has been studied. Optionally (a switch in the bar, saved), each
 // collection shows its own due count and strength bar too.
@@ -206,21 +200,22 @@ export function homeProgressHtml(now = new Date()): string {
     const p = progressData(now)
     if (!p.everStudied) return ""
     const today = p.days[p.days.length - 1]!.total
-    const due = dueToday(studyPool("all"), now)
+    const { toStudy } = studyOutlook(studyPool("all"), now)
     const stat = (n: number, label: string) => `<span class="hp-stat"><b>${n}</b> ${label}</span>`
     const w = p.words
-    return `<button type="button" class="hp" onclick="window.showProgressView()" aria-label="Progress: ${p.streak} ${p.streak === 1 ? "day" : "days"} in a row, ${due} due today, ${today} answered today. Open Progress">
-        <span class="hp-stats">${stat(p.streak, p.streak === 1 ? "day in a row" : "days in a row")}${stat(due, "due today")}${stat(today, "answered today")}</span>
+    return `<button type="button" class="hp" onclick="window.showProgressView()" aria-label="Progress: ${p.streak} ${p.streak === 1 ? "day" : "days"} in a row, ${toStudy} to study, ${today} answered today. Open Progress">
+        <span class="hp-stats">${stat(p.streak, p.streak === 1 ? "day in a row" : "days in a row")}${stat(toStudy, "to study")}${stat(today, "answered today")}</span>
         ${strengthBar(w, "hp-bar")}
         <span class="hp-foot"><span>${w.known} known · ${w.learning} learning · ${w.struggling} struggling · ${w.fresh} new</span><span class="hp-open">Progress ›</span></span>
     </button>`
 }
 
-/** A collection's own progress (when the switch is on): due now and its bar. */
+/** A collection's own progress (when the switch is on): what its Study
+ *  would bring (the badge's count) and its bar. */
 export function collectionProgressHtml(cards: any[], now = new Date()): string {
     if (!tileProgressOn()) return ""
     const words = oneCardPerWord(cards, now)
     if (!words.length) return ""
-    const due = dueToday(words, now)
-    return `<div class="cp">${due ? `<span class="cp-due" title="${due} due today">${due} due</span>` : ""}${strengthBar(strengthOf(words, now), "cp-bar")}</div>`
+    const { toStudy } = studyOutlook(cards, now)
+    return `<div class="cp">${toStudy ? `<span class="cp-due" title="${toStudy} to study">${toStudy} to study</span>` : ""}${strengthBar(strengthOf(words, now), "cp-bar")}</div>`
 }
