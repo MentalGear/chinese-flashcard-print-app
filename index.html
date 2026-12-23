@@ -832,6 +832,14 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
     margin-bottom: 10px;
     line-height: 1.2;
   }
+  /* Cards side by side: the hanzi is as tall as a one- or two-character
+     word's line, however long the word (longer words are set smaller), so
+     the Pinyin label and everything below it start at one height on every
+     card in a row. (One card a row, on a phone, keeps its own height.) */
+  :root:not([data-vp="narrow"]) .big-char-ui {
+    min-height: calc(7.5rem * 0.8 * var(--ui-hanzi, 1) * 1.2);
+    display: flex; align-items: center; justify-content: center;
+  }
   .dashed-add-card {
     border: 3px dashed var(--border) !important;
     background: transparent !important;

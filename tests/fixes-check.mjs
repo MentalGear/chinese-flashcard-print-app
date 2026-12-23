@@ -1681,6 +1681,14 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     check("Enter in the name moves on, still editing; home starts at its top; Done keeps its width as words are added",
         still.editing && still.focus === "card" && homeTop === 0 && JSON.stringify(w0) === JSON.stringify(w3) && name === "Done, 3 added", JSON.stringify({ still, homeTop, w0, w3, name }))
 }
+// 12. Alignment: cards side by side start their fields at one height (水,
+//     菜, 服务员: the hanzi block is one height).
+{
+    const { p, ctx } = await r2Page()
+    const labels = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .card-wrapper[data-id] .card")].slice(0, 3).map((c) => Math.round(c.querySelector(".card-field-label").getBoundingClientRect().top)))
+    await ctx.close()
+    check("cards in a row start their fields at one height, however long their words", labels.length === 3 && new Set(labels).size === 1, JSON.stringify({ labels }))
+}
 // A. The "…" chip's dots sit in its middle (card, row, editor), whatever the font.
 // B. A dialog opens and closes by scale and fade: its box is its final size
 //    from the first frame, every time it opens (it grew from 0 × 0 on the second).
