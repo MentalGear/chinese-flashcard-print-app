@@ -69,7 +69,7 @@ function detailHtml(t: Topic): string {
             const meaning = cardMainMeanings(c).slice(0, 2).join("; ")
             return `<label class="tp-word${levelsOff.has(level(c)) ? " is-level-off" : ""}">
                 <input type="checkbox" data-word="${esc(key(c))}" ${on ? "checked" : ""} ${levelsOff.has(level(c)) ? "disabled" : ""}>
-                <span class="tp-hanzi">${esc(c.simp)}</span>
+                <span lang="zh-Hans" class="tp-hanzi">${esc(c.simp)}</span>
                 <span class="tp-pinyin">${esc(c.pinyin)}</span>
                 <span class="tp-meaning">${esc(meaning)}</span>
                 <span class="hsk-tag">${level(c) >= 7 ? "–" : level(c)}</span>

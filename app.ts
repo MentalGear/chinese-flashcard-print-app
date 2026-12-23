@@ -1,3 +1,4 @@
+import { mergeStates } from "./merge.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { renderProgress } from "./progress.ts"
 import { loadLog, onLogChange } from "./reviewlog.ts"
@@ -96,7 +97,16 @@ export async function init() {
                 showView("start")
             } else rerenderCurrentView()
         }
-        if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(apply)
+        // While editing, this window may change things after that copy was
+        // read (a card hidden, the edits themselves), so it isn't taken whole:
+        // it is merged in card by card when the editor closes, the newer
+        // change winning, as sync merges another device's. No navigation or
+        // drawing here: closing the editor draws once, after its own edits.
+        if (app.editingCardId || app.editingCollection)
+            deferUntilEditorCloses(() => {
+                adoptState({ ...mergeStates(currentState(), state).state, currentCollection: app.currentCollection })
+                saveState() // what this window had that the other didn't
+            })
         else apply()
     })
 

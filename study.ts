@@ -197,8 +197,8 @@ function cardFace(c: any): string {
     const size = c.simp.length > 4 ? "3.6rem" : c.simp.length > 2 ? "5rem" : "6.6rem"
     return `
         <button type="button" class="sc-speak" data-study="speak" title="Hear it (S)">${ICON_SPEAKER}<span>Hear it</span></button>
-        <div class="sc-hanzi" style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
-        <div class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(" ")}</div>
+        <div lang="zh-Hans" class="sc-hanzi" style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+        <div lang="zh-Latn-pinyin" class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(" ")}</div>
         <ul class="sc-meaning" aria-hidden="${reveal < 2}">${meanings.map((m, i) => `<li style="--i:${i}">${esc(m)}</li>`).join("")}</ul>
         ${c.notes ? `<p class="sc-note" aria-hidden="${reveal < 2}">${esc(c.notes)}</p>` : ""}
         <p class="sc-hint">${reveal === 0 ? "Tap to see the pinyin" : reveal === 1 ? "Tap again for the meaning" : ""}</p>
@@ -211,6 +211,9 @@ function cardFace(c: any): string {
 function render() {
     const stage = $("study-stage")
     if (!stage || !session) return
+    // A card gone meanwhile (deleted here or on another device, and synced)
+    // leaves the queue, so the stage never waits on a card that isn't there.
+    session.queue = session.queue.filter((id) => !!cardById(id))
     reveal = 0
     shownAt = performance.now()
     firstRevealAt = 0

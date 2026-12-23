@@ -5,8 +5,8 @@
 // fonts address used by index.html. In development (VERSION
 // "dev") every request goes to the network first, so code changes show up
 // on reload.
-const VERSION = "e8aa43ace37a";
-const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker.js","./favicon-fx3qbtt6.ico","./html2canvas-gabgq47v.js","./index-5d5e1ddr.js","./index-fd4pxp0q.js","./index-jef20mh4.js","./index.es-8gcyycq9.js","./index.html","./jsQR-a3mkxpcw.js","./jspdf.es.min-mzm5jm4q.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
+const VERSION = "93f18ede3af3";
+const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker-d3cqey5j.js","./favicon-fx3qbtt6.ico","./html2canvas-xewtzapq.js","./index-8gd1s0mr.js","./index-fd4pxp0q.js","./index-jef20mh4.js","./index.es-19m5yjcj.js","./index.html","./jsQR-mae9acgw.js","./jspdf.es.min-xd3qws9t.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
 
 const CACHE_NAME = `chinese-cards-${VERSION}`;
 const FONT_CACHE = "chinese-cards-fonts";
@@ -18,15 +18,32 @@ const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 const AUDIO_CACHE = "chinese-cards-audio";
 const isClip = (url) => url.hostname === "cdn.jsdelivr.net" && url.pathname.startsWith("/gh/hugolpz/audio-cmn@");
 
+// Built files with a content hash in their name (Bun: "name-1a2b3c4d.js")
+// never change: one already kept from an earlier version is copied over, not
+// downloaded again (the dictionary alone is 11 MB). The rest (the page, the
+// manifest, icons) is fetched fresh.
+const HASHED = /-[a-z0-9]{8}\.[a-z0-9]+$/;
+const isHashed = (u) => HASHED.test(new URL(u, self.location.href).pathname);
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       // Own files must all be cached, or the install fails and the old
       // version stays in charge.
-      // cache: "reload" skips the browser's HTTP cache, which could still
-      // hold the previous deploy's index.html for a few minutes.
-      await cache.addAll(PRECACHE.map((u) => new Request(u, { cache: "reload" })));
+      await Promise.all(
+        PRECACHE.map(async (u) => {
+          if (isHashed(u)) {
+            const kept = await caches.match(u);
+            if (kept) return cache.put(u, kept);
+          }
+          // cache: "reload" skips the browser's HTTP cache, which could still
+          // hold the previous deploy's index.html for a few minutes.
+          const res = await fetch(new Request(u, { cache: "reload" }));
+          if (!res.ok) throw new Error(`precache ${u}: ${res.status}`);
+          return cache.put(u, res);
+        })
+      );
       // Fonts are optional: the app still works offline with fallback fonts.
       try {
         const fonts = await caches.open(FONT_CACHE);
@@ -38,13 +55,22 @@ self.addEventListener("install", (event) => {
   );
 });
 
+// The previous version's files stay one more version: a page still running
+// it (opened before the update) loads its lazy parts (PDF, sync, the
+// dictionary worker) from there. Older versions go.
+const META_CACHE = "chinese-cards-meta";
+const VERSIONS_KEY = "./__versions__";
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      const meta = await caches.open(META_CACHE);
+      const seen = await meta.match(VERSIONS_KEY).then((r) => (r ? r.json() : []), () => []);
+      const keep = [...seen.filter((v) => v !== CACHE_NAME), CACHE_NAME].slice(-2);
+      await meta.put(VERSIONS_KEY, new Response(JSON.stringify(keep)));
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE && key !== AUDIO_CACHE)
+          .filter((key) => !keep.includes(key) && key !== FONT_CACHE && key !== AUDIO_CACHE && key !== META_CACHE)
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
@@ -52,24 +78,27 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// The page: the newest from the network, but on a slow connection the kept
+// copy after a few seconds (the network answer still updates the cache).
+const NAV_TIMEOUT_MS = 3000;
 async function networkFirst(request, cacheKey) {
   const cache = await caches.open(CACHE_NAME);
-  try {
-    // "no-cache" asks the server whether the page changed, so a new deploy
-    // is picked up at once instead of after the HTTP cache expires.
-    const res = await fetch(request, { cache: "no-cache" });
+  // "no-cache" asks the server whether the page changed, so a new deploy
+  // is picked up at once instead of after the HTTP cache expires.
+  const network = fetch(request, { cache: "no-cache" }).then((res) => {
     if (res.ok) cache.put(cacheKey || request, res.clone());
     return res;
-  } catch (err) {
-    const cached = await cache.match(cacheKey || request);
-    if (cached) return cached;
-    throw err;
-  }
+  });
+  const cached = await cache.match(cacheKey || request);
+  if (!cached) return network;
+  const slow = new Promise((resolve) => setTimeout(() => resolve(cached), NAV_TIMEOUT_MS));
+  return Promise.race([network.catch(() => cached), slow]);
 }
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
+  // Any kept version: a page opened before an update asks for its own files.
+  const cached = await caches.match(request);
   if (cached) return cached;
   const res = await fetch(request);
   if (res.ok) cache.put(request, res.clone());

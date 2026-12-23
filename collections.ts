@@ -79,11 +79,15 @@ export let isRenameMode = false
     setConfirmAction(() => {
         let newName = name + " (Copy)"
         let i = 1
-        while (app.collections[newName]) {
+        // A name is used once, archived collections included.
+        while (Object.hasOwn(app.collections, newName) || Object.hasOwn(app.archivedCollections, newName)) {
             newName = name + " (Copy " + ++i + ")"
         }
-        // A new collection: its own id and history (saving gives the id).
+        // A new collection: its own id and history (saving gives the id),
+        // and cards of its own (new ids): deleting or editing a card in one
+        // never touches the other.
         const { id, deleted, metaUpdatedAt, ...copy } = JSON.parse(JSON.stringify(app.collections[name]))
+        copy.cards = copy.cards.map((c: any) => ({ ...c, id: crypto.randomUUID() }))
         app.collections[newName] = { ...copy, lastModified: Date.now(), createdAt: Date.now() }
         saveState()
 

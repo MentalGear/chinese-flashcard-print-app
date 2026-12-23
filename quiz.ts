@@ -113,10 +113,14 @@ function question(card: any, kinds: QuizKind[], cards: any[]): Question | null {
 // ── Running a round ─────────────────────────────────────────────────────────
 
 /** Starts a round in the Study dialog's stage. */
+// Each start (and each stop) is a new round: a round still getting ready
+// when another starts, or the quiz is left, draws nothing.
+let round = 0
 export async function startQuiz(all = false) {
     const stage = $("study-stage")
     if (!stage) return
     stopQuiz()
+    const mine = ++round
     stage.innerHTML = `<p class="quiz-loading">Getting the questions ready…</p>`
     const cards = studyPool().filter(inUse)
     const pick = sessionCards(studyPool(), all).slice(0, QUIZ_LENGTH)
@@ -128,6 +132,7 @@ export async function startQuiz(all = false) {
             return []
         }),
     ])
+    if (mine !== round) return // left, or started again, meanwhile
     hasVoice = !!voice
     recorded = words
     pools = new Map(fetched)
@@ -138,6 +143,7 @@ export async function startQuiz(all = false) {
 }
 
 export function stopQuiz() {
+    round++
     if (advanceTimer) clearTimeout(advanceTimer)
     advanceTimer = null
     if (leaveTimer) clearTimeout(leaveTimer)
@@ -180,7 +186,7 @@ function draw() {
     const item = q.questions[q.at]!
     const c = item.card
     const answered = q.chosen !== null
-    const big = item.kind === "hanzi" ? "" : item.kind === "listen" ? "" : `<div class="quiz-hanzi">${esc(c.simp)}</div>`
+    const big = item.kind === "hanzi" ? "" : item.kind === "listen" ? "" : `<div lang="zh-Hans" class="quiz-hanzi">${esc(c.simp)}</div>`
     const prompt =
         item.kind === "hanzi"
             ? `<div class="quiz-meaning-prompt">${esc(meaningsOf(c).join("; "))}</div>`
@@ -194,7 +200,10 @@ function draw() {
     const optionHtml = item.options
         .map((o, i) => {
             const cls = item.kind === "hanzi" || item.kind === "listen" ? " is-hanzi" : ""
-            return `<button type="button" class="quiz-option${cls}${answered ? optionState(i) : ""}" data-quiz="pick" data-i="${i}" ${answered ? 'aria-disabled="true"' : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text">${esc(o)}</span></button>`
+            // characters, or pinyin with tones, are marked as such (screen
+            // readers, glyph forms); a meaning is English
+            const lang = cls ? ' lang="zh-Hans"' : item.kind === "tones" ? ' lang="zh-Latn-pinyin"' : ""
+            return `<button type="button" class="quiz-option${cls}${answered ? optionState(i) : ""}" data-quiz="pick" data-i="${i}" ${answered ? 'aria-disabled="true"' : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text"${lang}>${esc(o)}</span></button>`
         })
         .join("")
     stage.innerHTML = `<div class="quiz${answered ? " is-answered" : ""}">
@@ -225,7 +234,7 @@ function optionState(i: number): string {
 function solutionHtml(): string {
     const c = current().card
     const kind = current().kind
-    return `${kind !== "meaning" && kind !== "tones" ? `<span class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
+    return `${kind !== "meaning" && kind !== "tones" ? `<span lang="zh-Hans" class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span lang="zh-Latn-pinyin" class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
 }
 const nextHtml = () => (quiz!.chosen !== current().answer ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="next">Next</button>` : "")
 // Plain text: escaped where it goes into HTML, set as text in reveal().

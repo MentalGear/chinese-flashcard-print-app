@@ -231,12 +231,15 @@ function received(ev: NostrEvent, relay: string) {
     const m = d?.match(/^([A-Za-z0-9_-]{22})\.(\d{1,4})$/)
     const part = parsePart(ev.content)
     if (!m || !part || part.index !== Number(m[2])) return
-    if (!verified.has(ev.id)) {
+    // Verified once per exact event: the id, signature and date together (an
+    // id alone could come back from a relay with other fields changed).
+    const sig = `${ev.id}:${ev.sig}:${ev.created_at}`
+    if (!verified.has(sig)) {
         if (!nostr.verifyEvent(ev)) {
             console.warn("Sync: dropped an event with a bad signature")
             return
         }
-        verified.add(ev.id)
+        verified.add(sig)
     }
     seen(relay).add(ev.id)
     const label = m[1]!
@@ -438,10 +441,14 @@ async function sendAll() {
         notify()
         for (const p of todo) {
             if (run !== epoch || !relays) return
-            const at = await publish(p)
+            // What is sent is fixed now: cards are changed in place, and an
+            // edit made while the relays answer must not be recorded as sent.
+            const snap = JSON.parse(JSON.stringify(p))
+            const text = canonical(snap)
+            const at = await publish(snap)
             if (run !== epoch) return
             if (at) {
-                onRelays.set(p.id, { text: canonical(p), at })
+                onRelays.set(p.id, { text, at })
                 waiting--
                 lastSynced = Date.now()
                 notify()
@@ -472,7 +479,7 @@ async function publish(p: any): Promise<number | 0> {
     let ok = true
     for (const [i, content] of splitSealed(sealed, gen).entries()) {
         const ev = nostr!.finalizeEvent({ kind: KIND, created_at: at, tags: [["d", `${label}.${i}`]], content }, k.signing) as NostrEvent
-        verified.add(ev.id)
+        verified.add(`${ev.id}:${ev.sig}:${ev.created_at}`)
         latest.set(`${label}.${i}`, ev)
         const storedOn = await relays!.publish(ev)
         for (const url of storedOn) seen(url).add(ev.id)
