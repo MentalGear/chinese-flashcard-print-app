@@ -352,7 +352,7 @@ function answer(swipe: Swipe, from?: { x: number; y: number; vx: number; vy: num
         s.streak += 1
     }
     if (a === "good" || a === "easy") burst()
-    if (s.streak > 0 && s.streak % 5 === 0) cheer(`${s.streak} in a row`)
+    if (s.streak > 0 && s.streak % 5 === 0) cheer(`${s.streak} right in a row`) // this session's answers, not the days in a row
 
     if (reduceMotion()) return render()
     // Fly off up or down, carrying the finger's speed.

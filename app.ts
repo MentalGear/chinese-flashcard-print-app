@@ -377,6 +377,8 @@ export function setupDelegatedActions() {
             const open = !row?.classList.contains("is-open")
             row?.classList.toggle("is-open", open)
             el.setAttribute("aria-expanded", String(open))
+            // Shut, what it holds takes no focus or click (it is only faded out).
+            row?.querySelector(".def-more-reveal")?.toggleAttribute("inert", !open)
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
         },
@@ -509,10 +511,11 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
         if (view === "start") renderCollections()
         else if (view === "archive") (window as any).renderArchivedCollections()
         else if (view === "progress") renderProgress()
-        else {
-            renderMyCards()
-            document.getElementById("main-canvas")?.scrollTo(0, 0)
-        }
+        else renderMyCards()
+        // Every page starts at its top: the page scroller is shared, so the
+        // home page came back scrolled as far as Progress or a long
+        // collection had been (a new collection, at the top, looked gone).
+        document.getElementById("main-canvas")?.scrollTo(0, 0)
         renderBars()
     }
 

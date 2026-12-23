@@ -19,6 +19,7 @@
 import { wordRowsHtml } from "./render.ts"
 import { recordedWords, recordingsOn, sayWord } from "./audio.ts"
 import { cardMainMeanings } from "./meanings.ts"
+import { officialHsk } from "./hsk.ts"
 import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
@@ -127,7 +128,7 @@ export async function startQuiz(all = false) {
     const [voice, words, fetched] = await Promise.all([
         chineseVoice(),
         recordingsOn() ? recordedWords() : Promise.resolve(new Set<string>()),
-        Promise.all(pick.map((c) => quizPool(c.simp, c.hsk, 60).then((list) => [c.id, list.map(asCard)] as const))).catch((err) => {
+        Promise.all(pick.map((c) => quizPool(c.simp, officialHsk(c.simp), 60).then((list) => [c.id, list.map(asCard)] as const))).catch((err) => {
             console.warn("Quiz: dictionary not loaded", err) // the collection's own words still make wrong answers
             return []
         }),
@@ -260,7 +261,7 @@ function optionState(i: number): string {
 function solutionHtml(): string {
     const c = current().card
     const kind = current().kind
-    return `${kind !== "meaning" && kind !== "tones" ? `<span lang="zh-Hans" class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span lang="zh-Latn-pinyin" class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
+    return `${kind !== "meaning" && kind !== "tones" ? `<span lang="zh-Hans" class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span lang="zh-Latn-pinyin" class="quiz-sol-pinyin">${esc(pinyinOf(c))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
 }
 /** Next shows after a wrong answer; a right one moves on by itself. */
 const nextShown = () => quiz!.chosen !== current().answer

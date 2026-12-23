@@ -18,7 +18,7 @@ test("entries sharing characters and reading are all found, in order", () => {
 test("search: HSK words in characters, best first, one level when asked", () => {
     const water = search(dict, "water", "all", 60)
     expect(water[0]!.simp).toBe("水")
-    expect(water.every((e) => !!e.hsk && e.hsk <= 6 && !/[a-z]/i.test(e.simp))).toBe(true)
+    expect(water.every((e) => (!e.hsk || e.hsk <= 6) && !/[a-z]/i.test(e.simp))).toBe(true)
     expect(search(dict, "water", 1, 60).every((e) => e.hsk === 1)).toBe(true)
     expect(search(dict, "  ", "all", 60)).toEqual([])
     // special characters are matched as text
@@ -37,4 +37,23 @@ test("a card's own entry, among those sharing its spelling", () => {
     expect(card("家", "jiā", "home; family; (polite) my (sister, uncle etc); classifier for families or businesses; refers to the philosophical schools of pre-Han China (...)")!.definitions[0]).toBe("home")
     // one entry: that one, whatever the card shows
     expect(card("水", "shuǐ", "anything")!.simp).toBe("水")
+}, 60000)
+
+test("HSK levels are the official word lists, not a word's hardest character", () => {
+    const level = (w: string) => search(dict, w, "all", 5).find((e) => e.simp === w)?.hsk
+    for (const w of ["生菜", "小菜儿", "小二", "茶会"]) expect(level(w)).toBeUndefined()
+    expect(level("菜")).toBe(1)
+    expect(level("服务员")).toBe(2)
+    // the filter follows the same rule
+    expect(search(dict, "lettuce", 1, 60).some((e) => e.simp === "生菜")).toBe(false)
+}, 60000)
+
+test("search ranks the everyday word first; variants after the word", () => {
+    const first = (q: string) => search(dict, q, "all", 10).map((e) => e.simp)
+    expect(first("delicious")[0]).toBe("好吃")
+    expect(first("how much")[0]).toBe("多少")
+    expect(first("waiter")[0]).toBe("服务员")
+    expect(first("cai")[0]).toBe("菜")
+    const small = first("xiaocai")
+    if (small.includes("小菜儿")) expect(small.indexOf("小菜")).toBeLessThan(small.indexOf("小菜儿"))
 }, 60000)

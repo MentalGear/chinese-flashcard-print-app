@@ -592,7 +592,11 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 /* The search is a .field (FIELDS); in the bar, on the card colour, and
    ringed while searching, since it is what the bar is doing. */
 .bar { --field-bg: var(--card-bg); }
-.bar-search { flex: 1; max-width: 560px; border-color: var(--focus); }
+/* The field keeps room to type in whatever else is in the bar: a minimum it
+   never goes below (the bar's other controls don't shrink into it either). */
+.bar-search { flex: 1 1 0; min-width: min(10rem, 40vw); max-width: 560px; border-color: var(--focus); }
+#search-page-done { position: relative; overflow: visible; }
+#search-page-done .search-added { position: absolute; top: 50%; right: -9px; transform: translateY(-50%); margin: 0; box-shadow: 0 0 0 2px var(--bar-bg, var(--bg)); }
 :root[data-vp="narrow"] .bar-main.is-search .bar-actions { gap: 6px; }
 :root[data-vp="narrow"] .bar-main.is-search .bar-actions .btn { flex: none; height: var(--control-h); flex-direction: row; padding: 0 12px; font-size: .85rem; border-radius: var(--radius); }
 
@@ -729,6 +733,10 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 .def-more-reveal .definition-list { margin-top: 6px; }
 /* Both chips are buttons, drawn alike. */
 button.def-more-chip { border: 0; font: inherit; font-weight: 700; cursor: pointer; position: relative; }
+/* Its dots: three round boxes, centred by the chip's flex box, sized from
+   the text (so they scale with it), never on the text's baseline. */
+.more-dots { display: flex; align-items: center; gap: .16em; }
+.more-dots > i { display: block; width: .2em; height: .2em; border-radius: 50%; background: currentColor; }
 /* A target at least 24px tall, centred on the chip, however small its text:
    it reaches past the chip by a pixel or two, into the gaps beside it,
    never onto the lines around it. */
@@ -740,6 +748,20 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 .ce-more-reveal { flex-basis: 100%; }
 .is-editing.is-open .ce-defs:not(.is-more) .ce-more-reveal { grid-template-rows: 0fr; opacity: 0; }
 .is-editing.is-open .ce-defs.is-more .ce-more-reveal { grid-template-rows: 1fr; opacity: 1; }
+/* A card that shows no chip: the editor's chip row (the meanings switched
+   off) opens with the "Add a meaning" line, once the editor is settled, and
+   stays while it is open; shut, it takes back the list's gap above it, so
+   entering edit mode adds no row. */
+.ce-more-late { transition: margin-top .26s cubic-bezier(.4, 0, .2, 1); }
+.ce-late-reveal { flex-basis: 100%; }
+.ce-late-reveal > .ce-reveal-inner { display: flex; flex-wrap: wrap; }
+.is-editing.is-open .ce-more-late { margin-top: calc(-1 * var(--defs-gap, 6px)); }
+.is-editing.is-open .ce-more-late > .ce-late-reveal { grid-template-rows: 0fr; opacity: 0; }
+.is-editing.is-open.is-settled :is([data-field="translation"], .ce-cell-english):focus-within .ce-more-late,
+.is-editing.is-open .ce-defs.is-more > .ce-more-late { margin-top: 0; }
+.is-editing.is-open.is-settled :is([data-field="translation"], .ce-cell-english):focus-within .ce-more-late > .ce-late-reveal,
+.is-editing.is-open .ce-defs.is-more > .ce-more-late > .ce-late-reveal { grid-template-rows: 1fr; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ce-more-late { transition: none; } }
 [data-english="inline"] .definition-item:not(:last-child):has(+ .def-more)::after, .cl-english .definition-item:not(:last-child):has(+ .def-more)::after { content: " "; }
 .definition-item {
     display: flex;
@@ -1502,6 +1524,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    there isn't saved yet: the nearest one decides, so a "list" inside an
    "inline" page is put back to the list layout. */
 [data-english="inline"] .definition-list, .cl-english .definition-list { display: block; }
+[data-english="inline"] .definition-list:has(+ .def-more-list), [data-english="inline"] .def-more-list { display: inline; }
 [data-english="inline"] .definition-item, .cl-english .definition-item { display: inline; }
 [data-english="inline"] .definition-item::before, .cl-english .definition-item::before { content: none; }
 /* "; " with a plain space, so a line can break after each meaning. (It was
@@ -1564,6 +1587,28 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   background: var(--fill-subtle); color: var(--label); font-size: .95rem; line-height: 1;
 }
 .ce-restore:hover, .ce-restore[aria-expanded="true"] { background: var(--fill-subtle-hover); color: var(--ink); }
+/* Moving a meaning (editor.ts moveLine): ↑ and ↓ at the end of the line
+   being edited, once the editor is settled (as the "Add a meaning" line),
+   so entering edit mode, even at a meaning, moves nothing. They slide open
+   and shut (width), take no focus (the line keeps it) and keep out of the
+   row's height (negative block margins, as the checkbox). Each is a 26px
+   target, 30px on a touchscreen. */
+.ce-move {
+  --move-w: 26px;
+  flex: none; display: flex; gap: 2px; width: 0; margin-block: calc(.5lh - var(--move-w) / 2) calc(-.5lh - var(--move-w) / 2); overflow: hidden; opacity: 0; visibility: hidden;
+  transition: width .2s cubic-bezier(.4, 0, .2, 1), opacity .15s ease, visibility 0s linear .2s;
+}
+@media (pointer: coarse) { .ce-move { --move-w: 30px; } }
+.is-editing.is-open.is-settled .ce-def:focus-within > .ce-move { width: calc(var(--move-w) * 2 + 2px); opacity: 1; visibility: visible; transition-delay: 0s; }
+.ce-move-btn {
+  flex: none; display: grid; place-items: center; width: var(--move-w); height: var(--move-w); padding: 0; border: none; border-radius: 6px;
+  background: var(--fill-subtle); color: var(--label); cursor: pointer;
+}
+.ce-move-btn:hover { background: var(--fill-subtle-hover); color: var(--ink); }
+/* The first line has nowhere up to go, the last nowhere down. */
+.ce-defs > .ce-def:first-child .ce-move-btn[data-ce="up"],
+.ce-defs > .ce-def:not(:has(~ .ce-def)) .ce-move-btn[data-ce="down"] { opacity: .35; cursor: default; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ce-move { transition: none; } }
 .ce-orig {
   flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; padding: 6px 6px 6px 10px;
   border-radius: var(--radius); background: var(--fill-subtle); font-size: .85rem; font-weight: 400; color: var(--label);
@@ -1572,7 +1617,11 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ce-orig-value { color: var(--ink); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ce-orig-use { flex: none; border: none; border-radius: var(--radius); padding: 4px 10px; cursor: pointer; font: inherit; font-weight: 600; background: var(--card-bg); color: var(--action); }
 .ce-defs { gap: 2px; }
-.ce-def { align-items: center; }
+/* A meaning's checkbox (and ↑ ↓) sit on its first line, however many lines
+   it wraps to: placed from the top by half a line (lh) less half their own
+   height, and taking no height of their own. */
+.ce-def { align-items: flex-start; }
+.ce-def > .ce-restore { align-self: center; }
 .ce-def::before { content: none; }
 /* An own meaning's slot: the checkbox's place, empty (editor.ts ownRow). */
 .ce-def-slot { flex: none; width: var(--def-check); margin-right: calc(var(--def-slot) - var(--def-check)); }
@@ -1595,7 +1644,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    size doesn't make the row taller when editing starts. */
 .ce-def-check {
   flex: none; position: relative; box-sizing: border-box; width: var(--def-check); height: var(--def-check);
-  margin: calc(var(--def-check) / -2) calc(var(--def-slot) - var(--def-check)) calc(var(--def-check) / -2) 0;
+  margin: calc(.5lh - var(--def-check) / 2) calc(var(--def-slot) - var(--def-check)) calc(-.5lh - var(--def-check) / 2) 0;
   border: 1.5px solid var(--label); border-radius: 3px; cursor: pointer;
   opacity: 0; transform: scale(.6); transition: opacity .2s ease, transform .2s ease, background-color .15s, border-color .15s;
 }
@@ -1685,7 +1734,15 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 .cl-editor-over > .ce-row.is-open { box-shadow: inset 3px 0 0 var(--focus), 0 14px 28px var(--shadow); }
 .cl-editor-over:has(> .ce-row.is-open) { box-shadow: none; }
-.ce-row { display: grid; gap: 6px 18px; align-items: start; padding: 12px 20px 14px; }
+.ce-row { display: grid; gap: 6px 18px; align-items: start; padding: 12px 20px 14px; --pill-h: 46px; }
+/* One row's editor holds its pill inside, below its last field: the room
+   opens with the editor (and shuts with it), so the pill never lies over a
+   field being typed in, nor over the row after the editor. The editor lies
+   over the rows below, so the room moves nothing outside it. */
+.cl-editor-over > .ce-row { transition: box-shadow .22s ease, padding-bottom .26s cubic-bezier(.4, 0, .2, 1); }
+.cl-editor-over > .ce-row.is-open { padding-bottom: calc(14px + var(--pill-h) + 10px); }
+.cl-editor-over > .ce-row > .ce-pill:not(.ce-pill-compact) { transform: translate(-50%, 8px); }
+.cl-editor-over > .ce-row.is-open > .ce-pill:not(.ce-pill-compact) { transform: translate(-50%, -10px); }
 /* The list's columns, once for the rows, the head and the editing row, so
    they line up: hanzi, pinyin, translation, note, memory, HSK. */
 .cl-row, .ce-row { grid-template-columns: var(--hanzi-col) calc(9rem * var(--list-scale, 1)) minmax(0, 2fr) minmax(0, 1fr) 4.5rem 3.5rem; }
@@ -1693,7 +1750,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ce-row .cl-hanzi, .ce-row .cl-hsk { align-self: center; }
 .ce-cell .ce-pinyin { font-weight: 600; color: var(--primary); }
 .ce-cell-english { font-size: calc(1.02rem * var(--list-scale, 1) * var(--ui-english, 1)); }
-.ce-cell-english .ce-defs { display: grid; gap: 0; }
+.ce-cell-english .ce-defs { display: grid; gap: 0; --defs-gap: 0px; }
 /* Meanings stay one per line while editing, even with "One line" chosen. */
 :root .ce-defs .definition-item.ce-def { display: flex; gap: 8px; }
 :root .ce-defs .definition-item.ce-def::after { content: none; }
@@ -1760,6 +1817,17 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .cl-english { font-size: calc(1.08rem * var(--list-scale, 1) * var(--ui-english, 1)); color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-english .definition-item { font-size: inherit; }
 .cl-english .definition-list { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A row's "…" chip follows its meanings (a list of its own, ui.ts) and keeps
+   its whole width: the meanings are what is cut short when the row is too
+   narrow, so the chip is never cut off with them. */
+.cl-english:has(> .def-more-list) { display: flex; align-items: baseline; gap: .35em; }
+.cl-english > .definition-list:not(.def-more-list) { flex: 0 1 auto; min-width: 0; }
+.cl-english > .def-more-list { flex: none; margin: 0; }
+/* What the chip holds counts for nothing in the row's width while shut; open,
+   the row's meanings wrap in full, with the rest below them. */
+.cl-english .def-more-reveal { contain: inline-size; }
+.cl-english:has(.def-more.is-open) { display: block; white-space: normal; }
+.cl-english:has(.def-more.is-open) .definition-list { white-space: normal; }
 /* The note cell fills the row's height, so a click anywhere in it (even
    with no note yet) lands in it and starts a note (app.ts clickedText). */
 .cl-note { font-size: calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1)); color: var(--secondary); align-self: stretch; display: flex; align-items: center; min-width: 0; min-height: 1.4em; }
@@ -1775,7 +1843,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .mem-low .mem-bar > span { background: var(--danger-ink); }
 .mem-new { font-size: .78rem; color: var(--label); }
 .struggle-badge { background: var(--danger-ink); }
-.hsk-tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--tag-bg, var(--accent)); color: var(--tag-ink, var(--ink)); }
+.hsk-tag { display: inline-block; white-space: nowrap; font-size: .75rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--tag-bg, var(--accent)); color: var(--tag-ink, var(--ink)); }
 .list-table.selecting .cl-row { padding-left: 64px; }
 .list-table .print-checkbox-wrapper { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); }
 .cl-row:has(.print-checkbox-wrapper.show .print-checkbox:checked) { background: var(--tint-focus); }

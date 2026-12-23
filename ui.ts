@@ -1,4 +1,4 @@
-import { parseMeanings, shownIndices } from "./meanings.ts"
+import { cardFace } from "./meanings.ts"
 
 
 
@@ -47,26 +47,31 @@ export function uiIconButton(
 }
 
 
-/** The meanings as a list. `cap`: a card on screen, which shows the main
- *  meanings and a "…" chip that slides the rest open (meanings.ts); `open`:
- *  the rest are showing (openMeanings, kept across redraws). */
-export function formatEnglish(eng: string, isUI: boolean, cap = false, open = false): string {
-    const { list: parts } = parseMeanings(eng)
-    if (parts.length === 0) return ""
-    const keep = cap ? new Set(shownIndices(parts)) : new Set(parts.map((_, i) => i))
+/** A card's meanings as a list: its face (meanings.ts cardFace), in its
+ *  order. `chip`: on screen, the minor meanings nobody chose wait behind a
+ *  "…" chip that slides them open (`open`: they are showing, kept across
+ *  redraws); in print and prompts they are left out, so a printed card is
+ *  exactly the card on screen. */
+export function formatEnglish(c: Parameters<typeof cardFace>[0], chip: boolean, open = false): string {
+    const { face, rest } = cardFace(c)
+    if (!face.length) return ""
     const item = (p: string) => `<li class="definition-item">${esc(p)}</li>`
-    let listHtml = parts.filter((_, i) => keep.has(i)).map(item).join("")
-    const rest = parts.filter((_, i) => !keep.has(i))
-    if (isUI && rest.length) {
+    const listHtml = face.map(item).join("")
+    let chipHtml = ""
+    if (chip && rest.length) {
         // The chip opens the rest below it, in its own row, the way the
         // editor's chip does, so the two look the same.
         const label = `${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}`
-        listHtml += `<li class="definition-item def-more${open ? " is-open" : ""}"><button type="button" class="def-more-chip" data-action="more-meanings" aria-expanded="${open}" aria-label="Show ${label}" title="${label}">…</button><div class="ce-reveal def-more-reveal"><div class="ce-reveal-inner"><ul class="definition-list">${rest.map(item).join("")}</ul></div></div></li>`
+        // A list of its own after the meanings, so a row can keep it whole
+        // while its meanings are cut short (index.html, .def-more-list).
+        chipHtml = `<ul class="definition-list def-more-list"><li class="definition-item def-more${open ? " is-open" : ""}"><button type="button" class="def-more-chip" data-action="more-meanings" aria-expanded="${open}" aria-label="Show ${label}" title="${label}">${MORE_DOTS}</button><div class="ce-reveal def-more-reveal"${open ? "" : " inert"}><div class="ce-reveal-inner"><ul class="definition-list">${rest.map(item).join("")}</ul></div></div></li></ul>`
     }
-    // Meanings switched off (" (...)") are left out of the card altogether:
-    // the editor lists them, and the card shows no "…" for them.
-    return `<ul class="definition-list">${listHtml}</ul>`
+    return `<ul class="definition-list">${listHtml}</ul>${chipHtml}`
 }
+/** The "…" chip's dots: three round boxes, centred in the chip by flex, so
+ *  they sit in its middle at any text size and in any font (the "…"
+ *  character sits on the text's baseline, low in the chip). */
+export const MORE_DOTS = `<span class="more-dots" aria-hidden="true"><i></i><i></i><i></i></span>`
 /** Cards whose "…" chip is open (by id), so a redraw or the editor keeps it. */
 export const openMeanings = new Set<string>()
 

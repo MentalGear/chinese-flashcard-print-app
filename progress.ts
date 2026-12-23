@@ -3,7 +3,7 @@
 // and the words' progress (review.ts: how well each is known now).
 import { currentLog, type Counts } from "./reviewlog.ts"
 import { ICON_STUDY } from "./ui.ts"
-import { allCards, dueAt, isNew, nextDue, whenText, isStruggling, oneCardPerWord, recallNow, studyOutlook, studyPool } from "./review.ts"
+import { allCards, dueAt, isKnown, isNew, nextDue, whenText, isStruggling, oneCardPerWord, studyOutlook, studyPool } from "./review.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -56,7 +56,7 @@ export function strengthOf(words: any[], now = new Date()): Strength {
     for (const c of words) {
         if (isNew(c)) s.fresh++
         else if (isStruggling(c, now)) s.struggling++
-        else if ((recallNow(c, now) ?? 0) >= 0.85) s.known++
+        else if (isKnown(c, now)) s.known++
         else s.learning++
     }
     return s
@@ -153,9 +153,12 @@ function studyNowHtml(now = new Date()): string {
     const pool = studyPool("all")
     if (!pool.length) return ""
     // The same count as the bar's Study badge and the home strip (studyOutlook).
-    const { toStudy, freshInSession } = studyOutlook(pool, now)
+    const { toStudy, freshInSession, due, dueToday } = studyOutlook(pool, now)
     const next = nextDue(pool, now)
-    const holds = toStudy ? `${toStudy} to study${freshInSession ? ` · ${freshInSession} new` : ""}` : ""
+    // Words studied today come back later today (FSRS's short steps): said
+    // here, so the count growing then is expected, and it matches Coming up.
+    const later = dueToday - due
+    const holds = toStudy ? `${toStudy} to study${freshInSession ? ` · ${freshInSession} new` : ""}${later ? ` · ${later} more later today` : ""}` : ""
     const sub = holds || (next ? `Nothing to study · next review ${whenText(next)}` : "Nothing to study")
     return `<button type="button" class="btn btn-primary pg-study" id="pg-study" onclick="window.quizAll()">${ICON_STUDY}<span class="pg-study-text"><span class="pg-study-label">${holds ? "Study now" : "Study anyway"}</span><span class="pg-study-sub">${sub}</span></span></button>`
 }
@@ -200,11 +203,12 @@ export function homeProgressHtml(now = new Date()): string {
     const p = progressData(now)
     if (!p.everStudied) return ""
     const today = p.days[p.days.length - 1]!.total
-    const { toStudy } = studyOutlook(studyPool("all"), now)
+    const { toStudy, due, dueToday } = studyOutlook(studyPool("all"), now)
+    const later = dueToday - due
     const stat = (n: number, label: string) => `<span class="hp-stat"><b>${n}</b> ${label}</span>`
     const w = p.words
     return `<button type="button" class="hp" onclick="window.showProgressView()" aria-label="Progress: ${p.streak} ${p.streak === 1 ? "day" : "days"} in a row, ${toStudy} to study, ${today} answered today. Open Progress">
-        <span class="hp-stats">${stat(p.streak, p.streak === 1 ? "day in a row" : "days in a row")}${stat(toStudy, "to study")}${stat(today, "answered today")}</span>
+        <span class="hp-stats">${stat(p.streak, p.streak === 1 ? "day in a row" : "days in a row")}${stat(toStudy, "to study")}${later ? stat(later, "more later today") : ""}${stat(today, "answered today")}</span>
         ${strengthBar(w, "hp-bar")}
         <span class="hp-foot"><span>${w.known} known · ${w.learning} learning · ${w.struggling} struggling · ${w.fresh} new</span><span class="hp-open">Progress ›</span></span>
     </button>`

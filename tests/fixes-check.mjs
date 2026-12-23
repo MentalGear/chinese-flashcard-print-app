@@ -188,7 +188,9 @@ await page.evaluate(() => { window.newCollection() }); await page.waitForTimeout
 await page.fill("#col-name-input", "Two cards"); await page.click("#btn-save-collection"); await page.waitForTimeout(500)
 await page.evaluate(() => window.startSearch()); await page.waitForTimeout(500)
 await page.fill("#search-page-input", "water"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
-await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200); await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200)
+// 水, and a word of three characters (the print check below needs a word that
+// reaches the card's width at 150%; which ones rank second changes with the ranking)
+await page.locator(".sr-ghost [data-sr=add]").nth(0).click(); await page.waitForTimeout(200); await page.locator(".sr-ghost", { hasText: "矿泉水" }).first().locator("[data-sr=add]").click(); await page.waitForTimeout(200)
 await page.click("#search-page-done"); await page.waitForTimeout(800)
 const cards = page.locator("#collection-view [data-action=edit-card]")
 await cards.nth(0).click(); await page.waitForTimeout(500)
@@ -851,7 +853,7 @@ const srState = () => page.evaluate(() => ({
     inCol: [...document.querySelectorAll(".sr-in .big-char-ui")].map((e) => e.textContent.trim()),
     ghosts: document.querySelectorAll(".sr-ghost").length,
     added: document.querySelectorAll(".sr-added").length,
-    done: document.getElementById("search-page-done")?.textContent,
+    done: document.getElementById("search-page-done")?.getAttribute("aria-label"),
     count: document.getElementById("card-count")?.textContent,
 }))
 const s0 = await srState()
@@ -1558,6 +1560,161 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844, mob
     })
     await ctx.close()
     check("phone chrome: 44px, quiet icon buttons in their surface's ink, switch boxed, speak 44px, … chip 24px", chrome.barH.every((h) => h === 44) && chrome.headH.every((h) => h === 44) && chrome.quiet && chrome.barInk && chrome.headInk && chrome.switchBoxed && chrome.speak.every((h) => h === 44) && !!chip && chip.up && chip.down && !chip.onPrev, JSON.stringify({ chrome, chip }))
+}
+// ── Design round 2 ──────────────────────────────────────────────────────────
+const r2Page = async ({ width = 1280, height = 800, list = false, mobile = false } = {}) => {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
+    const p = await ctx.newPage()
+    p.on("pageerror", (e) => errors.push("round 2: " + String(e)))
+    await p.goto(BASE + "manifest.json")
+    await p.evaluate((list) => {
+        localStorage.clear()
+        localStorage.setItem("chinese-flashcards-list-view", list ? "1" : "0")
+        localStorage.setItem("chinese-flashcards-v2", JSON.stringify({ currentCollection: "", archivedCollections: {}, collections: { "Trip": { lastModified: 1, cards: [
+            // as search added words before choosing was kept: five meanings, the fifth behind the chip
+            { id: "w1", simp: "水", pinyin: "shuǐ", english: "water; river; liquid; beverage; additional charges or income (...)", hsk: 1 },
+            { id: "w2", simp: "菜", pinyin: "cài", english: "dish (type of food); vegetable; cuisine; CL:盤|盘[pán],道[dào]; (coll.) (one's) type (...)", hsk: 1 },
+            { id: "w3", simp: "生菜", pinyin: "shēng​cài", english: "lettuce; raw vegetables", hsk: 1 },
+            { id: "w4", simp: "服务员", pinyin: "fú​wù​yuán", english: "waiter; waitress; attendant; customer service personnel (...)", hsk: 2 },
+        ] } } }))
+    }, list)
+    await p.goto(BASE, { waitUntil: "domcontentloaded" })
+    await p.waitForSelector(".collection-card, .coll-row")
+    await p.evaluate(() => window.openCollection("Trip")); await p.waitForTimeout(900)
+    return { p, ctx }
+}
+const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-cards-grid [data-id="${id}"] [data-field=translation] > ul > li:not(.def-more)`)].map((l) => l.textContent.trim()), id)
+// 1–3. Meanings: what you choose is what the card shows, in your order,
+//      own meanings included; printed the same; switching one off brings
+//      nothing in.
+{
+    const { p, ctx } = await r2Page()
+    await p.evaluate(() => window.openEditModal("w1")); await p.waitForSelector("#my-cards-grid .is-editing.is-open"); await p.waitForTimeout(500)
+    const ed = p.locator("#my-cards-grid .is-editing").first()
+    await ed.locator(".ce-def-check").nth(1).click() // river off
+    await ed.locator(".ce-def-text").first().click(); await p.waitForTimeout(300)
+    await ed.locator(".ce-add-text").click(); await p.keyboard.type("tea or water at a restaurant"); await p.waitForTimeout(200)
+    const lines = () => ed.evaluate((e) => [...e.querySelector(".ce-defs").children].filter((r) => r.classList.contains("ce-def")).map((r) => r.querySelector(".ce-text").textContent))
+    // Alt+↑ moves the line being typed in, which keeps the caret
+    await p.keyboard.press("Alt+ArrowUp"); await p.waitForTimeout(300)
+    const afterKey = await lines()
+    const focusKept = await p.evaluate(() => document.activeElement?.textContent)
+    // ↓ beside the first line moves it down; the two that swap slide
+    await ed.locator(".ce-def-text").first().click(); await p.waitForTimeout(300)
+    await ed.locator(".ce-defs > .ce-def").first().locator('[data-ce="down"]').click(); await p.waitForTimeout(60)
+    const sliding = await ed.evaluate((e) => [...e.querySelectorAll(".ce-defs > .ce-def")].filter((r) => r.getAnimations().length).length)
+    await p.waitForTimeout(300)
+    const afterBtn = await lines()
+    await p.click("#btn-save-card-edit"); await p.waitForTimeout(700)
+    const face = await faceOf(p, "w1")
+    const chip = await p.locator('#my-cards-grid [data-id="w1"] .def-more').count()
+    await p.reload(); await p.waitForTimeout(1200); await p.evaluate(() => window.openCollection("Trip")); await p.waitForTimeout(900)
+    const reloaded = await faceOf(p, "w1")
+    // print: the back shows the card's face, in its order, nothing from behind a chip
+    await p.evaluate(() => window.openPrintDialog()); await p.waitForTimeout(900)
+    const back = (id, sel) => p.evaluate(({ id, sel }) => [...document.querySelectorAll(`#print-area .print-back .print-card-outer[data-card="${id}"] ${sel}`)].map((l) => l.textContent.trim()), { id, sel })
+    const printed = await back("w1", ".definition-item")
+    const printedCai = await back("w2", ".definition-item")
+    await p.evaluate(() => window.togglePrintSize("a8")); await p.waitForTimeout(500)
+    const a8 = await back("w1", ".a8-def-item")
+    await p.evaluate(() => window.togglePrintSize("a6"))
+    await ctx.close()
+    check("meanings: switching one off brings none in; your own shows, in the order you left them, after a reload too",
+        JSON.stringify(afterKey) === JSON.stringify(["water", "river", "liquid", "tea or water at a restaurant", "beverage"]) && focusKept === "tea or water at a restaurant" &&
+        JSON.stringify(afterBtn) === JSON.stringify(["river", "water", "liquid", "tea or water at a restaurant", "beverage"]) && sliding === 2 &&
+        JSON.stringify(face) === JSON.stringify(["water", "liquid", "tea or water at a restaurant", "beverage"]) && chip === 0 && JSON.stringify(reloaded) === JSON.stringify(face),
+        JSON.stringify({ afterKey, focusKept, afterBtn, sliding, face, chip, reloaded }))
+    check("print: a card prints the meanings it shows, in its order, none from behind its …",
+        JSON.stringify(printed) === JSON.stringify(face) && printedCai.length === 4 && !printedCai.some((m) => /^CL:/.test(m)) && JSON.stringify(a8) === JSON.stringify(face),
+        JSON.stringify({ printed, printedCai, a8 }))
+}
+// 6–8. The editor's own fields never under its pill; a hidden meaning takes
+//      no focus; Save takes one tap with a field focused (phone).
+{
+    const { p, ctx } = await r2Page({ width: 390, height: 844, mobile: true, list: true })
+    await p.evaluate(() => window.openEditModal("w1")); await p.waitForSelector("#my-cards-grid .is-editing.is-open"); await p.waitForTimeout(600)
+    await p.evaluate(() => { const ed = document.querySelector("#my-cards-grid .is-editing"); ed.classList.add("is-settled", "is-note-on"); ed.querySelector(".ce-note").focus() }); await p.waitForTimeout(600)
+    const clear = await p.evaluate(() => {
+        const ed = document.querySelector("#my-cards-grid .is-editing")
+        const pill = ed.querySelector(".ce-pill").getBoundingClientRect()
+        const shown = (f) => { for (let r = f.closest(".ce-reveal-inner"); r; r = r.parentElement?.closest(".ce-reveal-inner")) if (r.getBoundingClientRect().height < 2) return false; return true }
+        const lowest = Math.max(...[...ed.querySelectorAll(".ce-text, .def-more-chip")].filter(shown).map((f) => f.getBoundingClientRect().bottom))
+        return { lowest: Math.round(lowest), pillTop: Math.round(pill.top), pillBottom: Math.round(pill.bottom), edBottom: Math.round(ed.getBoundingClientRect().bottom) }
+    })
+    const hiddenInert = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-more-reveal")].every((r) => r.inert))
+    await p.keyboard.type(" kept")
+    await p.locator("#btn-save-card-edit").tap(); await p.waitForTimeout(800)
+    const oneTap = await p.evaluate(() => ({ editing: document.querySelectorAll("#my-cards-grid .is-editing").length, note: document.querySelector('#my-cards-grid [data-id="w1"] .cl-note')?.textContent.trim() }))
+    await ctx.close()
+    check("list editor: its pill sits inside it, below its last field; shut meanings take no focus; Save is one tap with a field focused",
+        clear.lowest <= clear.pillTop && clear.pillBottom <= clear.edBottom && hiddenInert && oneTap.editing === 0 && /kept/.test(oneTap.note ?? ""), JSON.stringify({ clear, hiddenInert, oneTap }))
+}
+// 5. HSK: only the official level; 生菜 has none.
+{
+    const { p, ctx } = await r2Page()
+    const badges = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid [data-id]")].map((c) => [c.dataset.id, c.querySelector(".hsk-badge")?.textContent ?? ""])))
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(700)
+    const tags = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid .cl-row[data-id]")].map((c) => [c.dataset.id, c.querySelector(".hsk-tag")?.textContent ?? ""])))
+    await ctx.close()
+    check("HSK: the official level only, worded the same on cards and rows", badges.w2 === "HSK 1" && badges.w3 === "" && badges.w4 === "HSK 2" && tags.w2 === "HSK 1" && tags.w3 === "", JSON.stringify({ badges, tags }))
+}
+// 9–11. Enter in the collection's name keeps editing; home starts at the
+//       top; the search's Done keeps its width with a count.
+{
+    const { p, ctx } = await r2Page()
+    await p.evaluate(() => window.startCollectionEditing()); await p.waitForTimeout(900)
+    await p.focus("#collection-title-input"); await p.keyboard.press("End"); await p.keyboard.type(" 2"); await p.keyboard.press("Enter"); await p.waitForTimeout(400)
+    const still = await p.evaluate(() => ({ editing: document.body.classList.contains("is-editing-collection"), focus: document.activeElement?.closest(".is-editing") ? "card" : document.activeElement?.id }))
+    await p.evaluate(() => window.finishCollectionEditing(true)); await p.waitForTimeout(900)
+    await p.evaluate(() => document.getElementById("main-canvas").scrollTo(0, 400)); await p.waitForTimeout(100)
+    await p.evaluate(() => window.showStartView()); await p.waitForTimeout(700)
+    const homeTop = await p.evaluate(() => document.getElementById("main-canvas").scrollTop)
+    await p.evaluate(() => window.openCollection("Trip 2")); await p.waitForTimeout(800)
+    await p.evaluate(() => window.startSearch()); await p.waitForTimeout(400)
+    await p.fill("#search-page-input", "water"); await p.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
+    const w = () => p.evaluate(() => [document.getElementById("search-page-input").getBoundingClientRect().width, document.getElementById("search-page-done").getBoundingClientRect().width].map(Math.round))
+    const w0 = await w()
+    for (let i = 0; i < 3; i++) { await p.locator(".sr-ghost [data-sr=add]").first().click(); await p.waitForTimeout(200) }
+    const w3 = await w()
+    const name = await p.getAttribute("#search-page-done", "aria-label")
+    await ctx.close()
+    check("Enter in the name moves on, still editing; home starts at its top; Done keeps its width as words are added",
+        still.editing && still.focus === "card" && homeTop === 0 && JSON.stringify(w0) === JSON.stringify(w3) && name === "Done, 3 added", JSON.stringify({ still, homeTop, w0, w3, name }))
+}
+// A. The "…" chip's dots sit in its middle (card, row, editor), whatever the font.
+// B. A dialog opens and closes by scale and fade: its box is its final size
+//    from the first frame, every time it opens (it grew from 0 × 0 on the second).
+{
+    const { p, ctx } = await r2Page()
+    const centred = async () => p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .def-more-chip")].filter((c) => c.getBoundingClientRect().height).map((c) => { const a = c.getBoundingClientRect(), d = c.querySelector(".more-dots").getBoundingClientRect(); return +((d.top + d.height / 2) - (a.top + a.height / 2)).toFixed(2) }))
+    const card = await centred()
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(600)
+    const row = await centred()
+    const rowChipWhole = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .cl-row .def-more-chip")].every((c) => c.getBoundingClientRect().right <= c.closest(".cl-english").getBoundingClientRect().right + 0.5))
+    await p.evaluate(() => window.openEditModal("w2")); await p.waitForSelector("#my-cards-grid .is-editing.is-open"); await p.waitForTimeout(500)
+    const editor = await centred()
+    await p.keyboard.press("Escape"); await p.waitForTimeout(500)
+    const sizes = []
+    for (const round of [1, 2]) {
+        for (const [id, js] of [["settings-modal", "window.toggleSettingsModal()"], ["print-modal", "window.openPrintDialog()"]]) {
+            for (const act of [js, "history.back()"]) {
+                const seen = await p.evaluate(async ({ id, act }) => {
+                    const box = document.getElementById(id).querySelector(".dialog")
+                    ;(0, eval)(act)
+                    const out = new Set()
+                    const t0 = performance.now()
+                    while (performance.now() - t0 < 400) { await new Promise((r) => requestAnimationFrame(r)); if (box.offsetWidth) out.add(box.offsetWidth + "x" + box.offsetHeight) }
+                    return [...out]
+                }, { id, act })
+                sizes.push([round, id, act === js ? "in" : "out", seen])
+                await p.waitForTimeout(300)
+            }
+        }
+    }
+    await ctx.close()
+    const all = [...card, ...row, ...editor]
+    check("the … chip's dots are centred in it on cards, rows and in the editor; a row keeps its chip whole", card.length > 0 && row.length > 0 && editor.length > 0 && all.every((d) => Math.abs(d) <= 0.5) && rowChipWhole, JSON.stringify({ card, row, editor, rowChipWhole }))
+    check("dialogs open and close at their final size (scale and fade), the second time too", sizes.every(([, , , seen]) => seen.length <= 1), JSON.stringify(sizes))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

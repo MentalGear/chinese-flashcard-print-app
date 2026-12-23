@@ -47,3 +47,26 @@ test("words by strength and what to study: one rule for every place that shows t
     expect(s.fresh).toBe(1)
     expect(s.known + s.learning + s.struggling).toBe(2)
 })
+
+test("known means established: one answer, even right, makes a word learning, not known", async () => {
+    const { strengthOf } = await import("../progress.ts")
+    const { answerCard, recallNow, stabilityOf, KNOWN_STABILITY_DAYS } = await import("../review.ts")
+    const now = new Date(2026, 5, 1, 12)
+    const once = { id: "x", simp: "四", pinyin: "sì" }
+    answerCard(once, "again", now)
+    const right = { id: "y", simp: "五", pinyin: "wǔ" }
+    answerCard(right, "good", now)
+    const soon = new Date(now.getTime() + 60_000)
+    // right after an answer recall reads high: it was what made these "known"
+    expect(recallNow(right, soon)!).toBeGreaterThan(0.85)
+    expect(strengthOf([once, right], soon)).toMatchObject({ known: 0, learning: 2 })
+    // answered well over weeks, stability passes the mature line: known
+    const old = { id: "z", simp: "六", pinyin: "liù" }
+    let t = new Date(2026, 0, 1, 12)
+    for (let i = 0; i < 6 && stabilityOf(old) < KNOWN_STABILITY_DAYS; i++) {
+        const due = answerCard(old, "good", t)
+        t = due
+    }
+    expect(stabilityOf(old)).toBeGreaterThanOrEqual(KNOWN_STABILITY_DAYS)
+    expect(strengthOf([old], t).known).toBe(1)
+})

@@ -14,17 +14,18 @@ import { runTransition } from "./transitions.ts"
 import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
 import { wordKey } from "./memory.ts"
+import { newCardMeanings } from "./meanings.ts"
 
 export const SEARCH_DELAY_MS = 250
 const MAX_RESULTS = 60
 let inputTimer: ReturnType<typeof setTimeout> | undefined
 
-/** Adds a word as a card the way the search always has: up to five
- *  meanings, "(...)" when there are more. */
+/** A word as a card: its main meanings on its face, chosen (so editing it
+ *  later never brings in one that wasn't showing), and the dictionary's
+ *  minor ones behind its "…" chip (meanings.ts newCardMeanings). */
 function cardFor(e: Entry): any {
-    let english = e.definitions.slice(0, 5).join("; ")
-    if (e.definitions.length > 5) english += " (...)"
-    return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, english, hsk: e.hsk, addedAt: Date.now() }
+    const { ownMeanings, ...meanings } = newCardMeanings(e.definitions)
+    return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, ...meanings, hsk: e.hsk, addedAt: Date.now() }
 }
 
 // The dictionary searches in its worker. The page shows the last results it

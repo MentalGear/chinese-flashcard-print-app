@@ -164,6 +164,19 @@ export function recallNow(c: any, now = new Date()): number | null {
     if (isNew(c)) return null
     return fsrs.get_retrievability(toCard(progress(c), now), now, false)
 }
+/** Days until recall drops to 90% (FSRS stability). */
+export const stabilityOf = (c: any): number => Number(progress(c)?.stability) || 0
+/** At this stability (days) a word counts as known: FSRS's (and Anki's)
+ *  "mature". Recall right after any answer is near 100%, so recall alone
+ *  called a word known after a single, even wrong, exposure. */
+export const KNOWN_STABILITY_DAYS = 21
+/** Known: studied, not struggling, and established (KNOWN_STABILITY_DAYS). */
+export const isKnown = (c: any, now = new Date()): boolean => !isNew(c) && !isStruggling(c, now) && stabilityOf(c) >= KNOWN_STABILITY_DAYS
+/** When the next studied word comes due after `now` (null: none). */
+export function nextDueAfter(cards: any[], now = new Date()): Date | null {
+    const times = cards.filter((c) => inUse(c) && !isNew(c)).map((c) => dueAt(c, now).getTime()).filter((t) => t > now.getTime())
+    return times.length ? new Date(Math.min(...times)) : null
+}
 /** Times the word was forgotten after it had been learned. */
 export const lapsesOf = (c: any): number => Number(progress(c)?.lapses) || 0
 /** Below this chance of recall, a studied word counts as struggling. */

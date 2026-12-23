@@ -8,13 +8,14 @@
 import { TOPICS, type Topic, type TopicCard } from "./topics.ts"
 import { esc } from "./ui.ts"
 import { cardMainMeanings } from "./meanings.ts"
+import { officialHsk } from "./hsk.ts"
 
 let topic: Topic | null = null
 let levelsOff = new Set<number>() // HSK levels switched off
 let left = new Set<string>() // words left out one by one (simp|pinyin)
 let autoName = "" // the name filled in from the topic, replaced if the topic changes
 const key = (c: TopicCard) => `${c.simp}|${c.pinyin}`
-const level = (c: TopicCard) => c.hsk ?? 7
+const level = (c: TopicCard) => officialHsk(c.simp) ?? 7 // the official lists (hsk.ts); off them, after HSK 6
 const levelName = (l: number) => (l >= 7 ? "Beyond HSK" : `HSK ${l}`)
 const nameInput = () => document.getElementById("col-name-input") as HTMLInputElement | null
 

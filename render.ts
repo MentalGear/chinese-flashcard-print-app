@@ -1,10 +1,11 @@
 import { collectionProgressHtml, homeProgressHtml } from "./progress.ts"
-import { cardMeanings, meaningsText } from "./meanings.ts"
+import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
 import { renderBars } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
-import { dueAt, isStruggling, lapsesOf, recallNow } from "./review.ts"
+import { dueAt, isKnown, isStruggling, lapsesOf, recallNow } from "./review.ts"
+import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
@@ -48,13 +49,12 @@ export function cardHtml(
     `
 
     const pinyinToShow = c.customPinyin || c.pinyin
-    const englishToShow = meaningsText(c)
     const hasNotes = !!c.notes
 
     const isPrint = side === "front" || side === "back"
 
     const backContent = `
-        <div class="flashcard-back" data-hsk="${c.hsk || "?"}">
+        <div class="flashcard-back" data-hsk="${officialHsk(c.simp) ?? ""}">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
                 <div class="card-field-value pinyin-value" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
@@ -62,12 +62,12 @@ export function cardHtml(
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">Translation</div>
-                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(englishToShow, !isPrint)}</div>
+                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(c, false)}</div>
             </div>
             <div class="card-rule" ${side === "both" ? 'style="display:none"' : ""}></div>
             <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
                 <div class="card-sig" style="${isPrint && app.includeNotesInPrint && c.notes ? "" : "display:none"}">
-                    <div class="card-sig-label">Notes</div>
+                    <div class="card-sig-label">Note</div>
                     <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1) * var(--fit, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
                 </div>
             </div>
@@ -76,7 +76,7 @@ export function cardHtml(
 
     // A8 back: compact landscape layout with inline definitions and optional notes
     if (isPrint && side === "back" && app.printSize === "a8") {
-        const defs = cardMeanings(c) // print keeps every meaning (print-fit.ts fits them)
+        const defs = cardFace(c).face // exactly what the card shows (print-fit.ts fits them)
         const defsHtml = defs
             .map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`)
             .join('<span class="a8-def-bullet"> • </span>')
@@ -85,7 +85,7 @@ export function cardHtml(
         return `
         <div class="card-wrapper mode-back">
             <div class="card" style="padding: 8px; box-sizing: border-box;">
-                <div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+                ${hskLabel(c) ? `<div class="print-hsk-badge">${hskLabel(c)}</div>` : ""}
                 <div class="a8-flashcard-back">
                     <div class="card-field" style="flex-shrink:0">
                         <div class="card-field-label">Pinyin</div>
@@ -99,7 +99,7 @@ export function cardHtml(
                         showNotes
                             ? `<div class="a8-notes">
                         <hr class="a8-notes-rule">
-                        <div class="card-sig-label">Notes</div>
+                        <div class="card-sig-label">Note</div>
                         <div class="a8-notes-value">${esc(c.notes || "")}</div>
                     </div>`
                             : ""
@@ -119,7 +119,7 @@ export function cardHtml(
 
         return `
         <div class="card-wrapper mode-${side}">
-            <div class="card" style="padding: 24px; box-sizing: border-box;">${side === "back" ? `<div class="print-hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>` : ""}${finalContent}</div>
+            <div class="card" style="padding: 24px; box-sizing: border-box;">${side === "back" ? `${hskLabel(c) ? `<div class="print-hsk-badge">${hskLabel(c)}</div>` : ""}` : ""}${finalContent}</div>
         </div>`
     } else {
         // UI Single Card Combined View
@@ -139,7 +139,7 @@ export function cardHtml(
             ${deleting ? pendingDeleteHtml(c) : ""}
             ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
                 ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
-                <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+                ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
                 <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
                 <div class="card-field">
@@ -148,7 +148,7 @@ export function cardHtml(
                 </div>
                 <div class="card-field">
                     <div class="card-field-label">Translation</div>
-                    <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(englishToShow, true, true, openMeanings.has(c.id))}</div>
+                    <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(c, true, openMeanings.has(c.id))}</div>
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
                 ${result ? resultPillHtml(result, c.simp) : ""}
@@ -288,10 +288,10 @@ function rowHtml(c: any, spacer = false): string {
         </div>
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english" data-field="translation">${formatEnglish(meaningsText(c), true, true, openMeanings.has(c.id))}</div>
+        <div class="cl-english" data-field="translation">${formatEnglish(c, true, openMeanings.has(c.id))}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
-        <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+        <div class="cl-hsk">${hskLabel(c) ? `<span class="hsk-tag">${hskLabel(c)}</span>` : ""}</div>
         ${deleting ? pendingDeleteHtml(c) : ""}
     </div>`
 }
@@ -304,7 +304,7 @@ export function wordRowsHtml(cards: any[]): string {
     const row = (c: any) => `<div class="list-row cl-row">
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english">${formatEnglish(meaningsText(c), false, true)}</div>
+        <div class="cl-english">${formatEnglish(c, false)}</div>
     </div>`
     return `<div class="list-table word-rows">${cards.map(row).join("")}</div>`
 }
@@ -317,7 +317,8 @@ export function memoryMeterHtml(c: any): string {
     // Rounded down, so a word just under the struggling line never reads as on it.
     const pct = Math.floor(r * 100)
     const lapses = lapsesOf(c)
-    const level = isStruggling(c) ? "low" : r >= 0.85 ? "high" : "mid"
+    // The words-by-strength rule (progress.ts strengthOf): known is established.
+    const level = isStruggling(c) ? "low" : isKnown(c) ? "high" : "mid"
     const due = dueAt(c)
     const next = due.getTime() <= Date.now() ? "Due for review now" : `Next review ${whenText(due)}`
     const tip = `Recall now about ${pct}%${lapses ? `; forgotten ${lapses} ${lapses === 1 ? "time" : "times"}` : ""}. ${next}.`
@@ -329,10 +330,10 @@ function resultRowHtml(c: any, r: SearchResult): string {
     <div class="list-row cl-row sr-card sr-${r.state}" data-sr-key="${esc(r.key)}">
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
-        <div class="cl-english">${formatEnglish(meaningsText(c), true, true)}</div>
+        <div class="cl-english">${formatEnglish(c, true)}</div>
         <div class="cl-note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${r.state === "ghost" ? "" : memoryMeterHtml(c)}</div>
-        <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+        <div class="cl-hsk">${hskLabel(c) ? `<span class="hsk-tag">${hskLabel(c)}</span>` : ""}</div>
         ${resultCellHtml(r, c.simp)}
     </div>`
 }
