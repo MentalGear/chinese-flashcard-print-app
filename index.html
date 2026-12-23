@@ -304,6 +304,9 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bar-main { order: 0; min-height: 60px; padding-top: env(safe-area-inset-top); view-transition-name: top-bar; }
 .bar-secondary { order: 2; min-height: 54px; padding-bottom: env(safe-area-inset-bottom); view-transition-name: bottom-bar; }
 .bar-actions, .bar-group { display: flex; align-items: center; gap: 10px; }
+/* A bar's old buttons while they fade out (bars.ts swapContent): seen,
+   never hit, whatever a button's own style says. */
+.bar-fading, .bar-fading * { pointer-events: none !important; }
 .bar-actions { margin-left: auto; min-width: 0; } /* may shrink: it can hold a field */
 .bar-group-end { margin-left: auto; }
 .bar-logo {
@@ -384,6 +387,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     /* Solid, with the page's own paper: scrolled cards never show through. */
     background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
 }
+/* Content stays under the chrome. The cards' grid is a stacking context of
+   its own at z-index 0, so nothing in it (an editor's pill, a card's
+   animation layer, a transform) is ever drawn above the sticky header or
+   the bars, whatever its own z-index; the header band is a layer of its own,
+   which Safari needs to keep a sticky element above composited content. */
+#my-cards-grid { position: relative; z-index: 0; isolation: isolate; }
+.collection-head { isolation: isolate; will-change: transform; }
 .collection-view-header {
     display: flex;
     align-items: center;
@@ -1033,7 +1043,16 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .quiz-option[aria-disabled="true"] { cursor: default; }
 .quiz-next { min-height: 48px; }
 .quiz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.quiz-missed { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 6px; text-align: left; }
+/* Words to look at (render.ts wordRowsHtml): the list view's rows, always in
+   its two-line layout (they sit in narrow places, like the quiz's end). */
+.word-rows { width: 100%; margin: 6px 0 10px; text-align: left; }
+.cl-row.cl-row-static {
+  cursor: default; gap: 2px 14px; padding: 10px 14px;
+  grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "hanzi pinyin" "hanzi english";
+}
+.cl-row-static .cl-hanzi { grid-area: hanzi; } .cl-row-static .cl-pinyin { grid-area: pinyin; }
+.cl-row-static .cl-english { grid-area: english; }
+.study-end:has(.word-rows) { max-width: 460px; width: 100%; }
 @keyframes quiz-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) {
   .quiz-option.is-wrong, .quiz-option.is-right, .quiz, .quiz.is-leaving, .quiz-next .btn { animation: none; }
@@ -1478,6 +1497,21 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ce-defs { gap: 2px; }
 .ce-def { align-items: center; }
 .ce-def::before { content: none; }
+/* An own meaning's slot: the checkbox's place, empty (editor.ts ownRow). */
+.ce-def-slot { flex: none; width: var(--def-check); margin-right: calc(var(--def-slot) - var(--def-check)); }
+/* The blank line to add a meaning, after the list: the list's gap above it
+   is inside its reveal, so shut it adds nothing. It opens while you are in
+   the meanings (a meaning or the line itself has focus), so starting to
+   edit, by any field, moves nothing. */
+.is-editing.is-open .ce-reveal.ce-add-meaning { grid-template-rows: 0fr; opacity: 0; }
+.is-editing.is-open :is([data-field="translation"], .ce-cell-english):focus-within .ce-reveal.ce-add-meaning { grid-template-rows: 1fr; opacity: 1; }
+.ce-add-meaning .ce-own-line { display: flex; align-items: center; padding-top: 6px; }
+.ce-add-meaning .ce-add-text { flex: 1; min-width: 0; }
+.ce-own .ce-own-text { flex: 1; min-width: 0; }
+/* The last meaning on doesn't switch off: it shakes (editor.ts toggle). */
+.ce-def-check.is-refused { animation: ce-refuse .32s ease; }
+@keyframes ce-refuse { 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }
+@media (prefers-reduced-motion: reduce) { .ce-def-check.is-refused { animation: none; } }
 /* A meaning's toggle, in the dash's slot (box + the rest of the slot as margin).
    The negative block margins keep it out of the row's height, so a small text
    size doesn't make the row taller when editing starts. */

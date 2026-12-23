@@ -168,13 +168,20 @@ function swapContent(group: HTMLElement, html: string) {
     // the old buttons, drawn over the new ones where they were, fading out
     const host = group.offsetParent as HTMLElement, hr = host.getBoundingClientRect()
     for (const el of [old, ...old.querySelectorAll("[id]")]) el.removeAttribute("id")
+    // Seen, never touched: clicks go through it to the new buttons (not
+    // inert: an inert element still takes the click, for its ancestor).
     old.setAttribute("aria-hidden", "true")
-    old.inert = true
+    old.classList.add("bar-fading")
+    for (const b of old.querySelectorAll("button, input, select, a")) b.setAttribute("tabindex", "-1")
     Object.assign(old.style, { position: "absolute", left: `${r.left - hr.left}px`, top: `${r.top - hr.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: "0", pointerEvents: "none" })
     // inside the bar, so it paints above the bar's own background (the bar is
     // a layer of its own); positioned against the same frame as measured
     ;(group.closest(".bar") ?? host).appendChild(old)
-    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: BAR_SWAP_MS, easing: "ease-in" }).finished.finally(() => old.remove())
+    // Gone when it has faded, and in any case soon after (an animation that
+    // never finishes must not leave it there).
+    const gone = () => old.remove()
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: BAR_SWAP_MS, easing: "ease-in" }).finished.then(gone, gone)
+    setTimeout(gone, BAR_SWAP_MS + 120)
     group.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BAR_SWAP_MS, easing: "ease-out", delay: BAR_SWAP_MS / 3, fill: "backwards" })
 }
 

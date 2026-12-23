@@ -1,7 +1,7 @@
 import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish, openMeanings } from "./ui.ts"
-import { meaningsText, shownIndices } from "./meanings.ts"
+import { cardMeanings, meaningsText, shownIndices } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
@@ -49,13 +49,21 @@ export { dictionaryEntryFor }
 // "…" chip, which slides them open. So opening the editor moves nothing.
 function meaningsEditorHtml(c: any): string {
     const entry = dictionaryEntryFor(c)
+    // A word the dictionary doesn't have: all its meanings are the person's
+    // own, each a line to edit, and the blank line to add one.
+    if (!entry && entriesFetched(c)) return `<ul class="definition-list ce-defs ce-own-only">${ownRowsHtml(cardMeanings(c))}</ul>${addMeaningHtml()}`
+    // The dictionary couldn't be asked (offline before it loaded): as shown.
     if (!entry)
         return `<div class="card-field-value english-ui ce-static">${formatEnglish(meaningsText(c), true)}</div>
-           <p class="ce-hint">Not in the dictionary with this pinyin, so the meanings can't be picked here.</p>`
+           <p class="ce-hint">The dictionary isn't loaded, so the meanings can't be changed right now.</p>`
+    // Which are on: the card's choice, or, if it never made one (added from
+    // search with the first few), the ones it shows; all if it shows none.
+    const showing = new Set(cardMeanings(c))
+    const anyShowing = entry.definitions.some((d: string) => showing.has(d))
     const items = entry.definitions.map((d: string, i: number) => ({
         i,
         d,
-        on: c.selectedDefs ? c.selectedDefs.includes(i) : true,
+        on: c.selectedDefs ? c.selectedDefs.includes(i) : anyShowing ? showing.has(d) : true,
         text: c.definitionOverrides?.[i] || d,
     }))
     const onItems = items.filter((x: any) => x.on)
@@ -73,8 +81,26 @@ function meaningsEditorHtml(c: any): string {
         : ""
     // Open as the card's chip was, so starting to edit moves nothing.
     const open = rest.length > 0 && openMeanings.has(c.id)
-    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${items.filter((x: any) => shown.has(x.i)).map(row).join("")}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"') : more}</ul>`
+    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${items.filter((x: any) => shown.has(x.i)).map(row).join("")}${ownRowsHtml(ownMeanings(c))}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"') : more}</ul>${addMeaningHtml()}`
 }
+
+// The person's own meanings, after the dictionary's: always on the card
+// (emptying one removes it). Their slot is the checkbox's, empty, so the
+// texts line up.
+const ownMeanings = (c: any): string[] => (Array.isArray(c.ownMeanings) ? c.ownMeanings : [])
+const ownRow = (text: string) => `<li class="definition-item ce-def ce-own">
+                    <span class="ce-def-slot" aria-hidden="true"></span>
+                    <span class="ce-text ce-own-text" ${editableAttrs("Your meaning")}>${esc(text)}</span>
+                  </li>`
+const ownRowsHtml = (list: string[]) => list.map(ownRow).join("")
+// Then a blank line to add one, after the list (inside it, even shut, it
+// would add the list's gap). It opens while a meaning has focus (CSS), so
+// starting to edit moves nothing. Typing in it moves the text into a new
+// meaning above, and the blank line stays last.
+const addMeaningHtml = () => `<div class="ce-reveal ce-add-meaning"><div class="ce-reveal-inner"><div class="definition-item ce-def ce-own-line">
+                    <span class="ce-def-slot" aria-hidden="true"></span>
+                    <span class="ce-text ce-add-text" data-placeholder="Add a meaning" ${editableAttrs("Add a meaning")}></span>
+                  </div></div></div>`
 
 // A field changed from the dictionary's value gets ↺ at its end; pointing
 // at it shows the original, tapping it opens the original with a Restore
@@ -112,6 +138,45 @@ function setFieldText(el: Element, text: string) {
     el.textContent = text
 }
 const isOn = (toggle: Element | null | undefined) => toggle?.getAttribute("aria-checked") === "true"
+/** Whether the card would still show a meaning without this toggle's one. */
+function otherMeaningShown(toggle: Element): boolean {
+    const ed = toggle.closest(".is-editing")
+    if (!ed) return true
+    const others = [...ed.querySelectorAll(".ce-def-check")].some((t) => t !== toggle && isOn(t))
+    const own = [...ed.querySelectorAll(".ce-own-text")].some((t) => fieldText(t).trim())
+    return others || own
+}
+/** Puts these own meanings in an editor, then the blank line (a redraw
+ *  draws the card's saved ones; the editor's are what was typed). */
+function setOwnRows(ed: Element, own: string[]) {
+    const list = ed.querySelector(".ce-defs")
+    if (!list) return
+    ed.querySelectorAll(".ce-own").forEach((r) => r.remove())
+    const t = document.createElement("template")
+    t.innerHTML = ownRowsHtml(own)
+    list.insertBefore(t.content, list.querySelector(":scope > .ce-more"))
+}
+/** Typing in the blank line: its text becomes a new meaning above it, with
+ *  the caret, and the blank line empties again. */
+function addMeaningFrom(add: HTMLElement) {
+    const text = fieldText(add)
+    if (!text.trim()) return
+    const ed = add.closest(".is-editing")
+    const list = ed?.querySelector(".ce-defs")
+    if (!ed || !list) return
+    const t = document.createElement("template")
+    t.innerHTML = ownRow(text)
+    const row = t.content.firstElementChild as HTMLElement
+    list.insertBefore(row, list.querySelector(":scope > .ce-more"))
+    setFieldText(add, "")
+    const field = row.querySelector<HTMLElement>(".ce-own-text")!
+    field.focus({ preventScroll: true })
+    const r = document.createRange()
+    r.selectNodeContents(field)
+    r.collapse(false)
+    getSelection()?.removeAllRanges()
+    getSelection()?.addRange(r)
+}
 function setOn(toggle: Element, on: boolean) {
     toggle.setAttribute("aria-checked", String(on))
     toggle.closest(".ce-def")?.classList.toggle("is-off", !on)
@@ -218,6 +283,7 @@ export function keepEditorAcrossRedraw(): () => void {
                 if (checks[k]) setOn(checks[k]!, d.on)
                 if (texts[k]) setFieldText(texts[k]!, d.text)
             })
+            setOwnRows(now, edits.own)
             for (const f of now.querySelectorAll<HTMLElement>(".ce-text[data-original]")) {
                 const field = f.closest(".ce-restorable")
                 if (field) showRestore(field, f)
@@ -470,7 +536,7 @@ export function finishEditing(save: boolean, animate = true) {
 }
 ;(window as any).closeEditModal = () => finishEditing(false)
 
-export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[] }
+export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[]; own: string[] }
 export function readEdits(ed: HTMLElement): CardEdits {
     const texts = ed.querySelectorAll(".ce-def-text")
     const oneLine = (el: Element | null | undefined) => fieldText(el).replace(/\s*\n\s*/g, " ").trim()
@@ -482,12 +548,27 @@ export function readEdits(ed: HTMLElement): CardEdits {
             on: isOn(c),
             text: oneLine(texts[k]),
         })),
+        own: [...ed.querySelectorAll(".ce-own-text")].map(oneLine).filter(Boolean),
     }
 }
+/** What an editor opened on this card reads, untouched: drawn off the page
+ *  from the card itself, so it is right however often the editor redrew. */
+function untouchedEdits(card: any): CardEdits {
+    const t = document.createElement("template")
+    t.innerHTML = cardEditorHtml(card)
+    const box = document.createElement("div")
+    box.append(t.content)
+    return readEdits(box)
+}
+const sameEdits = (a: CardEdits, b: CardEdits) => JSON.stringify(a) === JSON.stringify(b)
+
 export function applyEdits(card: any, edits: CardEdits) {
+    // Closed without a change: the card stays exactly as it was (no rewrite,
+    // no new change time that would win a sync over a real edit elsewhere).
+    if (sameEdits(edits, untouchedEdits(card))) return
     const entry = dictionaryEntryFor(card)
     const { pinyin, notes } = edits
-    const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.english])
+    const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.english, card.customEnglish])
     card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
     card.notes = notes
     if (entry && edits.defs.length) {
@@ -497,10 +578,18 @@ export function applyEdits(card: any, edits: CardEdits) {
         for (const d of edits.defs) {
             if (d.text && d.text !== entry.definitions[d.index]) card.definitionOverrides[d.index] = d.text
         }
-        card.english = card.selectedDefs.map((i: number) => card.definitionOverrides[i] || entry.definitions[i]).join("; ")
+        // The person's own meanings follow the dictionary's.
+        if (edits.own.length) card.ownMeanings = edits.own
+        else delete card.ownMeanings
+        card.english = [...card.selectedDefs.map((i: number) => card.definitionOverrides[i] || entry.definitions[i]), ...edits.own].join("; ")
         if (card.selectedDefs.length < entry.definitions.length) card.english += " (...)"
+    } else if (!entry && entriesFetched(card) && edits.own.length) {
+        // Not in the dictionary: its meanings are all its own (a card keeps one at least).
+        const text = edits.own.join("; ")
+        if (card.customEnglish) card.customEnglish = text
+        else card.english = text
     }
-    const after = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.english])
+    const after = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.english, card.customEnglish])
     if (before !== after) {
         app.collections[app.currentCollection]!.lastModified = Date.now()
         saveState()
@@ -623,9 +712,27 @@ export function setupCardEditor() {
         if (!fieldText(t).trim() && t.innerHTML !== "") t.innerHTML = ""
         const field = t.dataset.original !== undefined ? t.closest(".ce-restorable") : null
         if (field) showRestore(field, t)
+        if (t.classList.contains("ce-add-text")) addMeaningFrom(t)
     })
-    // A meaning's toggle: shown on the card or not (click, Space, Enter).
-    const toggle = (el: HTMLElement) => setOn(el, !isOn(el))
+    // An own meaning emptied and left is removed (it would be dropped on save
+    // anyway).
+    grid.addEventListener("focusout", (e) => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-own-text")
+        if (t && !fieldText(t).trim()) t.closest(".ce-own")?.remove()
+    })
+    // A meaning's toggle: shown on the card or not (click, Space, Enter). A
+    // card keeps at least one meaning: the last one on doesn't switch off
+    // (it says so, and shakes).
+    const toggle = (el: HTMLElement) => {
+        if (isOn(el) && !otherMeaningShown(el)) {
+            el.title = "A card shows at least one meaning"
+            el.classList.remove("is-refused")
+            void el.offsetWidth // restart the shake
+            el.classList.add("is-refused")
+            return
+        }
+        setOn(el, !isOn(el))
+    }
     grid.addEventListener("click", (e) => {
         const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-def-check")
         if (t) toggle(t)
@@ -650,8 +757,15 @@ export function setupCardEditor() {
         const target = e.target as HTMLElement
         // Enter in a one-line field (pinyin, a meaning) never adds a line:
         // it saves the card (or, editing the whole collection, does nothing).
+        // In a meaning of one's own, with text, it goes to the blank line to
+        // add the next one instead.
         const oneLineField = target.closest(".ce-text:not(.ce-note)")
         if (e.key === "Enter" && oneLineField && !e.isComposing) e.preventDefault()
+        const ownLine = target.closest<HTMLElement>(".ce-own-text")
+        if (e.key === "Enter" && ownLine && fieldText(ownLine).trim() && !e.isComposing) {
+            ownLine.closest(".is-editing")?.querySelector<HTMLElement>(".ce-add-text")?.focus()
+            return
+        }
         if (!app.editingCardId) return
         const inEditor = target.closest(".is-editing")
         if (!inEditor) return

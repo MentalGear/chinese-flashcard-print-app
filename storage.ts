@@ -91,6 +91,11 @@ function cleanCard(c: any): any | null {
     // Which dictionary meanings show, and reworded ones: kept only in the
     // shapes the editor reads (a list of indexes; index -> text).
     if (card.selectedDefs != null && !(Array.isArray(card.selectedDefs) && card.selectedDefs.every((i: any) => Number.isInteger(i) && i >= 0))) delete card.selectedDefs
+    // The person's own meanings (editor.ts): a list of texts.
+    if (card.ownMeanings != null) {
+        if (!Array.isArray(card.ownMeanings)) delete card.ownMeanings
+        else card.ownMeanings = card.ownMeanings.filter((m: any) => typeof m === "string" && m.trim())
+    }
     const o = card.definitionOverrides
     if (o != null) {
         if (typeof o !== "object" || Array.isArray(o)) delete card.definitionOverrides
