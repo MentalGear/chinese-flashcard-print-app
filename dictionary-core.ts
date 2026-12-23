@@ -66,30 +66,49 @@ const isVariant = (e: Raw) => e.definitions.length > 0 && e.definitions.every((d
  *  is in speech (SUBTLEX-CH film subtitles), shorter words first; a variant
  *  (小菜儿, erhua of 小菜) or a cross-reference comes after the word itself.
  *  The word pattern is compiled once per search, not per entry. */
+/** A reading as one comparable string: no spaces (typed or the U+200B
+ *  between syllables), lower case. Tone marks and numbers are kept, so a
+ *  query is matched against the entry's form with the same kind of tones. */
+const flat = (s: string | undefined) => (s ?? "").replace(/[\s\u200b]+/g, "").toLowerCase()
+const hasMarks = (s: string) => /[\u0300-\u036f]/.test(s.normalize("NFD"))
+
 export function search(d: Dict, term: string, hsk: number | "all", limit: number): Entry[] {
-    term = term.trim().toLowerCase()
+    term = term.trim().toLowerCase().replace(/\s+/g, " ")
     if (!term) return []
     const whole = new RegExp(`\\b${escapeRe(term)}\\b`, "i")
     const has = (s: string | undefined) => !!s && s.toLowerCase().includes(term)
     const isWhole = (s: string | undefined) => !!s && whole.test(s)
+    // Pinyin as typed: "dian cai", "diancai", "dian3 cai4", "diǎn cài" all
+    // read 点菜. Matched against the entry's reading in the same kind of
+    // tones (none, numbers or marks), spaces ignored.
+    const py = flat(term)
+    const pyOf = (e: Raw) => (hasMarks(py) ? flat(e.pinyin) : /\d/.test(py) ? flat(e.pinyinTones) : flat(e.searchablePinyin))
+    // English of several words: each a whole word in one meaning ("order
+    // dishes" finds "to order dishes (in a restaurant)"), not only as a phrase.
+    const words = term.split(" ").filter((w) => /[a-z]/.test(w))
+    const wordRes = words.length > 1 ? words.map((w) => new RegExp(`\\b${escapeRe(w)}`, "i")) : []
+    const allWords = (def: string) => wordRes.length > 0 && wordRes.every((r) => r.test(def))
     const scored: { i: number; score: number }[] = []
     d.raw.forEach((e, i) => {
         const chars = d.stats[i]?.hskLevel // its hardest character's level
         const official = levelOf(d, i)
         if (hsk !== "all" ? official !== hsk : !official && (!chars || chars > 6)) return
         if (/[a-zA-Z]/.test(e.simp)) return
-        if (!(e.definitions.some(has) || has(e.simp) || has(e.trad) || has(e.searchablePinyin) || has(e.pinyinTones) || has(e.pinyin))) return
+        const reading = pyOf(e)
+        const byReading = !!py && reading.includes(py)
+        if (!(e.definitions.some(has) || e.definitions.some(allWords) || has(e.simp) || has(e.trad) || byReading)) return
         // How well it matches, in tiers: the term is the word, its reading or
-        // one of its meanings (3); a whole word in a meaning (2); part of one
-        // (1). Within a tier, the everyday word first.
+        // one of its meanings (3); a whole word in a meaning, or every word
+        // of the term in one (2); part of one (1). Within a tier, the
+        // everyday word first.
         let tier = 0
         let place = 0 // the earlier the meaning it matches, the more it is what the word means
         if (e.simp.toLowerCase() === term || e.trad.toLowerCase() === term) tier = 4
-        else if (isWhole(e.simp) || isWhole(e.trad) || isWhole(e.searchablePinyin) || isWhole(e.pinyinTones)) tier = 3
+        else if (isWhole(e.simp) || isWhole(e.trad) || (!!py && reading === py)) tier = 3
         e.definitions.forEach((def, k) => {
             // "how much?" is "how much": CEDICT marks a question word with "?".
             const low = def.toLowerCase().trim()
-            const t = low.replace(/[?!.]+$/, "") === term ? 3 : isWhole(def) ? 2 : low.includes(term) ? 1 : 0
+            const t = low.replace(/[?!.]+$/, "") === term ? 3 : isWhole(def) || allWords(def) ? 2 : low.includes(term) ? 1 : 0
             if (t > tier) [tier, place] = [t, 0]
             if (t === tier && t) place = Math.max(place, 120 / (k + 1) + (t === 3 && low.endsWith("?") ? 25 : 0))
         })

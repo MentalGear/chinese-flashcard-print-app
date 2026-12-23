@@ -843,7 +843,10 @@ check("backup: has the cards, the study progress and the review log", Object.key
 await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(700)
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(400)
 await page.click("#btn-add-cards", { timeout: 8000 }).catch(async (err) => {
-    console.log("STUCK", await page.evaluate(() => JSON.stringify({ stack: (() => { const r = document.getElementById("btn-add-cards").getBoundingClientRect(); return document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).slice(0, 5).map((e) => e.tagName + "." + String(e.className).slice(0, 30)) })(), fading: document.querySelectorAll(".bar-fading").length, bodyInert: document.body.inert, nav: document.documentElement.dataset.nav ?? null, anims: document.getAnimations().map((a) => [a.effect?.pseudoElement ?? a.effect?.target?.className ?? "?", a.playState, Math.round(a.currentTime ?? -1)]).slice(0, 8), vtPseudo: getComputedStyle(document.documentElement, "::view-transition").display })))
+    console.log("STUCK", await page.evaluate(() => JSON.stringify({ stack: (() => { const r = document.getElementById("btn-add-cards").getBoundingClientRect(); return document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).slice(0, 5).map((e) => e.tagName + "." + String(e.className).slice(0, 30)) })(), fading: document.querySelectorAll(".bar-fading").length, bodyInert: document.body.inert, nav: document.documentElement.dataset.nav ?? null, anims: document.getAnimations().map((a) => [a.effect?.pseudoElement ?? a.effect?.target?.className ?? "?", a.playState, Math.round(a.currentTime ?? -1)]).slice(0, 8), vtPseudo: getComputedStyle(document.documentElement, "::view-transition").display, vt: !!document.activeViewTransition, btn: (() => { const b = document.getElementById("btn-add-cards"); const r = b.getBoundingClientRect(); const chain = []; for (let e = b; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.pointerEvents !== "auto" || cs.visibility !== "visible" || +cs.opacity < 1 || e.inert || cs.display === "none") chain.push(`${e.tagName}.${String(e.className).slice(0, 24)} pe=${cs.pointerEvents} vis=${cs.visibility} op=${cs.opacity} inert=${e.inert}`) } return { rect: [r.left, r.top, r.width, r.height].map(Math.round), html: b.outerHTML.slice(0, 120), chain, visState: document.visibilityState, hasFocus: document.hasFocus() } })() })))
+    // the same click again, after a pause: stuck for good, or only for a while?
+    await page.waitForTimeout(3000)
+    console.log("RETRY", await page.click("#btn-add-cards", { timeout: 4000 }).then(() => "ok", (e) => "still stuck: " + String(e.message).split("\n")[0]))
     throw err
 })
 await page.waitForTimeout(600)
@@ -1599,9 +1602,9 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     await p.keyboard.press("Alt+ArrowUp"); await p.waitForTimeout(300)
     const afterKey = await lines()
     const focusKept = await p.evaluate(() => document.activeElement?.textContent)
-    // ↓ beside the first line moves it down; the two that swap slide
+    // ↓ in the pill moves the first line down; the two that swap slide
     await ed.locator(".ce-def-text").first().click(); await p.waitForTimeout(300)
-    await ed.locator(".ce-defs > .ce-def").first().locator('[data-ce="down"]').click(); await p.waitForTimeout(60)
+    await ed.locator('.ce-pill [data-ce="down"]').click(); await p.waitForTimeout(60)
     const sliding = await ed.evaluate((e) => [...e.querySelectorAll(".ce-defs > .ce-def")].filter((r) => r.getAnimations().length).length)
     await p.waitForTimeout(300)
     const afterBtn = await lines()
@@ -1741,7 +1744,12 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
         // its tick box and line are under the finger.
         const pt = await card.evaluate((e) => { const li = e.querySelector("[data-field=translation] > ul > li"); const r = document.createRange(); r.selectNodeContents(li); const t = r.getBoundingClientRect(); return { x: t.left + 3, y: t.top + t.height / 2 } })
         await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pt] }); await p.waitForTimeout(650)
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(900)
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        // The editor waits for the word's dictionary entry (still loading on a
+        // fresh page); measured once it is open and its transitions are done.
+        await p.waitForSelector(`#my-cards-grid [data-id="${id}"] .is-editing.is-open`, { timeout: 10000 }).catch(() => {})
+        await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 }).catch(() => {})
+        await p.waitForTimeout(200)
         out.push(await card.evaluate((e, h0) => ({ open: !!e.querySelector(".is-editing.is-open"), offShown: e.querySelectorAll('[data-field=translation] > .ce-defs > .ce-def > .ce-def-check[aria-checked="false"]').length, settled: !!e.querySelector(".is-settled"), grew: +(e.getBoundingClientRect().height - h0).toFixed(1) }), h0))
         await p.keyboard.press("Escape"); await p.waitForTimeout(600)
     }
@@ -1800,6 +1808,62 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     })
     await ctx.close()
     check("the added count sits on Done's corner, clear of its label", !!d && !d.overlap && /^\+\d\d?$/.test(d.n), JSON.stringify(d))
+}
+// ↑ and ↓ are in the pill, in Hide and Delete's places, from the first
+// click into a meaning; a long meaning keeps its lines (beside the line they
+// took its width, and a long one rewrapped).
+{
+    const { p, ctx } = await r2Page()
+    await p.waitForTimeout(2000)
+    await p.locator('#my-cards-grid [data-id="w1"] [data-field=translation] li').first().click()
+    await p.waitForSelector('#my-cards-grid [data-id="w1"] .is-editing.is-open .ce-pill', { timeout: 8000 }); await p.waitForTimeout(400)
+    const vis = (sel) => p.evaluate((sel) => getComputedStyle(document.querySelector(`#my-cards-grid .is-open .ce-pill ${sel}`)).visibility, sel)
+    const first = { line: await vis(".ce-line-acts"), card: await vis(".ce-card-acts") }
+    // a meaning that fills its line, then focus moves into it
+    const lines = p.locator("#my-cards-grid .is-open [data-field=translation] > .ce-defs > .ce-def")
+    const long = await lines.nth(1).evaluate((e) => { const t = e.querySelector(".ce-def-text"); t.textContent = "a body of water flowing to the sea"; return null })
+    const heights = () => p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-open [data-field=translation] > .ce-defs > .ce-def")].map((r) => +r.getBoundingClientRect().height.toFixed(1)))
+    const h0 = await heights()
+    await lines.nth(1).locator(".ce-def-text").click({ position: { x: 4, y: 6 } }); await p.waitForTimeout(400)
+    const h1 = await heights()
+    await p.locator("#my-cards-grid .is-open [data-field=pinyin]").first().click(); await p.waitForTimeout(400)
+    const away = { line: await vis(".ce-line-acts"), card: await vis(".ce-card-acts") }
+    await p.keyboard.press("Escape"); await p.waitForTimeout(400)
+    await ctx.close()
+    check("↑ ↓ show in the pill from the first click into a meaning; Hide and Delete when you leave the meanings", first.line === "visible" && first.card === "hidden" && away.line === "hidden" && away.card === "visible", JSON.stringify({ first, away }))
+    check("moving into a long meaning rewraps nothing", JSON.stringify(h0) === JSON.stringify(h1), JSON.stringify({ h0, h1 }))
+}
+// A bar is its band plus the safe area: on an iPad the bottom bar's buttons
+// are centred above the home indicator, not in what was left of 54px.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 1366 }, hasTouch: true, isMobile: true })
+    const p = await ctx.newPage()
+    const cdp = await ctx.newCDPSession(p)
+    const emulated = await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 24, bottom: 20, left: 0, right: 0 } }).then(() => true, () => false)
+    await p.goto(BASE, { waitUntil: "domcontentloaded" }); await p.waitForSelector(".collection-card, .coll-row:not(.list-head)"); await p.waitForTimeout(600)
+    const bars = await p.evaluate(() => [...document.querySelectorAll(".bar")].map((bar) => {
+        const r = bar.getBoundingClientRect(), cs = getComputedStyle(bar)
+        const band = [r.top + parseFloat(cs.paddingTop), r.bottom - parseFloat(cs.paddingBottom)]
+        const off = [...bar.querySelectorAll(".btn")].filter((b) => b.offsetParent && !b.closest(".bar-fading")).map((b) => { const q = b.getBoundingClientRect(); return Math.abs((q.top + q.bottom) / 2 - (band[0] + band[1]) / 2) })
+        return { band: Math.round(band[1] - band[0]), pad: [cs.paddingTop, cs.paddingBottom], worst: +Math.max(0, ...off).toFixed(1) }
+    }))
+    await ctx.close()
+    if (emulated) check("iPad: each bar's buttons are centred in its band, the safe area beside it", bars.every((b) => b.worst <= 1 && b.band >= 52) && bars.some((b) => b.pad[1] === "20px"), JSON.stringify(bars))
+}
+// Android: the page shrinks with the keyboard (resizes-content); the phone
+// keeps its layout while typing (it took the landscape one).
+{
+    const { p, ctx } = await r2Page({ width: 390, height: 844, mobile: true })
+    await p.waitForTimeout(1500)
+    await p.evaluate(() => window.openEditModal("w1")); await p.waitForSelector("#my-cards-grid .is-editing.is-open"); await p.waitForTimeout(400)
+    await p.locator("#my-cards-grid .is-open .ce-def-text").first().click(); await p.waitForTimeout(300)
+    await p.setViewportSize({ width: 390, height: 500 }); await p.waitForTimeout(400)
+    const typing = await p.evaluate(() => ({ vp: document.documentElement.dataset.vp, kb: document.documentElement.dataset.kb ?? null }))
+    await p.keyboard.press("Escape"); await p.waitForTimeout(500)
+    await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(200)
+    const after = await p.evaluate(() => ({ vp: document.documentElement.dataset.vp, kb: document.documentElement.dataset.kb ?? null }))
+    await ctx.close()
+    check("Android keyboard: the phone keeps its layout while typing", typing.vp === "narrow" && typing.kb === "open" && after.kb === null, JSON.stringify({ typing, after }))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

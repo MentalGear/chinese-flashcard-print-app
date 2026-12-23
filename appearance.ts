@@ -186,12 +186,14 @@ const isTyping = () => {
 }
 export function trackViewport() {
     const root = document.documentElement
-    let restH = 0 // the visible height while not typing
+    let restH = 0 // the visible height while not typing, at this width
+    let restW = 0
     const update = () => {
         const vv = window.visualViewport
         const h = vv ? vv.height : window.innerHeight
         const w = vv ? vv.width : window.innerWidth
-        const kb = keyboardOpen(isTyping(), h, root.clientHeight)
+        if (w !== restW) [restW, restH] = [w, isTyping() ? 0 : h] // turned: measured again
+        const kb = keyboardOpen(isTyping(), h, restH)
         if (!kb) restH = h
         root.style.setProperty("--vvh", `${h}px`)
         root.style.setProperty("--vv-top", `${vv ? vv.offsetTop : 0}px`)

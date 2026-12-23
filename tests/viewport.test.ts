@@ -24,3 +24,11 @@ test("the keyboard is open only while typing, and only when it takes room", () =
     // a phone turned sideways is short without any keyboard
     expect(viewportClass(844, 390)).toBe("short")
 })
+
+test("Android: the page shrinks with the keyboard, and it still counts as open", () => {
+    // resizes-content: visible and page heights are both 400 with the keyboard
+    // up; the reference is what was visible before typing (750).
+    expect(keyboardOpen(true, 400, 750)).toBe(true)
+    // nothing measured yet: not assumed open
+    expect(keyboardOpen(true, 400, 0)).toBe(false)
+})
