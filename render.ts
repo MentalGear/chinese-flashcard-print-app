@@ -258,22 +258,36 @@ export function renderCollections() {
 export function cardListHtml(c: any, result?: SearchResult): string {
     if (result) return resultRowHtml(c, result)
     const cardId = esc(c.id || "")
-    // The row being edited opens the same card editor as the grid.
-    if ((c.id === app.editingCardId || (app.editingCollection && !isPendingDelete(c.id))) && !app.printSelectionMode)
-        return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${rowEditorHtml(c)}</div>`
+    // The row being edited opens the same card editor as the grid. One row:
+    // the editor lies over the rows below (a card does the same over the
+    // page), and the row stays under it, unseen, keeping its height, so
+    // nothing below moves. The whole collection being edited: every row is
+    // its editor, in the table's flow.
+    if ((c.id === app.editingCardId || (app.editingCollection && !isPendingDelete(c.id))) && !app.printSelectionMode) {
+        if (app.editingCollection) return `<div class="cl-editor is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${rowEditorHtml(c)}</div>`
+        return `<div class="cl-editor cl-editor-over is-editing-row" data-id="${cardId}" style="--vt-name: card-${cardId}">${rowHtml(c, true)}${rowEditorHtml(c)}</div>`
+    }
+    return rowHtml(c)
+}
+/** A card's row; `spacer`: the copy under its editor, unseen and inert. */
+function rowHtml(c: any, spacer = false): string {
+    const cardId = esc(c.id || "")
     const isHidden = !!c.hidden
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = app.printSelectionMode
     const deleting = isPendingDelete(c.id)
+    const attrs = spacer
+        ? 'aria-hidden="true" inert'
+        : `data-id="${cardId}" ${deleting ? "" : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
+         style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none;" : ""} --vt-name: card-${cardId}"`
     return `
-    <div class="list-row cl-row${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}${deleting ? " is-pending-delete" : ""}"
-         data-id="${cardId}" ${deleting ? "" : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
-         style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none;" : ""} --vt-name: card-${cardId}">
+    <div class="list-row cl-row${spacer ? " cl-spacer" : ""}${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}${deleting ? " is-pending-delete" : ""}"
+         ${attrs}>
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div lang="zh-Latn-pinyin" class="cl-pinyin" lang="zh-Latn-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
         <div class="cl-english" data-field="translation">${formatEnglish(meaningsText(c), true, true, openMeanings.has(c.id))}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
@@ -394,14 +408,16 @@ export function redrawCard(id: string) {
     t.innerHTML = (app.collectionListView ? cardListHtml(c) : cardHtml(c)).trim()
     const next = t.content.firstElementChild as HTMLElement | null
     if (!next) return
-    // A list row becoming its editor (or back) changes height: it grows or
-    // shrinks to the new height instead of jumping, so the rows below glide.
+    // A list row becoming its editor grows to its height instead of jumping:
+    // the editor over the row grows from the row's height (nothing below
+    // moves); a row in the flow (the whole collection edited) grows itself,
+    // and the rows below glide.
     const before = app.collectionListView ? el.getBoundingClientRect().height : 0
     el.replaceWith(next)
-    if (before) growFrom(next, before)
+    if (before) growFrom(next.querySelector<HTMLElement>(":scope.cl-editor-over > .ce-row") ?? next, before)
 }
 const ROW_MS = 260
-function growFrom(row: HTMLElement, from: number) {
+export function growFrom(row: HTMLElement, from: number) {
     const to = row.getBoundingClientRect().height
     if (Math.abs(to - from) < 1 || matchMedia("(prefers-reduced-motion: reduce)").matches) return
     row.style.overflow = "clip"

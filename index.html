@@ -91,6 +91,14 @@
   --gutter-l: max(24px, env(safe-area-inset-left));
   --gutter-r: max(24px, env(safe-area-inset-right));
   --radius:    8px;
+  /* One page column: every view's content is at most this wide, centred. */
+  --page-max: 1100px;
+  /* The gap between cards (and collections), the same across and down; the
+     editor's pill (46px tall) sits half in it, so it stays over 28px. */
+  --grid-gap: 32px;
+  /* A card's column: the card grid's tracks, which the collection's header
+     shares, so its edges are the cards' edges. */
+  --card-track: minmax(300px, 340px);
   --font-head: 'Source Sans 3', 'Segoe UI', sans-serif;
   --head-weight: 600;
   --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
@@ -340,6 +348,23 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-vp="narrow"] .bar-actions .study-badge { position: absolute; top: 4px; right: calc(50% - 26px); margin: 0; }
 :root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *) { width: var(--control-h); padding: 0 !important; justify-content: center; }
 :root[data-vp="narrow"] .bar-secondary .bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Phones: the top bar and the collection's header are sized for a thumb
+   (44px), and their icon-only buttons are quiet: no fill, edge or shadow,
+   only the icon, in the ink of what it sits on (--on-bar in a bar, which
+   --primary is not in every theme; --primary in the page). Pointing or
+   pressing tints the icon's own colour; the focus ring stays. The Cards /
+   List switch stays boxed (it shows a state), and Done stays filled. */
+:root[data-vp="narrow"] :is(.bar-secondary, .collection-view-header) { --control-h: 44px; }
+:root[data-vp="narrow"] :is(.bar-secondary .bar-btn:not(.view-switch *), .collection-view-header .ch-btn.btn-secondary) {
+  background: transparent; outline: 0; box-shadow: none; filter: none; transform: none;
+  transition: background-color .15s ease;
+}
+:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *) { color: var(--on-bar); }
+:root[data-vp="narrow"] .collection-view-header .ch-btn.btn-secondary { color: var(--primary); }
+:root[data-vp="narrow"] :is(.bar-secondary .bar-btn:not(.view-switch *), .collection-view-header .ch-btn.btn-secondary):is(:hover, :active, [aria-pressed="true"]) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+:root[data-vp="narrow"] :is(.bar-secondary .bar-btn:not(.view-switch *), .collection-view-header .ch-btn.btn-secondary):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 
 .canvas { flex: 1; overflow-y: auto; padding: 0 24px 24px; order: 1; }
@@ -350,7 +375,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* .view-section { padding-top: 32px; } */
 
 .section-title {
-  max-width: 1100px; margin: 0 auto 20px;
+  max-width: var(--page-max); margin: 0 auto 20px;
   font-family: var(--font-head);
   font-size: 2.25rem;
   color: var(--primary);
@@ -401,13 +426,20 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    which Safari needs to keep a sticky element above composited content. */
 #my-cards-grid { position: relative; z-index: 0; isolation: isolate; }
 .collection-head { isolation: isolate; will-change: transform; }
+/* The header's column is the card grid's: the same tracks in the same
+   width, the header across all of them, so its edges are the cards' edges
+   (in list view, the list's) at every width. */
+.page-tracks {
+    display: grid; grid-template-columns: repeat(auto-fill, var(--card-track)); justify-content: center; column-gap: var(--grid-gap);
+    max-width: var(--page-max); margin: 0 auto;
+}
+.page-tracks > * { grid-column: 1 / -1; }
 .collection-view-header {
     display: flex;
     align-items: center;
     gap: 15px;
     width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
+    margin: 0;
     border-bottom: 2px solid var(--border);
     padding: 10px 0;
 }
@@ -442,10 +474,10 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 340px));
+    grid-template-columns: repeat(auto-fill, var(--card-track));
     justify-content: center;
-    gap: 32px;
-    max-width: 1200px;
+    gap: var(--grid-gap);
+    max-width: var(--page-max);
     margin: 0 auto 40px;
     justify-items: center;
 }
@@ -453,8 +485,8 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .collections-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 25px;
-  max-width: 1100px;
+  gap: var(--grid-gap);
+  max-width: var(--page-max);
   margin: 0 auto 40px;
 }
 
@@ -625,7 +657,7 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 .tp-meaning { color: var(--ink); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── PROGRESS (progress.ts) ───────────────────── */
-.progress-body { max-width: 1100px; margin: 0 auto; display: grid; gap: 28px; }
+.progress-body { max-width: var(--page-max); margin: 0 auto; display: grid; gap: 28px; }
 .pg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .pg-tile { padding: 16px 18px; border-radius: var(--radius); background: var(--card-bg); border: 1px solid var(--line); }
 .pg-value { font-family: var(--font-head); font-size: 2rem; font-weight: var(--head-weight, 700); color: var(--primary); line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -641,7 +673,7 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 /* Home: how studying is going (progress.ts homeProgressHtml), in the
    collections' column; the whole strip opens Progress. */
 .home-progress:empty { display: none; }
-.home-progress { max-width: 1100px; margin: 24px auto 4px; }
+.home-progress { max-width: var(--page-max); margin: 24px auto 4px; }
 .home-progress:not(:empty) + .section-head { padding-top: 16px; }
 /* Progress: its main action, first in the content. */
 .pg-study { width: 100%; height: auto; min-height: 64px; padding: 12px 20px; justify-content: center; gap: 14px; margin-bottom: 4px; border-radius: 12px; }
@@ -696,7 +728,11 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 .def-more.is-open > .def-more-reveal { grid-template-rows: 1fr; opacity: 1; }
 .def-more-reveal .definition-list { margin-top: 6px; }
 /* Both chips are buttons, drawn alike. */
-button.def-more-chip { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+button.def-more-chip { border: 0; font: inherit; font-weight: 700; cursor: pointer; position: relative; }
+/* A target at least 24px tall, centred on the chip, however small its text:
+   it reaches past the chip by a pixel or two, into the gaps beside it,
+   never onto the lines around it. */
+button.def-more-chip::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(24px, 100%); transform: translateY(-50%); }
 button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { background: var(--fill-subtle-hover); color: var(--ink); }
 /* What it opens: shut when the editor opens (whatever opens other reveals),
    open after a click on the chip. */
@@ -750,9 +786,12 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 }
 
 @media screen {
+  /* On screen a card keeps A6's shape at whatever width its column gives
+     it, and grows past it when its text needs more (min-height: auto). */
   .canvas .card, #preview-screen .card {
     width: 100%;
-    min-height: calc(340px * (148.5 / 105)); /* Minimum height based on aspect ratio */
+    aspect-ratio: 105 / 148.5;
+    min-height: auto;
     height: auto;
     max-width: 340px;
     flex-shrink: 0;
@@ -793,17 +832,19 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
   }
 }
 
-/* UI Layout (Non-Print) */
+/* UI Layout (Non-Print). No margin: the grid's gap spaces cards both ways.
+   A block, not a flex column: as a flex item a card's A6 shape would cap
+   its automatic minimum height, and a long card would be squeezed (its
+   rule shrunk away) instead of growing past A6. */
 .card-wrapper.mode-both {
     width: 100%;
-    margin-bottom: 3rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    display: block;
 }
+.card-wrapper.mode-both > .card { margin-inline: auto; }
 
-@media (max-width: 800px) {
-}
+/* Phones: a card is as tall as its content (no A6 minimum), so a screen
+   holds more than one. The printed card is A6 whatever this says. */
+:root:is([data-vp="narrow"], [data-vp="short"]) .canvas .card { aspect-ratio: auto; }
 
 .flashcard-front, .flashcard-back {
     display: flex;
@@ -961,6 +1002,8 @@ dialog.overlay::backdrop { background: transparent; }
    finger; the two below wait, a little smaller, and move up when it goes. */
 dialog.overlay.study-overlay { background-color: var(--bg); background-image: var(--paper-texture); backdrop-filter: none; }
 .study {
+  /* Study's card and the quiz's question are one kind of card. */
+  --stage-radius: 16px; --stage-edge: 1px solid var(--border); --stage-shadow: 0 10px 30px var(--shadow);
   height: var(--vvh, 100dvh); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 10px;
   padding: max(10px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box;
   /* One width in both modes, so the header and progress bar stay put. */
@@ -1016,12 +1059,16 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    The quiz centres by its auto margins, which fall to 0 when it is taller
    than the stage, so it then starts at the top and scrolls from its first
    line (centring alone would push its top out of reach). */
-.is-quiz .study-stage { overflow-y: auto; padding: 8px 2px 12px; }
+/* Its padding clears the card's shadow (the quiz scrolls, which clips):
+   sideways it uses the sheet's own gutter (a negative margin as wide), so
+   nothing moves and nothing scrolls sideways; up, it reaches into the gap
+   above, so the content box's centre stays near the stage's. */
+.is-quiz .study-stage { overflow-y: auto; margin: -20px -16px 0; padding: 32px 16px 40px; }
 .quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: auto; align-self: start; }
 .quiz-loading { color: var(--label); text-align: center; margin-top: 30px; }
 .quiz-card {
-  position: relative; width: 100%; padding: 56px 20px 16px; text-align: center; border-radius: 14px;
-  background: var(--card-bg); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--shadow);
+  position: relative; width: 100%; padding: 56px 20px 16px; text-align: center; border-radius: var(--stage-radius);
+  background: var(--card-bg); border: var(--stage-edge); box-shadow: var(--stage-shadow);
 }
 .quiz-card .quiz-hear { top: 12px; left: 12px; }
 .quiz-ask { margin: 0 0 6px; font-size: .9rem; color: var(--label); font-weight: 600; }
@@ -1035,11 +1082,11 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .quiz-solution { margin: 8px 0 0; min-height: 1.5em; color: var(--secondary); font-size: 1rem; opacity: 0; transform: translateY(4px); transition: opacity .22s ease, transform .22s var(--vt-ease, ease-out); }
 .quiz-solution.is-shown { opacity: 1; transform: none; }
 /* A question slides in, and the answered one slides out before the next
-   (quiz.ts next(), QUIZ_LEAVE_MS). */
-.quiz { animation: quiz-in .24s var(--vt-ease, ease-out) both; }
-.quiz.is-leaving { animation: quiz-out .16s ease-in both; }
-@keyframes quiz-in { from { opacity: 0; transform: translateX(18px); } }
-@keyframes quiz-out { to { opacity: 0; transform: translateX(-18px); } }
+   (quiz.ts next(), QUIZ_LEAVE_MS = .16s): transitions, from where it
+   starts (@starting-style) and to where it leaves. */
+.quiz { transition: opacity .24s var(--vt-ease, ease-out), transform .24s var(--vt-ease, ease-out); }
+@starting-style { .quiz { opacity: 0; transform: translateX(18px); } }
+.quiz.is-leaving { opacity: 0; transform: translateX(-18px); transition-duration: .16s; transition-timing-function: ease-in; }
 .quiz-sol-pinyin { color: var(--primary); font-weight: 700; }
 .quiz-sol-hanzi { font-family: var(--font-chinese), var(--font-head); font-size: 1.2em; color: var(--primary); }
 .quiz-options { display: grid; gap: 8px; width: 100%; }
@@ -1073,8 +1120,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .study-end:has(.word-rows) { max-width: 460px; width: 100%; }
 @keyframes quiz-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) {
-  .quiz-option.is-wrong, .quiz-option.is-right, .quiz, .quiz.is-leaving { animation: none; }
-  .quiz-solution, .quiz-option, .quiz-option::after { transition: none; }
+  .quiz-option.is-wrong, .quiz-option.is-right { animation: none; }
+  .quiz, .quiz-solution, .quiz-option, .quiz-option::after { transition: none; }
 }
 .study-progress { flex: 1; height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
 .study-progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--focus); border-radius: inherit; transition: width .45s var(--vt-ease, ease-out); }
@@ -1083,8 +1130,8 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .study-card {
   position: absolute; width: min(86vw, 380px); height: min(100%, 520px); box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  padding: 30px 26px 44px; border-radius: 18px; border: 1px solid var(--border);
-  background: var(--card-bg); color: var(--ink); box-shadow: 0 10px 30px var(--shadow);
+  padding: 30px 26px 44px; border-radius: var(--stage-radius); border: var(--stage-edge);
+  background: var(--card-bg); color: var(--ink); box-shadow: var(--stage-shadow);
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .study-card.is-under {
@@ -1114,7 +1161,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .sc-tint[data-tint="knew"] { background: color-mix(in srgb, var(--good-ink) 30%, var(--card-bg)); box-shadow: inset 0 0 0 1px var(--good-ink); }
 .sc-tint[data-tint="again"] { background: color-mix(in srgb, var(--danger-ink) 30%, var(--card-bg)); box-shadow: inset 0 0 0 1px var(--danger-ink); }
 .study-card.is-top:active { cursor: grabbing; }
-.study-card.is-top:focus-visible { box-shadow: 0 0 0 3px var(--focus), 0 10px 30px var(--shadow); }
+.study-card.is-top:focus-visible { box-shadow: 0 0 0 3px var(--focus), var(--stage-shadow); }
 .sc-hanzi { font-family: var(--font-chinese), var(--font-head); color: var(--primary); line-height: 1.1; }
 .sc-pinyin { margin-top: 20px; font-size: calc(1.9rem * var(--ui-pinyin, 1)); font-weight: 700; color: var(--primary); min-height: 1.3em; }
 .sc-pinyin span, .sc-meaning li, .sc-note { display: inline-block; opacity: 0; transform: translateY(6px); transition: opacity .28s ease-out, transform .28s var(--vt-ease, ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
@@ -1143,7 +1190,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .sc-speak:active { transform: scale(.96); }
 /* Hear it, on cards in a collection: top left, clear of the HSK tag. */
 .card-speak {
-  position: absolute; top: 10px; left: 10px; z-index: 6; width: 40px; height: 40px; border-radius: 50%;
+  position: absolute; top: 10px; left: 10px; z-index: 6; width: 44px; height: 44px; border-radius: 50%;
   border: none; background: var(--fill-subtle); color: var(--label);
   cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0;
 }
@@ -1151,7 +1198,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .card-speak:hover { background: var(--fill-subtle-hover); color: var(--ink); }
 .card-speak:active { transform: scale(.94); }
 .card-speak:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.has-voice .card-hide-status-icon { left: 58px !important; }
+.has-voice .card-hide-status-icon { left: 62px !important; }
 /* The sheet's footer: Again / Knew it for cards, the quiz's own buttons for
    a quiz, in one grid cell. The quiz's keeps its height from the first
    question (Next fades in inside it), so the stage never resizes. */
@@ -1313,7 +1360,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    below share one set of edges. The title inside is only text. */
 .section-head {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  max-width: 1100px; margin: 0 auto 20px; padding: 28px 0 12px; border-bottom: 1px solid var(--border);
+  max-width: var(--page-max); margin: 0 auto 20px; padding: 28px 0 12px; border-bottom: 1px solid var(--border);
 }
 .section-head .section-title { flex: 1; min-width: 0; max-width: none; margin: 0; padding: 0; border-bottom: 0; }
 .section-actions { display: flex; gap: 10px; }
@@ -1624,6 +1671,20 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .cl-editor:has(> .ce-row.is-open) { box-shadow: inset 3px 0 0 var(--focus); }
 /* The editing row keeps the table's columns: each cell becomes its field. */
 .cl-editor { padding: 0; }
+/* One row edited: the editor lies over the rows below, like a card's pill
+   over the gap, so nothing moves (render.ts cardListHtml). The row stays in
+   its place under it, unseen, as the spacer; the editor fills the same slot
+   from the top and grows down over the next rows (which are inert: editor.ts
+   coverRows). The table's grid is the stacking context, under the bars. */
+.cl-editor-over { position: relative; }
+.cl-editor-over > .cl-spacer { visibility: hidden; }
+.cl-editor-over > .ce-row {
+  position: absolute; inset: 0 0 auto 0; z-index: 1; background: var(--card-bg);
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: inset 0 0 0 var(--focus), 0 0 0 transparent; transition: box-shadow .22s ease;
+}
+.cl-editor-over > .ce-row.is-open { box-shadow: inset 3px 0 0 var(--focus), 0 14px 28px var(--shadow); }
+.cl-editor-over:has(> .ce-row.is-open) { box-shadow: none; }
 .ce-row { display: grid; gap: 6px 18px; align-items: start; padding: 12px 20px 14px; }
 /* The list's columns, once for the rows, the head and the editing row, so
    they line up: hanzi, pinyin, translation, note, memory, HSK. */
@@ -1645,7 +1706,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .cards-grid > .cl-toolbar, .cards-grid > .list-table,
 .collections-grid > .list-table { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
 .cl-toolbar {
-  max-width: 1200px; margin: 0 auto 10px; display: flex; justify-content: center; align-items: center; gap: 10px;
+  max-width: var(--page-max); margin: 0 auto 10px; display: flex; justify-content: center; align-items: center; gap: 10px;
   font-size: .9rem; color: var(--label); font-weight: 600;
 }
 .cl-toolbar input { width: 160px; accent-color: var(--focus); }
@@ -1655,9 +1716,14 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    sheet) gets the two-line rows without a template of its own. */
 .list-table {
   container-type: inline-size;
-  max-width: 1200px; margin: 0 auto 40px; background: var(--card-bg); text-align: left;
-  border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  max-width: var(--page-max); margin: 0 auto 40px; background: var(--card-bg); text-align: left;
+  border: 1px solid var(--border); border-radius: 12px;
 }
+/* Not clipped (a row's editor reaches past the table's end): the first and
+   last rows round their own corners, so a hover or tint stays inside. */
+.list-table > :first-child { border-radius: 11px 11px 0 0; }
+.list-table > :last-child { border-radius: 0 0 11px 11px; }
+.list-table > :only-child { border-radius: 11px; }
 .list-row {
   display: grid; align-items: center; gap: 18px; padding: 12px 20px; position: relative;
   border-top: 1px solid var(--line-faint); cursor: pointer;
@@ -2215,7 +2281,7 @@ back already landscape */
     <!-- COLLECTION VIEW: Items in specific collection -->
     <section id="collection-view" class="view-section" style="display:none;">
       <!-- drawn by render.ts drawMyCards -->
-      <div class="collection-head"><div class="collection-view-header"></div></div>
+      <div class="collection-head"><div class="page-tracks"><div class="collection-view-header"></div></div></div>
       <div class="cards-grid" id="my-cards-grid"></div>
     </section>
   </main>

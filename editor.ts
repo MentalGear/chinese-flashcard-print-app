@@ -460,6 +460,7 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     clearTimeout(closingTimers.get(cardId))
     closingTimers.delete(cardId)
     redrawCard(cardId)
+    coverRows(currentEditor())
     // Next frame: the extra parts slide open (CSS transition).
     requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -478,6 +479,16 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         const head = document.querySelector(".collection-view-header")?.getBoundingClientRect().bottom ?? 0
         const top = ed?.getBoundingClientRect().top ?? 0
         if (ed && top < head) window.scrollBy({ top: top - head - 12, behavior: "smooth" })
+        // A row's editor lies over the rows below and may reach past the
+        // bottom bar: brought up until it and its buttons clear it (never
+        // so far that its top goes under the header).
+        else if (ed?.parentElement?.classList.contains("cl-editor-over")) {
+            const canvas = document.getElementById("main-canvas")
+            const limit = (canvas?.getBoundingClientRect().bottom ?? innerHeight) - 12
+            const pill = ed.querySelector(".ce-pill")?.getBoundingClientRect().bottom ?? 0
+            const below = Math.max(ed.getBoundingClientRect().bottom, pill) - limit
+            if (below > 0) canvas?.scrollBy({ top: Math.min(below, top - head - 12), behavior: "smooth" })
+        }
         const field = focus && fieldFor(ed, focus)
         if (field) {
             // The editor's own opening focus: it doesn't settle the editor
@@ -529,6 +540,7 @@ export function finishEditing(save: boolean, animate = true) {
     const hadFocus = !!ed?.contains(document.activeElement)
     app.editingCardId = null
     app.editorOpen = false
+    coverRows(null)
     document.body.classList.remove("is-editing")
     popDialogEntry("edit")
     if (animate && id) {
@@ -546,6 +558,13 @@ export function finishEditing(save: boolean, animate = true) {
         if (ed && ed.classList.contains("is-open") && !reduce) {
             ed.classList.remove("is-open")
             ed.classList.add("is-closing")
+            // A row's editor over the rows below shrinks back to the row's
+            // height as it shuts, so the row it becomes is the same size.
+            const spacer = ed.parentElement?.querySelector<HTMLElement>(":scope > .cl-spacer")
+            if (spacer) {
+                ed.style.overflow = "clip"
+                ed.animate([{ height: `${ed.getBoundingClientRect().height}px` }, { height: `${spacer.getBoundingClientRect().height}px` }], { duration: REVEAL_MS, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" })
+            }
             clearTimeout(closingTimers.get(id))
             closingTimers.set(id, setTimeout(showText, REVEAL_MS))
         } else showText()
@@ -688,6 +707,33 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault()
     finishCollectionEditing(true)
 })
+
+// The rows under a row's editor (it lies over them): seen through nothing,
+// and taking no click or focus while it is open (inert), so Tab from the
+// editor goes past them. Kept up to date as the editor grows.
+let covering: ResizeObserver | null = null
+function coverRows(ed: HTMLElement | null) {
+    covering?.disconnect()
+    covering = null
+    const uncover = () => document.querySelectorAll<HTMLElement>("#my-cards-grid .is-covered").forEach((r) => {
+        r.classList.remove("is-covered")
+        r.inert = false
+    })
+    uncover()
+    if (!ed?.parentElement?.classList.contains("cl-editor-over")) return
+    const slot = ed.parentElement
+    covering = new ResizeObserver(() => {
+        if (!ed.isConnected || ed.classList.contains("is-closing")) return uncover()
+        const bottom = ed.getBoundingClientRect().bottom
+        for (let r = slot.nextElementSibling as HTMLElement | null; r; r = r.nextElementSibling as HTMLElement | null) {
+            const under = r.getBoundingClientRect().top < bottom - 1
+            if (!under && !r.classList.contains("is-covered")) break // and none after it
+            r.classList.toggle("is-covered", under)
+            r.inert = under
+        }
+    })
+    covering.observe(ed)
+}
 
 // Focus put in a field by the editor itself as it opens (startEditing).
 let openingFocus = false
