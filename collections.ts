@@ -198,13 +198,55 @@ document
                     createdAt: Date.now(),
                 }
                 saveState()
-                window.openCollection(name)
+                window.closeCollectionNameModal()
+                showNewCollection(name)
+                return
             } else {
                 window.openCollection(name)
             }
         }
         window.closeCollectionNameModal()
     })
+
+/** A new collection takes first place on the home page where it can be
+ *  seen: the page scrolls to the top, the others slide along to make room,
+ *  the new one grows into its place, and a ring around it fades away. */
+function showNewCollection(name: string) {
+    const canvas = document.getElementById("main-canvas")
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    const onHome = app.currentView === "start"
+    const draw = () => {
+        const grid = document.getElementById("collections-grid")
+        const items = () => [...(grid?.querySelectorAll<HTMLElement>("[data-name]") ?? [])]
+        const before = new Map(onHome ? items().map((el) => [el.dataset.name!, el.getBoundingClientRect()] as const) : [])
+        if (onHome) renderCollections()
+        else (window as any).showStartView()
+        const fresh = items().find((el) => el.dataset.name === name)
+        if (!fresh) return
+        if (!reduce) {
+            for (const el of items()) {
+                const was = before.get(el.dataset.name!)
+                if (el === fresh || !was) continue
+                const now = el.getBoundingClientRect()
+                const dx = was.left - now.left, dy = was.top - now.top
+                if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2, .8, .2, 1)" })
+            }
+            fresh.animate([{ opacity: 0, transform: "scale(.82)" }, { opacity: 1, transform: "none" }], { duration: 460, delay: 140, easing: "cubic-bezier(.2, 1.2, .4, 1)", fill: "backwards" })
+        }
+        fresh.classList.add("is-just-made")
+        setTimeout(() => fresh.classList.remove("is-just-made"), 1800)
+    }
+    if (canvas && canvas.scrollTop > 0 && onHome && !reduce) {
+        canvas.scrollTo({ top: 0, behavior: "smooth" })
+        let done = false
+        const go = () => { if (!done) { done = true; draw() } }
+        canvas.addEventListener("scrollend", go, { once: true })
+        setTimeout(go, 600) // a browser without scrollend
+    } else {
+        if (canvas) canvas.scrollTop = 0
+        draw()
+    }
+}
 
 // A name may be used once, across active and archived collections, so
 // archiving, restoring and renaming never overwrite another collection.

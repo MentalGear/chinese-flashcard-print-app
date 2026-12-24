@@ -173,8 +173,9 @@
   --focus:     #795548;
 }
 [data-theme="linen-dark"] {
-  --bg:         #302c28;
-  --card-bg:    #45403a;
+  /* Cards stand off the page: 1.59:1 between them (was 1.35). */
+  --bg:         #26221e;
+  --card-bg:    #48423b;
   --study:      #d9b873;  /* light on dark, like this theme's teal */
   --study-ink:  #241a07;
   --create:     #46676a;
@@ -190,7 +191,7 @@
   --on-action:  #132322;
   --cta-bg:     #83b0b2;
   --on-cta:     #132322;
-  --bar-bg:     #302c28;
+  --bar-bg:     #26221e;
   --on-bar:     #f6f1ea;
   --bar-border: #4a443e;
   --focus:      #9cc0c2;
@@ -340,6 +341,22 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* A bar's old buttons while they fade out (bars.ts swapContent): seen,
    never hit, whatever a button's own style says. */
 .bar-fading, .bar-fading * { pointer-events: none !important; }
+/* A new version is ready (update.ts): a note above the bottom bar, in and
+   out by a fade and a short rise. */
+.update-note {
+  position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 400;
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px;
+  background: var(--card-bg); color: var(--ink); border: 1px solid var(--line-faint); border-radius: 999px;
+  box-shadow: var(--el-over); font-weight: 600;
+  opacity: 0; transform: translate(-50%, 8px); transition: opacity .25s ease, transform .25s ease;
+}
+.update-note.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.update-note .btn { height: 36px; border-radius: 999px; }
+.update-note-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--label); cursor: pointer; }
+.update-note-close:hover { background: var(--fill-hover); }
+.update-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.update-row .ap-note { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .update-note { transition: none; } }
 /* It covers the new buttons until it has faded (the bar's own paper). */
 .bar-fading { background-color: var(--bar-bg); background-image: var(--paper-texture, none); background-attachment: fixed; }
 .bar-actions { margin-left: auto; min-width: 0; } /* may shrink: it can hold a field */
@@ -361,6 +378,28 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bar .ch-count { font-size: .74rem; margin-top: 0; color: var(--on-bar); opacity: .72; }
 :root[data-vp="narrow"] .bar .ch-title { font-size: 1.05rem; }
 .bar-sep { width: 1px; height: 24px; background: var(--bar-border); flex: none; }
+/* A collection's two sets of actions in one cell (bars.ts actionFaces): the
+   cell is as wide as the wider, so Edit / Done before it never moves; the
+   set not in use is hidden and inert. */
+.act-swap { display: grid; }
+.act-face { grid-area: 1 / 1; display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.act-face[inert] { visibility: hidden; }
+/* Searching on a computer: the field takes the middle (wide, tall, larger
+   text), the title moves left, HSK and Done to the right. The actions span
+   the two right columns as a subgrid, keeping a box of their own (the
+   crossfade measures it). */
+.bar-search-end { display: contents; }
+.bar-main.has-head.is-search { grid-template-columns: minmax(max-content, 1fr) minmax(0, 40rem) minmax(max-content, 1fr); }
+.bar-main.has-head.is-search > .bar-head { grid-column: 1; justify-self: start; }
+.bar-main.has-head.is-search > .bar-head .ch-mid { text-align: left; }
+.bar-main.has-head.is-search > .bar-actions { grid-column: 2 / 4; display: grid; grid-template-columns: subgrid; align-items: center; }
+.bar-main.has-head.is-search .bar-search { grid-column: 1; width: 100%; max-width: none; height: 44px; font-size: 1.05rem; }
+.bar-main.has-head.is-search .bar-search-end { grid-column: 2; justify-self: end; display: flex; gap: 10px; align-items: center; }
+.bar-main.has-head.is-search .bar-search-end > * { height: 44px; } /* one height with the field */
+/* Cards / List say so where there is room. */
+.view-switch .vs-label { margin-left: 6px; font-weight: 600; }
+:root:is([data-vp="narrow"], [data-vp="short"]) .view-switch .vs-label { display: none; }
+@media (max-width: 760px) { .view-switch .vs-label { display: none; } }
 /* ⋯ on a phone: the secondary bar's buttons as a menu under it, one a row,
    icon and name (an icon-only button names itself from its label). */
 .more-menu {
@@ -407,9 +446,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    buttons side by side, as tall as a thumb, over the home indicator. */
 /* (Each is a flex row already; this sets how its buttons share it.) */
 :root[data-vp="narrow"] .thumb-bar { align-items: stretch; gap: 8px; padding-bottom: env(safe-area-inset-bottom); }
-:root[data-vp="narrow"] .thumb-bar > .btn { flex: 1 1 0; min-width: 0; height: 52px; min-height: 52px; padding: 0 6px; justify-content: center; border-radius: 12px; }
+/* (two selectors, not :is(), which would give the plain one the deeper one's
+   weight and override the way back's square below) */
+:root[data-vp="narrow"] .thumb-bar > .btn, :root[data-vp="narrow"] .thumb-bar > .bar-search-end > .btn { flex: 1 1 0; min-width: 0; height: 52px; min-height: 52px; padding: 0 6px; justify-content: center; border-radius: 12px; }
 /* With the keyboard up, the home indicator is hidden under it. */
 :root[data-kb="open"] .thumb-bar { padding-bottom: 0; }
+/* The way back, first in a phone's bottom bar: a square, icon only, so the
+   actions keep their equal halves. */
+:root[data-vp="narrow"] .thumb-bar > .ch-back { flex: 0 0 52px; padding: 0; }
+:root[data-vp="narrow"] .thumb-bar > .ch-back :is(.btn-label, .btn-swap) { display: none; }
 :root[data-vp="narrow"] .bar-actions { margin: 0; flex: 1; }
 /* The main bar's tabs: icon over label. */
 :root[data-vp="narrow"] .bar-actions .btn { flex-direction: column; gap: 2px; font-size: .78rem; }
@@ -550,6 +595,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     position: relative;
 }
 .collection-card:hover { box-shadow: var(--el-raise); }
+/* A new collection (collections.ts showNewCollection): a ring that fades in
+   as it takes first place and fades back out. */
+:is(.collection-card, .coll-row) { outline: 3px solid transparent; outline-offset: 3px; }
+.collection-card { transition: all .2s, outline-color .6s ease; }
+.coll-row { transition: outline-color .6s ease; }
+:is(.collection-card, .coll-row).is-just-made { outline-color: var(--focus); }
 .collection-card:active { background: var(--accent); }
 .collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; color: var(--secondary); }
 .collection-card.dashed:hover { background: var(--fill-hover); }
@@ -1017,9 +1068,11 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
    would glow). */
 :is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) {
   --shadow-tone: black;
-  --el-rest: 0 .5px 1px color-mix(in srgb, black 18%, transparent), 0 1px 2px color-mix(in srgb, black 15%, transparent), 0 3px 6px color-mix(in srgb, black 12%, transparent), 0 8px 14px color-mix(in srgb, black 8%, transparent);
-  --el-raise: 0 1px 2px color-mix(in srgb, black 20%, transparent), 0 3px 5px color-mix(in srgb, black 17%, transparent), 0 8px 12px color-mix(in srgb, black 13%, transparent), 0 16px 24px color-mix(in srgb, black 10%, transparent);
-  --el-over: 0 2px 3px color-mix(in srgb, black 24%, transparent), 0 7px 6px color-mix(in srgb, black 19%, transparent), 0 15px 12px color-mix(in srgb, black 15%, transparent), 0 26px 28px color-mix(in srgb, black 12%, transparent);
+  /* ...and a faint light along a surface's top edge, which reads as its
+     edge where a shadow hardly shows. */
+  --el-rest: inset 0 1px 0 color-mix(in srgb, white 6%, transparent), 0 .5px 1px color-mix(in srgb, black 18%, transparent), 0 1px 2px color-mix(in srgb, black 15%, transparent), 0 3px 6px color-mix(in srgb, black 12%, transparent), 0 8px 14px color-mix(in srgb, black 8%, transparent);
+  --el-raise: inset 0 1px 0 color-mix(in srgb, white 7%, transparent), 0 1px 2px color-mix(in srgb, black 20%, transparent), 0 3px 5px color-mix(in srgb, black 17%, transparent), 0 8px 12px color-mix(in srgb, black 13%, transparent), 0 16px 24px color-mix(in srgb, black 10%, transparent);
+  --el-over: inset 0 1px 0 color-mix(in srgb, white 7%, transparent), 0 2px 3px color-mix(in srgb, black 24%, transparent), 0 7px 6px color-mix(in srgb, black 19%, transparent), 0 15px 12px color-mix(in srgb, black 15%, transparent), 0 26px 28px color-mix(in srgb, black 12%, transparent);
 }
 /* Themes without colours of their own for these (they would inherit the
    default theme's): made from their own --warn and --action. Dark ones: a
@@ -1119,14 +1172,51 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 /* Phones: the footer is a thumb bar, which keeps clear of the home indicator itself. */
 :root[data-vp="narrow"] .study { padding-bottom: 8px; }
-.study-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+/* The splash (app.ts hideSplash): over everything while the app opens, in
+   the theme's own page colour (set before first paint), then it fades away.
+   It never takes a click: what is drawn under it is usable at once. Below
+   #startup-error (9999), so a failure to start still shows. */
+.splash {
+  position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: var(--bg); pointer-events: none; transition: opacity .35s ease, visibility 0s linear .35s;
+}
+.splash-icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: var(--el-raise, 0 6px 20px var(--shadow)); transition: transform .35s ease; }
+.splash-title { margin: 0; font: 700 1.5rem var(--font-body); color: var(--ink); letter-spacing: .01em; }
+.splash.is-gone { opacity: 0; visibility: hidden; }
+.splash.is-gone .splash-icon { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .splash, .splash-icon { transition: none; } }
+/* Options, the mode switch centred, ✕ at the right as in every dialog. */
+.study-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
+.study-head > :first-child { justify-self: start; }
+.study-head > :last-child { justify-self: end; }
 .study-mode button { min-width: 76px; }
 .study-options-btn { height: 36px; padding: 0 14px; }
 .study-progress-row { display: flex; align-items: center; gap: 14px; }
 .study-progress-row .study-progress { flex: 1; }
-/* Options float over the stage, under the Options button. */
+/* The first time Quiz opens (study.ts openQuizSetup): a sheet over the
+   question asks what it should ask. It rises in and sinks back out, over a
+   veil that fades with it; inert while shut, so nothing in it takes focus. */
+.quiz-setup {
+  position: absolute; inset: 0; z-index: 25; display: flex; align-items: flex-end; justify-content: center;
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+  opacity: 0; visibility: hidden; transition: opacity .22s ease, visibility 0s linear .22s;
+}
+.quiz-setup.is-open { opacity: 1; visibility: visible; transition: opacity .22s ease, visibility 0s; }
+.qs-sheet {
+  width: min(460px, 100%); box-sizing: border-box; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px;
+  background: var(--card-bg); border: 1px solid var(--line); border-bottom: none; border-radius: 18px 18px 0 0; box-shadow: var(--el-over, 0 -8px 28px var(--shadow));
+  transform: translateY(24px); transition: transform .26s cubic-bezier(.2, .8, .2, 1);
+}
+.quiz-setup.is-open .qs-sheet { transform: none; }
+.qs-title { margin: 0; font-weight: 700; font-size: 1.1rem; color: var(--ink); }
+.qs-sub { margin: -6px 0 0; font-size: .85rem; color: var(--label); }
+.qs-sheet .so-note:empty { display: none; }
+.qs-start { height: 48px; }
+@media (prefers-reduced-motion: reduce) { .quiz-setup, .qs-sheet { transition: none !important; } }
+/* Options float over the stage, under the Options button (top left; ✕ is
+   top right, where every dialog has it). */
 .study-options {
-  position: absolute; z-index: 20; top: 58px; right: 16px; width: min(340px, calc(100% - 32px)); box-sizing: border-box; padding: 14px; border-radius: 14px; background: var(--card-bg);
+  position: absolute; z-index: 20; top: 58px; left: 16px; width: min(340px, calc(100% - 32px)); box-sizing: border-box; padding: 14px; border-radius: 14px; background: var(--card-bg);
   border: 1px solid var(--line); box-shadow: 0 12px 32px var(--shadow); display: grid; gap: 14px;
 }
 .study-options[hidden], .so-quiz[hidden] { display: none; }
@@ -1162,7 +1252,6 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 /* Quiz (quiz.ts): its own answers replace the swipe buttons. */
-.is-quiz .study-keys { display: none; }
 /* One stage for both modes: content sits in the middle, like a study card.
    The quiz centres by its auto margins, which fall to 0 when it is taller
    than the stage, so it then starts at the top and scrolls from its first
@@ -1189,6 +1278,14 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .quiz-listen:hover { background: var(--fill-subtle-hover); color: var(--ink); }
 .quiz-solution { margin: 8px 0 0; min-height: 1.5em; color: var(--secondary); font-size: 1rem; opacity: 0; transform: translateY(4px); transition: opacity .22s ease, transform .22s var(--vt-ease, ease-out); }
 .quiz-solution.is-shown { opacity: 1; transform: none; }
+/* The card's foot: what to do (like Cards' "Tap to see the pinyin") until
+   an answer is chosen, then the solution, crossfading in the one slot, so
+   the hint adds no height (after a wrong answer, Next says what to do). */
+.quiz-slot { display: grid; align-items: center; }
+.quiz-slot > * { grid-area: 1 / 1; }
+.quiz-hint { margin: 8px 0 0; font-size: .85rem; color: var(--label); transition: opacity .2s ease, visibility 0s; }
+.is-answered .quiz-hint { opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility 0s linear .15s; }
+@media (prefers-reduced-motion: reduce) { .quiz-hint { transition: none !important; } }
 /* A question slides in, and the answered one slides out before the next
    (quiz.ts next(), QUIZ_LEAVE_MS = .16s): transitions, from where it
    starts (@starting-style) and to where it leaves. */
@@ -1306,7 +1403,21 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .card-speak:hover { background: var(--fill-subtle-hover); color: var(--ink); }
 .card-speak:active { transform: scale(.94); }
 .card-speak:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.has-voice .card-hide-status-icon { left: 62px !important; }
+.card-hide-status-icon {
+  position: absolute; top: 18px; left: 18px; z-index: 5; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--secondary); background: var(--card-bg); box-shadow: 0 2px 4px var(--shadow);
+}
+.has-voice .card-hide-status-icon { left: 62px; }
+/* What sits on a card but not in its editor (Hear it, the hidden mark) stays
+   in the markup while the card is edited and fades with the editor's own
+   is-open, out as it opens and back in as it shuts, so nothing on a card
+   just disappears or appears (everything that animates in animates out). */
+.card-wrapper > :is(.card-speak, .card-hide-status-icon) { transition: opacity .2s ease, visibility 0s; }
+.card-wrapper:has(> .is-editing.is-open) > :is(.card-speak, .card-hide-status-icon) {
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .2s;
+}
+@media (prefers-reduced-motion: reduce) { .card-wrapper > :is(.card-speak, .card-hide-status-icon) { transition: none !important; } }
 /* The sheet's footer: Again / Knew it for cards, the quiz's own buttons for
    a quiz, in one grid cell. The quiz's keeps its height from the first
    question (Next fades in inside it), so the stage never resizes. */
@@ -1323,6 +1434,11 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 @media (prefers-reduced-motion: reduce) { .quiz-foot .quiz-next-btn { transition: none; } }
 .sa-again { color: var(--label); }
 .study-keys { margin: 0; text-align: center; font-size: .8rem; color: var(--label); }
+/* One line per mode, in one cell: switching mode crossfades them. */
+.study-keys { display: grid; }
+.study-keys > span { grid-area: 1 / 1; transition: opacity .2s ease, visibility 0s; }
+.study-overlay:not(.is-quiz) .sk-quiz, .is-quiz .sk-cards { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+@media (prefers-reduced-motion: reduce) { .study-keys > span { transition: none !important; } }
 @media (pointer: coarse) { .study-keys { display: none; } }
 .is-finished .study-actions, .is-finished .study-keys, .is-empty .study-progress { visibility: hidden; }
 /* "Got it": a few sparks from the card's middle. */
@@ -1680,19 +1796,31 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   background: var(--fill-subtle); color: var(--label); font-size: .95rem; line-height: 1;
 }
 .ce-restore:hover, .ce-restore[aria-expanded="true"] { background: var(--fill-subtle-hover); color: var(--ink); }
-/* Moving a meaning (editor.ts moveLine): ↑ and ↓ take Hide and Delete's
-   places in the pill while a line that can move has focus, crossfading in
-   one grid cell, so the pill keeps its width. The first line's ↑ and the
+/* Moving a meaning (editor.ts moveLine): ↑ and ↓ beside the line that has
+   focus, past the end of its column, in the card's margin, level with its
+   first line (lh) however many lines it wraps to. They cover no text,
+   rewrap nothing and leave the pill's Hide and Delete where they are. They
+   fade in with the line's focus and out with it; the first line's ↑ and the
    last's ↓ fade back: there is nowhere to go. */
-.ce-swap { display: grid; }
-.ce-swap-face { grid-area: 1 / 1; display: flex; gap: 6px; transition: opacity .15s ease, visibility 0s linear .15s; }
-.ce-line-acts { opacity: 0; visibility: hidden; }
-:has(.ce-movable:focus-within) > .ce-pill .ce-card-acts { opacity: 0; visibility: hidden; }
-:has(.ce-movable:focus-within) > .ce-pill .ce-line-acts { opacity: 1; visibility: visible; transition-delay: 0s; }
-.ce-move-btn { transition: opacity .15s ease; }
-:has(.ce-defs > .ce-movable:first-child:focus-within) > .ce-pill [data-ce="up"],
-:has(.ce-movable:focus-within:not(:has(~ .ce-movable))) > .ce-pill [data-ce="down"] { opacity: .35; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .ce-swap-face, .ce-move-btn { transition: none; } }
+.ce-def { position: relative; }
+.ce-move {
+  position: absolute; left: 100%; top: calc(.5lh - 21px); margin-left: 3px;
+  display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease, visibility 0s linear .15s;
+}
+.is-editing.is-open .ce-movable:focus-within > .ce-move { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .15s ease, visibility 0s; }
+.ce-move-btn {
+  position: relative; width: 24px; height: 21px; padding: 0; border: none; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--fill-subtle); color: var(--action); cursor: pointer; transition: opacity .15s ease, background-color .15s ease;
+}
+.ce-move-btn + .ce-move-btn { margin-top: 1px; }
+.ce-move-btn:hover { background: var(--fill-subtle-hover); }
+/* A finger's target: wider than the drawn button, out over the card's edge. */
+.ce-move-btn::before { content: ""; position: absolute; inset: -1px -8px; }
+.ce-defs > .ce-movable:first-child > .ce-move [data-ce="up"],
+.ce-movable:not(:has(~ .ce-movable)) > .ce-move [data-ce="down"] { opacity: .3; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ce-move, .ce-move-btn { transition: none; } }
 .ce-orig {
   flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; padding: 6px 6px 6px 10px;
   border-radius: var(--radius); background: var(--fill-subtle); font-size: .85rem; font-weight: 400; color: var(--label);
@@ -2379,8 +2507,13 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-8nnszgz3.js"></script></head>
+<script type="module" crossorigin src="./index-nnyvp2pk.js"></script></head>
 <body>
+<!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
+<div class="splash" id="splash" aria-hidden="true">
+  <img class="splash-icon" src="./icon-192-1nmv02hs.png" alt="" width="96" height="96">
+  <p class="splash-title">Chinese Cards</p>
+</div>
 <div class="app">
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
   <header class="bar bar-main" id="bar-main">
@@ -2628,6 +2761,11 @@ back already landscape */
           <button class="btn btn-secondary" onclick="window.chooseBackupFile()">Import backup</button>
         </div>
         <input type="file" id="backup-file-input" accept="application/json,.json" style="display: none;" onchange="window.importBackupFile(this)">
+        <div class="update-row">
+          <p class="ap-note" id="app-version">Version</p>
+          <button class="btn btn-secondary" onclick="window.checkForUpdates()">Check for updates</button>
+          <p class="ap-note" id="update-status" aria-live="polite"></p>
+        </div>
         <p class="ap-note" style="margin-top: 24px;">
           Dictionary: <a href="https://cc-cedict.org/wiki/" target="_blank" rel="noopener" style="color: inherit;">CC-CEDICT</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" style="color: inherit;">CC BY-SA 4.0</a>) via <a href="https://github.com/peterolson/chinese-lexicon" target="_blank" rel="noopener" style="color: inherit;">chinese-lexicon</a>.
         </p>
@@ -2689,12 +2827,12 @@ back already landscape */
 <dialog class="overlay study-overlay" id="study-modal" aria-label="Study">
   <div class="study">
     <header class="study-head">
-      <button type="button" class="modal-close" onclick="window.closeStudy()" aria-label="Close study">✕</button>
+      <button type="button" class="btn btn-secondary study-options-btn" id="study-options-btn" aria-expanded="false" aria-controls="study-options" onclick="window.toggleStudyOptions()">Options</button>
       <div class="seg-control study-mode" role="group" aria-label="Study mode">
         <button type="button" id="study-mode-cards" aria-pressed="true" onclick="window.setStudyMode('cards')">Cards</button>
         <button type="button" id="study-mode-quiz" aria-pressed="false" onclick="window.setStudyMode('quiz')">Quiz</button>
       </div>
-      <button type="button" class="btn btn-secondary study-options-btn" id="study-options-btn" aria-expanded="false" aria-controls="study-options" onclick="window.toggleStudyOptions()">Options</button>
+      <button type="button" class="modal-close" onclick="window.closeStudy()" aria-label="Close study">✕</button>
     </header>
     <div class="study-progress-row">
       <div class="study-progress" id="study-progress" aria-hidden="true"><span></span></div>
@@ -2716,13 +2854,22 @@ back already landscape */
       </label>
     </div>
     <div class="study-stage" id="study-stage"></div>
+    <div class="quiz-setup" id="quiz-setup" role="group" aria-labelledby="qs-title" inert>
+      <div class="qs-sheet">
+        <p class="qs-title" id="qs-title">What should the quiz ask?</p>
+        <p class="qs-sub">Pick one or more. You can change this later in Options.</p>
+        <div class="so-kinds" id="qs-kinds"></div>
+        <p class="so-note" id="qs-note" aria-live="polite"></p>
+        <button type="button" class="btn btn-primary btn-cta qs-start" id="qs-start">Start quiz</button>
+      </div>
+    </div>
     <div class="study-cheer" id="study-cheer" aria-live="polite"></div>
     <div class="study-actions thumb-bar">
       <button type="button" class="btn btn-secondary sa-again" data-study="again" title="Again (↓)"><span aria-hidden="true">↓</span> Again</button>
       <button type="button" class="btn btn-primary btn-cta sa-good" data-study="knew" title="Knew it (↑)"><span aria-hidden="true">↑</span> Knew it</button>
     </div>
     <div class="quiz-foot thumb-bar" id="quiz-foot"></div>
-    <p class="study-keys">Swipe up if you knew it, down to see it again · tap or Space to reveal · S to hear it</p>
+    <p class="study-keys"><span class="sk-cards">Swipe up if you knew it, down to see it again · tap or Space to reveal · S to hear it</span><span class="sk-quiz">Pick an answer or press its number · Enter for the next question · S to hear it</span></p>
   </div>
 </dialog>
 
@@ -2766,13 +2913,8 @@ back already landscape */
     }
   });
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(err => {
-        console.log('ServiceWorker registration failed: ', err);
-      });
-    });
-  }
+  // The service worker is registered by update.ts (it also watches for new
+  // versions).
 </script>
 </body>
 </html>

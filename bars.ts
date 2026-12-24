@@ -80,8 +80,8 @@ function searchBarHtml(): string {
         .map((l) => `<option value="${l}"${app.currentFilterHsk === l ? " selected" : ""}>${l === "all" ? "Any HSK" : `HSK ${l}`}</option>`)
         .join("")
     return `<label class="field bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="field-bare search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
-        <select id="search-page-hsk" class="field search-hsk" aria-label="HSK level">${levels}</select>
-        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()" aria-label="${doneName(n)}" title="${doneName(n)}">${doneLabel(n)}</button>`
+        <span class="bar-search-end"><select id="search-page-hsk" class="field search-hsk" aria-label="HSK level">${levels}</select>
+        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()" aria-label="${doneName(n)}" title="${doneName(n)}">${doneLabel(n)}</button></span>`
 }
 // Done, with what was added as a badge on its corner: the button keeps its
 // width, so the count never takes room from the search field.
@@ -89,7 +89,14 @@ const doneLabel = (n: number) => `Done${n ? `<span class="study-badge search-add
 const doneName = (n: number) => (n ? `Done, ${n} added` : "Done")
 
 const SEP = `<span class="bar-sep" aria-hidden="true"></span>`
-function mainActions(edit = ""): string {
+// Both sets of a collection's actions in one cell, the other one hidden: the
+// cell is as wide as the wider, so Edit, before them, stays where it is when
+// it becomes Done and Study and Add become Duplicate and Archive.
+const actionFaces = (shown: "use" | "edit", use: string, edit: string) =>
+    `<span class="act-swap"><span class="act-face"${shown === "use" ? "" : " inert"}>${use}</span><span class="act-face"${shown === "edit" ? "" : " inert"}>${edit}</span></span>`
+/** `edit`: Edit / Done, when this bar is the top one (a computer); `back`:
+ *  the way back, when it is the bottom one (a phone: under the thumb). */
+function mainActions(edit = "", back = ""): string {
     const v = app.currentView
     if (v === "collection" && app.searching) return searchBarHtml()
     if (v === "collection" && app.printSelectionMode)
@@ -101,27 +108,23 @@ function mainActions(edit = ""): string {
     // Editing the collection: Cancel is in the way back's place, Done in Edit's
     // (the bar's end; on a phone, in the top bar); the rest of the bar holds
     // what can be done to the collection.
-    if (v === "collection" && app.editingCollection)
-        return (
-            button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
-            button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" }) +
-            (edit ? SEP + edit : "")
-        )
-    if (v === "collection")
-        return (
+    if (v === "collection") {
+        const use =
             button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() }) +
-            button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" }) +
-            // Edit last, at the bar's end, where Done takes its place: as wide
-            // either way (.btn-swap), so it never moves.
-            (edit ? SEP + edit : "")
-        )
+            button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" })
+        const tools =
+            button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
+            button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" })
+        if (edit) return edit + SEP + actionFaces(app.editingCollection ? "edit" : "use", use, tools)
+        return back + (app.editingCollection ? tools : use)
+    }
     if (v === "start" || v === "progress") {
         const any = Object.values(app.collections).some((c: any) => c.cards.length)
         const study = button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" })
-        if (v === "progress") return study
+        if (v === "progress") return back + study
         return study + button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, kind: "create", onclick: "window.newCollection()" })
     }
-    return ""
+    return back
 }
 
 function secondaryActions(): { start: string; end: string } {
@@ -247,7 +250,10 @@ export function renderBars() {
     const mainHead = !narrow
     swapContent(navM, mainHead && !searching ? head.nav : "")
     setHead(headM, mainHead ? head.head : "")
-    swapContent(navS, narrow ? head.nav : "")
+    // On a phone the way back is in the bottom bar, with the main actions,
+    // under the thumb; the top keeps the title (and the app's name at home).
+    const isBack = head.nav.includes("ch-back")
+    swapContent(navS, narrow && !isBack ? head.nav : "")
     setHead(headS, narrow ? head.head : "")
     barMain.classList.toggle("has-head", mainHead)
     barSec.classList.toggle("has-head", narrow)
@@ -259,7 +265,7 @@ export function renderBars() {
         done.setAttribute("aria-label", doneName(addedCount()))
         done.title = doneName(addedCount())
     }
-    else swapContent(main, mainActions(narrow ? "" : head.edit))
+    else swapContent(main, mainActions(narrow ? "" : head.edit, narrow && isBack ? head.nav : ""))
     const sec = secondaryActions()
     if (narrow) {
         swapContent(start, "")

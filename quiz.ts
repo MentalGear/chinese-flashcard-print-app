@@ -213,7 +213,10 @@ function draw() {
             ${hear}
             <p class="quiz-ask">${PROMPTS[item.kind]}</p>
             ${prompt}
-            <p class="quiz-solution${answered ? " is-shown" : ""}">${answered ? solutionHtml() : "&nbsp;"}</p>
+            <div class="quiz-slot">
+                <p class="quiz-solution${answered ? " is-shown" : ""}">${answered ? solutionHtml() : "&nbsp;"}</p>
+                <p class="quiz-hint" aria-hidden="true">${item.kind === "listen" ? "Pick what you heard" : "Pick the answer below"}</p>
+            </div>
         </div>
         <div class="quiz-options" role="group" aria-label="Answers">${optionHtml}</div>
         <p class="quiz-live" aria-live="polite">${answered ? esc(liveText()) : ""}</p>
@@ -265,6 +268,7 @@ function solutionHtml(): string {
 }
 /** Next shows after a wrong answer; a right one moves on by itself. */
 const nextShown = () => quiz!.chosen !== current().answer
+
 // Plain text: escaped where it goes into HTML, set as text in reveal().
 const liveText = () => (quiz!.chosen === current().answer ? "Right." : `Not quite: ${current().options[current().answer]!}.`)
 function reveal() {
@@ -393,6 +397,8 @@ document.getElementById("study-modal")?.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
     if (!quiz || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return
     if (!$("study-modal")?.classList.contains("open")) return
+    // The first-time setup sheet is over the question: its keys are its own.
+    if ($("quiz-setup")?.classList.contains("is-open")) return
     const item = quiz.questions[quiz.at]
     if (!item) return
     if (/^[1-9]$/.test(e.key)) {

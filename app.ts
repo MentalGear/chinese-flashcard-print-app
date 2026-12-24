@@ -18,6 +18,7 @@ import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finis
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { endSearch, setupSearchPage } from "./search-page.ts"
+import { setupUpdates } from "./update.ts"
 import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
 import { speak, chineseVoice } from "./review.ts"
@@ -163,6 +164,7 @@ export async function init() {
     }
     // Give the first entry its page state, so Back to it restores correctly.
     history.replaceState(pageState(), "")
+    hideSplash()
 
     // Start the dictionary (in its worker, off the main thread) once the app
     // is idle, so search and the editor open without waiting. Startup itself
@@ -178,6 +180,11 @@ export async function init() {
         // Back while editing a card keeps the edits and closes the editor.
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
+        // Back while searching ends the search, on the same collection.
+        if (app.searching) {
+            endSearch()
+            return
+        }
         if (app.editingCollection) {
             // Back while the collection is edited keeps the edits.
             document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
@@ -383,6 +390,12 @@ export function setupDelegatedActions() {
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
+            // The pinyin says the word too, as Hear it does (then edits, or
+            // on touch hints at holding, like any field).
+            if (e.detail && (e.target as HTMLElement).closest('[data-field="pinyin"]')) {
+                const card = getMyCards().find((c) => c.id === id)
+                if (card) sayWord(card.simp)
+            }
             // A click edits only on a field (pinyin, meanings, note): the
             // characters and the card's empty parts are not for editing.
             // Enter on the focused card (no click: detail 0) still opens it.
@@ -452,6 +465,7 @@ export function setupEventListeners() {
     setupHoldToEdit()
     setupThemePicker()
     setupSearchPage()
+    setupUpdates()
 
     // Escape closes the top dialog: the same way Back does when the dialog
     // has a history entry, otherwise with its own close function.
@@ -586,6 +600,17 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
 }
 ;(window as any).renderArchivedCollections = () => {
     renderCollectionGrid("archived-collections-grid", app.archivedCollections, true)
+}
+
+/** The splash fades out once the first screen is drawn: shown at least
+ *  ~0.4s from the page's start, so it is seen rather than flashed. */
+function hideSplash() {
+    const splash = document.getElementById("splash")
+    if (!splash) return
+    setTimeout(() => {
+        splash.classList.add("is-gone")
+        setTimeout(() => splash.remove(), 600)
+    }, Math.max(0, 400 - performance.now()))
 }
 
 document.addEventListener("DOMContentLoaded", () => {

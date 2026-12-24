@@ -15,6 +15,7 @@ import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
 import { wordKey } from "./memory.ts"
 import { newCardMeanings } from "./meanings.ts"
+import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 
 export const SEARCH_DELAY_MS = 250
 const MAX_RESULTS = 60
@@ -162,6 +163,9 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
         app.searchView = document.documentElement.dataset.vp === "narrow" ? "list" : null
         renderMyCards()
     }, "swap")
+    // An entry of its own, so Back ends the search and stays on the
+    // collection (without one, Back left the collection too).
+    pushDialogEntry("add")
     setTimeout(() => document.getElementById("search-page-input")?.focus(), 60)
 }
 // The old name, from places that still say "open the add dialog".
@@ -182,6 +186,7 @@ export function endSearch(animate = true) {
         asking = ""
         if (app.currentView === "collection") renderMyCards()
     }
+    popDialogEntry("add") // its history entry, if it is still the current one
     if (animate) runTransition(end, "cards")
     else end()
 }

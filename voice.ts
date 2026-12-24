@@ -91,13 +91,20 @@ export async function speak(text: string, opts: { voice?: string; rate?: number 
     await voicesReady()
     const voice = resolveVoice(opts.voice ?? voicePref())
     if (!voice) return false
-    speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.voice = voice
-    u.lang = voice.lang
-    u.rate = opts.rate ?? ratePref()
-    speechSynthesis.speak(u)
-    return true
+    // A voice can go between listing and speaking (a system voice removed,
+    // a stand-in): nothing is said, and the page carries on.
+    try {
+        speechSynthesis.cancel()
+        const u = new SpeechSynthesisUtterance(text)
+        u.voice = voice
+        u.lang = voice.lang
+        u.rate = opts.rate ?? ratePref()
+        speechSynthesis.speak(u)
+        return true
+    } catch (err) {
+        console.warn("Could not say it:", err)
+        return false
+    }
 }
 
 // ── Settings → Voice ────────────────────────────────────────────────────────

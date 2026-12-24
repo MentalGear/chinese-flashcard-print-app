@@ -1,4 +1,5 @@
 import { canSay, recordedWords, recordingsOn, setRecordingsOn, trySample } from "./audio.ts"
+import { askVersion } from "./update.ts"
 import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
@@ -19,6 +20,7 @@ import { copyFit, fitPrintArea } from "./print-fit.ts"
     } else {
         openOverlay("settings-modal")
         pushDialogEntry("settings")
+        askVersion() // for Backup's version line
         ;(window as any).showSettingsTab("appearance")
     }
 }

@@ -24,7 +24,7 @@ import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./di
 import { saveState } from "./persist.ts"
 import { recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
-import { QUIZ_KINDS, quizKinds, sayOnPinyin, setQuizKinds, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
+import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -35,6 +35,7 @@ import { inUse } from "./pending-delete.ts"
 // outside it, or Escape.
 ;(window as any).setStudyMode = (m: StudyMode) => {
     closeStudyOptions()
+    closeQuizSetup()
     if (m === studyMode() && $("study-modal")?.classList.contains("open")) return
     setStudyMode(m)
     ;(window as any).openStudy(false)
@@ -52,15 +53,34 @@ function renderStudyOptions() {
     if (quizPart) quizPart.hidden = !quizMode
     const note = $("so-kinds-note")
     if (note) note.textContent = ""
-    const on = quizKinds()
     const box = $("opt-kinds")
-    if (box)
-        box.innerHTML = QUIZ_KINDS.map(
-            (k) => `<button type="button" class="so-kind" data-kind="${k.id}" aria-pressed="${on.includes(k.id)}">
+    if (box) box.innerHTML = kindTiles()
+}
+/** The kinds of question, as tiles to switch on and off: in Options, and in
+ *  the sheet the first time Quiz opens. */
+function kindTiles() {
+    const on = quizKinds()
+    return QUIZ_KINDS.map(
+        (k) => `<button type="button" class="so-kind" data-kind="${k.id}" aria-pressed="${on.includes(k.id)}">
                 <span class="so-kind-name">${k.name}</span>
                 <span class="so-kind-eg">${k.ask ? `<span${/[\u4e00-\u9fff]/.test(k.ask) ? ' class="zh"' : ""}>${k.ask}</span>` : SPEAKER}<span aria-hidden="true">→</span><span${/[\u4e00-\u9fff]/.test(k.answer) ? ' class="zh"' : ""}>${k.answer}</span></span>
             </button>`,
-        ).join("")
+    ).join("")
+}
+/** A tile pressed in `box`: switches its kind, keeping at least one on. */
+function pressKind(box: HTMLElement, e: Event, note: HTMLElement | null): boolean {
+    const tile = (e.target as HTMLElement).closest<HTMLElement>(".so-kind")
+    if (!tile) return false
+    const turningOff = tile.getAttribute("aria-pressed") === "true"
+    const pressed = [...box.querySelectorAll<HTMLElement>('.so-kind[aria-pressed="true"]')]
+    if (turningOff && pressed.length === 1) {
+        if (note) note.textContent = "Keep at least one kind of question."
+        return false
+    }
+    tile.setAttribute("aria-pressed", String(!turningOff))
+    setQuizKinds([...box.querySelectorAll<HTMLElement>('.so-kind[aria-pressed="true"]')].map((t) => t.dataset.kind!) as any)
+    if (note) note.textContent = ""
+    return true
 }
 ;(window as any).toggleStudyOptions = () => {
     const panel = $("study-options")
@@ -81,20 +101,58 @@ const optionsOpen = () => $("study-options")?.hidden === false
     if (on) playCue("known") // a sample, so you know what it sounds like
 }
 document.getElementById("opt-kinds")?.addEventListener("click", (e) => {
-    const tile = (e.target as HTMLElement).closest<HTMLElement>(".so-kind")
-    if (!tile) return
     const note = $("so-kinds-note")
-    const turningOff = tile.getAttribute("aria-pressed") === "true"
-    const pressed = [...document.querySelectorAll<HTMLElement>('#opt-kinds .so-kind[aria-pressed="true"]')]
-    if (turningOff && pressed.length === 1) {
-        if (note) note.textContent = "Keep at least one kind of question."
-        return
-    }
-    tile.setAttribute("aria-pressed", String(!turningOff))
-    setQuizKinds([...document.querySelectorAll<HTMLElement>('#opt-kinds .so-kind[aria-pressed="true"]')].map((t) => t.dataset.kind!) as any)
+    if (!pressKind(e.currentTarget as HTMLElement, e, note)) return
     const restarted = restartUnansweredQuiz()
     if (note) note.textContent = restarted ? "" : "The next round uses these."
 })
+
+// The first time Quiz opens, a sheet asks what it should ask (the kinds are
+// otherwise only in Options, which is easy to miss). Start, or Escape, keeps
+// what is chosen and starts the round with it; it isn't asked again. Closing
+// Study, or switching to Cards, before that asks again next time.
+const setupOpen = () => !!$("quiz-setup")?.classList.contains("is-open")
+let kindsAtSetup = ""
+function openQuizSetup() {
+    kindsAtSetup = quizKinds().join()
+    const sheet = $("quiz-setup"), box = $("qs-kinds")
+    if (!sheet || !box) return
+    box.innerHTML = kindTiles()
+    const note = $("qs-note")
+    if (note) note.textContent = ""
+    sheet.removeAttribute("inert")
+    sheet.classList.add("is-open")
+    // Focus once it has faded in: before, it (or the Study dialog still
+    // opening around it) takes no focus.
+    setTimeout(() => { if (setupOpen()) $("qs-start")?.focus({ preventScroll: true }) }, 260)
+}
+function closeQuizSetup() {
+    const sheet = $("quiz-setup")
+    if (!sheet) return
+    sheet.classList.remove("is-open")
+    sheet.setAttribute("inert", "")
+}
+function startFromSetup() {
+    if (!setupOpen()) return
+    setQuizSetUp()
+    closeQuizSetup()
+    // The round already asks these kinds unless they changed: then it's
+    // made again (nothing has been answered yet).
+    if (quizKinds().join() !== kindsAtSetup) restartUnansweredQuiz()
+}
+document.getElementById("qs-kinds")?.addEventListener("click", (e) => void pressKind(e.currentTarget as HTMLElement, e, $("qs-note")))
+document.getElementById("qs-start")?.addEventListener("click", startFromSetup)
+window.addEventListener(
+    "keydown",
+    (e) => {
+        if (e.key !== "Escape" || !setupOpen()) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        startFromSetup()
+    },
+    true,
+)
+export const quizSetupOpen = setupOpen
 document.addEventListener("pointerdown", (e) => {
     if (!optionsOpen()) return
     const t = e.target as HTMLElement
@@ -153,6 +211,7 @@ const cardById = (id: string) => findCard(id)
         }
         canSay().then((v) => $("study-modal")?.classList.toggle("has-voice", v))
         startQuiz(all)
+        if (!quizSetUp()) openQuizSetup()
         return
     }
     stopQuiz()
@@ -184,6 +243,7 @@ document.getElementById("study-modal")?.addEventListener("close", () => {
     session = null
     stopQuiz()
     closeStudyOptions()
+    closeQuizSetup()
     app.studyScope = "collection"
     if (app.currentView === "collection") (window as any).rerenderAfterStudy?.()
     else (window as any).renderCollections?.()
