@@ -5,6 +5,28 @@ import { chromium } from "playwright-core"
 
 const BASE = process.argv[2]
 const results = []
+// A click that, if it can't land, says why: what is at the button's centre,
+// what styles its ancestors have, what is animating, and whether waiting,
+// moving the pointer, resizing or restyling lets it land. (The bar's buttons
+// once stopped taking clicks for good: a live group under an opacity
+// animation, redrawn mid-fade, bars.ts swapContent.)
+const clickOrSay = (pg, sel) => pg.click(sel, { timeout: 8000 }).catch(async (err) => {
+    console.log("STUCK", sel, JSON.stringify(await pg.evaluate((sel) => {
+        const b = document.querySelector(sel), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+        const chain = []
+        for (let e = b; e && e !== document.documentElement; e = e.parentElement) { const cs = getComputedStyle(e); chain.push(`${e.tagName}#${e.id}.${String(e.className).slice(0, 30)} pe=${cs.pointerEvents} vis=${cs.visibility} op=${cs.opacity} tf=${cs.transform} inert=${e.inert} disp=${cs.display}`) }
+        return { rect: [r.left, r.top, r.width, r.height].map(Math.round), stack: document.elementsFromPoint(x, y).slice(0, 6).map((e) => e.tagName + "#" + e.id + "." + String(e.className).slice(0, 30)), chain, anims: document.getAnimations().map((a) => (a.effect?.target?.id || String(a.effect?.target?.className ?? "?").slice(0, 20) || a.effect?.pseudoElement || "?") + ":" + a.playState + ":" + (a.effect?.pseudoElement ?? "")).slice(0, 10), vt: !!document.activeViewTransition, nav: document.documentElement.dataset.nav ?? null, visible: document.visibilityState, focus: document.hasFocus(), fading: document.querySelectorAll(".bar-fading").length, open: [...document.querySelectorAll(".overlay.open, dialog[open], :popover-open")].map((e) => e.id) }
+    }, sel), null, 1))
+    const hits = () => pg.evaluate((sel) => { const b = document.querySelector(sel), r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (e === b || b.contains(e)) }, sel)
+    const tries = {}
+    await pg.waitForTimeout(2000); tries.pause = await hits()
+    await pg.mouse.move(5, 300); tries.mousemove = await hits()
+    const vs = pg.viewportSize(); if (vs) { await pg.setViewportSize({ width: vs.width, height: vs.height - 1 }); await pg.setViewportSize(vs); await pg.waitForTimeout(200) }; tries.resize = await hits()
+    await pg.evaluate(() => { const h = document.getElementById("bar-main"); h.style.outline = "1px solid transparent"; void h.offsetWidth; h.style.outline = "" }); tries.restyle = await hits()
+    console.log("STUCK-TRIES", JSON.stringify(tries))
+    throw err
+})
+
 const check = (name, ok, extra = "") => {
     results.push({ name, ok })
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`)
@@ -199,7 +221,7 @@ check("one tap on another card opens it while editing", await page.evaluate(() =
 
 // 15. Leaving by keyboard while editing keeps the edits, and Back still works.
 if (await page.$(".is-editing .ce-add-note")) await page.click(".is-editing .ce-add-note"); await page.waitForTimeout(300); await page.fill("#ce-note", "kept by keyboard")
-await page.focus("#collection-view .ch-btn"); await page.keyboard.press("Enter"); await page.waitForTimeout(700)
+await page.focus(".bar .ch-back"); await page.keyboard.press("Enter"); await page.waitForTimeout(700)
 const kept = await page.evaluate(() => Object.values(window.__appState?.collections ?? {}).length >= 0)
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(600)
 check("leaving with the keyboard keeps the edit", (await page.textContent("#my-cards-grid")).includes("kept by keyboard"))
@@ -507,7 +529,8 @@ await page.evaluate(() => window.editCurrentCollection()); await page.waitForTim
 const editAll = await page.evaluate(() => ({ editors: document.querySelectorAll("#my-cards-grid .is-editing").length, cards: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, title: !!document.getElementById("collection-title-input") }))
 await page.fill("#collection-title-input", "Two cards edited")
 await page.fill("#my-cards-grid .is-editing .ce-note", "family")
-await page.click("#collection-view .ch-edit"); await page.waitForTimeout(900) // Done
+await clickOrSay(page, ".bar .ch-edit")
+await page.waitForTimeout(900) // Done
 const afterSave = await page.evaluate(() => ({ title: document.querySelector(".ch-title")?.textContent, hash: decodeURIComponent(location.hash), editing: document.querySelectorAll("#my-cards-grid .is-editing").length }))
 const noteSaved = await idb(`return recs.flatMap((r) => r.data.cards).some((c) => c.notes === "family")`)
 check("collection editing: all cards and the name, saved together", editAll.editors === editAll.cards && editAll.title && afterSave.title === "Two cards edited" && afterSave.hash.includes("Two cards edited") && !afterSave.editing && noteSaved, JSON.stringify({ editAll, afterSave, noteSaved }))
@@ -759,7 +782,7 @@ check("long meanings: 4 main ones and a … chip; in the editor the chip opens t
 const bars = () => page.evaluate(() => {
     const ids = (sel) => [...document.querySelectorAll(sel + " button")].map((b) => b.id || b.dataset.colAction || b.textContent.trim()).filter(Boolean)
     const r = (sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom)] }
-    return { main: ids("#bar-main-actions"), second: ids("#bar-secondary"), mainY: r("#bar-main"), canvasY: r("#main-canvas"), secondY: r("#bar-secondary"), edit: document.querySelector("#collection-view .ch-edit .btn-label:not([hidden])")?.textContent.trim() ?? null, back: document.querySelector("#collection-view .ch-back .btn-label:not([hidden])")?.textContent.trim() ?? null }
+    return { main: ids("#bar-main-actions"), second: ids("#bar-secondary"), mainY: r("#bar-main"), canvasY: r("#main-canvas"), secondY: r("#bar-secondary"), edit: document.querySelector(".bar .ch-edit .btn-label:not([hidden])")?.textContent.trim() ?? null, back: document.querySelector(".bar .ch-back .btn-label:not([hidden])")?.textContent.trim() ?? null }
 })
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
 const onHome = await bars()
@@ -969,7 +992,7 @@ for (const size of [null, { width: 390, height: 800 }]) {
     if (size) { await page.setViewportSize(size); await page.waitForTimeout(600) }
     await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
     // every part of the header keeps its place: the title's centre, the count, both buttons, the cards
-    const spot = () => page.evaluate(() => { const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.left + b.width / 2, b.top, b.height].map((v) => Math.round(v * 10) / 10).join(",") }; const b = (sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return [q.left, q.width].map((v) => Math.round(v)).join(",") }; return { title: r("#collection-view .ch-title"), count: r("#collection-view .ch-count"), back: b("#collection-view .ch-back"), edit: b("#collection-view .ch-edit"), grid: r("#my-cards-grid") } })
+    const spot = () => page.evaluate(() => { const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return [b.left + b.width / 2, b.top, b.height].map((v) => Math.round(v * 10) / 10).join(",") }; const b = (sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return [q.left, q.width].map((v) => Math.round(v)).join(",") }; return { title: r(".bar .ch-title"), count: r(".bar .ch-count"), back: b(".bar .ch-back"), edit: b(".bar .ch-edit"), grid: r("#my-cards-grid") } })
     const before = await spot()
     await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(700)
     const during = await spot()
@@ -1005,7 +1028,8 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     const restore = page.viewportSize()
     await page.setViewportSize({ width: 390, height: 750 }); await page.waitForTimeout(600)
     await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
-    const paperW = await page.evaluate(() => { const r = document.querySelector("#collection-view .collection-head").getBoundingClientRect(); return r.left <= 0 && r.right >= innerWidth ? Math.round(r.width) : -1 })
+    // the top bar (the page's head is in it) reaches the screen's edges
+    const paperW = await page.evaluate(() => { const r = document.getElementById("bar-secondary").getBoundingClientRect(); return r.left <= 0 && r.right >= innerWidth ? Math.round(r.width) : -1 })
     await page.evaluate(() => window.openAddModal()); await page.waitForTimeout(500)
     const kb = await page.evaluate(() => new Promise((res) => {
         document.getElementById("search-page-input").focus()
@@ -1021,7 +1045,7 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     }))
     await page.click("#search-page-done"); await page.waitForTimeout(500)
     await page.setViewportSize(restore); await page.waitForTimeout(600)
-    check("phone: header paper reaches the edges; the keyboard keeps the phone layout", paperW >= 390 && kb.vp === "narrow" && kb.kb === "open" && kb.barBottom === 400 && kb.after === "closed", JSON.stringify({ paperW, kb }))
+    check("phone: the top bar reaches the edges; the keyboard keeps the phone layout", paperW >= 390 && kb.vp === "narrow" && kb.kb === "open" && kb.barBottom === 400 && kb.after === "closed", JSON.stringify({ paperW, kb }))
 }
 
 // Swiping a study card changes only what the GPU moves: the card's own
@@ -1126,33 +1150,32 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /to study/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && /^Study (now|anyway) \| /.test(study ?? "") && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, studying }))
 }
 
-// Cards stay under the header and bars, whatever they animate: the grid is
-// a stacking context below them, and while a card opens, the header still
-// covers whatever card is scrolled under it.
+// Cards stay under the bars, whatever they animate: the grid is a stacking
+// context below them, and while a card opens, the top bar stays on top.
 {
     await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
     const layers = await page.evaluate(() => {
         const g = getComputedStyle(document.getElementById("my-cards-grid"))
-        const h = getComputedStyle(document.querySelector("#collection-view .collection-head"))
+        const h = getComputedStyle(document.getElementById("bar-main"))
         return { grid: [g.isolation, g.zIndex], head: h.zIndex }
     })
     const m = await page.evaluate(() => { const c = document.getElementById("main-canvas"); c.scrollTop = 160; return c.scrollTop })
     await page.waitForTimeout(300)
     const probe = await page.evaluate(() => new Promise((res) => {
-        const head = document.querySelector("#collection-view .collection-head").getBoundingClientRect()
+        const head = document.getElementById("bar-main").getBoundingClientRect()
         const field = [...document.querySelectorAll("#my-cards-grid [data-action=edit-card] [data-field=pinyin]")].find((f) => f.getBoundingClientRect().top > head.bottom + 10)
         field?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }))
         const hits = []
         const t0 = performance.now()
         const tick = () => {
             const el = document.elementFromPoint(head.left + head.width / 2, head.bottom - 4)
-            hits.push(!!el?.closest(".collection-head"))
+            hits.push(!!el?.closest("#bar-main"))
             if (performance.now() - t0 < 500) requestAnimationFrame(tick); else res({ framesUnderHeader: hits.filter((x) => !x).length, frames: hits.length })
         }
         tick()
     }))
     await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(500)
-    check("cards stay under the header while a card opens", layers.grid[0] === "isolate" && layers.grid[1] === "0" && Number(layers.head) > 0 && probe.framesUnderHeader === 0 && probe.frames > 5, JSON.stringify({ layers, scrolled: m, probe }))
+    check("cards stay under the top bar while a card opens", layers.grid[0] === "isolate" && layers.grid[1] === "0" && Number(layers.head) > 0 && probe.framesUnderHeader === 0 && probe.frames > 5, JSON.stringify({ layers, scrolled: m, probe }))
 }
 
 // Meanings in the editor: one switched off leaves no "…" on the card; the
@@ -1273,7 +1296,7 @@ const pickCol = async () => {
     await w2.waitForTimeout(300); await w2.fill("#ce-note", "from the other window"); await w2.click("#btn-save-card-edit"); await w2.waitForTimeout(1200)
     await w2.close(); await page.bringToFront()
     // here: Done
-    await page.click("#collection-view .ch-edit"); await page.waitForTimeout(1000)
+    await clickOrSay(page, ".bar .ch-edit"); await page.waitForTimeout(1000)
     const text = await page.textContent("#my-cards-grid")
     check("collection Done keeps its edits and another window's", text.includes("edited here") && text.includes("from the other window"), JSON.stringify({ here: text.includes("edited here"), other: text.includes("from the other window") }))
 }
@@ -1288,7 +1311,7 @@ const pickCol = async () => {
     await page.waitForTimeout(500)
     await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(700)
     await page.evaluate(() => { document.getElementById("collection-title-input").textContent = "Renamed with a delete waiting" })
-    await page.click("#collection-view .ch-edit"); await page.waitForTimeout(700)
+    await page.click(".bar .ch-edit"); await page.waitForTimeout(700)
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
     await page.evaluate(() => window.openCollection("Renamed with a delete waiting")); await page.waitForTimeout(700)
     const after = await page.evaluate((gone) => ({ n: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, still: !!document.querySelector(`#my-cards-grid [data-id="${gone}"]`) }), gone)
@@ -1407,6 +1430,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     const w0 = await p.evaluate((k) => document.querySelector(`[data-sr-key="${k}"] [data-sr]`).getBoundingClientRect().width, key)
     await p.click(`[data-sr-key="${key}"] [data-sr=add]`); await p.waitForTimeout(400)
     const w1 = await p.evaluate((k) => document.querySelector(`[data-sr-key="${k}"] [data-sr]`).getBoundingClientRect().width, key)
+    await p.click("#btn-more"); await p.waitForTimeout(250) // on a phone the switch is in ⋯
     await p.click("#view-btn-card"); await p.waitForTimeout(600)
     const asCards = await p.evaluate(() => document.querySelectorAll("#my-cards-grid .card-wrapper").length > 0 && !document.querySelector("#my-cards-grid .sr-list"))
     await p.click("#search-page-done"); await p.waitForTimeout(800)
@@ -1493,27 +1517,26 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844, mob
     await ctx.close()
     check(`list editor at ${size.width}px: over the rows below, nothing moves, covered rows inert`, JSON.stringify(y0) === JSON.stringify(y1) && over.taller && over.covered >= 1 && over.inert && over.hitEditor && over.overflow === "visible" && after.covered === 0, JSON.stringify({ moved: y1.map((y, i) => y - y0[i]).filter(Boolean), over, after }))
 }
-// 7. One page column: the collection's header has the cards' edges; cards are
-//    as far apart down as across; A6-shaped on a computer, natural on a phone.
+// 7. One page column: the list has the cards' edges; cards are as far apart
+//    down as across; A6-shaped on a computer, natural on a phone.
 {
     const { p, ctx } = await designPage({ width: 1280, height: 800 })
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
     const g = await p.evaluate(() => {
         const cards = [...document.querySelectorAll("#my-cards-grid .card-wrapper .card")].map((c) => c.getBoundingClientRect())
-        const head = document.querySelector(".collection-view-header").getBoundingClientRect()
         const rowTop = cards[0].top, first = cards.filter((r) => Math.abs(r.top - rowTop) < 2)
         const below = cards.find((r) => r.top > rowTop + 10)
-        return { head: [Math.round(head.left), Math.round(head.right)], cards: [Math.round(first[0].left), Math.round(first[first.length - 1].right)], across: Math.round(first[1].left - first[0].right), down: below ? Math.round(below.top - cards[0].bottom) : null, shape: +(cards[1].height / cards[1].width).toFixed(3) }
+        return { cards: [Math.round(first[0].left), Math.round(first[first.length - 1].right)], across: Math.round(first[1].left - first[0].right), down: below ? Math.round(below.top - cards[0].bottom) : null, shape: +(cards[1].height / cards[1].width).toFixed(3) }
     })
     await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(700)
-    const l = await p.evaluate(() => { const t = document.querySelector("#my-cards-grid .list-table").getBoundingClientRect(), h = document.querySelector(".collection-view-header").getBoundingClientRect(); return [Math.round(t.left - h.left), Math.round(t.right - h.right)] })
+    const l = await p.evaluate((c) => { const t = document.querySelector("#my-cards-grid .list-table").getBoundingClientRect(); return [Math.round(t.left) - c[0], Math.round(t.right) - c[1]] }, g.cards)
     await p.evaluate(() => window.setCollectionView("card")); await p.waitForTimeout(500)
     await ctx.close()
     const { p: q, ctx: ctx2 } = await designPage({ width: 390, height: 844, mobile: true })
     await q.evaluate(() => window.openCollection("Basics")); await q.waitForTimeout(900)
     const phone = await q.evaluate(() => { const r = document.querySelector('#my-cards-grid .card-wrapper[data-id="d2"] .card').getBoundingClientRect(); return +(r.height / r.width).toFixed(3) })
     await ctx2.close()
-    check("page column: header edges are the cards' (and the list's); gaps equal; A6 on a computer, natural on a phone", g.head[0] === g.cards[0] && g.head[1] === g.cards[1] && g.across === g.down && g.across >= 28 && Math.abs(g.shape - 148.5 / 105) < 0.01 && l[0] === 0 && l[1] === 0 && phone < 1.3, JSON.stringify({ g, list: l, phone }))
+    check("page column: the list's edges are the cards'; gaps equal; A6 on a computer, natural on a phone", g.across === g.down && g.across >= 28 && Math.abs(g.shape - 148.5 / 105) < 0.01 && l[0] === 0 && l[1] === 0 && phone < 1.3, JSON.stringify({ g, list: l, phone }))
 }
 // 8. Study's card and the quiz's question are one card style; the quiz stage
 //    clears its shadow without scrolling sideways.
@@ -1540,12 +1563,12 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844, mob
         const ink = (el) => getComputedStyle(el).color
         const probe = (v) => { const d = document.createElement("span"); d.style.color = `var(${v})`; document.querySelector(".bar-secondary").append(d); const c = getComputedStyle(d).color; d.remove(); return c }
         const icon = [...document.querySelectorAll(".bar-secondary .bar-btn:not(.view-switch *)")]
-        const head = [...document.querySelectorAll(".collection-view-header .ch-btn")]
+        const head = [...document.querySelectorAll(".bar-secondary .ch-btn.btn-secondary")] // the way back and Edit, in the top bar
         return {
             barH: icon.map((b) => Math.round(b.getBoundingClientRect().height)), headH: head.map((b) => Math.round(b.getBoundingClientRect().height)),
             quiet: [...icon, ...head].every((b) => getComputedStyle(b).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(b).boxShadow === "none"),
-            barInk: icon.every((b) => ink(b) === probe("--on-bar")), headInk: head.every((b) => ink(b) === getComputedStyle(document.documentElement).getPropertyValue("--primary") || ink(b) === probe("--primary")),
-            switchBoxed: getComputedStyle(document.querySelector(".bar-secondary .view-switch")).backgroundImage !== "none" || getComputedStyle(document.querySelector(".bar-secondary .view-switch")).backgroundColor !== "rgba(0, 0, 0, 0)",
+            barInk: icon.every((b) => ink(b) === probe("--on-bar")), headInk: head.length > 0 && head.every((b) => ink(b) === probe("--on-bar")),
+            switchBoxed: getComputedStyle(document.querySelector("#bar-more-menu .view-switch")).backgroundImage !== "none" || getComputedStyle(document.querySelector("#bar-more-menu .view-switch")).backgroundColor !== "rgba(0, 0, 0, 0)",
             speak: [...document.querySelectorAll(".card-speak")].slice(0, 1).map((b) => Math.round(b.getBoundingClientRect().height)),
         }
     })

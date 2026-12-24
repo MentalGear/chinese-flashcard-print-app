@@ -160,7 +160,7 @@ function studyNowHtml(now = new Date()): string {
     const later = dueToday - due
     const holds = toStudy ? `${toStudy} to study${freshInSession ? ` · ${freshInSession} new` : ""}${later ? ` · ${later} more later today` : ""}` : ""
     const sub = holds || (next ? `Nothing to study · next review ${whenText(next)}` : "Nothing to study")
-    return `<button type="button" class="btn btn-primary pg-study" id="pg-study" onclick="window.quizAll()">${ICON_STUDY}<span class="pg-study-text"><span class="pg-study-label">${holds ? "Study now" : "Study anyway"}</span><span class="pg-study-sub">${sub}</span></span></button>`
+    return `<button type="button" class="btn btn-study pg-study" id="pg-study" onclick="window.quizAll()">${ICON_STUDY}<span class="pg-study-text"><span class="pg-study-label">${holds ? "Study now" : "Study anyway"}</span><span class="pg-study-sub">${sub}</span></span></button>`
 }
 
 export function renderProgress() {

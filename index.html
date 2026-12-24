@@ -65,6 +65,10 @@
   /* Linen (default): calm and low-colour; slate teal marks main actions and selection */
   --bg:        #f1ebe2;
   --card-bg:   #fbf9f5;
+  --study:     #d8a94a;  /* gold, a split complement of the teal: Study */
+  --study-ink: #2b1e06;
+  --create:    #cfe0de;  /* light teal: Add, New collection */
+  --create-ink: #20403f;
   --primary:   #2a2420;
   --secondary: #5c534b;
   --accent:    #e5ded3;
@@ -171,6 +175,10 @@
 [data-theme="linen-dark"] {
   --bg:         #302c28;
   --card-bg:    #45403a;
+  --study:      #d9b873;  /* light on dark, like this theme's teal */
+  --study-ink:  #241a07;
+  --create:     #46676a;
+  --create-ink: #e3f2f2;
   --primary:    #f0eae1;
   --secondary:  #d3cbc0;
   --accent:     #554f48;
@@ -278,9 +286,22 @@
   --glow-action: color-mix(in srgb, var(--action) 22%, transparent);
   --tint-focus: color-mix(in srgb, var(--focus) 12%, transparent);
   --tint-focus-solid: color-mix(in srgb, var(--focus) 16%, var(--card-bg));
-  --btn-edge-dark: color-mix(in srgb, var(--ink) 16%, var(--accent));
+  /* Study's gold and the second action's light tint (Add, New collection):
+     a theme's own, or made from its --warn and --action. */
+  --study-fill: var(--study, color-mix(in srgb, var(--warn) 80%, var(--card-bg)));
+  --on-study: var(--study-ink, color-mix(in srgb, var(--warn) 25%, black));
+  --create-fill: var(--create, color-mix(in srgb, var(--action) 20%, var(--card-bg)));
+  --on-create: var(--create-ink, color-mix(in srgb, var(--action) 70%, var(--ink)));
   --card-hover-bg: color-mix(in srgb, var(--card-bg) 95%, var(--ink)); /* a card under the pointer: a hint, toward the text colour */
   --tint-accent: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* Elevation: how high a surface sits, as one continuous shadow of soft
+     layers (each twice the last's offset), cast toward the page's text
+     colour: resting (cards, tiles), raised (under the pointer), overlay
+     (an open editor, its pill). Dark themes cast black, stronger. */
+  --shadow-tone: var(--ink);
+  --el-rest: 0 .5px 1px color-mix(in srgb, var(--shadow-tone) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--shadow-tone) 5%, transparent), 0 3px 6px color-mix(in srgb, var(--shadow-tone) 4%, transparent), 0 8px 14px color-mix(in srgb, var(--shadow-tone) 2.5%, transparent);
+  --el-raise: 0 1px 2px color-mix(in srgb, var(--shadow-tone) 7%, transparent), 0 3px 5px color-mix(in srgb, var(--shadow-tone) 6%, transparent), 0 8px 12px color-mix(in srgb, var(--shadow-tone) 4.5%, transparent), 0 16px 24px color-mix(in srgb, var(--shadow-tone) 3%, transparent);
+  --el-over: 0 2px 3px color-mix(in srgb, var(--shadow-tone) 8%, transparent), 0 7px 6px color-mix(in srgb, var(--shadow-tone) 6%, transparent), 0 15px 12px color-mix(in srgb, var(--shadow-tone) 4.5%, transparent), 0 26px 28px color-mix(in srgb, var(--shadow-tone) 3.5%, transparent);
   --warn: #b8862b;
   --danger-ink: #a1392b;
   --good-ink: #2f7d4a;                                                 /* "knew it" while swiping */
@@ -319,8 +340,52 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* A bar's old buttons while they fade out (bars.ts swapContent): seen,
    never hit, whatever a button's own style says. */
 .bar-fading, .bar-fading * { pointer-events: none !important; }
+/* It covers the new buttons until it has faded (the bar's own paper). */
+.bar-fading { background-color: var(--bar-bg); background-image: var(--paper-texture, none); background-attachment: fixed; }
 .bar-actions { margin-left: auto; min-width: 0; } /* may shrink: it can hold a field */
 .bar-group-end { margin-left: auto; }
+/* The top bar holds the page's head (bars.ts, render.ts pageHead): its way
+   back on the left (named for where it goes, on every page), its title in
+   the middle, its actions on the right. The sides grow alike and never
+   below their buttons, so the title is centred and, if it must, cut short;
+   it never runs under them. */
+.bar-nav, .bar-head { display: flex; align-items: center; min-width: 0; }
+.bar-nav:empty, .bar-head:empty { display: none; }
+.bar.has-head { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); column-gap: 12px; }
+.bar.has-head > .bar-nav { grid-column: 1; justify-self: start; }
+.bar.has-head > .bar-head { grid-column: 2; justify-self: center; }
+.bar.has-head > :is(.bar-actions, .bar-group-end) { grid-column: 3; justify-self: end; margin-left: 0; }
+.bar.has-head > .bar-group:not(.bar-group-end) { display: none; } /* a phone's secondary buttons are in ⋯ */
+.bar-head .ch-mid { text-align: center; min-width: 0; overflow: hidden; }
+.bar .ch-title { font-size: 1.2rem; line-height: 1.2; color: var(--on-bar); }
+.bar .ch-count { font-size: .74rem; margin-top: 0; color: var(--on-bar); opacity: .72; }
+:root[data-vp="narrow"] .bar .ch-title { font-size: 1.05rem; }
+.bar-sep { width: 1px; height: 24px; background: var(--bar-border); flex: none; }
+/* ⋯ on a phone: the secondary bar's buttons as a menu under it, one a row,
+   icon and name (an icon-only button names itself from its label). */
+.more-menu {
+  position: fixed; inset: auto; margin: 0; min-width: 230px; max-width: calc(100vw - 16px);
+  padding: 6px; border: 1px solid var(--line-faint); border-radius: 14px;
+  background: var(--card-bg); color: var(--ink); box-shadow: var(--el-over);
+  display: none; flex-direction: column; gap: 2px;
+  opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top right;
+  transition: opacity .16s ease, transform .16s ease, display .16s allow-discrete, overlay .16s allow-discrete;
+}
+.more-menu:popover-open { display: flex; opacity: 1; transform: none; }
+@starting-style { .more-menu:popover-open { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.more-menu .bar-btn:not(.view-switch *) {
+  width: 100%; height: 44px; justify-content: flex-start; gap: 12px; padding: 0 12px !important;
+  background: transparent; box-shadow: none; filter: none; transform: none; color: var(--ink); font-size: .95rem; border-radius: 10px;
+}
+.more-menu .bar-btn:not(.view-switch *):is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--fill-hover); }
+.more-menu .bar-icon-btn:not(.view-switch *)::after { content: attr(data-menu-label); font-weight: 600; }
+.more-menu .view-switch > button { gap: 8px; font-weight: 600; }
+.more-menu .view-switch > button::after { content: attr(aria-label); }
+.more-menu .bar-icon-btn .bar-hanzi { width: 20px; text-align: center; }
+.more-menu .view-switch { align-self: stretch; margin: 6px 8px; }
+.more-menu .view-switch > button { flex: 1; }
+.more-menu .study-badge { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .more-menu { transition: none; } }
 .bar-logo {
   border: 0; padding: 0; background: none; cursor: pointer;
   font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em;
@@ -330,13 +395,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bar-hanzi { font-size: 1.3rem; font-family: var(--font-chinese), var(--font-head); line-height: 1; }
 /* The Study count, inverted on a button in the action colour. */
 .btn-primary .study-badge { background: var(--on-action); color: var(--action); }
+.btn-study .study-badge { background: var(--on-study); color: var(--study-fill); }
 .bar .btn { position: relative; }
 /* Phones: the main actions share the bottom bar as equal tabs, icon over
    label; the secondary bar on top shows icons only. */
 :root[data-vp="narrow"] .bar { padding: 0 12px; gap: 8px; }
 :root[data-vp="narrow"] .bar-main { order: 2; min-height: 0; padding: 8px 12px; }
 :root[data-vp="narrow"] .bar-secondary { order: 0; --band: 52px; min-height: calc(var(--band) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); padding-bottom: 0; }
-:root[data-vp="narrow"] .bar-logo { display: none; }
 /* One thumb bar on phones (.thumb-bar): the main bar's actions, study's
    Again / Knew it and the quiz's Next, Another round and Done. Equal
    buttons side by side, as tall as a thumb, over the home indicator. */
@@ -351,6 +416,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-vp="narrow"] .bar-actions .bar-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 :root[data-vp="narrow"] .bar-actions .study-badge { position: absolute; top: 4px; right: calc(50% - 26px); margin: 0; }
 :root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *) { width: var(--control-h); padding: 0 !important; justify-content: center; }
+:root[data-vp="narrow"] .bar-secondary .ch-btn :is(.btn-label, .btn-swap) { display: none; } /* icons only */
 :root[data-vp="narrow"] .bar-secondary .bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Phones: the top bar and the collection's header are sized for a thumb
    (44px), and their icon-only buttons are quiet: no fill, edge or shadow,
@@ -358,17 +424,16 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    --primary is not in every theme; --primary in the page). Pointing or
    pressing tints the icon's own colour; the focus ring stays. The Cards /
    List switch stays boxed (it shows a state), and Done stays filled. */
-:root[data-vp="narrow"] :is(.bar-secondary, .collection-view-header) { --control-h: 44px; }
-:root[data-vp="narrow"] :is(.bar-secondary .bar-btn:not(.view-switch *), .collection-view-header .ch-btn.btn-secondary) {
+:root[data-vp="narrow"] .bar-secondary { --control-h: 44px; }
+:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *, .btn-primary) {
   background: transparent; outline: 0; box-shadow: none; filter: none; transform: none;
   transition: background-color .15s ease;
 }
 :root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *) { color: var(--on-bar); }
-:root[data-vp="narrow"] .collection-view-header .ch-btn.btn-secondary { color: var(--primary); }
-:root[data-vp="narrow"] :is(.bar-secondary .bar-btn:not(.view-switch *), .collection-view-header .ch-btn.btn-secondary):is(:hover, :active, [aria-pressed="true"]) {
+:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *, .btn-primary):is(:hover, :active, [aria-pressed="true"]) {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
-:root[data-vp="narrow"] :is(.bar-secondary .bar-btn:not(.view-switch *), .collection-view-header .ch-btn.btn-secondary):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *, .btn-primary):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 
 .canvas { flex: 1; overflow-y: auto; padding: 0 24px 24px; order: 1; }
@@ -412,41 +477,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     white-space: nowrap;
 }
 
-/* The collection's header: a band the canvas's full width, which stays at
-   the top while the cards scroll under it, holding the header column. The
-   band reaches the screen's edges through the same gutters the canvas pads
-   (--gutter-l/r), so it covers exactly what the cards scroll through. */
-.collection-head {
-    position: sticky; top: 0; z-index: 100;
-    margin: 0 calc(-1 * var(--gutter-r)) 20px calc(-1 * var(--gutter-l));
-    padding: 0 var(--gutter-r) 0 var(--gutter-l);
-    /* Solid, with the page's own paper: scrolled cards never show through. */
-    background-color: var(--bg); background-image: var(--paper-texture); background-attachment: fixed;
-}
 /* Content stays under the chrome. The cards' grid is a stacking context of
    its own at z-index 0, so nothing in it (an editor's pill, a card's
    animation layer, a transform) is ever drawn above the sticky header or
-   the bars, whatever its own z-index; the header band is a layer of its own,
-   which Safari needs to keep a sticky element above composited content. */
+   the bars, whatever its own z-index. */
 #my-cards-grid { position: relative; z-index: 0; isolation: isolate; }
-.collection-head { isolation: isolate; will-change: transform; }
-/* The header's column is the card grid's: the same tracks in the same
-   width, the header across all of them, so its edges are the cards' edges
-   (in list view, the list's) at every width. */
-.page-tracks {
-    display: grid; grid-template-columns: repeat(auto-fill, var(--card-track)); justify-content: center; column-gap: var(--grid-gap);
-    max-width: var(--page-max); margin: 0 auto;
-}
-.page-tracks > * { grid-column: 1 / -1; }
-.collection-view-header {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    width: 100%;
-    margin: 0;
-    border-bottom: 2px solid var(--border);
-    padding: 10px 0;
-}
+/* The page starts a gap below the top bar (the head is in the bar). */
+#collection-view, #progress-view, #archive-view { padding-top: 24px; }
+:root[data-vp="narrow"] :is(#collection-view, #progress-view, #archive-view) { padding-top: 16px; }
 .btn-back-icon {
     background: none;
     border: none;
@@ -496,7 +534,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 
 .collection-card {
     background: var(--card-bg);
-    border: 1px solid var(--border);
+    border: 1px solid transparent; /* paper, like the cards */
     border-radius: 12px;
     padding: 30px;
     display: flex;
@@ -504,14 +542,14 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 1px 2px 8px var(--shadow);
+    box-shadow: var(--el-rest);
     transition: all 0.2s;
     min-height: 150px;
     min-width: 180px;
     overflow: hidden;
     position: relative;
 }
-.collection-card:hover { transform: translateY(-2px); box-shadow: 2px 4px 12px var(--shadow); }
+.collection-card:hover { box-shadow: var(--el-raise); }
 .collection-card:active { background: var(--accent); }
 .collection-card.dashed { border: 2px dashed var(--border); background: transparent; box-shadow: none; color: var(--secondary); }
 .collection-card.dashed:hover { background: var(--fill-hover); }
@@ -593,6 +631,7 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
    shows what it found: words in the collection as usual, the others dashed
    with Add on their edge, like the editor's buttons. */
 .bar-main.is-search .bar-actions { flex: 1; justify-content: flex-end; }
+.bar-main.has-head.is-search > .bar-actions { justify-self: stretch; } /* the search fills its side */
 /* The search is a .field (FIELDS); in the bar, on the card colour, and
    ringed while searching, since it is what the bar is doing. */
 .bar { --field-bg: var(--card-bg); }
@@ -923,6 +962,11 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 /* transform: a held card (touch) eases back when let go, as it eased in. */
 .card { transition: background-color .18s ease, border-color .18s ease, transform .2s ease-out; }
 .card:hover { background-color: var(--card-hover-bg); }
+/* Cards on screen are paper: no border (kept, transparent, so nothing
+   changes size), resting on the page; under the pointer a step higher, by
+   shadow only (no lift). Print keeps its own cards. */
+.canvas .card.ui-card-combined { border-color: transparent; box-shadow: 0 0 0 0 transparent, var(--el-rest); transition: background-color .18s ease, box-shadow .25s ease, transform .2s ease-out; }
+.canvas .card.ui-card-combined:not(.is-editing):hover { box-shadow: 0 0 0 0 transparent, var(--el-raise); }
 
 .card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
 
@@ -950,14 +994,38 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
   transition: filter .15s, transform .1s;
 }
 .btn:active { transform: scale(.97); }
-.btn-primary { background: var(--action); color: var(--on-action); box-shadow: 0 2px 4px var(--shadow); transition: all 0.2s; }
-.btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
-
-.btn-secondary { background: var(--accent); color: var(--primary); box-shadow: 0 1px 3px var(--shadow); transition: all 0.2s; outline: 1px solid var(--btn-edge, var(--line)); outline-offset: -1px; }
-/* Dark themes: a light outline would ring the button; a slightly lighter
-   shade of the button itself reads as its edge instead. */
-:is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --btn-edge: var(--btn-edge-dark); --danger-ink: #f0a493; --good-ink: #8fd3a6; }
-.btn-secondary:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
+/* Filled buttons, one way: a fill, its text colour, and the same 1px edge,
+   the fill itself 16% toward the text colour (darker in light themes,
+   lighter in dark ones). The edge is an inset shadow, not an outline:
+   the keyboard focus ring is the outline (it was hidden on the secondary
+   buttons, whose edge took it). Kinds: study (gold: Study), primary (teal:
+   Save, Done), create (light teal: Add, New collection), secondary (quiet),
+   cta (big study answers). */
+.btn-primary { --btn-fill: var(--action); color: var(--on-action); --btn-drop: 0 2px 4px var(--shadow); }
+.btn-study { --btn-fill: var(--study-fill); color: var(--on-study); --btn-drop: 0 2px 4px var(--shadow); }
+.btn-create { --btn-fill: var(--create-fill); color: var(--on-create); --btn-drop: 0 2px 4px var(--shadow); }
+.btn-secondary { --btn-fill: var(--accent); color: var(--primary); --btn-drop: 0 1px 3px var(--shadow); }
+.btn-cta { --btn-fill: var(--cta-bg); color: var(--on-cta); }
+:is(.btn-primary, .btn-study, .btn-create, .btn-secondary, .btn-cta) {
+  background: var(--btn-fill);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--btn-fill) 84%, var(--ink)), var(--btn-drop, 0 0 0 transparent);
+  transition: all 0.2s;
+}
+:is(.btn-primary, .btn-study, .btn-create, .btn-secondary):hover { filter: brightness(1.05); transform: translateY(-1px); --btn-drop: 0 3px 6px var(--shadow); }
+:is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --danger-ink: #f0a493; --good-ink: #8fd3a6; }
+/* Dark themes: shadows are black and stronger (cast toward light text they
+   would glow). */
+:is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) {
+  --shadow-tone: black;
+  --el-rest: 0 .5px 1px color-mix(in srgb, black 18%, transparent), 0 1px 2px color-mix(in srgb, black 15%, transparent), 0 3px 6px color-mix(in srgb, black 12%, transparent), 0 8px 14px color-mix(in srgb, black 8%, transparent);
+  --el-raise: 0 1px 2px color-mix(in srgb, black 20%, transparent), 0 3px 5px color-mix(in srgb, black 17%, transparent), 0 8px 12px color-mix(in srgb, black 13%, transparent), 0 16px 24px color-mix(in srgb, black 10%, transparent);
+  --el-over: 0 2px 3px color-mix(in srgb, black 24%, transparent), 0 7px 6px color-mix(in srgb, black 19%, transparent), 0 15px 12px color-mix(in srgb, black 15%, transparent), 0 26px 28px color-mix(in srgb, black 12%, transparent);
+}
+/* Themes without colours of their own for these (they would inherit the
+   default theme's): made from their own --warn and --action. Dark ones: a
+   light gold with dark text, like their main buttons. */
+:is([data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --study: color-mix(in srgb, var(--warn) 62%, white); --study-ink: color-mix(in srgb, var(--warn) 18%, black); --create: color-mix(in srgb, var(--action) 30%, var(--card-bg)); --create-ink: var(--ink); }
+:is([data-theme="aged-paper"], [data-theme="antique"], [data-theme="warm-sepia"]) { --create: color-mix(in srgb, var(--action) 18%, var(--card-bg)); --create-ink: var(--action); }
 
 .btn-icon-filled {
     width: 40px; height: 40px; border-radius: var(--radius); border: none;
@@ -1011,7 +1079,7 @@ dialog.overlay::backdrop { background: transparent; }
 .bar { background: var(--bar-bg); color: var(--on-bar); }
 
 /* ── MAIN ACTION IN THE BOTTOM BAR ─────────────── */
-.btn-cta { background: var(--cta-bg); color: var(--on-cta); }
+/* (.btn-cta: one of the filled kinds, with .btn-primary above) */
 
 /* ── LIGHT BARS (Linen, Linen Dark) ─────────────── */
 /* A bar's edge faces the canvas: below a bar on top, above one at the bottom. */
@@ -1562,8 +1630,10 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    only gain a dotted underline, solid when focused. */
 /* The editing ring is a shadow (a border would move things), and it fades in
    and out with the editor (is-open, added a frame after it is drawn). */
-.ui-card-combined.is-editing { cursor: default; box-shadow: 0 0 0 0 var(--focus), 0 1px 3px var(--shadow); transition: box-shadow .22s ease, background-color .18s ease; }
-.ui-card-combined.is-editing.is-open { box-shadow: 0 0 0 2px var(--focus), 0 12px 32px var(--shadow); }
+/* An open editor is an overlay: the focus ring and the highest shadow (the
+   same five layers as at rest, so the one fades into the other). */
+.ui-card-combined.is-editing { cursor: default; box-shadow: 0 0 0 0 var(--focus), var(--el-rest); transition: box-shadow .22s ease, background-color .18s ease; }
+.ui-card-combined.is-editing.is-open { box-shadow: 0 0 0 2px var(--focus), var(--el-over); }
 /* The card being edited doesn't lift on hover: it would shift under the pointer. */
 .ui-card-combined.is-editing:hover { transform: none; background-color: var(--card-bg); }
 /* Editable text (editor.ts): the card's own text elements, made editable, so
@@ -1573,18 +1643,22 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* The editing marks (underlines, checkboxes) come and go with the editor's
    open state (is-open, a frame after it is drawn, removed before it closes),
    so they draw in and fade out rather than snap. */
+/* The underline fades in and out in place (drawn across from the left, it
+   read as the field unrolling): its colour is a registered property, so the
+   gradient that paints it can transition. */
+@property --ce-ul { syntax: "<color>"; inherits: false; initial-value: transparent; }
 .is-editing .ce-text {
-  background-image: repeating-linear-gradient(90deg, var(--line) 0 4px, transparent 4px 7px);
-  background-size: 0 1px; background-position: left bottom; background-repeat: no-repeat;
-  transition: background-size .28s ease;
+  background-image: repeating-linear-gradient(90deg, var(--ce-ul) 0 4px, transparent 4px 7px);
+  background-size: 100% 1px; background-position: left bottom; background-repeat: no-repeat;
+  transition: --ce-ul .28s ease;
 }
-.is-editing.is-open .ce-text { background-size: 100% 1px; }
+.is-editing.is-open .ce-text { --ce-ul: var(--line); }
 .is-editing.is-open .ce-text:focus { background-image: linear-gradient(var(--focus), var(--focus)); background-size: 100% 2px; }
 .ce-text:empty::before { content: attr(data-placeholder); color: var(--label); opacity: .8; pointer-events: none; }
 /* Keep the whole editor clear of the top and bottom bars when scrolled to. */
 /* Scrolled into view clear of the sticky collection header and the bottom bar. */
-.ui-card-combined.is-editing { scroll-margin: 104px 0 44px; } /* below: room for the pill */
-:root:is([data-vp="narrow"], [data-vp="short"]) .ui-card-combined.is-editing { scroll-margin: 76px 0 40px; }
+.ui-card-combined.is-editing { scroll-margin: 24px 0 44px; } /* below: room for the pill */
+:root:is([data-vp="narrow"], [data-vp="short"]) .ui-card-combined.is-editing { scroll-margin: 16px 0 40px; }
 :root[data-vp="short"] .ui-card-combined.is-editing { scroll-margin-top: 12px; }
 .ce-pinyin-row { display: flex; align-items: center; gap: 6px; }
 /* Display and editor share their boxes: each shown field has the padding,
@@ -1695,7 +1769,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .ce-actions.ce-pill {
   position: absolute; left: 50%; bottom: 0; z-index: 20;
   display: flex; align-items: center; gap: 6px; padding: 5px; white-space: nowrap;
-  border: 1px solid var(--line); border-radius: 999px; background: var(--card-bg); box-shadow: 0 6px 18px var(--shadow);
+  border: 1px solid var(--line-faint); border-radius: 999px; background: var(--card-bg); box-shadow: var(--el-over); /* an overlay, like its editor */
   opacity: 0; pointer-events: none; transform: translate(-50%, calc(50% + 8px));
   transition: opacity .18s ease, transform .24s var(--vt-ease, ease-out);
 }
@@ -1888,20 +1962,16 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   .coll-date { grid-column: 1; font-size: .85rem; }
 }
 
-/* ── COLLECTION HEADER ────────────────────────── */
-.collection-view-header.ch {
-  display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; gap: 16px;
-  border-bottom: 1px solid var(--border); padding: 16px 0 14px;
-}
-.ch-side { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ch-right { justify-content: flex-end; }
-.ch-mid { text-align: center; min-width: 0; }
+/* ── PAGE HEAD (in the top bar: render.ts pageHead) ── */
+/* The same box shown and being edited (an inline block, so the edit
+   underline hugs the text): as a block when shown, it sat 1px lower. */
 .ch-title {
-  font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 2rem; line-height: 1.15;
-  color: var(--primary); margin: 0; cursor: pointer; letter-spacing: -0.01em;
+  font-family: var(--font-head); font-weight: var(--head-weight, 700); line-height: 1.15;
+  margin: 0; cursor: pointer; letter-spacing: -0.01em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: inline-block; max-width: 100%; vertical-align: top;
 }
-.ch-count { font-size: .9rem; color: var(--label); font-weight: 600; margin-top: 2px; }
+.ch-count { font-weight: 600; }
 .ch-btn { padding: 0 14px; gap: 6px; }
 /* A button's two labels in one cell: it is as wide as the wider, whichever
    shows, so swapping them (Edit ↔ Done) moves nothing. */
@@ -1910,18 +1980,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .btn-swap > .btn-label[hidden] { display: block; visibility: hidden; }
 .view-switch button { padding: 0 10px; }
 .ch-btn svg { flex-shrink: 0; }
-@media (max-width: 600px) {
-  /* Phones: one row, back | title and count | actions */
-  .collection-view-header.ch { gap: 8px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "left mid right"; padding: 10px 0; }
-  .ch-left { grid-area: left; } .ch-right { grid-area: right; } .ch-mid { grid-area: mid; }
-  .ch-btn { padding: 0 10px; }
-  .ch-btn :is(.btn-label, .btn-swap) { display: none; } /* icons only */
-  .ch-title { font-size: 1.3rem; }
-  .ch-count { font-size: .8rem; }
-}
-/* Short screens (phone in landscape, keyboard up): the header scrolls away
-   with the cards instead of staying, and the bars get thinner. */
-:root[data-vp="short"] .collection-head { position: static; }
+/* Short screens (phone in landscape, keyboard up): the bars get thinner. */
 :root[data-vp="short"] .bar { min-height: 44px; }
 /* While typing on a small screen, the bar at the bottom makes room for the
    keyboard: the main bar on phones, the secondary one on a short screen. */
@@ -2281,12 +2340,9 @@ back already landscape */
    same card can glide, fade in or fade out (and a row can open into its
    editor) in either view. */
 :root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
-/* The collection's sticky header stays above cards moving under it (as
-   part of the page it would be drawn beneath them). */
-:root:is([data-nav="cards"], [data-nav="edit"]) .collection-view-header { view-transition-name: collection-head; }
-:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-group(collection-head) { z-index: 99; animation: none; }
-:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-old(collection-head) { animation: none; opacity: 0; }
-:root:is([data-nav="cards"], [data-nav="edit"])::view-transition-new(collection-head) { animation: none; }
+/* ...unless the page's edge cuts it (transitions.ts markCut): its layer
+   would be drawn whole, above the bars. */
+:root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .vt-cut { view-transition-name: none; }
 /* The list's frame resizes smoothly underneath its rows. */
 :root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .list-table { view-transition-name: card-list; }
 
@@ -2328,7 +2384,8 @@ back already landscape */
 <div class="app">
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
   <header class="bar bar-main" id="bar-main">
-    <button type="button" class="bar-logo" onclick="window.showStartView()" title="Collections">Chinese Cards</button>
+    <div class="bar-nav" id="bar-main-nav"></div>
+    <div class="bar-head" id="bar-main-head"></div>
     <div class="bar-actions thumb-bar" id="bar-main-actions"></div>
   </header>
 
@@ -2346,7 +2403,6 @@ back already landscape */
 
     <!-- ARCHIVE VIEW: List of archived collections -->
     <section id="archive-view" class="view-section" style="display:none; position: relative; min-height: 400px;">
-      <h2 class="section-title">Archived collections</h2>
       <div class="collections-grid" id="archived-collections-grid"></div>
     </section>
 
@@ -2354,23 +2410,25 @@ back already landscape */
 
     <!-- PROGRESS VIEW: answers per day, words by how well known (progress.ts) -->
     <section id="progress-view" class="view-section" style="display:none;">
-      <div class="section-head"><h2 class="section-title">Progress</h2></div>
       <div class="progress-body" id="progress-body"></div>
     </section>
 
     <!-- COLLECTION VIEW: Items in specific collection -->
     <section id="collection-view" class="view-section" style="display:none;">
       <!-- drawn by render.ts drawMyCards -->
-      <div class="collection-head"><div class="page-tracks"><div class="collection-view-header"></div></div></div>
       <div class="cards-grid" id="my-cards-grid"></div>
     </section>
   </main>
 
   <!-- SECONDARY BAR: Settings, Print, view switches (bars.ts). Bottom on desktop, top on phones. -->
   <nav class="bar bar-secondary" id="bar-secondary" aria-label="Settings and view">
+    <div class="bar-nav" id="bar-secondary-nav"></div>
+    <div class="bar-head" id="bar-secondary-head"></div>
     <div class="bar-group" id="bar-secondary-start"></div>
     <div class="bar-group bar-group-end" id="bar-secondary-end"></div>
   </nav>
+  <!-- The secondary bar's buttons on a phone, under ⋯ (bars.ts) -->
+  <div class="more-menu" id="bar-more-menu" popover aria-label="More"></div>
 
   <style>
 
