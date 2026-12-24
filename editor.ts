@@ -530,9 +530,9 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     // where a keyboard won't pop up over it.
     setTimeout(() => {
         const ed = currentEditor()
-        // Scroll only if the editor's top is hidden (under the sticky header,
-        // or above the screen); a card tapped in view stays where it is.
-        const head = document.querySelector(".collection-view-header")?.getBoundingClientRect().bottom ?? 0
+        // Scroll only if the editor's top is hidden (above the page's top,
+        // under the top bar); a card tapped in view stays where it is.
+        const head = document.getElementById("main-canvas")?.getBoundingClientRect().top ?? 0
         const top = ed?.getBoundingClientRect().top ?? 0
         if (ed && top < head) window.scrollBy({ top: top - head - 12, behavior: "smooth" })
         // A row's editor lies over the rows below and may reach past the

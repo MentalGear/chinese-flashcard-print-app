@@ -9,7 +9,7 @@
 import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
-import { viewSwitchHtml } from "./render.ts"
+import { pageHead, viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF, esc } from "./ui.ts"
 import { addedCount } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
@@ -20,6 +20,7 @@ import { whenText } from "./study.ts"
 const svg = (paths: string, size = 18) =>
     `<svg class="bar-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
 const ICON_PLUS = svg(`<path d="M12 5v14M5 12h14"/>`)
+const ICON_MORE = `<svg class="bar-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>`
 const ICON_GEAR = svg(
     `<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`,
 )
@@ -39,6 +40,9 @@ interface Btn {
     attrs?: string
     id?: string
     primary?: boolean
+    /** study: gold, the main action (Study). create: light teal, the
+     *  second one (Add, New collection). */
+    kind?: "study" | "create"
     extra?: string
     title?: string
     cls?: string
@@ -46,7 +50,7 @@ interface Btn {
 // A bar button: icon and label. Where a bar shows icons only (the secondary
 // bar on phones), the label stays for screen readers.
 const button = (b: Btn) =>
-    `<button type="button" class="btn ${b.primary ? "btn-primary" : "btn-secondary"} bar-btn${b.cls ? " " + b.cls : ""}" ${b.id ? `id="${b.id}"` : ""} ${b.onclick ? `onclick="${b.onclick}"` : ""} ${b.attrs ?? ""} title="${b.title ?? b.label}">${b.icon ?? ""}<span class="bar-label">${b.label}</span>${b.extra ?? ""}</button>`
+    `<button type="button" class="btn ${b.kind === "study" ? "btn-study" : b.kind === "create" ? "btn-create" : b.primary ? "btn-primary" : "btn-secondary"} bar-btn${b.cls ? " " + b.cls : ""}" ${b.id ? `id="${b.id}"` : ""} ${b.onclick ? `onclick="${b.onclick}"` : ""} ${b.attrs ?? ""} title="${b.title ?? b.label}">${b.icon ?? ""}<span class="bar-label">${b.label}</span>${b.extra ?? ""}</button>`
 
 /** What Study will bring now (the badge's count, studyOutlook), then what
  *  comes due by tomorrow and this week (its tooltip). */
@@ -64,7 +68,7 @@ function studyTitle(cards: any[], what: string): string {
 function hanziToggleHtml(): string {
     const book = document.documentElement.style.getPropertyValue("--font-chinese").includes("book")
     const label = book ? "Hanzi style: Book. Switch to Clean" : "Hanzi style: Clean. Switch to Book"
-    return `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-font-toggle" onclick="window.cycleChineseFont()" title="${label}" aria-label="${label}"><span class="bar-hanzi" aria-hidden="true">字</span></button>`
+    return `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-font-toggle" onclick="window.cycleChineseFont()" title="${label}" aria-label="${label}" data-menu-label="Hanzi style: ${book ? "Book" : "Clean"}"><span class="bar-hanzi" aria-hidden="true">字</span></button>`
 }
 
 const settingsButton = () => button({ id: "btn-settings", label: "Settings", icon: ICON_GEAR, onclick: "window.toggleSettingsModal()", attrs: 'aria-haspopup="dialog"' })
@@ -84,7 +88,8 @@ function searchBarHtml(): string {
 const doneLabel = (n: number) => `Done${n ? `<span class="study-badge search-added" aria-hidden="true">+${n}</span>` : ""}`
 const doneName = (n: number) => (n ? `Done, ${n} added` : "Done")
 
-function mainActions(): string {
+const SEP = `<span class="bar-sep" aria-hidden="true"></span>`
+function mainActions(edit = ""): string {
     const v = app.currentView
     if (v === "collection" && app.searching) return searchBarHtml()
     if (v === "collection" && app.printSelectionMode)
@@ -93,23 +98,28 @@ function mainActions(): string {
             button({ id: "btn-confirm-pdf", label: "Save PDF", onclick: "window.confirmPrintSelection('pdf')", attrs: "disabled" }) +
             button({ id: "btn-confirm-print", label: "Choose cards to print", primary: true, onclick: "window.confirmPrintSelection('print')", attrs: "disabled", cls: "print-only-item" })
         )
-    // Editing the collection: Cancel and Done are in its header, in place of
-    // Collections and Edit; the bar holds what can be done to the collection.
+    // Editing the collection: Cancel is in the way back's place, Done in Edit's
+    // (the bar's end; on a phone, in the top bar); the rest of the bar holds
+    // what can be done to the collection.
     if (v === "collection" && app.editingCollection)
         return (
             button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
-            button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" })
+            button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" }) +
+            (edit ? SEP + edit : "")
         )
     if (v === "collection")
         return (
-            button({ id: "btn-study", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() }) +
-            button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, primary: true, onclick: "window.openAddModal()", title: "Add cards" })
+            button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() }) +
+            button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" }) +
+            // Edit last, at the bar's end, where Done takes its place: as wide
+            // either way (.btn-swap), so it never moves.
+            (edit ? SEP + edit : "")
         )
     if (v === "start" || v === "progress") {
         const any = Object.values(app.collections).some((c: any) => c.cards.length)
-        const study = button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, primary: true, onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" })
+        const study = button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" })
         if (v === "progress") return study
-        return study + button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, primary: true, onclick: "window.newCollection()" })
+        return study + button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, kind: "create", onclick: "window.newCollection()" })
     }
     return ""
 }
@@ -121,7 +131,7 @@ function secondaryActions(): { start: string; end: string } {
     if (v === "collection") {
         const hidden = getMyCards().filter((c: any) => c.hidden && !isPendingDelete(c.id)).length
         const eye = hidden
-            ? `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${app.showHiddenCards ? " toggle-active" : ""}" id="btn-toggle-hidden" onclick="window.toggleShowHidden()" aria-pressed="${app.showHiddenCards}" title="${app.showHiddenCards ? "Back to the cards in use" : `Show the ${hidden} hidden ${hidden === 1 ? "card" : "cards"}`}" aria-label="Show hidden cards">${app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF}</button>`
+            ? `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${app.showHiddenCards ? " toggle-active" : ""}" id="btn-toggle-hidden" onclick="window.toggleShowHidden()" aria-pressed="${app.showHiddenCards}" title="${app.showHiddenCards ? "Back to the cards in use" : `Show the ${hidden} hidden ${hidden === 1 ? "card" : "cards"}`}" aria-label="Show hidden cards" data-menu-label="${app.showHiddenCards ? "Cards in use" : `Hidden cards (${hidden})`}">${app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF}</button>`
             : ""
         // Words you struggle with: a switch to show only them, with their count.
         const struggling = getMyCards().filter((c: any) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length
@@ -143,26 +153,37 @@ function secondaryActions(): { start: string; end: string } {
             end: struggle + eye + viewSwitchHtml() + hanziToggleHtml(),
         }
     }
-    const back = button({ id: "btn-topbar-nav", label: "Collections", icon: ICON_ARROW_LEFT, onclick: "window.showStartView()" })
-    if (v === "archive") return { start, end: back + viewSwitchHtml() }
-    if (v === "progress") return { start, end: back }
+    // The way back is in the top bar's left, as on every page (pageHead).
+    if (v === "archive") return { start, end: viewSwitchHtml() }
+    if (v === "progress") return { start, end: "" }
     return {
         start: start + button({ id: "btn-progress", label: "Progress", icon: ICON_CHART, onclick: "window.showProgressView()" }),
         end:
             button({ id: "btn-topbar-nav", label: "Archive", icon: ICON_ARCHIVE, onclick: "window.showArchiveView()" }) +
             // Progress on each collection: its due count and strength bar (progress.ts).
-            `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${tileProgressOn() ? " toggle-active" : ""}" id="btn-tile-progress" onclick="window.toggleTileProgress()" aria-pressed="${tileProgressOn()}" title="${tileProgressOn() ? "Hide progress on collections" : "Show progress on each collection"}" aria-label="Progress on each collection">${ICON_STRENGTH}</button>` +
+            `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${tileProgressOn() ? " toggle-active" : ""}" id="btn-tile-progress" onclick="window.toggleTileProgress()" aria-pressed="${tileProgressOn()}" title="${tileProgressOn() ? "Hide progress on collections" : "Show progress on each collection"}" aria-label="Progress on each collection" data-menu-label="Progress on each collection">${ICON_STRENGTH}</button>` +
             viewSwitchHtml(),
     }
 }
 
 /** Draws both bars for the current screen and state. */
 /** Puts new contents in a bar's group. When its buttons change (not just a
- *  count or a label), the old ones fade out where they were while the new
- *  ones fade in, so a bar never snaps from one set of actions to another. */
+ *  count or a label), the old ones fade out where they were, over the new
+ *  ones, so a bar never snaps from one set of actions to another. */
 const BAR_SWAP_MS = 180
 const buttonsKey = (el: Element) => [...el.querySelectorAll("button, select, input")].map((b) => b.id || b.getAttribute("data-col-action") || b.getAttribute("onclick") || b.className).join("|")
-function swapContent(group: HTMLElement, html: string) {
+// HTML as the browser writes it back (a self-closed <path/> comes back as
+// <path></path>), so unchanged contents compare equal and are left alone:
+// compared as written, every redraw replaced every button, even one being
+// clicked (a ⋯ replaced mid-click never opened its menu).
+let tpl: HTMLTemplateElement | undefined
+const normal = (html: string) => {
+    tpl ??= document.createElement("template")
+    tpl.innerHTML = html
+    return tpl.innerHTML
+}
+function swapContent(group: HTMLElement, raw: string) {
+    const html = normal(raw)
     if (group.innerHTML === html) return
     const before = buttonsKey(group)
     const old = group.cloneNode(true) as HTMLElement
@@ -187,16 +208,49 @@ function swapContent(group: HTMLElement, html: string) {
     const gone = () => old.remove()
     old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: BAR_SWAP_MS, easing: "ease-in" }).finished.then(gone, gone)
     setTimeout(gone, BAR_SWAP_MS + 120)
-    group.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BAR_SWAP_MS, easing: "ease-out", delay: BAR_SWAP_MS / 3, fill: "backwards" })
+    // The new buttons are never animated themselves: Chrome's hit-testing of
+    // a group under an opacity animation went stale when the group was
+    // redrawn mid-fade, and its buttons stopped taking clicks for good. The
+    // old ones, on the bar's own background, fade off over them instead.
+}
+
+const isNarrow = () => document.documentElement.dataset.vp === "narrow"
+// A head slot: the collection's name being edited is never redrawn (what was
+// typed would be lost), only its count.
+function setHead(slot: HTMLElement, html: string) {
+    if (slot.querySelector("#collection-title-input") && html.includes('id="collection-title-input"')) {
+        const n = slot.querySelector("#card-count"), fresh = /id="card-count">([^<]*)</.exec(html)?.[1]
+        if (n && fresh !== undefined && n.textContent !== fresh) n.textContent = fresh
+        return
+    }
+    if (slot.innerHTML !== normal(html)) slot.innerHTML = html
 }
 
 export function renderBars() {
     const main = document.getElementById("bar-main-actions")
     const start = document.getElementById("bar-secondary-start")
     const end = document.getElementById("bar-secondary-end")
-    if (!main || !start || !end) return
+    const barMain = document.getElementById("bar-main"), barSec = document.getElementById("bar-secondary")
+    const menu = document.getElementById("bar-more-menu")
+    const slots = ["bar-main-nav", "bar-main-head", "bar-secondary-nav", "bar-secondary-head"].map((id) => document.getElementById(id))
+    if (!main || !start || !end || !barMain || !barSec || !menu || slots.some((s) => !s)) return
+    const [navM, headM, navS, headS] = slots as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
     const searching = app.currentView === "collection" && app.searching
-    document.getElementById("bar-main")?.classList.toggle("is-search", searching)
+    barMain.classList.toggle("is-search", searching)
+    // One top bar: the page's way back, its title and its actions. On top
+    // is the main bar, on a phone the secondary one (data-vp="narrow"), whose
+    // own buttons then go in its ⋯ menu.
+    const narrow = isNarrow()
+    const head = pageHead()
+    // While searching, the title and its count stay (the count is how added
+    // words show); the way back goes (Done ends the search).
+    const mainHead = !narrow
+    swapContent(navM, mainHead && !searching ? head.nav : "")
+    setHead(headM, mainHead ? head.head : "")
+    swapContent(navS, narrow ? head.nav : "")
+    setHead(headS, narrow ? head.head : "")
+    barMain.classList.toggle("has-head", mainHead)
+    barSec.classList.toggle("has-head", narrow)
     // Searching with the field already there: only Done's count changes, so
     // the field keeps its text, caret and keyboard.
     const done = document.getElementById("search-page-done")
@@ -205,12 +259,36 @@ export function renderBars() {
         done.setAttribute("aria-label", doneName(addedCount()))
         done.title = doneName(addedCount())
     }
-    else swapContent(main, mainActions())
+    else swapContent(main, mainActions(narrow ? "" : head.edit))
     const sec = secondaryActions()
-    swapContent(start, sec.start)
-    swapContent(end, sec.end)
+    if (narrow) {
+        swapContent(start, "")
+        swapContent(end, head.edit + `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-more" popovertarget="bar-more-menu" title="More" aria-label="More: settings, print and view">${ICON_MORE}</button>`)
+        const items = normal(sec.start + sec.end)
+        if (menu.innerHTML !== items) menu.innerHTML = items
+    } else {
+        swapContent(start, sec.start)
+        swapContent(end, sec.end)
+        if (menu.innerHTML) { menu.innerHTML = ""; (menu as any).hidePopover?.() }
+    }
     if (app.printSelectionMode) updatePrintSelectionButton()
     refreshOutlookWhenDue()
+}
+
+// The ⋯ menu (phones): opens under its button, and closes once something in
+// it is chosen.
+if (typeof document !== "undefined") {
+    const menu = document.getElementById("bar-more-menu")
+    menu?.addEventListener("beforetoggle", (e: any) => {
+        if (e.newState !== "open") return
+        const r = document.getElementById("btn-more")?.getBoundingClientRect()
+        if (r) Object.assign(menu.style, { top: `${r.bottom + 6}px`, right: `${Math.max(8, innerWidth - r.right)}px` })
+    })
+    menu?.addEventListener("click", (e) => {
+        if ((e.target as HTMLElement).closest("button")) setTimeout(() => (menu as any).hidePopover?.(), 0)
+    })
+    // The layout changed between phone and wider: the top bar is the other one.
+    new MutationObserver(() => renderBars()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-vp"] })
 }
 ;(window as any).renderBars = renderBars
 

@@ -451,11 +451,35 @@ export function cardCountText(): string {
     return hidden > 0 ? `${plural(total, "card", "cards")} (${hidden} hidden)` : plural(total, "card", "cards")
 }
 
+// The page's head, drawn in the top bar (bars.ts): its way back (always on
+// the left, named for where it goes), its title, and on a collection its
+// Edit / Done. One layout in both modes, so editing moves nothing: each
+// button swaps icon and label in place, holding both labels (the other
+// invisible) so it is as wide as the wider (.btn-swap).
+const swapLabels = (on: boolean, a: string, b: string) =>
+    `<span class="btn-swap"><span class="btn-label"${on ? "" : " hidden"}>${a}</span><span class="btn-label"${on ? " hidden" : ""}>${b}</span></span>`
+export function pageHead(): { nav: string; head: string; edit: string } {
+    const v = app.currentView
+    if (v === "collection") {
+        const ed = app.editingCollection
+        return {
+            nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" onclick="${ed ? "window.finishCollectionEditing(false)" : "window.showStartView()"}" title="${ed ? "Cancel changes" : "Back to collections"}" aria-label="${ed ? "Cancel changes" : "Back to collections"}">${ed ? ICON_X : ICON_ARROW_LEFT}${swapLabels(!ed, "Collections", "Cancel")}</button>`,
+            head: `<div class="ch-mid">${ed ? `<h1 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h1>` : `<h1 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h1>`}<div class="ch-count" id="card-count">${cardCountText()}</div></div>`,
+            edit: `<button type="button" class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} bar-btn ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}" aria-label="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swapLabels(!ed, "Edit", "Done")}</button>`,
+        }
+    }
+    if (v === "progress" || v === "archive")
+        return {
+            nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" id="btn-topbar-nav" onclick="window.showStartView()" title="Back to collections" aria-label="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>`,
+            head: `<div class="ch-mid"><h1 class="ch-title">${v === "progress" ? "Progress" : "Archive"}</h1></div>`,
+            edit: "",
+        }
+    // Home: nothing to go back to; the app's name in the way back's place.
+    return { nav: `<button type="button" class="bar-logo" onclick="window.showStartView()" title="Collections">Chinese Cards</button>`, head: "", edit: "" }
+}
+
 function drawMyCards() {
     const grid = document.getElementById("my-cards-grid")
-    const header = document.querySelector(
-        "#collection-view .collection-view-header",
-    )
 
     const rawCards = [...getMyCards()].sort(
         (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
@@ -475,33 +499,6 @@ function drawMyCards() {
             app.showStruggling = false
             myCards = rawCards
         }
-    }
-
-    if (header) {
-        const countText = cardCountText()
-
-        header.classList.add("ch")
-        // Study, Print and the view switches are in the bars (bars.ts); the
-        // header is the collection itself: back, its name, and Edit / Done.
-        // One layout in both modes, so editing moves nothing: the same three
-        // slots, each button swapping its icon and label in place. A button
-        // holds both its labels (the other one invisible), so it is as wide
-        // as the wider of them either way (.btn-swap).
-        const ed = app.editingCollection
-        const swap = (on: boolean, a: string, b: string) =>
-            `<span class="btn-swap"><span class="btn-label"${on ? "" : " hidden"}>${a}</span><span class="btn-label"${on ? " hidden" : ""}>${b}</span></span>`
-        header.innerHTML = `
-            <div class="ch-side ch-left">
-                <button class="btn btn-secondary ch-btn ch-back" onclick="${ed ? "window.finishCollectionEditing(false)" : "window.showStartView()"}" title="${ed ? "Cancel changes" : "Back to collections"}">${ed ? ICON_X : ICON_ARROW_LEFT}${swap(!ed, "Collections", "Cancel")}</button>
-            </div>
-            <div class="ch-mid">
-                ${ed ? `<h2 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h2>` : `<h2 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h2>`}
-                <div class="ch-count" id="card-count">${countText}</div>
-            </div>
-            <div class="ch-side ch-right">
-                <button class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swap(!ed, "Edit", "Done")}</button>
-            </div>
-        `
     }
 
     renderBars()

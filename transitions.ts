@@ -29,6 +29,25 @@ export function animateCards(update: () => void) {
 let running: { skipTransition?: () => void } | null = null
 onOverlayOpen(() => running?.skipTransition?.())
 
+// The cards (and rows) that carry a transition name, and which of them the
+// page's edge cuts (or that were cut in the state before): marked .vt-cut,
+// which takes their name away (index.html).
+function markCut(cut: Set<string>) {
+    const page = document.getElementById("main-canvas")?.getBoundingClientRect()
+    if (!page) return
+    for (const el of document.querySelectorAll<HTMLElement>("#my-cards-grid :is(.card-wrapper, .cl-row, .cl-editor)")) {
+        const name = el.style.getPropertyValue("--vt-name").trim()
+        if (!name) continue
+        // its pill can reach past its edge; a hidden one has no box
+        const r = el.getBoundingClientRect()
+        if (!r.height) continue
+        const pill = el.querySelector(".ce-pill")?.getBoundingClientRect()
+        const top = Math.min(r.top, pill?.top ?? r.top), bottom = Math.max(r.bottom, pill?.height ? pill.bottom : r.bottom)
+        if (top < page.top - 0.5 || bottom > page.bottom + 0.5) cut.add(name)
+        if (cut.has(name)) el.classList.add("vt-cut")
+    }
+}
+
 export function runTransition(update: () => void, kind: TransitionKind) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -38,11 +57,27 @@ export function runTransition(update: () => void, kind: TransitionKind) {
         return
     }
     root.dataset.nav = kind
+    // Cards move as layers of their own only when wholly inside the page:
+    // a transition's layers are drawn above everything, unclipped, so a card
+    // half under a bar showed over it whole (browsers that don't honour the
+    // bars' z-index on their layers drew it above them too). One cut by the
+    // page's edge stays in the page's snapshot, clipped like the card; it
+    // fades with the page instead of moving.
+    const cut = kind === "cards" || kind === "edit" ? new Set<string>() : null
+    if (cut) markCut(cut)
     const done = () => {
         delete root.dataset.nav
+        if (cut) document.querySelectorAll(".vt-cut").forEach((el) => el.classList.remove("vt-cut"))
     }
     try {
-        const t = (document as any).startViewTransition(update)
+        const t = (document as any).startViewTransition(
+            cut
+                ? () => {
+                      update()
+                      markCut(cut) // the new state: cut before or now
+                  }
+                : update,
+        )
         running = t
         t.ready?.catch(() => {})
         t.updateCallbackDone?.catch(() => {})
