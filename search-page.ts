@@ -6,7 +6,7 @@
 // its edge. Add puts it in the collection at once (it turns solid, with
 // Undo); Done, Escape or leaving the page ends the search.
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
-import { app, getMyCards } from "./state.ts"
+import { app, getMyCards, listShown } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult } from "./render.ts"
@@ -14,17 +14,18 @@ import { runTransition } from "./transitions.ts"
 import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
 import { wordKey } from "./memory.ts"
+import { newCardMeanings } from "./meanings.ts"
 
 export const SEARCH_DELAY_MS = 250
 const MAX_RESULTS = 60
 let inputTimer: ReturnType<typeof setTimeout> | undefined
 
-/** Adds a word as a card the way the search always has: up to five
- *  meanings, "(...)" when there are more. */
+/** A word as a card: its main meanings on its face, chosen (so editing it
+ *  later never brings in one that wasn't showing), and the dictionary's
+ *  minor ones behind its "…" chip (meanings.ts newCardMeanings). */
 function cardFor(e: Entry): any {
-    let english = e.definitions.slice(0, 5).join("; ")
-    if (e.definitions.length > 5) english += " (...)"
-    return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, english, hsk: e.hsk, addedAt: Date.now() }
+    const { ownMeanings, ...meanings } = newCardMeanings(e.definitions)
+    return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, ...meanings, hsk: e.hsk, addedAt: Date.now() }
 }
 
 // The dictionary searches in its worker. The page shows the last results it
@@ -74,7 +75,7 @@ function resultHtml(e: any): string {
     const mine = inCollection(e)
     const result: SearchResult = { state: mine ? (app.searchAdded.has(mine.id) ? "added" : "in") : "ghost", key }
     const card = mine ?? { ...cardFor(e), id: `sr-${key}` }
-    return app.collectionListView ? cardListHtml(card, result) : cardHtml(card, "both", { result })
+    return listShown() ? cardListHtml(card, result) : cardHtml(card, "both", { result })
 }
 
 const note = (title: string, text: string) => `<div class="search-empty sr-note-block"><p class="search-empty-title">${title}</p><p>${text}</p></div>`
@@ -95,7 +96,7 @@ export function searchPageHtml(): string {
         return note(`No words found for “${esc(app.searchTerm.trim())}”${where}`, "Try English, pinyin without tones, or fewer letters.")
     }
     const rows = list.map(resultHtml).join("")
-    return app.collectionListView ? `<div class="list-table sr-list">${rows}</div>` : rows
+    return listShown() ? `<div class="list-table sr-list">${rows}</div>` : rows
 }
 
 // Only the one result changes after Add or Undo, so the others stay put
@@ -156,6 +157,9 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        // A phone shows one card a screen but about seven rows: results are
+        // rows there, whatever the collection shows (its switch says so).
+        app.searchView = document.documentElement.dataset.vp === "narrow" ? "list" : null
         renderMyCards()
     }, "swap")
     setTimeout(() => document.getElementById("search-page-input")?.focus(), 60)
@@ -173,6 +177,7 @@ export function endSearch(animate = true) {
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        app.searchView = null // the collection's own view again
         results = null
         asking = ""
         if (app.currentView === "collection") renderMyCards()

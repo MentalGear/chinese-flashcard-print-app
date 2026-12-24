@@ -497,7 +497,9 @@ export function renderPrintPreview() {
     const byId = new Map(getMyCards().map((c: any) => [String(c.id), c]))
     const cut = fit.cut.map((id) => byId.get(id)).filter(Boolean)
     const smaller = fit.smaller.map((id) => byId.get(id)).filter(Boolean)
-    const shown = cut[0] ?? held[0] ?? smaller[0]
+    // None: the back with the least room left, so the preview shows the
+    // card that needs the most (not just the first).
+    const shown = cut[0] ?? held[0] ?? smaller[0] ?? (fit.fullest ? byId.get(fit.fullest) : undefined)
     if (shown) draw(shown)
     carryOver()
     void print.offsetWidth // the old size is drawn before the new one is set

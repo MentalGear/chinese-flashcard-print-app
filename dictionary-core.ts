@@ -2,6 +2,7 @@
 // the dictionary worker (dictionary-worker.ts), so the 9 MB dictionary is
 // parsed and searched off the page's main thread; the unit tests run it
 // directly. Nothing here touches the DOM.
+import { officialHsk } from "./hsk.ts"
 
 /** An entry as the app uses it. `id` is the entry's place in this build of
  *  the dictionary: good for telling entries apart during a session, never
@@ -29,9 +30,12 @@ export function makeDict(raw: Raw[], statsOf: (e: Raw) => Stats): Dict {
     return { raw, stats: raw.map(statsOf), bySpelling }
 }
 
+/** The official level (hsk.ts): the dictionary's own is a guess for words
+ *  not on the lists. */
+const levelOf = (d: Dict, i: number) => officialHsk(d.raw[i]!.simp)
 export const entryOf = (d: Dict, i: number): Entry => {
     const e = d.raw[i]!
-    const hsk = d.stats[i]?.hskLevel
+    const hsk = levelOf(d, i)
     return { id: i, simp: e.simp, trad: e.trad, pinyin: e.pinyin, definitions: e.definitions, ...(hsk ? { hsk } : {}) }
 }
 
@@ -49,9 +53,19 @@ export function pickEntry<E extends { definitions: string[] }>(same: E[], shownM
 
 const escapeRe = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")
 
-/** Words to add: matches in characters, pinyin or meanings, best first.
- *  Only HSK words (levels 1–6), written in characters; `hsk` narrows to one
- *  level. The word pattern is compiled once per search, not per entry. */
+// A form that points at another word: an erhua or other variant, or a
+// cross-reference. The word it points at is the one to learn first.
+const VARIANT = /^(erhua |old |archaic |japanese |ancient |erroneous )?variant of\b|^see (also )?[\u3400-\u9fff]|^abbr\. (for|of)\b/i
+const isVariant = (e: Raw) => e.definitions.length > 0 && e.definitions.every((d) => VARIANT.test(d.trim()))
+
+/** Words to add: matches in characters, pinyin or meanings, the everyday
+ *  word first. Words written in HSK characters (levels 1–6) are searched;
+ *  `hsk` narrows to words on that official list (hsk.ts), the same rule the
+ *  cards' badges follow. Ranking: how well the term matches, then whether
+ *  the word is on the official lists (lower levels first) and how common it
+ *  is in speech (SUBTLEX-CH film subtitles), shorter words first; a variant
+ *  (小菜儿, erhua of 小菜) or a cross-reference comes after the word itself.
+ *  The word pattern is compiled once per search, not per entry. */
 export function search(d: Dict, term: string, hsk: number | "all", limit: number): Entry[] {
     term = term.trim().toLowerCase()
     if (!term) return []
@@ -60,23 +74,30 @@ export function search(d: Dict, term: string, hsk: number | "all", limit: number
     const isWhole = (s: string | undefined) => !!s && whole.test(s)
     const scored: { i: number; score: number }[] = []
     d.raw.forEach((e, i) => {
-        const level = d.stats[i]?.hskLevel
-        if (!level || level > 6 || (hsk !== "all" && level !== hsk)) return
+        const chars = d.stats[i]?.hskLevel // its hardest character's level
+        const official = levelOf(d, i)
+        if (hsk !== "all" ? official !== hsk : !official && (!chars || chars > 6)) return
         if (/[a-zA-Z]/.test(e.simp)) return
         if (!(e.definitions.some(has) || has(e.simp) || has(e.trad) || has(e.searchablePinyin) || has(e.pinyinTones) || has(e.pinyin))) return
-        let relevance = 0
-        if (e.simp.toLowerCase() === term || e.trad.toLowerCase() === term) relevance += 500
-        if (isWhole(e.simp) || isWhole(e.trad)) relevance += 200
-        if (isWhole(e.searchablePinyin) || isWhole(e.pinyinTones)) relevance += 100
+        // How well it matches, in tiers: the term is the word, its reading or
+        // one of its meanings (3); a whole word in a meaning (2); part of one
+        // (1). Within a tier, the everyday word first.
+        let tier = 0
+        let place = 0 // the earlier the meaning it matches, the more it is what the word means
+        if (e.simp.toLowerCase() === term || e.trad.toLowerCase() === term) tier = 4
+        else if (isWhole(e.simp) || isWhole(e.trad) || isWhole(e.searchablePinyin) || isWhole(e.pinyinTones)) tier = 3
         e.definitions.forEach((def, k) => {
-            const low = def.toLowerCase()
-            if (low === term) relevance += 300 / (k + 1)
-            else if (isWhole(def)) relevance += 50 / (k + 1)
-            else if (low.includes(term)) relevance += 10 / (k + 1)
+            // "how much?" is "how much": CEDICT marks a question word with "?".
+            const low = def.toLowerCase().trim()
+            const t = low.replace(/[?!.]+$/, "") === term ? 3 : isWhole(def) ? 2 : low.includes(term) ? 1 : 0
+            if (t > tier) [tier, place] = [t, 0]
+            if (t === tier && t) place = Math.max(place, 120 / (k + 1) + (t === 3 && low.endsWith("?") ? 25 : 0))
         })
-        // Common words first, and shorter ones.
-        const commonality = (7 - level) * 10 + Math.log10((d.stats[i]?.movieWordCount || 0) + 1) * 5
-        scored.push({ i, score: relevance + commonality - e.simp.length * 15 })
+        if (!tier) tier = 1 // pinyin or characters in part
+        const listed = official ? 100 + (7 - official) * 10 : 0
+        const common = Math.log10((d.stats[i]?.movieWordCount || 0) + 1) * 15
+        const variant = isVariant(e) ? 150 : 0
+        scored.push({ i, score: tier * 1000 + place + listed + common - variant - e.simp.length * 15 })
     })
     return scored
         .sort((a, b) => b.score - a.score)
@@ -84,14 +105,14 @@ export function search(d: Dict, term: string, hsk: number | "all", limit: number
         .map(({ i }) => entryOf(d, i))
 }
 
-/** Words for a quiz's wrong answers: the same length as `simp`, at an HSK
- *  level (any HSK word when none), in random order, up to `n`. */
+/** Words for a quiz's wrong answers: the same length as `simp`, on an
+ *  official HSK list (that level, or any), in random order, up to `n`. */
 export function pool(d: Dict, simp: string, hsk: number | undefined, n: number): Entry[] {
     const out: number[] = []
     d.raw.forEach((e, i) => {
         if (e.simp.length !== simp.length || e.simp === simp) return
-        const level = d.stats[i]?.hskLevel
-        if (!level || level > 6 || (hsk && level !== hsk)) return
+        const level = levelOf(d, i) // official words only, as distractors
+        if (!level || (hsk && level !== hsk)) return
         out.push(i)
     })
     for (let k = out.length - 1; k > 0; k--) {

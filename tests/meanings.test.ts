@@ -39,3 +39,41 @@ test("a card's meanings are read one way, and prompts show only the main ones", 
     // a card's own text wins over the dictionary's
     expect(cardMainMeanings({ english: "one", customEnglish: "uno; eins" })).toEqual(["uno", "eins"])
 })
+
+describe("the meanings a person chose, in their order", async () => {
+    const { cardFace, composeMeanings, editorLines, newCardMeanings, chosenLines } = await import("../meanings.ts")
+    const SHUI = ["water", "river", "liquid", "beverage", "additional charges or income", "(of clothes) classifier for number of washes"]
+    const CAI = ["dish (type of food)", "vegetable", "cuisine", "CL:盤|盘[pán],道[dào]", "(coll.) (one's) type", "(of one's skills etc) weak", "poor"]
+    test("水 added before choosing was kept: switching river off brings nothing in, and the own meaning shows", () => {
+        // as search used to add it: the first five, the fifth behind the chip
+        const legacy = { english: "water; river; liquid; beverage; additional charges or income (...)" }
+        expect(cardFace(legacy).face).toEqual(["water", "river", "liquid", "beverage"])
+        const { on, off } = editorLines(legacy, SHUI)
+        expect(on).toEqual([0, 1, 2, 3])
+        expect(off).toEqual([4, 5])
+        // river off, beverage reworded, an own meaning added after it
+        const card = { ...legacy, ...composeMeanings(SHUI, { 3: "a drink" }, [0, 2, 3, "tea/water at a restaurant"]) }
+        expect(cardFace(card).face).toEqual(["water", "liquid", "a drink", "tea/water at a restaurant"])
+        expect(cardFace(card).rest).toEqual([])
+    })
+    test("own meanings share one order with the dictionary's, and it is kept", () => {
+        const card = composeMeanings(SHUI, {}, ["my own first", 2, 0])
+        expect(cardFace(card).face).toEqual(["my own first", "liquid", "water"])
+        expect(editorLines(card, SHUI).on).toEqual(["my own first", 2, 0])
+        expect(card.selectedDefs).toEqual([2, 0])
+        expect(card.ownMeanings).toEqual(["my own first"])
+    })
+    test("the chip holds only the dictionary's minor meanings nobody chose", () => {
+        const card = newCardMeanings(CAI)
+        expect(cardFace(card).face).toEqual(["dish (type of food)", "vegetable", "cuisine", "(coll.) (one's) type"])
+        expect(cardFace(card).rest).toEqual(["CL:盤|盘[pán],道[dào]"])
+        // ticking the measure word puts it on the face, at the end
+        const ticked = composeMeanings(CAI, {}, [...card.meaningLines, 3])
+        expect(cardFace(ticked).face.at(-1)).toBe("CL:盤|盘[pán],道[dào]")
+        expect(cardFace(ticked).rest).toEqual([])
+    })
+    test("lines an older version left behind are not used", () => {
+        const card = { ...composeMeanings(SHUI, {}, [2, 0]), selectedDefs: [0, 1] }
+        expect(chosenLines(card)).toBeNull()
+    })
+})

@@ -14,7 +14,7 @@ import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF, esc } from "./ui.ts"
 import { addedCount } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
-import { dueForecast, isStruggling, nextDue, studyPool } from "./review.ts"
+import { allCards, dueForecast, isStruggling, nextDue, nextDueAfter, studyOutlook, studyPool } from "./review.ts"
 import { whenText } from "./study.ts"
 
 const svg = (paths: string, size = 18) =>
@@ -48,14 +48,16 @@ interface Btn {
 const button = (b: Btn) =>
     `<button type="button" class="btn ${b.primary ? "btn-primary" : "btn-secondary"} bar-btn${b.cls ? " " + b.cls : ""}" ${b.id ? `id="${b.id}"` : ""} ${b.onclick ? `onclick="${b.onclick}"` : ""} ${b.attrs ?? ""} title="${b.title ?? b.label}">${b.icon ?? ""}<span class="bar-label">${b.label}</span>${b.extra ?? ""}</button>`
 
-/** What Study will bring: due now, by tomorrow, this week (its tooltip). */
+/** What Study will bring now (the badge's count, studyOutlook), then what
+ *  comes due by tomorrow and this week (its tooltip). */
 function studyTitle(cards: any[], what: string): string {
+    const { toStudy } = studyOutlook(cards)
     const f = dueForecast(cards)
-    if (!f.dueNow && !f.week) {
+    if (!toStudy && !f.week) {
         const next = nextDue(cards)
-        return next ? `${what}. Nothing due; next review ${whenText(next)}.` : what
+        return next ? `${what}. Nothing to study; next review ${whenText(next)}.` : what
     }
-    return `${what}. Due now: ${f.dueNow}. By tomorrow: ${f.tomorrow}. This week: ${f.week}.`
+    return `${what}. To study now: ${toStudy}. Due by tomorrow: ${f.tomorrow}. This week: ${f.week}.`
 }
 
 /** The 字 switch, drawn in the current hanzi style so it shows it. */
@@ -75,9 +77,12 @@ function searchBarHtml(): string {
         .join("")
     return `<label class="field bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="field-bare search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
         <select id="search-page-hsk" class="field search-hsk" aria-label="HSK level">${levels}</select>
-        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()">${doneLabel(n)}</button>`
+        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()" aria-label="${doneName(n)}" title="${doneName(n)}">${doneLabel(n)}</button>`
 }
-const doneLabel = (n: number) => (n ? `Done · ${n} added` : "Done")
+// Done, with what was added as a badge on its corner: the button keeps its
+// width, so the count never takes room from the search field.
+const doneLabel = (n: number) => `Done${n ? `<span class="study-badge search-added" aria-hidden="true">+${n}</span>` : ""}`
+const doneName = (n: number) => (n ? `Done, ${n} added` : "Done")
 
 function mainActions(): string {
     const v = app.currentView
@@ -195,11 +200,35 @@ export function renderBars() {
     // Searching with the field already there: only Done's count changes, so
     // the field keeps its text, caret and keyboard.
     const done = document.getElementById("search-page-done")
-    if (searching && document.getElementById("search-page-input") && done) done.textContent = doneLabel(addedCount())
+    if (searching && document.getElementById("search-page-input") && done) {
+        done.innerHTML = doneLabel(addedCount())
+        done.setAttribute("aria-label", doneName(addedCount()))
+        done.title = doneName(addedCount())
+    }
     else swapContent(main, mainActions())
     const sec = secondaryActions()
     swapContent(start, sec.start)
     swapContent(end, sec.end)
     if (app.printSelectionMode) updatePrintSelectionButton()
+    refreshOutlookWhenDue()
 }
 ;(window as any).renderBars = renderBars
+
+// One clock for what there is to study. A word answered a minute ago comes
+// due again minutes later (FSRS's learning steps), so a count taken when one
+// screen was drawn and another taken later disagreed (Progress said 15, the
+// badge 18). When the next studied word comes due, every count on screen is
+// redrawn together: the badge, the home strip and tiles, Progress.
+let outlookTimer: ReturnType<typeof setTimeout> | undefined
+function refreshOutlookWhenDue() {
+    clearTimeout(outlookTimer)
+    const next = nextDueAfter(allCards())
+    if (!next) return
+    // setTimeout's limit is about 24 days; an hour at most, then look again.
+    const wait = Math.min(next.getTime() - Date.now() + 250, 36e5)
+    outlookTimer = setTimeout(() => {
+        if (app.currentView === "start") (window as any).renderCollections?.()
+        else if (app.currentView === "progress") (window as any).renderProgress?.()
+        renderBars()
+    }, Math.max(250, wait))
+}

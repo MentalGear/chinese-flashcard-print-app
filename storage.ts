@@ -96,6 +96,9 @@ function cleanCard(c: any): any | null {
         if (!Array.isArray(card.ownMeanings)) delete card.ownMeanings
         else card.ownMeanings = card.ownMeanings.filter((m: any) => typeof m === "string" && m.trim())
     }
+    // The card's lines in the person's order (meanings.ts): dictionary
+    // indexes and own texts.
+    if (card.meaningLines != null && !(Array.isArray(card.meaningLines) && card.meaningLines.every((l: any) => (Number.isInteger(l) && l >= 0) || (typeof l === "string" && l.trim())))) delete card.meaningLines
     const o = card.definitionOverrides
     if (o != null) {
         if (typeof o !== "object" || Array.isArray(o)) delete card.definitionOverrides

@@ -1,7 +1,8 @@
 import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
+import { hskLabel } from "./hsk.ts"
 import { app, getMyCards } from "./state.ts"
-import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, esc, formatEnglish, openMeanings } from "./ui.ts"
-import { cardMeanings, meaningsText, shownIndices } from "./meanings.ts"
+import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings } from "./ui.ts"
+import { cardFace, cardMeanings, composeMeanings, editorLines, type Line } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
@@ -43,59 +44,79 @@ export function editingCard() {
 }
 export { dictionaryEntryFor }
 
-// The meanings, as checkboxes (show on the card) with editable text. The
-// ones the card shows come first, exactly as on the card (meanings.ts picks
-// them for both); the rest, and those switched off, wait behind the same
-// "…" chip, which slides them open. So opening the editor moves nothing.
-function meaningsEditorHtml(c: any): string {
+// The meanings, as checkboxes (show on the card) with editable text: the
+// card's face first, exactly as on the card, in its order, the person's own
+// meanings among them (meanings.ts editorLines); each of those lines can be
+// moved up or down. The dictionary's other meanings wait, unticked, behind
+// the same "…" chip, which slides them open; ticked, one joins the end of
+// the face. So opening the editor moves nothing, and saving shows what it showed.
+/** The meanings part of an editor, as it is now (a redraw while editing):
+ *  `main`, the lines in the face's place, in order (switched off ones
+ *  stay there until saved); a dictionary line's text and state. */
+type MeaningsState = { main: Line[]; texts: Map<number, string>; on: Map<number, boolean> }
+function meaningsEditorHtml(c: any, now?: CardEdits): string {
     const entry = dictionaryEntryFor(c)
     // A word the dictionary doesn't have: all its meanings are the person's
     // own, each a line to edit, and the blank line to add one.
-    if (!entry && entriesFetched(c)) return `<ul class="definition-list ce-defs ce-own-only">${ownRowsHtml(cardMeanings(c))}</ul>${addMeaningHtml()}`
+    if (!entry && entriesFetched(c)) return `<ul class="definition-list ce-defs ce-own-only">${(now ? now.main.filter((l): l is string => typeof l === "string") : cardMeanings(c)).map(ownRow).join("")}</ul>${addMeaningHtml()}`
     // The dictionary couldn't be asked (offline before it loaded): as shown.
     if (!entry)
-        return `<div class="card-field-value english-ui ce-static">${formatEnglish(meaningsText(c), true)}</div>
+        return `<div class="card-field-value english-ui ce-static">${formatEnglish(c, true)}</div>
            <p class="ce-hint">The dictionary isn't loaded, so the meanings can't be changed right now.</p>`
-    // Which are on: the card's choice, or, if it never made one (added from
-    // search with the first few), the ones it shows; all if it shows none.
-    const showing = new Set(cardMeanings(c))
-    const anyShowing = entry.definitions.some((d: string) => showing.has(d))
-    const items = entry.definitions.map((d: string, i: number) => ({
-        i,
-        d,
-        on: c.selectedDefs ? c.selectedDefs.includes(i) : anyShowing ? showing.has(d) : true,
-        text: c.definitionOverrides?.[i] || d,
-    }))
-    const onItems = items.filter((x: any) => x.on)
-    const shown = new Set(shownIndices(onItems.map((x: any) => x.text)).map((k) => onItems[k]!.i))
-    const row = (x: any) => `<li class="definition-item ce-def ce-restorable${x.on ? "" : " is-off"}">
-                    <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${x.i}" aria-checked="${x.on}" aria-label="Show this meaning on the card"></span>
-                    <span class="ce-text ce-def-text" data-index="${x.i}" data-original="${esc(x.d)}" ${editableAttrs(`Meaning ${x.i + 1}`)}>${esc(x.text)}</span>
-                    ${restoreHtml(x.d, x.text)}
-                  </li>`
-    const rest = items.filter((x: any) => !shown.has(x.i))
+    const defs: string[] = entry.definitions
+    let state: MeaningsState
+    if (now) {
+        state = { main: now.main, texts: new Map(now.defs.map((d) => [d.index, d.text])), on: new Map(now.defs.map((d) => [d.index, d.on])) }
+    } else {
+        const { on } = editorLines(c, defs)
+        const overrides = c.definitionOverrides ?? {}
+        const onSet = new Set(on)
+        state = { main: on, texts: new Map(defs.map((d, i) => [i, overrides[i] || d])), on: new Map(defs.map((_, i) => [i, onSet.has(i)])) }
+    }
+    const inMain = new Set(state.main)
+    const rest = defs.map((_, i) => i).filter((i) => !inMain.has(i))
+    let n = 0
+    const line = (l: Line) => (typeof l === "string" ? ownRow(l, ++n) : defRow(l, defs[l]!, state.texts.get(l) ?? defs[l]!, state.on.get(l) ?? false, ++n, true))
+    // The card shows a "…" chip where this one is, or none: then this one
+    // opens once the editor is settled, with the "Add a meaning" line, so
+    // entering edit mode adds no row (CSS, .ce-more-late).
+    const late = !cardFace(c).rest.length
+    // The shown lines first, so they are numbered in the order they appear
+    // (built after, the hidden ones took 1–3 and the shown ones 4–7).
+    const mainHtml = state.main.filter((l) => typeof l === "string" || l < defs.length).map(line).join("")
     const more = rest.length
         ? // In the chip's own row, wrapped under it: shut, it adds no height
-          // (a list item of its own would add the list's gap).
-          `<li class="definition-item def-more ce-more"><button type="button" class="def-more-chip" data-ce="more" aria-expanded="false" title="${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}" aria-label="Show ${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}">…</button><div class="ce-reveal ce-more-reveal"><div class="ce-reveal-inner"><ul class="definition-list ce-defs">${rest.map(row).join("")}</ul></div></div></li>`
+          // (a list item of its own would add the list's gap), and its lines
+          // take no focus or click (inert), so Tab never lands on one unseen.
+          `<li class="definition-item def-more ce-more${late ? " ce-more-late" : ""}">${late ? '<div class="ce-reveal ce-late-reveal"><div class="ce-reveal-inner">' : ""}<button type="button" class="def-more-chip" data-ce="more" aria-expanded="false" title="${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}" aria-label="Show ${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}">${MORE_DOTS}</button><div class="ce-reveal ce-more-reveal" inert><div class="ce-reveal-inner"><ul class="definition-list ce-defs">${rest.map((i) => defRow(i, defs[i]!, state.texts.get(i) ?? defs[i]!, state.on.get(i) ?? false, ++n, false)).join("")}</ul></div></div>${late ? "</div></div>" : ""}</li>`
         : ""
     // Open as the card's chip was, so starting to edit moves nothing.
     const open = rest.length > 0 && openMeanings.has(c.id)
-    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${items.filter((x: any) => shown.has(x.i)).map(row).join("")}${ownRowsHtml(ownMeanings(c))}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"') : more}</ul>${addMeaningHtml()}`
+    return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${mainHtml}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"').replace(" inert>", ">") : more}</ul>${addMeaningHtml()}`
 }
-
-// The person's own meanings, after the dictionary's: always on the card
-// (emptying one removes it). Their slot is the checkbox's, empty, so the
-// texts line up.
-const ownMeanings = (c: any): string[] => (Array.isArray(c.ownMeanings) ? c.ownMeanings : [])
-const ownRow = (text: string) => `<li class="definition-item ce-def ce-own">
-                    <span class="ce-def-slot" aria-hidden="true"></span>
-                    <span class="ce-text ce-own-text" ${editableAttrs("Your meaning")}>${esc(text)}</span>
+const defRow = (i: number, original: string, text: string, on: boolean, n: number, movable: boolean) => `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}">
+                    <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${i}" aria-checked="${on}" aria-label="Show meaning ${n} on the card"></span>
+                    <span class="ce-text ce-def-text" data-index="${i}" data-original="${esc(original)}" ${editableAttrs(`Meaning ${n}`)}${movable ? MOVE_KEYS : ""}>${esc(text)}</span>
+                    ${restoreHtml(original, text)}${movable ? moveHtml : ""}
                   </li>`
-const ownRowsHtml = (list: string[]) => list.map(ownRow).join("")
+// Moving a line: ↑ and ↓ beside the line being edited, or Alt+↑/↓ in it.
+// The buttons take no focus (the line keeps it, caret and all); the keys
+// are the keyboard's way.
+const MOVE_KEYS = ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"'
+const CHEVRON = (d: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+const moveHtml = `<span class="ce-move"><button type="button" class="ce-move-btn" data-ce="up" tabindex="-1" title="Move up (Alt+↑)" aria-label="Move this meaning up">${CHEVRON("m6 15 6-6 6 6")}</button><button type="button" class="ce-move-btn" data-ce="down" tabindex="-1" title="Move down (Alt+↓)" aria-label="Move this meaning down">${CHEVRON("m6 9 6 6 6-6")}</button></span>`
+
+// The person's own meanings: always on the card (emptying one removes it).
+// Their slot is the checkbox's, empty, so the texts line up.
+const ownRow = (text: string, n = 0) => `<li class="definition-item ce-def ce-own">
+                    <span class="ce-def-slot" aria-hidden="true"></span>
+                    <span class="ce-text ce-own-text" ${editableAttrs(n ? `Meaning ${n}, your own` : "Your meaning")}${MOVE_KEYS}>${esc(text)}</span>
+                    ${moveHtml}
+                  </li>`
 // Then a blank line to add one, after the list (inside it, even shut, it
-// would add the list's gap). It opens while a meaning has focus (CSS), so
-// starting to edit moves nothing. Typing in it moves the text into a new
+// would add the list's gap). It opens while a meaning has focus once the
+// editor is settled (CSS, .is-settled), so starting to edit, even by a
+// meaning, moves nothing. Typing in it moves the text into a new
 // meaning above, and the blank line stays last.
 const addMeaningHtml = () => `<div class="ce-reveal ce-add-meaning"><div class="ce-reveal-inner"><div class="definition-item ce-def ce-own-line">
                     <span class="ce-def-slot" aria-hidden="true"></span>
@@ -146,15 +167,48 @@ function otherMeaningShown(toggle: Element): boolean {
     const own = [...ed.querySelectorAll(".ce-own-text")].some((t) => fieldText(t).trim())
     return others || own
 }
-/** Puts these own meanings in an editor, then the blank line (a redraw
- *  draws the card's saved ones; the editor's are what was typed). */
-function setOwnRows(ed: Element, own: string[]) {
-    const list = ed.querySelector(".ce-defs")
+/** The meanings part of an editor, drawn again from what it holds now (a
+ *  redraw: the card's saved lines would undo any moving and ticking). */
+function setMeanings(ed: HTMLElement, card: any, edits: CardEdits) {
+    const box = ed.querySelector<HTMLElement>('[data-field="translation"], .ce-cell-english')
+    if (box && dictionaryEntryFor(card)) box.innerHTML = meaningsEditorHtml(card, edits)
+}
+/** Each line's name says where it is (Meaning 1, 2, …), after a move. */
+function relabel(ed: Element) {
+    let n = 0
+    for (const row of ed.querySelectorAll(".ce-def:not(.ce-own-line)")) {
+        n++
+        const text = row.querySelector(".ce-text")
+        if (row.classList.contains("ce-own")) text?.setAttribute("aria-label", `Meaning ${n}, your own`)
+        else {
+            text?.setAttribute("aria-label", `Meaning ${n}`)
+            row.querySelector(".ce-def-check")?.setAttribute("aria-label", `Show meaning ${n} on the card`)
+        }
+    }
+}
+/** The face's lines in an editor's list (not the "…" chip's row). */
+const faceRows = (list: Element) => [...list.children].filter((r) => r.classList.contains("ce-def"))
+/** Moves a line one place up or down among the face's lines, sliding the
+ *  two that swap (FLIP); nothing else moves. The line moved keeps focus:
+ *  its neighbour is the one taken out and put back. */
+function moveLine(row: HTMLElement, dir: -1 | 1) {
+    const list = row.parentElement
     if (!list) return
-    ed.querySelectorAll(".ce-own").forEach((r) => r.remove())
-    const t = document.createElement("template")
-    t.innerHTML = ownRowsHtml(own)
-    list.insertBefore(t.content, list.querySelector(":scope > .ce-more"))
+    const rows = faceRows(list)
+    const other = rows[rows.indexOf(row) + dir] as HTMLElement | undefined
+    if (!other) return
+    slide([row, other], () => list.insertBefore(other, dir < 0 ? row.nextSibling : row))
+    relabel(row.closest(".is-editing") ?? list)
+}
+/** Changes the DOM, then slides these elements from where they were. */
+function slide(els: HTMLElement[], change: () => void) {
+    const before = els.map((el) => el.getBoundingClientRect().top)
+    change()
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+    els.forEach((el, k) => {
+        const dy = before[k]! - el.getBoundingClientRect().top
+        if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)" })
+    })
 }
 /** Typing in the blank line: its text becomes a new meaning above it, with
  *  the caret, and the blank line empties again. */
@@ -168,6 +222,7 @@ function addMeaningFrom(add: HTMLElement) {
     t.innerHTML = ownRow(text)
     const row = t.content.firstElementChild as HTMLElement
     list.insertBefore(row, list.querySelector(":scope > .ce-more"))
+    relabel(ed)
     setFieldText(add, "")
     const field = row.querySelector<HTMLElement>(".ce-own-text")!
     field.focus({ preventScroll: true })
@@ -232,7 +287,7 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
-                ${!c.notes && !app.collectionListView ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
+                ${!c.notes ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
                 ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="btn-save-card-edit" data-ce="done">Save</button>`}
@@ -261,6 +316,9 @@ export function keepEditorAcrossRedraw(): () => void {
     const editors = () => [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")]
     const idOf = (ed: HTMLElement) => ed.closest<HTMLElement>("[data-id]")?.dataset.id ?? ""
     const kept = new Map(editors().map((ed) => [idOf(ed), readEdits(ed)] as const))
+    // What the person has opened in it: the note, the "Add a meaning" line.
+    const STATES = ["is-settled", "is-note-on"]
+    const states = new Map(editors().map((ed) => [idOf(ed), STATES.filter((c) => ed.classList.contains(c))] as const))
     const title = titleEl() ? fieldText(titleEl()) : undefined
     const active = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
     const activeEd = active?.closest<HTMLElement>(".is-editing")
@@ -273,17 +331,13 @@ export function keepEditorAcrossRedraw(): () => void {
         for (const now of editors()) {
             const edits = kept.get(idOf(now))
             if (!edits) continue
+            now.classList.add(...(states.get(idOf(now)) ?? []))
             const pinyin = now.querySelector(".ce-pinyin")
             if (pinyin) setFieldText(pinyin, edits.pinyin)
             const note = now.querySelector(".ce-note")
             if (note) setFieldText(note, edits.notes)
-            const checks = now.querySelectorAll(".ce-def-check")
-            const texts = now.querySelectorAll(".ce-def-text")
-            edits.defs.forEach((d, k) => {
-                if (checks[k]) setOn(checks[k]!, d.on)
-                if (texts[k]) setFieldText(texts[k]!, d.text)
-            })
-            setOwnRows(now, edits.own)
+            const card = getMyCards().find((c) => c.id === idOf(now))
+            if (card) setMeanings(now, card, edits)
             for (const f of now.querySelectorAll<HTMLElement>(".ce-text[data-original]")) {
                 const field = f.closest(".ce-restorable")
                 if (field) showRestore(field, f)
@@ -296,7 +350,9 @@ export function keepEditorAcrossRedraw(): () => void {
             const ed = editors().find((e) => idOf(e) === at.id)
             const back = ed ? fieldsOf(ed)[at.i] : null
             if (back) {
+                openingFocus = true // put back, not moved: it settles nothing
                 back.focus({ preventScroll: true })
+                openingFocus = false
                 if (at.sel && back.classList.contains("ce-text")) setCaret(back, at.sel[0], at.sel[1])
             }
         }
@@ -382,7 +438,7 @@ export function cardEditorHtml(c: any): string {
     const fontSize = charCount > 4 ? "3.5rem" : charCount > 2 ? "5.5rem" : "7.5rem"
     return `
         <div class="card ui-card-combined is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
-            <div class="hsk-badge">HSK ${esc(String(c.hsk || "?"))}</div>
+            ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
             <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
             <div class="card-rule"></div>
             <div class="card-field">
@@ -409,9 +465,9 @@ export function rowEditorHtml(c: any): string {
             <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
             <div class="ce-cell ce-cell-pinyin">${pinyinEditorHtml(c, "calc(1.15rem * var(--list-scale, 1) * var(--ui-pinyin, 1))")}</div>
             <div class="ce-cell ce-cell-english">${meaningsEditorHtml(c)}</div>
-            <div class="ce-cell ce-cell-note">${noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))")}</div>
+            <div class="ce-cell ce-cell-note">${(c.notes ? (h: string) => h : (h: string) => reveal(h, "ce-note-reveal"))(noteEditorHtml(c, "calc(.95rem * var(--list-scale, 1) * var(--ui-notes, 1))"))}</div>
             <div class="cl-mem">${memoryMeterHtml(c)}</div>
-            <div class="cl-hsk"><span class="hsk-tag">${esc(String(c.hsk || "?"))}</span></div>
+            <div class="cl-hsk">${hskLabel(c) ? `<span class="hsk-tag">${hskLabel(c)}</span>` : ""}</div>
             ${actionsHtml(c)}
         </div>`
 }
@@ -453,12 +509,14 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     clearTimeout(closingTimers.get(cardId))
     closingTimers.delete(cardId)
     redrawCard(cardId)
+    coverRows(currentEditor())
     // Next frame: the extra parts slide open (CSS transition).
     requestAnimationFrame(() =>
         requestAnimationFrame(() => {
             if (app.editingCardId !== cardId) return
             app.editorOpen = true
             currentEditor()?.classList.add("is-open")
+            watchPill(currentEditor())
         }),
     )
     // After the transition has drawn the editor: bring it into view. The
@@ -471,9 +529,23 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         const head = document.querySelector(".collection-view-header")?.getBoundingClientRect().bottom ?? 0
         const top = ed?.getBoundingClientRect().top ?? 0
         if (ed && top < head) window.scrollBy({ top: top - head - 12, behavior: "smooth" })
+        // A row's editor lies over the rows below and may reach past the
+        // bottom bar: brought up until it and its buttons clear it (never
+        // so far that its top goes under the header).
+        else if (ed?.parentElement?.classList.contains("cl-editor-over")) {
+            const canvas = document.getElementById("main-canvas")
+            const limit = (canvas?.getBoundingClientRect().bottom ?? innerHeight) - 12
+            const pill = ed.querySelector(".ce-pill")?.getBoundingClientRect().bottom ?? 0
+            const below = Math.max(ed.getBoundingClientRect().bottom, pill) - limit
+            if (below > 0) canvas?.scrollBy({ top: Math.min(below, top - head - 12), behavior: "smooth" })
+        }
         const field = focus && fieldFor(ed, focus)
         if (field) {
+            // The editor's own opening focus: it doesn't settle the editor
+            // (the "Add a meaning" line stays shut; see setupCardEditor).
+            openingFocus = true
             field.focus({ preventScroll: true })
+            openingFocus = false
             setCaret(field, Math.min(focus!.offset, fieldText(field).length))
         } else if (window.matchMedia?.("(pointer: fine)").matches) {
             const pinyin = ed?.querySelector<HTMLElement>(".ce-pinyin")
@@ -518,6 +590,8 @@ export function finishEditing(save: boolean, animate = true) {
     const hadFocus = !!ed?.contains(document.activeElement)
     app.editingCardId = null
     app.editorOpen = false
+    coverRows(null)
+    watchPill(null)
     document.body.classList.remove("is-editing")
     popDialogEntry("edit")
     if (animate && id) {
@@ -535,6 +609,13 @@ export function finishEditing(save: boolean, animate = true) {
         if (ed && ed.classList.contains("is-open") && !reduce) {
             ed.classList.remove("is-open")
             ed.classList.add("is-closing")
+            // A row's editor over the rows below shrinks back to the row's
+            // height as it shuts, so the row it becomes is the same size.
+            const spacer = ed.parentElement?.querySelector<HTMLElement>(":scope > .cl-spacer")
+            if (spacer) {
+                ed.style.overflow = "clip"
+                ed.animate([{ height: `${ed.getBoundingClientRect().height}px` }, { height: `${spacer.getBoundingClientRect().height}px` }], { duration: REVEAL_MS, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" })
+            }
             clearTimeout(closingTimers.get(id))
             closingTimers.set(id, setTimeout(showText, REVEAL_MS))
         } else showText()
@@ -549,23 +630,42 @@ export function finishEditing(save: boolean, animate = true) {
 }
 ;(window as any).closeEditModal = () => finishEditing(false)
 
-export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[]; own: string[] }
+/** What an editor holds. `defs`: every dictionary line, shown or not;
+ *  `main`: the lines in the face's place, in order (a dictionary index, or
+ *  an own meaning's text), switched off ones included until saved; `own`:
+ *  the person's own meanings. */
+export type CardEdits = { pinyin: string; notes: string; defs: { index: number; on: boolean; text: string }[]; own: string[]; main: Line[] }
 /** One meaning stays one: "; " separates a card's meanings (meanings.ts),
  *  so inside one it becomes ", ". */
 const oneMeaning = (t: string) => t.replace(/\s*;\s*/g, ", ").trim()
+const oneLine = (el: Element | null | undefined) => fieldText(el).replace(/\s*\n\s*/g, " ").trim()
 export function readEdits(ed: HTMLElement): CardEdits {
-    const texts = ed.querySelectorAll(".ce-def-text")
-    const oneLine = (el: Element | null | undefined) => fieldText(el).replace(/\s*\n\s*/g, " ").trim()
+    const lineOf = (row: Element): Line | null => {
+        const check = row.querySelector<HTMLElement>(".ce-def-check")
+        if (check) return Number(check.dataset.index)
+        const own = oneMeaning(oneLine(row.querySelector(".ce-own-text")))
+        return own || null
+    }
+    const list = ed.querySelector(".ce-defs")
     return {
         pinyin: oneLine(ed.querySelector(".ce-pinyin")),
         notes: fieldText(ed.querySelector(".ce-note")).trim(),
-        defs: [...ed.querySelectorAll<HTMLElement>(".ce-def-check")].map((c, k) => ({
-            index: Number(c.dataset.index),
-            on: isOn(c),
-            text: oneMeaning(oneLine(texts[k])),
+        defs: [...ed.querySelectorAll<HTMLElement>(".ce-def:has(> .ce-def-check)")].map((row) => ({
+            index: Number(row.querySelector<HTMLElement>(".ce-def-check")!.dataset.index),
+            on: isOn(row.querySelector(".ce-def-check")),
+            text: oneMeaning(oneLine(row.querySelector(".ce-def-text"))),
         })),
         own: [...ed.querySelectorAll(".ce-own-text")].map(oneLine).map(oneMeaning).filter(Boolean),
+        main: list ? faceRows(list).map(lineOf).filter((l): l is Line => l !== null) : [],
     }
+}
+/** The lines the card will show, in order: the face's lines that are on,
+ *  then any ticked behind the chip. */
+export function linesOf(edits: CardEdits): Line[] {
+    const on = new Set(edits.defs.filter((d) => d.on).map((d) => d.index))
+    const main = edits.main.filter((l) => typeof l === "string" || on.has(l))
+    const inMain = new Set(edits.main)
+    return [...main, ...edits.defs.filter((d) => d.on && !inMain.has(d.index)).map((d) => d.index)]
 }
 /** What an editor opened on this card reads, untouched: drawn off the page
  *  from the card itself, so it is right however often the editor redrew. */
@@ -588,31 +688,32 @@ export function applyEdits(card: any, edits: CardEdits, base: CardEdits = untouc
     if (sameEdits(edits, base)) return
     const entry = dictionaryEntryFor(card)
     const { pinyin, notes } = edits
-    const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.english, card.customEnglish])
+    const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.meaningLines, card.english, card.customEnglish])
     if (pinyin !== base.pinyin) card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
     if (notes !== base.notes) card.notes = notes
-    const meaningsChanged = JSON.stringify([edits.defs, edits.own]) !== JSON.stringify([base.defs, base.own])
+    const meaningsChanged = JSON.stringify([edits.defs, edits.own, linesOf(edits)]) !== JSON.stringify([base.defs, base.own, linesOf(base)])
     if (!meaningsChanged) {
         // nothing to do for the meanings
     } else if (entry && edits.defs.length) {
-        // In the dictionary's order, whatever order the editor lists them in.
-        card.selectedDefs = edits.defs.filter((d) => d.on).map((d) => d.index).sort((a, b) => a - b)
         card.definitionOverrides = {}
         for (const d of edits.defs) {
             if (d.text && d.text !== entry.definitions[d.index]) card.definitionOverrides[d.index] = d.text
         }
-        // The person's own meanings follow the dictionary's.
-        if (edits.own.length) card.ownMeanings = edits.own
-        else delete card.ownMeanings
-        card.english = [...card.selectedDefs.map((i: number) => card.definitionOverrides[i] || entry.definitions[i]), ...edits.own].join("; ")
-        if (card.selectedDefs.length < entry.definitions.length) card.english += " (...)"
+        // One order for the dictionary's lines and the person's own, as left
+        // in the editor (meanings.ts composeMeanings writes every field).
+        Object.assign(card, composeMeanings(entry.definitions, card.definitionOverrides, linesOf(edits)))
+        if (!card.ownMeanings.length) delete card.ownMeanings
     } else if (meaningsChanged && !entry && entriesFetched(card) && edits.own.length) {
-        // Not in the dictionary: its meanings are all its own (a card keeps one at least).
-        const text = edits.own.join("; ")
+        // Not in the dictionary: its meanings are all its own (a card keeps
+        // one at least), in the order left.
+        const own = linesOf(edits).filter((l): l is string => typeof l === "string")
+        const text = own.join("; ")
         if (card.customEnglish) card.customEnglish = text
         else card.english = text
+        card.ownMeanings = own
+        card.meaningLines = own
     }
-    const after = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.english, card.customEnglish])
+    const after = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.meaningLines, card.english, card.customEnglish])
     if (before !== after) {
         app.collections[app.currentCollection]!.lastModified = Date.now()
         saveState()
@@ -671,15 +772,117 @@ function showRestore(field: Element, input: HTMLElement) {
     }
 }
 
-// Enter in the collection's name saves, like Done (it is one line).
+// Enter in the collection's name confirms the name (it is one line) and
+// moves on to the first card, as Tab would: the rest of the collection is
+// still being edited, so it must not end that (Save in the bar does).
 document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing || (e.target as HTMLElement)?.id !== "collection-title-input") return
     e.preventDefault()
-    finishCollectionEditing(true)
+    const next = document.querySelector<HTMLElement>("#my-cards-grid .is-editing .ce-text")
+    if (next) {
+        next.focus()
+        setCaret(next, fieldText(next).length)
+    } else (e.target as HTMLElement).blur()
 })
+
+// The rows under a row's editor (it lies over them): seen through nothing,
+// and taking no click or focus while it is open (inert), so Tab from the
+// editor goes past them. Kept up to date as the editor grows.
+let covering: ResizeObserver | null = null
+function coverRows(ed: HTMLElement | null) {
+    covering?.disconnect()
+    covering = null
+    const uncover = () => document.querySelectorAll<HTMLElement>("#my-cards-grid .is-covered").forEach((r) => {
+        r.classList.remove("is-covered")
+        r.inert = false
+    })
+    uncover()
+    if (!ed?.parentElement?.classList.contains("cl-editor-over")) return
+    const slot = ed.parentElement
+    covering = new ResizeObserver(() => {
+        if (!ed.isConnected || ed.classList.contains("is-closing")) return uncover()
+        const bottom = ed.getBoundingClientRect().bottom
+        for (let r = slot.nextElementSibling as HTMLElement | null; r; r = r.nextElementSibling as HTMLElement | null) {
+            const under = r.getBoundingClientRect().top < bottom - 1
+            if (!under && !r.classList.contains("is-covered")) break // and none after it
+            r.classList.toggle("is-covered", under)
+            r.inert = under
+        }
+    })
+    covering.observe(ed)
+}
+
+// A card's pill rides up the card while the card's foot is off screen
+// (sticky, so Save stays in reach). Then the field being typed in, and the
+// "Add a meaning" line once open (the next thing to tap), are kept clear of
+// it: scrolled up above it whenever they would go under it, as the editor
+// grows or the focus moves. (A row's editor holds its pill inside: CSS.)
+let pillTimer: ReturnType<typeof setTimeout> | undefined
+export function keepClearOfPill(delay = 0) {
+    clearTimeout(pillTimer)
+    pillTimer = setTimeout(() => {
+        const ed = currentEditor()
+        const pill = ed?.querySelector<HTMLElement>(":scope.ui-card-combined > .ce-pill")
+        const canvas = document.getElementById("main-canvas")
+        if (!ed || !pill || !canvas || !ed.classList.contains("is-open")) return
+        const p = pill.getBoundingClientRect()
+        const active = document.activeElement?.closest<HTMLElement>(".ce-text")
+        const add = ed.querySelector<HTMLElement>(".ce-add-meaning")
+        const targets = [active && ed.contains(active) ? active : null, add && add.getBoundingClientRect().height > 8 ? add : null]
+        // Clear means above the pill: a field wholly below it (a note just
+        // opened at the card's foot, the pill following above it) is as
+        // hidden as one under it, so the only test is where it ends.
+        const clear = p.top - 8
+        const lowest = Math.max(0, ...targets.filter((t): t is HTMLElement => !!t).map((t) => t.getBoundingClientRect().bottom))
+        if (lowest > clear) canvas.scrollBy({ top: lowest - clear, behavior: "smooth" })
+    }, delay)
+}
+let pillWatch: ResizeObserver | null = null
+function watchPill(ed: HTMLElement | null) {
+    pillWatch?.disconnect()
+    pillWatch = null
+    if (!ed?.classList.contains("ui-card-combined")) return
+    pillWatch = new ResizeObserver(() => keepClearOfPill(30))
+    pillWatch.observe(ed)
+}
+
+// Focus put in a field by the editor itself as it opens (startEditing).
+let openingFocus = false
 
 export function setupCardEditor() {
     const grid = document.getElementById("my-cards-grid")!
+    // The "Add a meaning" line opens only once the editor is settled: the
+    // first time focus comes into the meanings by the person's own move
+    // (another meaning, Tab, Enter, the line itself, which stays focusable
+    // while shut), not by the editor opening at a clicked meaning. Opening
+    // it then grew a card by a line the moment editing started (32 px).
+    grid.addEventListener("focusin", () => keepClearOfPill(300))
+    grid.addEventListener("input", () => keepClearOfPill(30))
+    // The keyboard opening (often well after the focus) shrinks the page
+    // and brings the pill up over the field: checked again when it does.
+    window.visualViewport?.addEventListener("resize", () => keepClearOfPill(60))
+    window.addEventListener("resize", () => keepClearOfPill(60))
+    grid.addEventListener("focusin", (e) => {
+        if (openingFocus) return
+        const t = e.target as HTMLElement
+        if (!t.closest('[data-field="translation"], .ce-cell-english')) return
+        t.closest(".is-editing")?.classList.add("is-settled")
+    })
+    // The editor's own buttons (the pill's, ↑ and ↓) don't take focus from
+    // the field being typed in: on a phone, the first tap would only close
+    // the keyboard, and the main bar coming back would move the pill out
+    // from under the finger before the tap's click (two taps for Save). The
+    // field keeps focus and the caret; the click does the rest.
+    for (const type of ["pointerdown", "mousedown"])
+        grid.addEventListener(type, (e) => {
+            if ((e.target as HTMLElement).closest(".ce-pill button, .ce-move-btn")) e.preventDefault()
+        })
+    // So does pressing in the meanings of an open editor: a second tap on
+    // the meaning the editor opened at is the person's own move too.
+    grid.addEventListener("pointerdown", (e) => {
+        const t = e.target as HTMLElement
+        if (t.closest('[data-field="translation"], .ce-cell-english')) t.closest(".is-editing.is-open")?.classList.add("is-settled")
+    })
     grid.addEventListener("click", (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-ce]")
         if (!btn) return
@@ -695,7 +898,7 @@ export function setupCardEditor() {
         }
         else if (action === "add-note") {
             // The note field slides open (the card had none) and takes the cursor.
-            const card = btn.closest<HTMLElement>(".ui-card-combined")
+            const card = btn.closest<HTMLElement>(".is-editing")
             card?.classList.add("is-note-on")
             const note = card?.querySelector<HTMLElement>(".ce-note")
             if (note) {
@@ -708,10 +911,15 @@ export function setupCardEditor() {
             const open = !list?.classList.contains("is-more")
             list?.classList.toggle("is-more", open)
             btn.setAttribute("aria-expanded", String(open))
+            // Shut, its lines take no focus or click (they are only faded out).
+            btn.closest(".ce-more")?.querySelector(".ce-more-reveal")?.toggleAttribute("inert", !open)
             const id = btn.closest<HTMLElement>("[data-id]")?.dataset.id
             if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
         }
-        else if (action === "restore") {
+        else if (action === "up" || action === "down") {
+            const row = btn.closest<HTMLElement>(".ce-def")
+            if (row) moveLine(row, action === "up" ? -1 : 1)
+        } else if (action === "restore") {
             const panel = btn.parentElement?.querySelector<HTMLElement>(".ce-orig")
             if (!panel) return
             panel.hidden = !panel.hidden
@@ -755,6 +963,27 @@ export function setupCardEditor() {
             return
         }
         setOn(el, !isOn(el))
+        // Ticked behind the chip: it joins the end of the card's lines, where
+        // it can be moved, and slides there.
+        const row = el.closest<HTMLElement>(".ce-def")
+        const face = el.closest(".is-editing")?.querySelector(".ce-defs")
+        if (isOn(el) && row && face && row.parentElement !== face) {
+            const chipRow = face.querySelector<HTMLElement>(":scope > .ce-more")
+            slide([row, ...(chipRow ? [chipRow] : [])], () => {
+                face.insertBefore(row, chipRow)
+                row.querySelector(".ce-def-text")?.setAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown")
+                row.insertAdjacentHTML("beforeend", moveHtml)
+            })
+            el.focus({ preventScroll: true })
+            relabel(face.closest(".is-editing") ?? face)
+            // The chip's count: what is still behind it.
+            if (chipRow) {
+                const left = chipRow.querySelectorAll(".ce-def").length
+                const chip = chipRow.querySelector(".def-more-chip")
+                if (!left) chipRow.remove()
+                else chip?.setAttribute("aria-label", `Show ${left} more ${left === 1 ? "meaning" : "meanings"}`)
+            }
+        }
     }
     grid.addEventListener("click", (e) => {
         const t = (e.target as HTMLElement).closest<HTMLElement>(".ce-def-check")
@@ -778,6 +1007,15 @@ export function setupCardEditor() {
     })
     grid.addEventListener("keydown", (e) => {
         const target = e.target as HTMLElement
+        // Alt+↑/↓ on a line of the card's meanings moves it.
+        if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            const row = target.closest<HTMLElement>(".ce-def")
+            if (row?.querySelector(":scope > .ce-move")) {
+                e.preventDefault()
+                moveLine(row, e.key === "ArrowUp" ? -1 : 1)
+                return
+            }
+        }
         // Enter in a one-line field (pinyin, a meaning) never adds a line:
         // it saves the card (or, editing the whole collection, does nothing).
         // In a meaning of one's own, with text, it goes to the blank line to

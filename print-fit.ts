@@ -12,6 +12,9 @@ export interface FitReport {
     smaller: string[]
     /** Ids of cards whose back is cut, even at the smallest size. */
     cut: string[]
+    /** Of the backs that fit as designed, the one with the least room left:
+     *  the print preview shows it when none had to change. */
+    fullest?: string
 }
 
 const clips = (el: Element) => {
@@ -56,6 +59,7 @@ const isCutAt = (l: Line) => l.clipper.classList.contains("is-cut") || !!l.clipp
 /** Fits every back in `root` (print sheets or the preview). */
 export function fitBacks(root: ParentNode): FitReport {
     const report: FitReport = { smaller: [], cut: [] }
+    let least = Infinity
     for (const outer of root.querySelectorAll<HTMLElement>(".print-back .print-card-outer:not(.empty)")) {
         // Start from the card as designed.
         outer.style.removeProperty("--fit")
@@ -63,7 +67,14 @@ export function fitBacks(root: ParentNode): FitReport {
             el.classList.remove("is-cut")
             el.style.removeProperty("max-height")
         }
-        if (fits(outer)) continue
+        if (fits(outer)) {
+            const slack = Math.min(...lines(outer).map((l) => l.limit - l.bottom))
+            if (outer.dataset.card && slack < least) {
+                least = slack
+                report.fullest = outer.dataset.card
+            }
+            continue
+        }
         const word = outer.dataset.card ?? ""
         const set = (f: number) => outer.style.setProperty("--fit", String(Math.round(f * 1000) / 1000))
         set(MIN_FIT)

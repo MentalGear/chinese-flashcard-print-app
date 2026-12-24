@@ -28,8 +28,9 @@ export function onOverlayOpen(f: (id: string) => void) {
 // A dialog's height follows its content, which CSS can't transition. So each
 // dialog box is watched, and when its content makes it larger or smaller (the
 // Print dialog switching orientation, a Settings tab, search results) it
-// animates from the old size to the new one instead of jumping. Not when the
-// window itself was resized, and not with reduced motion.
+// animates from the old size to the new one instead of jumping. Only while
+// it is open: never as it opens or closes. Not when the window itself was
+// resized, and not with reduced motion.
 const RESIZE_MS = 220
 const watched = new WeakSet<HTMLElement>()
 // Continuous input (a slider being dragged) changes sizes many times a
@@ -59,6 +60,12 @@ function animateSizeChanges(box: HTMLElement) {
         const before = last
         last = now
         if (running || !before || !r.width) return // mid-animation, or first sight / hidden
+        // Opening or closing is a scale and a fade (index.html, .dialog): the
+        // box is its final size from the first frame. A size taken while it
+        // was shut (0 × 0), or a change while it fades in or out (content drawn
+        // as it opens), is not animated: it grew from nothing on every second
+        // opening, a width and height animation under the scale.
+        if (!before.w || !before.h || overlayFading() || !box.closest(".overlay.open")) return
         if (before.vw !== now.vw || before.vh !== now.vh) return // the window changed, not the content
         if (Math.abs(before.h - now.h) < 2 && Math.abs(before.w - now.w) < 2) return
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || liveInput()) return

@@ -9,7 +9,7 @@ const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, s
 const page = await ctx.newPage()
 await page.goto(process.argv[2] + "manifest.json")
 await page.evaluate((cards) => { localStorage.clear(); localStorage.setItem("chinese-flashcards-v2", JSON.stringify({ collections: { Long: { cards, lastModified: 1 } }, archivedCollections: {}, currentCollection: "" })) }, cards)
-await page.goto(process.argv[2], { waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row")
+await page.goto(process.argv[2], { waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 await page.evaluate(() => window.openCollection("Long")); await page.waitForTimeout(800)
 await page.emulateMedia({ media: "print" })
 async function measure(nofit, big) {

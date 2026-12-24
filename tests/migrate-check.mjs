@@ -3,7 +3,7 @@ import { chromium } from "playwright-core"
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-proxy-server"] })
 const ctx = await browser.newContext({ serviceWorkers: "block" })
 const page = await ctx.newPage()
-await page.goto(process.argv[2], { waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row")
+await page.goto(process.argv[2], { waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 // Write data in the old shape: progress on a card, no memory parts.
 await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open("chinese-flashcards")
@@ -22,7 +22,7 @@ await page.evaluate(() => new Promise((res) => {
     }
   }
 }))
-await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row"); await page.waitForTimeout(1500)
+await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForSelector(".collection-card, .coll-row:not(.list-head)"); await page.waitForTimeout(1500)
 const after = await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open("chinese-flashcards")
   r.onsuccess = () => {

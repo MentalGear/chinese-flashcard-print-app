@@ -3,7 +3,8 @@
 // notes about the word itself (a dialect use, a variant, a radical, another
 // reading) among them. A card on screen shows the main ones, at most
 // MAX_SHOWN, in their order; the rest are behind a "…" chip, and editing the
-// card shows them all. Printing keeps every meaning (print-fit.ts fits them).
+// card shows them all. That is the rule for a card whose meanings were never
+// chosen (cardFace); once they are, the card shows exactly the chosen ones.
 export const MAX_SHOWN = 4
 
 // A meaning that is a note about the word rather than what it means.
@@ -54,6 +55,100 @@ type HasMeanings = { customEnglish?: string; english?: string }
 export const meaningsText = (c: HasMeanings) => c.customEnglish || c.english || ""
 /** Every meaning on the card, in order. */
 export const cardMeanings = (c: HasMeanings) => parseMeanings(meaningsText(c)).list
-/** The meanings a person sees first: the main ones, at most MAX_SHOWN. A
- *  prompt, a study card or an answer uses these, never the notes. */
-export const cardMainMeanings = (c: HasMeanings) => shownMeanings(cardMeanings(c)).shown
+/** The meanings a person sees first: the card's face (cardFace). A prompt,
+ *  a study card, an answer or a printed card uses these, never the chip's. */
+export const cardMainMeanings = (c: HasMeanings) => cardFace(c).face
+
+// ── The meanings a person chose, in their order ─────────────────────────────
+// A card's meanings are one ordered list of lines: a dictionary meaning (its
+// index in the entry) or one of the person's own (its text), interleaved as
+// the person left them. `meaningLines` stores that list; `english` is its
+// text, followed by the dictionary's minor meanings nobody chose (a measure
+// word, a dialect use), which wait behind the card's "…" chip. The older
+// fields (`selectedDefs`, `ownMeanings`) are written alongside, for versions
+// that read only those.
+export type Line = number | string
+type CardLike = HasMeanings & { meaningLines?: unknown; selectedDefs?: unknown; ownMeanings?: unknown; definitionOverrides?: Record<string, string> }
+const ownOf = (c: CardLike): string[] => (Array.isArray(c.ownMeanings) ? c.ownMeanings.filter((m): m is string => typeof m === "string") : [])
+const sameMembers = <T>(a: T[], b: T[]) => a.length === b.length && JSON.stringify([...a].map(String).sort()) === JSON.stringify([...b].map(String).sort())
+
+/** The card's chosen lines, when it has them and they still agree with the
+ *  fields an older version writes (one that edited the card since would
+ *  have changed those and left these behind: then they are not used). */
+export function chosenLines(c: CardLike): Line[] | null {
+    const lines = c.meaningLines
+    if (!Array.isArray(lines) || !lines.length) return null
+    if (!lines.every((l) => (Number.isInteger(l) && l >= 0) || (typeof l === "string" && l.trim()))) return null
+    const nums = lines.filter((l): l is number => typeof l === "number")
+    const own = lines.filter((l): l is string => typeof l === "string")
+    if (Array.isArray(c.selectedDefs) ? !sameMembers(nums, c.selectedDefs) : nums.length > 0) return null
+    if (!sameMembers(own, ownOf(c))) return null
+    if (cardMeanings(c).length < lines.length) return null
+    return lines as Line[]
+}
+
+/** What a card shows: `face`, its meanings in order, and `rest`, those
+ *  behind its "…" chip. Chosen lines are the face, whole and in their
+ *  order; the chip holds only the minor meanings stored after them. A card
+ *  that never chose (added before choosing was kept, or from a topic list)
+ *  shows its own meanings and its main dictionary ones, at most MAX_SHOWN. */
+export function cardFace(c: CardLike): { face: string[]; rest: string[] } {
+    const list = cardMeanings(c)
+    const lines = chosenLines(c)
+    if (lines) return { face: list.slice(0, lines.length), rest: list.slice(lines.length) }
+    // A word not in the dictionary: every meaning is the person's own.
+    if (c.customEnglish) return { face: list, rest: [] }
+    const own = new Set(ownOf(c))
+    const dict = list.map((_, i) => i).filter((i) => !own.has(list[i]!))
+    const keep = new Set(shownIndices(dict.map((i) => list[i]!)).map((k) => dict[k]!))
+    const onFace = (m: string, i: number) => own.has(m) || keep.has(i)
+    return { face: list.filter(onFace), rest: list.filter((m, i) => !onFace(m, i)) }
+}
+
+/** A card's meanings as written from its lines: the fields to store. */
+export function composeMeanings(defs: string[], overrides: Record<number, string>, lines: Line[]) {
+    const text = (l: Line) => (typeof l === "number" ? overrides[l] || defs[l] || "" : l)
+    const on = new Set(lines.filter((l): l is number => typeof l === "number"))
+    // The dictionary's minor meanings left off the face: behind the chip.
+    const extras = defs.map((_, i) => i).filter((i) => !on.has(i) && isMinorMeaning(defs[i]!))
+    let english = [...lines.map(text), ...extras.map(text)].join("; ")
+    if (on.size + extras.length < defs.length) english += " (...)"
+    return {
+        english,
+        meaningLines: [...lines],
+        selectedDefs: [...on],
+        ownMeanings: lines.filter((l): l is string => typeof l === "string"),
+    }
+}
+
+/** A new card's meanings from its dictionary entry: the main ones on its
+ *  face, the minor ones behind its chip. */
+export const newCardMeanings = (defs: string[]) => composeMeanings(defs, {}, shownIndices(defs))
+
+/** The editor's lines for a card: `on`, the face in its order (a dictionary
+ *  index or an own text), and `off`, the dictionary's other meanings, in the
+ *  dictionary's order. A card that never chose: its face, matched to the
+ *  dictionary by text (an unmatched one is the person's own). */
+export function editorLines(c: CardLike, defs: string[]): { on: Line[]; off: number[] } {
+    const overrides = c.definitionOverrides ?? {}
+    let on: Line[]
+    const lines = chosenLines(c)
+    if (lines) on = lines.filter((l) => typeof l === "string" || l < defs.length)
+    else {
+        const own = ownOf(c)
+        const used = new Set<number>()
+        on = cardFace(c).face.map((m) => {
+            const k = own.indexOf(m)
+            if (k !== -1) {
+                own.splice(k, 1)
+                return m
+            }
+            const i = defs.findIndex((d, i) => !used.has(i) && (overrides[i] || d).trim() === m.trim())
+            if (i === -1) return m
+            used.add(i)
+            return i
+        })
+    }
+    const onSet = new Set(on.filter((l): l is number => typeof l === "number"))
+    return { on, off: defs.map((_, i) => i).filter((i) => !onSet.has(i)) }
+}
