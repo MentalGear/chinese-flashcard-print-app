@@ -57,3 +57,13 @@ test("search ranks the everyday word first; variants after the word", () => {
     const small = first("xiaocai")
     if (small.includes("小菜儿")) expect(small.indexOf("小菜")).toBeLessThan(small.indexOf("小菜儿"))
 }, 60000)
+
+test("search: pinyin however it is typed; English words one by one", () => {
+    for (const q of ["dian cai", "diancai", "dian3 cai4", "diǎn cài", "Dian Cai"]) expect(search(dict, q, "all", 5)[0]?.simp).toBe("点菜")
+    expect(search(dict, "nǐ hǎo", "all", 5)[0]?.simp).toBe("你好")
+    // Every word in one meaning, not only as a phrase.
+    expect(search(dict, "order dishes", "all", 5)[0]?.simp).toBe("点菜")
+    expect(search(dict, "order food", "all", 5).map((e) => e.simp)).toContain("点")
+    // One word as before.
+    expect(search(dict, "water", "all", 5)[0]?.simp).toBe("水")
+}, 60000)

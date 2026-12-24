@@ -70,3 +70,28 @@ test("known means established: one answer, even right, makes a word learning, no
     expect(stabilityOf(old)).toBeGreaterThanOrEqual(KNOWN_STABILITY_DAYS)
     expect(strengthOf([old], t).known).toBe(1)
 })
+
+test("the memory bar: low after a wrong answer, fuller as a word holds, full only when known", async () => {
+    const { answerCard, memoryStrength, recallNow, isKnown } = await import("../review.ts")
+    // Words of its own: progress is kept per word, shared by every test here.
+    const t0 = new Date("2026-03-01T10:00:00Z")
+    const wrong: any = { id: "w", simp: "测一", pinyin: "cè yī" }
+    answerCard(wrong, "again", t0)
+    const right: any = { id: "r", simp: "测二", pinyin: "cè èr" }
+    answerCard(right, "good", t0)
+    // Recall right after either answer is near certain: it can't tell them apart.
+    expect(recallNow(wrong, t0)!).toBeGreaterThan(0.95)
+    expect(memoryStrength(wrong, t0)!).toBeLessThan(0.25)
+    expect(memoryStrength(right, t0)!).toBeGreaterThan(memoryStrength(wrong, t0)!)
+    expect(memoryStrength(right, t0)!).toBeLessThan(1)
+    // Answered right over weeks: known, and the bar full (or nearly, by recall).
+    const known: any = { id: "k", simp: "测三", pinyin: "cè sān" }
+    let at = t0
+    for (let i = 0; i < 6; i++) {
+        const due = answerCard(known, "easy", at)
+        at = due
+    }
+    expect(isKnown(known, at)).toBe(true)
+    expect(memoryStrength(known, at)!).toBeGreaterThan(0.85)
+    expect(memoryStrength({ id: "n", simp: "测四", pinyin: "cè sì" }, t0)).toBeNull()
+})

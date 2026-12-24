@@ -94,24 +94,25 @@ function meaningsEditorHtml(c: any, now?: CardEdits): string {
     const open = rest.length > 0 && openMeanings.has(c.id)
     return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${mainHtml}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"').replace(" inert>", ">") : more}</ul>${addMeaningHtml()}`
 }
-const defRow = (i: number, original: string, text: string, on: boolean, n: number, movable: boolean) => `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}">
+const defRow = (i: number, original: string, text: string, on: boolean, n: number, movable: boolean) => `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}${movable ? " ce-movable" : ""}">
                     <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${i}" aria-checked="${on}" aria-label="Show meaning ${n} on the card"></span>
                     <span class="ce-text ce-def-text" data-index="${i}" data-original="${esc(original)}" ${editableAttrs(`Meaning ${n}`)}${movable ? MOVE_KEYS : ""}>${esc(text)}</span>
-                    ${restoreHtml(original, text)}${movable ? moveHtml : ""}
+                    ${restoreHtml(original, text)}
                   </li>`
-// Moving a line: ↑ and ↓ beside the line being edited, or Alt+↑/↓ in it.
-// The buttons take no focus (the line keeps it, caret and all); the keys
-// are the keyboard's way.
+// Moving a line: ↑ and ↓ in the card's pill, in Hide and Delete's places
+// while a line that can move has focus (CSS), or Alt+↑/↓ in it. Beside the
+// line they took its width, so a long meaning rewrapped and the card grew;
+// in the pill they take no room, cover nothing and show from the first
+// click. They take no focus: the line keeps it, caret and all.
 const MOVE_KEYS = ' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"'
-const CHEVRON = (d: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
-const moveHtml = `<span class="ce-move"><button type="button" class="ce-move-btn" data-ce="up" tabindex="-1" title="Move up (Alt+↑)" aria-label="Move this meaning up">${CHEVRON("m6 15 6-6 6 6")}</button><button type="button" class="ce-move-btn" data-ce="down" tabindex="-1" title="Move down (Alt+↓)" aria-label="Move this meaning down">${CHEVRON("m6 9 6 6 6-6")}</button></span>`
+const CHEVRON = (d: string) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
+const moveBtn = (dir: "up" | "down") => `<button type="button" class="btn btn-secondary ce-icon ce-move-btn" data-ce="${dir}" tabindex="-1" title="Move this meaning ${dir} (Alt+${dir === "up" ? "↑" : "↓"})" aria-label="Move this meaning ${dir}">${CHEVRON(dir === "up" ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6")}</button>`
 
 // The person's own meanings: always on the card (emptying one removes it).
 // Their slot is the checkbox's, empty, so the texts line up.
-const ownRow = (text: string, n = 0) => `<li class="definition-item ce-def ce-own">
+const ownRow = (text: string, n = 0) => `<li class="definition-item ce-def ce-own ce-movable">
                     <span class="ce-def-slot" aria-hidden="true"></span>
                     <span class="ce-text ce-own-text" ${editableAttrs(n ? `Meaning ${n}, your own` : "Your meaning")}${MOVE_KEYS}>${esc(text)}</span>
-                    ${moveHtml}
                   </li>`
 // Then a blank line to add one, after the list (inside it, even shut, it
 // would add the list's gap). It opens while a meaning has focus once the
@@ -285,8 +286,13 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 // the whole collection is edited, only Hide and Delete (Cancel and Save are
 // in the main bar).
 const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
-                <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
-                <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
+                <span class="ce-swap">
+                  <span class="ce-swap-face ce-card-acts">
+                    <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
+                    <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
+                  </span>
+                  <span class="ce-swap-face ce-line-acts">${moveBtn("up")}${moveBtn("down")}</span>
+                </span>
                 ${!c.notes ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
                 ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
@@ -875,7 +881,7 @@ export function setupCardEditor() {
     // field keeps focus and the caret; the click does the rest.
     for (const type of ["pointerdown", "mousedown"])
         grid.addEventListener(type, (e) => {
-            if ((e.target as HTMLElement).closest(".ce-pill button, .ce-move-btn")) e.preventDefault()
+            if ((e.target as HTMLElement).closest(".ce-pill button")) e.preventDefault()
         })
     // So does pressing in the meanings of an open editor: a second tap on
     // the meaning the editor opened at is the person's own move too.
@@ -917,8 +923,9 @@ export function setupCardEditor() {
             if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
         }
         else if (action === "up" || action === "down") {
-            const row = btn.closest<HTMLElement>(".ce-def")
-            if (row) moveLine(row, action === "up" ? -1 : 1)
+            // The line being edited in this button's editor.
+            const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".ce-def.ce-movable")
+            if (row && btn.closest(".ce-pill")?.parentElement?.contains(row)) moveLine(row, action === "up" ? -1 : 1)
         } else if (action === "restore") {
             const panel = btn.parentElement?.querySelector<HTMLElement>(".ce-orig")
             if (!panel) return
@@ -972,7 +979,7 @@ export function setupCardEditor() {
             slide([row, ...(chipRow ? [chipRow] : [])], () => {
                 face.insertBefore(row, chipRow)
                 row.querySelector(".ce-def-text")?.setAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown")
-                row.insertAdjacentHTML("beforeend", moveHtml)
+                row.classList.add("ce-movable")
             })
             el.focus({ preventScroll: true })
             relabel(face.closest(".is-editing") ?? face)
@@ -1010,7 +1017,7 @@ export function setupCardEditor() {
         // Alt+↑/↓ on a line of the card's meanings moves it.
         if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
             const row = target.closest<HTMLElement>(".ce-def")
-            if (row?.querySelector(":scope > .ce-move")) {
+            if (row?.classList.contains("ce-movable")) {
                 e.preventDefault()
                 moveLine(row, e.key === "ArrowUp" ? -1 : 1)
                 return

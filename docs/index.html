@@ -309,8 +309,12 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   color: var(--on-bar); z-index: 210; --control-h: 36px;
 }
 .bar .btn { padding: 0 14px; font-size: .85rem; }
-.bar-main { order: 0; min-height: 60px; padding-top: env(safe-area-inset-top); view-transition-name: top-bar; }
-.bar-secondary { order: 2; min-height: 54px; padding-bottom: env(safe-area-inset-bottom); view-transition-name: bottom-bar; }
+/* A bar is its band (where its buttons are centred) plus the safe area
+   beside it: everything is border-box, so a min-height of the band alone
+   counted the safe area in it and, on an iPad, centred the buttons in what
+   was left, above the home indicator's 20px (and below the status bar). */
+.bar-main { order: 0; --band: 60px; min-height: calc(var(--band) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); view-transition-name: top-bar; }
+.bar-secondary { order: 2; --band: 54px; min-height: calc(var(--band) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); view-transition-name: bottom-bar; }
 .bar-actions, .bar-group { display: flex; align-items: center; gap: 10px; }
 /* A bar's old buttons while they fade out (bars.ts swapContent): seen,
    never hit, whatever a button's own style says. */
@@ -331,7 +335,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    label; the secondary bar on top shows icons only. */
 :root[data-vp="narrow"] .bar { padding: 0 12px; gap: 8px; }
 :root[data-vp="narrow"] .bar-main { order: 2; min-height: 0; padding: 8px 12px; }
-:root[data-vp="narrow"] .bar-secondary { order: 0; min-height: 52px; padding-top: env(safe-area-inset-top); padding-bottom: 0; }
+:root[data-vp="narrow"] .bar-secondary { order: 0; --band: 52px; min-height: calc(var(--band) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); padding-bottom: 0; }
 :root[data-vp="narrow"] .bar-logo { display: none; }
 /* One thumb bar on phones (.thumb-bar): the main bar's actions, study's
    Again / Knew it and the quiz's Next, Another round and Done. Equal
@@ -1602,28 +1606,19 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   background: var(--fill-subtle); color: var(--label); font-size: .95rem; line-height: 1;
 }
 .ce-restore:hover, .ce-restore[aria-expanded="true"] { background: var(--fill-subtle-hover); color: var(--ink); }
-/* Moving a meaning (editor.ts moveLine): ↑ and ↓ at the end of the line
-   being edited, once the editor is settled (as the "Add a meaning" line),
-   so entering edit mode, even at a meaning, moves nothing. They slide open
-   and shut (width), take no focus (the line keeps it) and keep out of the
-   row's height (negative block margins, as the checkbox). Each is a 26px
-   target, 30px on a touchscreen. */
-.ce-move {
-  --move-w: 26px;
-  flex: none; display: flex; gap: 2px; width: 0; margin-block: calc(.5lh - var(--move-w) / 2) calc(-.5lh - var(--move-w) / 2); overflow: hidden; opacity: 0; visibility: hidden;
-  transition: width .2s cubic-bezier(.4, 0, .2, 1), opacity .15s ease, visibility 0s linear .2s;
-}
-@media (pointer: coarse) { .ce-move { --move-w: 30px; } }
-.is-editing.is-open.is-settled .ce-def:focus-within > .ce-move { width: calc(var(--move-w) * 2 + 2px); opacity: 1; visibility: visible; transition-delay: 0s; }
-.ce-move-btn {
-  flex: none; display: grid; place-items: center; width: var(--move-w); height: var(--move-w); padding: 0; border: none; border-radius: 6px;
-  background: var(--fill-subtle); color: var(--label); cursor: pointer;
-}
-.ce-move-btn:hover { background: var(--fill-subtle-hover); color: var(--ink); }
-/* The first line has nowhere up to go, the last nowhere down. */
-.ce-defs > .ce-def:first-child .ce-move-btn[data-ce="up"],
-.ce-defs > .ce-def:not(:has(~ .ce-def)) .ce-move-btn[data-ce="down"] { opacity: .35; cursor: default; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .ce-move { transition: none; } }
+/* Moving a meaning (editor.ts moveLine): ↑ and ↓ take Hide and Delete's
+   places in the pill while a line that can move has focus, crossfading in
+   one grid cell, so the pill keeps its width. The first line's ↑ and the
+   last's ↓ fade back: there is nowhere to go. */
+.ce-swap { display: grid; }
+.ce-swap-face { grid-area: 1 / 1; display: flex; gap: 6px; transition: opacity .15s ease, visibility 0s linear .15s; }
+.ce-line-acts { opacity: 0; visibility: hidden; }
+:has(.ce-movable:focus-within) > .ce-pill .ce-card-acts { opacity: 0; visibility: hidden; }
+:has(.ce-movable:focus-within) > .ce-pill .ce-line-acts { opacity: 1; visibility: visible; transition-delay: 0s; }
+.ce-move-btn { transition: opacity .15s ease; }
+:has(.ce-defs > .ce-movable:first-child:focus-within) > .ce-pill [data-ce="up"],
+:has(.ce-movable:focus-within:not(:has(~ .ce-movable))) > .ce-pill [data-ce="down"] { opacity: .35; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ce-swap-face, .ce-move-btn { transition: none; } }
 .ce-orig {
   flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; padding: 6px 6px 6px 10px;
   border-radius: var(--radius); background: var(--fill-subtle); font-size: .85rem; font-weight: 400; color: var(--label);
@@ -2328,7 +2323,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-9t5qvgtf.js"></script></head>
+<script type="module" crossorigin src="./index-gh0qsm4r.js"></script></head>
 <body>
 <div class="app">
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->

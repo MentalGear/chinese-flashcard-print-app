@@ -4,7 +4,7 @@ import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
 import { renderBars } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
-import { dueAt, isKnown, isStruggling, lapsesOf, recallNow } from "./review.ts"
+import { dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import type { Collection } from "./storage.ts"
@@ -309,20 +309,25 @@ export function wordRowsHtml(cards: any[]): string {
     return `<div class="list-table word-rows">${cards.map(row).join("")}</div>`
 }
 
-// How well the word is known: a bar filled to the chance of recalling it
-// now (FSRS), red when struggling. The details are in its tooltip.
+// How well the word is known: a bar filled to how established it is
+// (review.ts memoryStrength: full when known), red when struggling. The
+// details are in its tooltip.
 export function memoryMeterHtml(c: any): string {
     const r = recallNow(c)
-    if (r === null) return `<span class="mem mem-new" title="Not studied yet">New</span>`
+    const m = memoryStrength(c)
+    if (r === null || m === null) return `<span class="mem mem-new" title="Not studied yet">New</span>`
     // Rounded down, so a word just under the struggling line never reads as on it.
     const pct = Math.floor(r * 100)
+    const fill = Math.floor(m * 100)
     const lapses = lapsesOf(c)
+    const days = stabilityOf(c)
+    const holds = days < 1 ? "under a day" : `about ${Math.round(days)} ${Math.round(days) === 1 ? "day" : "days"}`
     // The words-by-strength rule (progress.ts strengthOf): known is established.
     const level = isStruggling(c) ? "low" : isKnown(c) ? "high" : "mid"
     const due = dueAt(c)
     const next = due.getTime() <= Date.now() ? "Due for review now" : `Next review ${whenText(due)}`
-    const tip = `Recall now about ${pct}%${lapses ? `; forgotten ${lapses} ${lapses === 1 ? "time" : "times"}` : ""}. ${next}.`
-    return `<span class="mem mem-${level}" role="img" aria-label="Memory: ${tip}" title="${tip}"><span class="mem-bar"><span style="width: ${pct}%"></span></span></span>`
+    const tip = `Memory holds ${holds} (known at ${KNOWN_STABILITY_DAYS} days). Recall now about ${pct}%${lapses ? `; forgotten ${lapses} ${lapses === 1 ? "time" : "times"}` : ""}. ${next}.`
+    return `<span class="mem mem-${level}" role="img" aria-label="Memory: ${tip}" title="${tip}"><span class="mem-bar"><span style="width: ${fill}%"></span></span></span>`
 }
 // A search result as a list row: the same cells as the collection's rows.
 function resultRowHtml(c: any, r: SearchResult): string {

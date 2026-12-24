@@ -172,6 +172,18 @@ export const stabilityOf = (c: any): number => Number(progress(c)?.stability) ||
 export const KNOWN_STABILITY_DAYS = 21
 /** Known: studied, not struggling, and established (KNOWN_STABILITY_DAYS). */
 export const isKnown = (c: any, now = new Date()): boolean => !isNew(c) && !isStruggling(c, now) && stabilityOf(c) >= KNOWN_STABILITY_DAYS
+/** How established a word is, 0 to 1 (null: never studied): its stability
+ *  on a log scale, full at KNOWN_STABILITY_DAYS, times the chance of recall
+ *  now. Recall alone is about 1 right after any answer, so a bar of it was
+ *  full after a word was got wrong; stability after a wrong answer is
+ *  hours, after a first right one days. The recall factor drains a word
+ *  left too long. */
+export function memoryStrength(c: any, now = new Date()): number | null {
+    const r = recallNow(c, now)
+    if (r === null) return null
+    const held = Math.min(1, Math.log1p(stabilityOf(c)) / Math.log1p(KNOWN_STABILITY_DAYS))
+    return held * r
+}
 /** When the next studied word comes due after `now` (null: none). */
 export function nextDueAfter(cards: any[], now = new Date()): Date | null {
     const times = cards.filter((c) => inUse(c) && !isNew(c)).map((c) => dueAt(c, now).getTime()).filter((t) => t > now.getTime())
