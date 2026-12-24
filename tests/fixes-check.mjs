@@ -72,6 +72,14 @@ await page.evaluate((EVIL) => {
 }, EVIL)
 await page.goto(BASE, { waitUntil: "domcontentloaded" })
 await page.waitForSelector(".collection-card, .coll-row:not(.list-head)")
+// The splash shows the icon and name while the app opens, then fades away
+// (it never takes a click) and is gone once the first screen is drawn.
+{
+    const at = await page.evaluate(() => { const s = document.getElementById("splash"); return s ? { clicks: getComputedStyle(s).pointerEvents, title: s.textContent.trim() } : null })
+    await page.waitForTimeout(1200)
+    const gone = await page.evaluate(() => !document.getElementById("splash"))
+    check("splash: icon and name while opening, never in the way, then gone", (at === null || (at.clicks === "none" && at.title === "Chinese Cards")) && gone, JSON.stringify({ at, gone }))
+}
 
 // 1. A name with an apostrophe opens.
 await page.locator(`[data-name="Mom's words"]`).first().click()
@@ -208,6 +216,7 @@ await page.evaluate(() => window.openCollection("Greetings2")).catch(() => {})
 // Use a collection with two cards
 await page.evaluate(() => { window.newCollection() }); await page.waitForTimeout(200)
 await page.fill("#col-name-input", "Two cards"); await page.click("#btn-save-collection"); await page.waitForTimeout(500)
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
 await page.evaluate(() => window.startSearch()); await page.waitForTimeout(500)
 await page.fill("#search-page-input", "water"); await page.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
 // 水, and a word of three characters (the print check below needs a word that
@@ -341,6 +350,28 @@ await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 // 24. Quiz: an answer counts toward the schedule.
 await page.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); window.openStudy(true) })
 await page.waitForSelector(".quiz-option", { timeout: 15000 })
+// The first time, a sheet over the question asks what the quiz should ask
+// (rising in); a number key behind it answers nothing; the kinds chosen are
+// kept, Start sinks it away, and it isn't asked again.
+{
+    const sheet = () => page.evaluate(() => { const s = document.getElementById("quiz-setup"); return { open: s.classList.contains("is-open"), vis: getComputedStyle(s).visibility, kinds: s.querySelectorAll(".so-kind").length, focus: document.activeElement?.id } })
+    await page.waitForTimeout(400)
+    const first = await sheet()
+    await page.keyboard.press("1"); await page.waitForTimeout(200)
+    const answeredBehind = await page.evaluate(() => !!document.querySelector(".quiz.is-answered"))
+    await page.locator('#qs-kinds .so-kind[data-kind="hanzi"]').click()
+    const kept = await page.evaluate(() => localStorage.getItem("chinese-cards-quiz-kinds"))
+    await page.click("#qs-start"); await page.waitForTimeout(70)
+    const closing = await page.evaluate(() => +getComputedStyle(document.getElementById("quiz-setup")).opacity)
+    await page.waitForTimeout(400)
+    const after = await sheet()
+    await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
+    await page.evaluate(() => window.openStudy(true)); await page.waitForSelector(".quiz-option", { timeout: 15000 }); await page.waitForTimeout(400)
+    const again = await sheet()
+    check("quiz: asked once what to ask, the first time; Start keeps the choice and it fades away", first.open && first.vis === "visible" && first.kinds === 4 && first.focus === "qs-start" && !answeredBehind && /hanzi/.test(kept ?? "") && closing > 0.05 && closing < 0.95 && after.vis === "hidden" && !again.open, JSON.stringify({ first, answeredBehind, kept, closing, after, again }))
+    // back to the default kinds for the checks that follow
+    await page.evaluate(() => localStorage.removeItem("chinese-cards-quiz-kinds"))
+}
 await page.keyboard.press("1"); await page.waitForTimeout(300)
 const quizMarked = await page.evaluate(() => document.querySelectorAll(".quiz-option.is-right").length === 1)
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
@@ -386,7 +417,7 @@ await page.click("#study-mode-quiz"); await page.waitForTimeout(1200)
 const quizHead = await headAt()
 const panelClosed = await page.evaluate(() => document.getElementById("study-options").hidden)
 await page.click("#study-options-btn"); await page.waitForTimeout(200)
-const quizPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, tiles: document.querySelectorAll(".so-kind").length }))
+const quizPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, tiles: document.querySelectorAll("#opt-kinds .so-kind").length }))
 await page.keyboard.press("Escape"); await page.waitForTimeout(200)
 const escClosesPanelOnly = await page.evaluate(() => document.getElementById("study-options").hidden && document.getElementById("study-modal").classList.contains("open"))
 check("study: header stays put across modes", cardsHead === quizHead, `${cardsHead} / ${quizHead}`)
@@ -756,6 +787,20 @@ const qlog = await page.evaluate(() => window.__log)
 const answeredInPlace = qlog.some((x) => x.same && /is-answered/.test(x.cls) && x.sol > 0.05 && x.sol < 0.95)
 const slidOver = qlog.some((x) => /is-leaving/.test(x.cls)) && qlog.some((x) => !x.same)
 check("quiz: choosing animates in place; the next question slides out and in", answeredInPlace && slidOver, JSON.stringify({ answeredInPlace, slidOver }))
+// Quiz has a hint at the card's foot, as Cards does: what to do now, until
+// an answer takes its place; the keys line under the stage is the quiz's own.
+{
+    await page.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) })
+    await page.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await page.waitForTimeout(500)
+    const hint = () => page.evaluate(() => document.querySelector("#study-stage .quiz-hint")?.textContent ?? null)
+    const before = await hint()
+    const keys = await page.evaluate(() => [...document.querySelectorAll(".study-keys > span")].filter((s) => getComputedStyle(s).visibility === "visible").map((s) => s.className))
+    await page.evaluate(() => { const opts = [...document.querySelectorAll("#study-stage .quiz-option")]; opts[0].click() })
+    await page.waitForTimeout(500)
+    const after = await page.evaluate(() => { const h = document.querySelector("#study-stage .quiz-hint"); return h ? getComputedStyle(h).visibility : "gone" })
+    await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
+    check("quiz: a hint at the card's foot until an answer is chosen, then the solution in its place; the keys line is the quiz's", /^Pick (the answer below|what you heard)$/.test(before) && keys.join() === "sk-quiz" && after === "hidden", JSON.stringify({ before, keys, after }))
+}
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
 
 // A long entry shows its main meanings and a "…" chip; the editor shows the
@@ -911,7 +956,14 @@ const all = await page.evaluate(() => document.querySelectorAll(".tp-word input:
 const lastChipN = parseInt(await page.locator(".tp-chip .tp-chip-n").last().textContent())
 await page.locator(".tp-chip").last().click(); await page.waitForTimeout(300)
 const chosen = await page.evaluate(() => document.querySelectorAll(".tp-word input:checked").length)
-await page.click("#btn-save-collection"); await page.waitForTimeout(900)
+await page.click("#btn-save-collection"); await page.waitForTimeout(150)
+// A new collection takes first place on the home page, at the top, ringed
+// for a moment so it is seen; then it opens with the words chosen.
+const placed = await page.evaluate(() => { const first = document.querySelector("#collections-grid [data-name]"); return { view: !document.getElementById("start-view").hidden && getComputedStyle(document.getElementById("start-view")).display !== "none", first: first?.dataset.name, ring: first?.classList.contains("is-just-made"), top: document.getElementById("main-canvas").scrollTop } })
+await page.waitForTimeout(2200)
+const ringGone = await page.evaluate(() => !document.querySelector("#collections-grid .is-just-made"))
+check("a new collection shows first on the home page, at the top, ringed for a moment", placed.view && placed.first === "Doctor visit" && placed.ring && placed.top === 0 && ringGone, JSON.stringify({ placed, ringGone }))
+await page.evaluate(() => window.openCollection("Doctor visit")); await page.waitForTimeout(700)
 const made = await page.evaluate(() => [document.getElementById("collection-title-text")?.textContent, parseInt(document.getElementById("card-count")?.textContent ?? "0")])
 check("new collection from a topic: suggested by name, levels, words chosen", firstTopic === "doctor:true" && chosen === all - lastChipN && made[0] === "Doctor visit" && made[1] === chosen, JSON.stringify({ firstTopic, all, lastChipN, chosen, made }))
 
@@ -1345,6 +1397,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     await p.goto(BASE + "manifest.json")
     await p.evaluate(({ data, list }) => {
         localStorage.clear()
+        localStorage.setItem("chinese-cards-quiz-set-up", "1") // the first-time quiz sheet is checked on its own
         localStorage.setItem("chinese-flashcards-v2", JSON.stringify(data))
         localStorage.setItem("chinese-flashcards-list-view", list ? "1" : "0")
         localStorage.setItem("chinese-cards-tile-progress", "1")
@@ -1597,6 +1650,7 @@ const r2Page = async ({ width = 1280, height = 800, list = false, mobile = false
     await p.goto(BASE + "manifest.json")
     await p.evaluate((list) => {
         localStorage.clear()
+        localStorage.setItem("chinese-cards-quiz-set-up", "1")
         localStorage.setItem("chinese-flashcards-list-view", list ? "1" : "0")
         localStorage.setItem("chinese-flashcards-v2", JSON.stringify({ currentCollection: "", archivedCollections: {}, collections: { "Trip": { lastModified: 1, cards: [
             // as search added words before choosing was kept: five meanings, the fifth behind the chip
@@ -1627,9 +1681,9 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     await p.keyboard.press("Alt+ArrowUp"); await p.waitForTimeout(300)
     const afterKey = await lines()
     const focusKept = await p.evaluate(() => document.activeElement?.textContent)
-    // ↓ in the pill moves the first line down; the two that swap slide
+    // ↓ beside the first line moves it down; the two that swap slide
     await ed.locator(".ce-def-text").first().click(); await p.waitForTimeout(300)
-    await ed.locator('.ce-pill [data-ce="down"]').click(); await p.waitForTimeout(60)
+    await ed.locator('.ce-defs > .ce-def').first().locator('.ce-move [data-ce="down"]').click(); await p.waitForTimeout(60)
     const sliding = await ed.evaluate((e) => [...e.querySelectorAll(".ce-defs > .ce-def")].filter((r) => r.getAnimations().length).length)
     await p.waitForTimeout(300)
     const afterBtn = await lines()
@@ -1834,29 +1888,68 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     await ctx.close()
     check("the added count sits on Done's corner, clear of its label", !!d && !d.overlap && /^\+\d\d?$/.test(d.n), JSON.stringify(d))
 }
-// ↑ and ↓ are in the pill, in Hide and Delete's places, from the first
-// click into a meaning; a long meaning keeps its lines (beside the line they
-// took its width, and a long one rewrapped).
+// ↑ and ↓ sit beside the meaning that has focus, in the card's margin past
+// its column: from the first click, covering no text, inside the card, and
+// the pill keeps Hide and Delete (in their places a click meant for one
+// could land on the other); a long meaning keeps its lines.
 {
     const { p, ctx } = await r2Page()
     await p.waitForTimeout(2000)
     await p.locator('#my-cards-grid [data-id="w1"] [data-field=translation] li').first().click()
     await p.waitForSelector('#my-cards-grid [data-id="w1"] .is-editing.is-open .ce-pill', { timeout: 8000 }); await p.waitForTimeout(400)
-    const vis = (sel) => p.evaluate((sel) => getComputedStyle(document.querySelector(`#my-cards-grid .is-open .ce-pill ${sel}`)).visibility, sel)
-    const first = { line: await vis(".ce-line-acts"), card: await vis(".ce-card-acts") }
-    // a meaning that fills its line, then focus moves into it
+    const state = () => p.evaluate(() => {
+        const ed = document.querySelector("#my-cards-grid .is-open")
+        const shown = [...ed.querySelectorAll(".ce-move")].filter((m) => getComputedStyle(m).visibility === "visible")
+        const m = shown[0], row = m?.closest(".ce-def"), text = row?.querySelector(".ce-def-text")
+        const mr = m?.getBoundingClientRect(), tr = text?.getBoundingClientRect(), cr = ed.getBoundingClientRect()
+        return {
+            shown: shown.length, focused: !!row?.contains(document.activeElement),
+            clearOfText: !!mr && mr.left >= tr.right, insideCard: !!mr && mr.right <= cr.right,
+            pill: [...ed.querySelectorAll('.ce-pill [data-ce="hide"], .ce-pill [data-ce="delete"]')].map((b) => getComputedStyle(b).visibility),
+        }
+    })
+    const first = await state()
     const lines = p.locator("#my-cards-grid .is-open [data-field=translation] > .ce-defs > .ce-def")
-    const long = await lines.nth(1).evaluate((e) => { const t = e.querySelector(".ce-def-text"); t.textContent = "a body of water flowing to the sea"; return null })
+    await lines.nth(1).evaluate((e) => { e.querySelector(".ce-def-text").textContent = "a body of water flowing to the sea"; return null })
     const heights = () => p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-open [data-field=translation] > .ce-defs > .ce-def")].map((r) => +r.getBoundingClientRect().height.toFixed(1)))
     const h0 = await heights()
     await lines.nth(1).locator(".ce-def-text").click({ position: { x: 4, y: 6 } }); await p.waitForTimeout(400)
     const h1 = await heights()
+    // ↓ beside it moves that line down, and it keeps the focus
+    const texts = () => p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-open [data-field=translation] > .ce-defs > .ce-def .ce-def-text")].map((t) => t.textContent))
+    const t0 = await texts()
+    await lines.nth(1).locator('.ce-move [data-ce="down"]').click(); await p.waitForTimeout(400)
+    const t1 = await texts()
+    const kept = await p.evaluate(() => document.activeElement?.textContent)
     await p.locator("#my-cards-grid .is-open [data-field=pinyin]").first().click(); await p.waitForTimeout(400)
-    const away = { line: await vis(".ce-line-acts"), card: await vis(".ce-card-acts") }
+    const away = await state()
     await p.keyboard.press("Escape"); await p.waitForTimeout(400)
     await ctx.close()
-    check("↑ ↓ show in the pill from the first click into a meaning; Hide and Delete when you leave the meanings", first.line === "visible" && first.card === "hidden" && away.line === "hidden" && away.card === "visible", JSON.stringify({ first, away }))
+    check("↑ ↓ show beside the focused meaning from the first click, clear of its text, inside the card; the pill keeps Hide and Delete", first.shown === 1 && first.focused && first.clearOfText && first.insideCard && first.pill.every((v) => v === "visible") && away.shown === 0, JSON.stringify({ first, away }))
     check("moving into a long meaning rewraps nothing", JSON.stringify(h0) === JSON.stringify(h1), JSON.stringify({ h0, h1 }))
+    check("↓ beside a meaning moves it down and it keeps the caret", t1[2] === t0[1] && t1[1] === t0[2] && kept === t0[1], JSON.stringify({ t0, t1, kept }))
+}
+// Hear it fades out as a card's editor opens and back in as it shuts: it
+// stays in the markup (it used to be left out, so it just vanished).
+{
+    const { p, ctx } = await r2Page()
+    await p.evaluate(() => document.documentElement.classList.add("has-voice"))
+    await p.waitForTimeout(1500)
+    const speak = '#my-cards-grid [data-id="w1"] .card-speak'
+    const op = () => p.evaluate((s) => { const e = document.querySelector(s); return e ? +getComputedStyle(e).opacity : null }, speak)
+    // samples its opacity from the click until 400ms past the change (the
+    // first edit after launch can wait for the dictionary)
+    const watch = async (done) => { const xs = []; let until = 0; for (let t = 0; t < 8000; t += 30) { xs.push(await op()); if (!until && await p.evaluate(done)) until = t + 400; if (until && t >= until) break; await p.waitForTimeout(30) } return xs }
+    await p.locator('#my-cards-grid [data-id="w1"] [data-field=translation] li').first().click()
+    const opening = await watch(() => !!document.querySelector('#my-cards-grid [data-id="w1"] .is-editing.is-open'))
+    const open = await op()
+    await p.keyboard.press("Escape")
+    const closing = await watch(() => !document.querySelector('#my-cards-grid [data-id="w1"] .is-editing'))
+    await p.waitForTimeout(300)
+    const after = await op()
+    await ctx.close()
+    const between = (xs) => xs.some((x) => x !== null && x > 0.02 && x < 0.98)
+    check("Hear it fades out as the editor opens and in as it shuts", open === 0 && after === 1 && between(opening) && between(closing) && !opening.includes(null), JSON.stringify({ opening, open, closing, after }))
 }
 // A bar is its band plus the safe area: on an iPad the bottom bar's buttons
 // are centred above the home indicator, not in what was left of 54px.

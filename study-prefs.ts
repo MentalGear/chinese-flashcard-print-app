@@ -17,6 +17,7 @@ const KEYS = {
     kinds: "chinese-cards-quiz-kinds",
     say: "chinese-cards-say-pinyin",
     sounds: "chinese-cards-study-sounds",
+    setUp: "chinese-cards-quiz-set-up",
 }
 
 const read = (key: string) => {
@@ -52,6 +53,9 @@ export function quizKinds(): QuizKind[] {
     return QUIZ_KINDS.filter((k) => k.on).map((k) => k.id)
 }
 export const setQuizKinds = (kinds: QuizKind[]) => write(KEYS.kinds, JSON.stringify(kinds))
+/** Asked once, the first time Quiz opens, what it should ask (study.ts openQuizSetup). */
+export const quizSetUp = () => read(KEYS.setUp) === "1"
+export const setQuizSetUp = () => write(KEYS.setUp, "1")
 
 /** Say the word when its pinyin shows (Cards: on reveal; Quiz: on answering). On by default. */
 export const sayOnPinyin = () => read(KEYS.say) !== "off"

@@ -135,10 +135,10 @@ export function cardHtml(
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
-            ${editable && !editing ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
+            ${isHidden && app.showHiddenCards && !preview ? `<div class="card-hide-status-icon" aria-hidden="true">${ICON_EYE_OFF}</div>` : ""}
+            ${editable ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${deleting ? pendingDeleteHtml(c) : ""}
             ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
-                ${isHidden && app.showHiddenCards ? `<div class="card-hide-status-icon" style="position: absolute; top: 10px; left: 10px; z-index: 5; color: var(--secondary); background: var(--card-bg); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px var(--shadow);">${ICON_EYE_OFF}</div>` : ""}
                 ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
                 <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
@@ -474,8 +474,9 @@ export function pageHead(): { nav: string; head: string; edit: string } {
             head: `<div class="ch-mid"><h1 class="ch-title">${v === "progress" ? "Progress" : "Archive"}</h1></div>`,
             edit: "",
         }
-    // Home: nothing to go back to; the app's name in the way back's place.
-    return { nav: `<button type="button" class="bar-logo" onclick="window.showStartView()" title="Collections">Chinese Cards</button>`, head: "", edit: "" }
+    // Home: nothing to go back to; the app's name is its title, in the
+    // middle, where a collection's name is.
+    return { nav: "", head: `<div class="ch-mid"><h1 class="ch-title">Chinese Cards</h1></div>`, edit: "" }
 }
 
 function drawMyCards() {
