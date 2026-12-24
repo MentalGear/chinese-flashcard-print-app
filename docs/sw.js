@@ -5,8 +5,8 @@
 // fonts address used by index.html. In development (VERSION
 // "dev") every request goes to the network first, so code changes show up
 // on reload.
-const VERSION = "b979776a4c04";
-const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker-z543n0vq.js","./favicon-fx3qbtt6.ico","./html2canvas-sz23mv81.js","./index-8nnszgz3.js","./index-fd4pxp0q.js","./index-jef20mh4.js","./index.es-shvpx54g.js","./index.html","./jsQR-3369e4g0.js","./jspdf.es.min-pcz1kx1j.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
+const VERSION = "e9d67e091d7f";
+const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker-z543n0vq.js","./favicon-fx3qbtt6.ico","./html2canvas-za5kcbzb.js","./index-fd4pxp0q.js","./index-jef20mh4.js","./index-xy8xwfhk.js","./index.es-m29j11mw.js","./index.html","./jsQR-09mhxcck.js","./jspdf.es.min-qb7t76gg.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
 
 const CACHE_NAME = `chinese-cards-${VERSION}`;
 const FONT_CACHE = "chinese-cards-fonts";
@@ -91,9 +91,23 @@ async function networkFirst(request, cacheKey) {
   });
   const cached = await cache.match(cacheKey || request);
   if (!cached) return network;
-  const slow = new Promise((resolve) => setTimeout(() => resolve(cached), NAV_TIMEOUT_MS));
+  let servedKept = false;
+  const slow = new Promise((resolve) => setTimeout(() => { servedKept = true; resolve(cached); }, NAV_TIMEOUT_MS));
+  // The kept copy went out (slow network) and the network then brought a
+  // different page: the open app is out of date, so it is told (update.ts).
+  network.then(async (res) => {
+    if (!servedKept || !res.ok) return;
+    const [fresh, kept] = await Promise.all([res.clone().text(), cached.clone().text()]);
+    if (fresh === kept) return;
+    for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "page-updated" });
+  }).catch(() => {});
   return Promise.race([network.catch(() => cached), slow]);
 }
+
+// The page asks which version is in charge (Settings → Backup).
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "version") event.source?.postMessage({ type: "version", version: VERSION });
+});
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);

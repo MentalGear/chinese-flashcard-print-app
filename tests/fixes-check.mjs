@@ -802,9 +802,11 @@ check("bars: desktop has the main bar on top, the secondary one at the bottom", 
 const desktopSize = page.viewportSize()
 await page.setViewportSize({ width: 390, height: 760 }); await page.waitForTimeout(800)
 const onPhone = await bars()
-const tabWidths = await page.evaluate(() => [...document.querySelectorAll("#bar-main-actions .btn")].map((b) => Math.round(b.getBoundingClientRect().width)))
+// the actions (the way back, first, is a square of its own)
+const tabWidths = await page.evaluate(() => [...document.querySelectorAll("#bar-main-actions .btn:not(.ch-back)")].map((b) => Math.round(b.getBoundingClientRect().width)))
+const backSquare = await page.evaluate(() => { const b = document.querySelector("#bar-main-actions > .ch-back:first-child")?.getBoundingClientRect(); return b ? [Math.round(b.width), Math.round(b.height)] : null })
 await page.setViewportSize(desktopSize); await page.waitForTimeout(800)
-check("bars: phones swap them, main actions as equal tabs at the bottom", onPhone.secondY[1] <= onPhone.canvasY[0] + 1 && onPhone.mainY[0] >= onPhone.canvasY[1] - 1 && tabWidths.length === 2 && Math.abs(tabWidths[0] - tabWidths[1]) <= 1, JSON.stringify({ onPhone, tabWidths }))
+check("bars: phones swap them; at the bottom the way back first, then the main actions as equal tabs", onPhone.secondY[1] <= onPhone.canvasY[0] + 1 && onPhone.mainY[0] >= onPhone.canvasY[1] - 1 && tabWidths.length === 2 && Math.abs(tabWidths[0] - tabWidths[1]) <= 1 && backSquare?.[0] === 52 && backSquare?.[1] === 52, JSON.stringify({ onPhone, tabWidths, backSquare }))
 
 // The card's buttons are a pill over the gap: it takes no room (the card is
 // as tall with it as without), and it stays clear of the next row of cards.
@@ -1461,7 +1463,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     const { p, ctx } = await designPage({ width: 390, height: 844, mobile: true })
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
     const sizes = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.bottom)] }), sel)
-    const bar = await sizes("#bar-main-actions > .btn")
+    const bar = await sizes("#bar-main-actions > .btn:not(.ch-back)") // the way back is a square
     await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForTimeout(900)
     const answers = await sizes(".study-actions > .btn")
     await p.evaluate(() => window.setStudyMode("quiz"))
@@ -1887,6 +1889,20 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     const after = await p.evaluate(() => ({ vp: document.documentElement.dataset.vp, kb: document.documentElement.dataset.kb ?? null }))
     await ctx.close()
     check("Android keyboard: the phone keeps its layout while typing", typing.vp === "narrow" && typing.kb === "open" && after.kb === null, JSON.stringify({ typing, after }))
+}
+// Back while searching ends the search and stays on the collection (the
+// search had no history entry: Back left the collection too); one more Back
+// goes home.
+{
+    const { p, ctx } = await r2Page()
+    await p.evaluate(() => window.startSearch()); await p.waitForSelector("#search-page-input")
+    await p.fill("#search-page-input", "tea"); await p.waitForTimeout(1500)
+    await p.goBack(); await p.waitForTimeout(800)
+    const first = await p.evaluate(() => ({ searching: !!document.getElementById("search-page-input"), coll: document.getElementById("collection-view").style.display !== "none" }))
+    await p.goBack(); await p.waitForTimeout(800)
+    const second = await p.evaluate(() => document.getElementById("start-view").style.display !== "none")
+    await ctx.close()
+    check("Back while searching ends the search on the collection; Back again goes home", !first.searching && first.coll && second, JSON.stringify({ first, second }))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

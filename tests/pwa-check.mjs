@@ -90,6 +90,10 @@ await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab
 await page.waitForTimeout(300)
 const status = await page.innerText("#storage-status")
 check("storage status shown in settings", status.includes("IndexedDB"), status)
+// The version the service worker in charge reports (update.ts askVersion).
+await page.waitForFunction(() => /^Version \S/.test(document.getElementById("app-version")?.textContent ?? ""), null, { timeout: 3000 }).catch(() => {})
+const version = await page.innerText("#app-version")
+check("settings name the version in charge", /^Version [0-9a-f]{12}$/.test(version), version)
 const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Export backup")])
 const path = await download.path()
 const backup = JSON.parse(readFileSync(path, "utf8"))

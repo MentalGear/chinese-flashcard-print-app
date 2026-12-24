@@ -540,8 +540,8 @@ function drawMyCards() {
 
 export function viewSwitchHtml(): string {
     return `<div class="seg-control view-switch" role="group" aria-label="Show cards as">
-        <button type="button" id="view-btn-card" aria-pressed="${!listShown()}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}</button>
-        <button type="button" id="view-btn-list" aria-pressed="${listShown()}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}</button>
+        <button type="button" id="view-btn-card" aria-pressed="${!listShown()}" onclick="window.setCollectionView('card')" title="Cards" aria-label="Cards">${ICON_GRID}<span class="vs-label">Cards</span></button>
+        <button type="button" id="view-btn-list" aria-pressed="${listShown()}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}<span class="vs-label">List</span></button>
     </div>`
 }
 export function rerenderCurrentView() {

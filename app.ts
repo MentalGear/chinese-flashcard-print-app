@@ -18,6 +18,7 @@ import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finis
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { endSearch, setupSearchPage } from "./search-page.ts"
+import { setupUpdates } from "./update.ts"
 import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
 import { speak, chineseVoice } from "./review.ts"
@@ -178,6 +179,11 @@ export async function init() {
         // Back while editing a card keeps the edits and closes the editor.
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
+        // Back while searching ends the search, on the same collection.
+        if (app.searching) {
+            endSearch()
+            return
+        }
         if (app.editingCollection) {
             // Back while the collection is edited keeps the edits.
             document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
@@ -452,6 +458,7 @@ export function setupEventListeners() {
     setupHoldToEdit()
     setupThemePicker()
     setupSearchPage()
+    setupUpdates()
 
     // Escape closes the top dialog: the same way Back does when the dialog
     // has a history entry, otherwise with its own close function.

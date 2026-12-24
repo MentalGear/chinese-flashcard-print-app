@@ -92,9 +92,23 @@ async function networkFirst(request, cacheKey) {
   });
   const cached = await cache.match(cacheKey || request);
   if (!cached) return network;
-  const slow = new Promise((resolve) => setTimeout(() => resolve(cached), NAV_TIMEOUT_MS));
+  let servedKept = false;
+  const slow = new Promise((resolve) => setTimeout(() => { servedKept = true; resolve(cached); }, NAV_TIMEOUT_MS));
+  // The kept copy went out (slow network) and the network then brought a
+  // different page: the open app is out of date, so it is told (update.ts).
+  network.then(async (res) => {
+    if (!servedKept || !res.ok) return;
+    const [fresh, kept] = await Promise.all([res.clone().text(), cached.clone().text()]);
+    if (fresh === kept) return;
+    for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ type: "page-updated" });
+  }).catch(() => {});
   return Promise.race([network.catch(() => cached), slow]);
 }
+
+// The page asks which version is in charge (Settings → Backup).
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "version") event.source?.postMessage({ type: "version", version: VERSION });
+});
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);

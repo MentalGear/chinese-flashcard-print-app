@@ -173,8 +173,9 @@
   --focus:     #795548;
 }
 [data-theme="linen-dark"] {
-  --bg:         #302c28;
-  --card-bg:    #45403a;
+  /* Cards stand off the page: 1.59:1 between them (was 1.35). */
+  --bg:         #26221e;
+  --card-bg:    #48423b;
   --study:      #d9b873;  /* light on dark, like this theme's teal */
   --study-ink:  #241a07;
   --create:     #46676a;
@@ -190,7 +191,7 @@
   --on-action:  #132322;
   --cta-bg:     #83b0b2;
   --on-cta:     #132322;
-  --bar-bg:     #302c28;
+  --bar-bg:     #26221e;
   --on-bar:     #f6f1ea;
   --bar-border: #4a443e;
   --focus:      #9cc0c2;
@@ -340,6 +341,22 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* A bar's old buttons while they fade out (bars.ts swapContent): seen,
    never hit, whatever a button's own style says. */
 .bar-fading, .bar-fading * { pointer-events: none !important; }
+/* A new version is ready (update.ts): a note above the bottom bar, in and
+   out by a fade and a short rise. */
+.update-note {
+  position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 400;
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px;
+  background: var(--card-bg); color: var(--ink); border: 1px solid var(--line-faint); border-radius: 999px;
+  box-shadow: var(--el-over); font-weight: 600;
+  opacity: 0; transform: translate(-50%, 8px); transition: opacity .25s ease, transform .25s ease;
+}
+.update-note.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.update-note .btn { height: 36px; border-radius: 999px; }
+.update-note-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--label); cursor: pointer; }
+.update-note-close:hover { background: var(--fill-hover); }
+.update-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.update-row .ap-note { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .update-note { transition: none; } }
 /* It covers the new buttons until it has faded (the bar's own paper). */
 .bar-fading { background-color: var(--bar-bg); background-image: var(--paper-texture, none); background-attachment: fixed; }
 .bar-actions { margin-left: auto; min-width: 0; } /* may shrink: it can hold a field */
@@ -361,6 +378,28 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bar .ch-count { font-size: .74rem; margin-top: 0; color: var(--on-bar); opacity: .72; }
 :root[data-vp="narrow"] .bar .ch-title { font-size: 1.05rem; }
 .bar-sep { width: 1px; height: 24px; background: var(--bar-border); flex: none; }
+/* A collection's two sets of actions in one cell (bars.ts actionFaces): the
+   cell is as wide as the wider, so Edit / Done before it never moves; the
+   set not in use is hidden and inert. */
+.act-swap { display: grid; }
+.act-face { grid-area: 1 / 1; display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.act-face[inert] { visibility: hidden; }
+/* Searching on a computer: the field takes the middle (wide, tall, larger
+   text), the title moves left, HSK and Done to the right. The actions span
+   the two right columns as a subgrid, keeping a box of their own (the
+   crossfade measures it). */
+.bar-search-end { display: contents; }
+.bar-main.has-head.is-search { grid-template-columns: minmax(max-content, 1fr) minmax(0, 40rem) minmax(max-content, 1fr); }
+.bar-main.has-head.is-search > .bar-head { grid-column: 1; justify-self: start; }
+.bar-main.has-head.is-search > .bar-head .ch-mid { text-align: left; }
+.bar-main.has-head.is-search > .bar-actions { grid-column: 2 / 4; display: grid; grid-template-columns: subgrid; align-items: center; }
+.bar-main.has-head.is-search .bar-search { grid-column: 1; width: 100%; max-width: none; height: 44px; font-size: 1.05rem; }
+.bar-main.has-head.is-search .bar-search-end { grid-column: 2; justify-self: end; display: flex; gap: 10px; align-items: center; }
+.bar-main.has-head.is-search .bar-search-end > * { height: 44px; } /* one height with the field */
+/* Cards / List say so where there is room. */
+.view-switch .vs-label { margin-left: 6px; font-weight: 600; }
+:root:is([data-vp="narrow"], [data-vp="short"]) .view-switch .vs-label { display: none; }
+@media (max-width: 760px) { .view-switch .vs-label { display: none; } }
 /* ⋯ on a phone: the secondary bar's buttons as a menu under it, one a row,
    icon and name (an icon-only button names itself from its label). */
 .more-menu {
@@ -407,9 +446,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
    buttons side by side, as tall as a thumb, over the home indicator. */
 /* (Each is a flex row already; this sets how its buttons share it.) */
 :root[data-vp="narrow"] .thumb-bar { align-items: stretch; gap: 8px; padding-bottom: env(safe-area-inset-bottom); }
-:root[data-vp="narrow"] .thumb-bar > .btn { flex: 1 1 0; min-width: 0; height: 52px; min-height: 52px; padding: 0 6px; justify-content: center; border-radius: 12px; }
+/* (two selectors, not :is(), which would give the plain one the deeper one's
+   weight and override the way back's square below) */
+:root[data-vp="narrow"] .thumb-bar > .btn, :root[data-vp="narrow"] .thumb-bar > .bar-search-end > .btn { flex: 1 1 0; min-width: 0; height: 52px; min-height: 52px; padding: 0 6px; justify-content: center; border-radius: 12px; }
 /* With the keyboard up, the home indicator is hidden under it. */
 :root[data-kb="open"] .thumb-bar { padding-bottom: 0; }
+/* The way back, first in a phone's bottom bar: a square, icon only, so the
+   actions keep their equal halves. */
+:root[data-vp="narrow"] .thumb-bar > .ch-back { flex: 0 0 52px; padding: 0; }
+:root[data-vp="narrow"] .thumb-bar > .ch-back :is(.btn-label, .btn-swap) { display: none; }
 :root[data-vp="narrow"] .bar-actions { margin: 0; flex: 1; }
 /* The main bar's tabs: icon over label. */
 :root[data-vp="narrow"] .bar-actions .btn { flex-direction: column; gap: 2px; font-size: .78rem; }
@@ -1017,9 +1062,11 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
    would glow). */
 :is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) {
   --shadow-tone: black;
-  --el-rest: 0 .5px 1px color-mix(in srgb, black 18%, transparent), 0 1px 2px color-mix(in srgb, black 15%, transparent), 0 3px 6px color-mix(in srgb, black 12%, transparent), 0 8px 14px color-mix(in srgb, black 8%, transparent);
-  --el-raise: 0 1px 2px color-mix(in srgb, black 20%, transparent), 0 3px 5px color-mix(in srgb, black 17%, transparent), 0 8px 12px color-mix(in srgb, black 13%, transparent), 0 16px 24px color-mix(in srgb, black 10%, transparent);
-  --el-over: 0 2px 3px color-mix(in srgb, black 24%, transparent), 0 7px 6px color-mix(in srgb, black 19%, transparent), 0 15px 12px color-mix(in srgb, black 15%, transparent), 0 26px 28px color-mix(in srgb, black 12%, transparent);
+  /* ...and a faint light along a surface's top edge, which reads as its
+     edge where a shadow hardly shows. */
+  --el-rest: inset 0 1px 0 color-mix(in srgb, white 6%, transparent), 0 .5px 1px color-mix(in srgb, black 18%, transparent), 0 1px 2px color-mix(in srgb, black 15%, transparent), 0 3px 6px color-mix(in srgb, black 12%, transparent), 0 8px 14px color-mix(in srgb, black 8%, transparent);
+  --el-raise: inset 0 1px 0 color-mix(in srgb, white 7%, transparent), 0 1px 2px color-mix(in srgb, black 20%, transparent), 0 3px 5px color-mix(in srgb, black 17%, transparent), 0 8px 12px color-mix(in srgb, black 13%, transparent), 0 16px 24px color-mix(in srgb, black 10%, transparent);
+  --el-over: inset 0 1px 0 color-mix(in srgb, white 7%, transparent), 0 2px 3px color-mix(in srgb, black 24%, transparent), 0 7px 6px color-mix(in srgb, black 19%, transparent), 0 15px 12px color-mix(in srgb, black 15%, transparent), 0 26px 28px color-mix(in srgb, black 12%, transparent);
 }
 /* Themes without colours of their own for these (they would inherit the
    default theme's): made from their own --warn and --action. Dark ones: a
@@ -2379,7 +2426,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-8nnszgz3.js"></script></head>
+<script type="module" crossorigin src="./index-xy8xwfhk.js"></script></head>
 <body>
 <div class="app">
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
@@ -2628,6 +2675,11 @@ back already landscape */
           <button class="btn btn-secondary" onclick="window.chooseBackupFile()">Import backup</button>
         </div>
         <input type="file" id="backup-file-input" accept="application/json,.json" style="display: none;" onchange="window.importBackupFile(this)">
+        <div class="update-row">
+          <p class="ap-note" id="app-version">Version</p>
+          <button class="btn btn-secondary" onclick="window.checkForUpdates()">Check for updates</button>
+          <p class="ap-note" id="update-status" aria-live="polite"></p>
+        </div>
         <p class="ap-note" style="margin-top: 24px;">
           Dictionary: <a href="https://cc-cedict.org/wiki/" target="_blank" rel="noopener" style="color: inherit;">CC-CEDICT</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" style="color: inherit;">CC BY-SA 4.0</a>) via <a href="https://github.com/peterolson/chinese-lexicon" target="_blank" rel="noopener" style="color: inherit;">chinese-lexicon</a>.
         </p>
@@ -2766,13 +2818,8 @@ back already landscape */
     }
   });
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(err => {
-        console.log('ServiceWorker registration failed: ', err);
-      });
-    });
-  }
+  // The service worker is registered by update.ts (it also watches for new
+  // versions).
 </script>
 </body>
 </html>
