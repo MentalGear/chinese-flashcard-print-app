@@ -8,13 +8,13 @@ import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS, openMeanings } from "./ui.ts"
-import { PAGE_DEPTH, runTransition, type TransitionKind } from "./transitions.ts"
+import { PAGE_DEPTH, runTransition, type Hero, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
 import { mergeIncoming } from "./merge.ts"
 import { initSync, scheduleSend } from "./sync.ts"
 import { offerPairingFromLink } from "./sync-ui.ts"
 import { rememberSaved } from "./changes.ts"
-import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, pushHistory, replaceHistory, topOverlay } from "./dialogs.ts"
+import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, goUp, pushHistory, replaceHistory, topOverlay } from "./dialogs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { endSearch, setupSearchPage } from "./search-page.ts"
@@ -485,8 +485,9 @@ export function setupEventListeners() {
 ;(window as any).showStartView = () => {
     app.showHiddenCards = false
     app.showStruggling = false
-    pushHistory({ view: "start" }, "#start")
-    showView("start")
+    if (app.currentView === "start") return
+    // Home is every page's parent: up, not a new page on top.
+    goUp({ view: "start" }, "#start", () => showView("start"))
 }
 ;(window as any).openCollection = (name: string) => {
     app.currentCollection = name
@@ -520,6 +521,38 @@ async function repairCopiedCards() {
     // Not under an open editor: wait until it closes.
     if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(run)
     else run()
+}
+
+/** A collection's card on the home page (or its row) and the page it opens
+ *  to share a transition name, so one grows into the other ("open") or
+ *  shrinks back into it ("close"), its name gliding between the card and
+ *  the top bar's title. Null when the card isn't on the page to grow from. */
+function collectionHero(name: string, way: "open" | "close"): Hero | null {
+    const find = () => document.querySelector<HTMLElement>(`#collections-grid [data-name="${CSS.escape(name)}"]`)
+    if (way === "open" && !find()) return null
+    const canvas = document.getElementById("main-canvas")!
+    const named: HTMLElement[] = []
+    const name_ = (el: HTMLElement | null | undefined, n: string) => {
+        if (!el) return
+        el.style.viewTransitionName = n
+        named.push(el)
+    }
+    const clear = () => named.splice(0).forEach((el) => (el.style.viewTransitionName = ""))
+    const card = () => {
+        const el = find()
+        if (el && way === "close") el.scrollIntoView({ block: "nearest" })
+        name_(el, "coll-hero")
+        name_(el?.querySelector<HTMLElement>(".collection-card-title"), "coll-title")
+    }
+    const page = () => {
+        // (the top bar's title takes coll-title from index.html: the bar
+        // redraws it a moment later, and a named element replaced
+        // mid-transition ends the transition)
+        name_(canvas, "coll-hero")
+    }
+    return way === "open"
+        ? { before: card, after: () => (clear(), page()), clear }
+        : { before: page, after: () => (clear(), card()), clear }
 }
 
 export let firstViewShown = false
@@ -565,12 +598,18 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
         update()
         return
     }
-    // Soft lift: the page fades through, rising a little when going deeper
-    // and dropping a little when going back (index.html, VIEW TRANSITIONS).
+    // The motion says where you went (index.html, VIEW TRANSITIONS): a
+    // collection grows out of its card on the home page and shrinks back
+    // into it; other pages below Home slide in from the right and back out;
+    // pages side by side fade through.
     const from = app.currentView
-    const kind: TransitionKind =
-        PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
-    runTransition(update, kind)
+    const coll = app.currentCollection // the one opened, or the one being left
+    const hero =
+        from === "start" && view === "collection" ? collectionHero(coll, "open") : from === "collection" && view === "start" ? collectionHero(coll, "close") : null
+    const kind: TransitionKind = hero
+        ? from === "start" ? "open" : "close"
+        : PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
+    runTransition(update, kind, hero ?? undefined)
 }
 
 ;(window as any).showProgressView = () => {

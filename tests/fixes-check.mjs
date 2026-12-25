@@ -160,13 +160,14 @@ if (createOpen) {
     check("new-collection dialog opened", false)
 }
 
-// 8. A history entry for a collection that is gone leads to the collections page.
+// 8. A history entry for a collection that is gone leads to the collections
+// page. (Up from a collection is Back, so its entry is the one Forward goes to.)
 await page.evaluate(() => window.openCollection("Mom's words")); await page.waitForTimeout(400)
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
 await page.evaluate(() => { window.deleteCollection("Mom's words") })
 await page.click("#btn-confirm-delete-col"); await page.waitForTimeout(400)
-await page.goBack(); await page.waitForTimeout(600)
-check("Back to a deleted collection shows the collections page", await page.evaluate(() => document.getElementById("start-view").style.display !== "none"))
+await page.goForward(); await page.waitForTimeout(600)
+check("Forward to a deleted collection shows the collections page", await page.evaluate(() => document.getElementById("start-view").style.display !== "none"))
 
 // 9. Keyboard: Tab to a collection tile and press Enter.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400)
@@ -2024,6 +2025,46 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     const second = await p.evaluate(() => document.getElementById("start-view").style.display !== "none")
     await ctx.close()
     check("Back while searching ends the search on the collection; Back again goes home", !first.searching && first.coll && second, JSON.stringify({ first, second }))
+}
+// Navigation is a hierarchy: the way back goes up (Back itself when the page
+// below is the parent), so the history never grows by going in and out, the
+// system Back does what the on-screen one does, and a page opened by a link
+// goes up to Home in its own place. A collection grows out of its card and
+// shrinks back into it; Progress slides in.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } })
+    const p = await ctx.newPage()
+    await p.addInitScript(() => {
+        window.__vt = []
+        const o = Document.prototype.startViewTransition
+        Document.prototype.startViewTransition = function (cb) {
+            const nav = () => document.documentElement.dataset.nav
+            const t = o.call(this, cb), t0 = performance.now()
+            t.ready.then(() => { window.__vt.push({ nav: nav(), hero: document.getAnimations().some((a) => a.effect?.pseudoElement === "::view-transition-group(coll-hero)") }) }, () => {})
+            t.finished.then(() => { const last = window.__vt[window.__vt.length - 1]; if (last) last.ms = Math.round(performance.now() - t0) })
+            return t
+        }
+    })
+    await p.goto(BASE); await p.waitForTimeout(1500)
+    const len = () => p.evaluate(() => history.length)
+    const l0 = await len()
+    for (const n of ["Greetings", "Numbers", "Greetings"]) {
+        await p.click(`#collections-grid [data-name="${n}"]`); await p.waitForTimeout(800)
+        await p.click(".ch-back"); await p.waitForTimeout(800)
+    }
+    const l1 = await len()
+    const vt = await p.evaluate(() => window.__vt.slice(0, 2))
+    await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(800)
+    await p.goBack(); await p.waitForTimeout(800)
+    const home = await p.evaluate(() => getComputedStyle(document.getElementById("start-view")).display !== "none")
+    const slid = await p.evaluate(() => window.__vt.slice(-2).map((v) => v.nav))
+    await p.goto(BASE + "#collection=Greetings"); await p.waitForTimeout(1500)
+    const l2 = await len()
+    await p.click(".ch-back"); await p.waitForTimeout(800)
+    const linked = await p.evaluate(() => [location.hash, history.length])
+    await ctx.close()
+    check("navigation: the way back goes up; in and out three times adds nothing to the history; system Back from Progress lands Home; a linked collection goes up in place", l1 === l0 + 1 && home && linked[0] === "#start" && linked[1] === l2, JSON.stringify({ l0, l1, home, l2, linked }))
+    check("navigation: a collection grows from its card and shrinks back into it; Progress slides in and out", vt[0]?.nav === "open" && vt[0].hero && vt[0].ms > 300 && vt[1]?.nav === "close" && vt[1].hero && vt[1].ms > 300 && slid.join() === "forward,back", JSON.stringify({ vt, slid }))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.
