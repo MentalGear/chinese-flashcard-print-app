@@ -148,7 +148,9 @@ export let dialogPopPending = false
 export let afterDialogPop: (() => void)[] = []
 
 export function pushHistory(state: any, url?: string) {
-    const push = () => history.pushState(state, "", url)
+    // A page's entry remembers the page it was opened from, so the way up
+    // (goUp) can tell whether Back would land on the parent.
+    const push = () => history.pushState(state.modal ? state : { ...state, from: pageState() }, "", url)
     if (dialogPopPending) afterDialogPop.push(push)
     else push()
 }
@@ -156,6 +158,21 @@ export function replaceHistory(state: any, url?: string) {
     const replace = () => history.replaceState(state, "", url)
     if (dialogPopPending) afterDialogPop.push(replace)
     else replace()
+}
+/** Up to `parent` (a page's way back): Back itself when the entry below is
+ *  that parent, so the history is the hierarchy, and the system Back and
+ *  the on-screen one do the same thing; otherwise this entry becomes the
+ *  parent's (opened by a link, a reload, or a page reached sideways), so
+ *  Back never replays pages already left. `show` draws the parent. */
+export function goUp(parent: { view: string; name?: string }, url: string, show: () => void) {
+    const st = history.state
+    const same = (a: any, b: any) => !!a && a.view === b.view && (a.view !== "collection" || a.name === b.name)
+    if (!dialogPopPending && st && !st.modal && same(st.from, parent)) {
+        history.back() // popstate draws the parent
+        return
+    }
+    replaceHistory({ ...parent, from: st?.from?.from ?? null }, url)
+    show()
 }
 export function pageState() {
     return app.currentView === "collection"

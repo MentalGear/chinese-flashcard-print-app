@@ -7,7 +7,14 @@ import { OVERLAY_FADE_MS, anyOverlayOpen, onOverlayOpen, overlayFading } from ".
 // "forward"/"back" move between pages (direction from page depth), "swap"
 // changes the view in place, "cards" animates cards inside a collection (only
 // then does each card get its own transition name).
-export type TransitionKind = "forward" | "back" | "swap" | "cards" | "edit" | "theme"
+export type TransitionKind = "forward" | "back" | "open" | "close" | "swap" | "cards" | "edit" | "theme"
+/** Elements that move between pages as one ("open"/"close"): named in the
+ *  old state (before), renamed for the new (after), cleared when it ends. */
+export interface Hero {
+    before(): void
+    after(): void
+    clear(): void
+}
 export const PAGE_DEPTH: Record<"start" | "collection" | "archive" | "progress", number> = { start: 0, archive: 1, collection: 1, progress: 1 }
 // Changes to the cards in a collection (add, remove, hide, show) run as one
 // smooth transition: the changed card fades and shrinks a little in place
@@ -48,7 +55,7 @@ function markCut(cut: Set<string>) {
     }
 }
 
-export function runTransition(update: () => void, kind: TransitionKind) {
+export function runTransition(update: () => void, kind: TransitionKind, hero?: Hero) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     const blocked = overlayFading() || (anyOverlayOpen() && kind !== "theme")
@@ -65,19 +72,18 @@ export function runTransition(update: () => void, kind: TransitionKind) {
     // fades with the page instead of moving.
     const cut = kind === "cards" || kind === "edit" ? new Set<string>() : null
     if (cut) markCut(cut)
+    hero?.before()
     const done = () => {
+        hero?.clear()
         delete root.dataset.nav
         if (cut) document.querySelectorAll(".vt-cut").forEach((el) => el.classList.remove("vt-cut"))
     }
     try {
-        const t = (document as any).startViewTransition(
-            cut
-                ? () => {
-                      update()
-                      markCut(cut) // the new state: cut before or now
-                  }
-                : update,
-        )
+        const t = (document as any).startViewTransition(() => {
+            update()
+            if (cut) markCut(cut) // the new state: cut before or now
+            hero?.after()
+        })
         running = t
         t.ready?.catch(() => {})
         t.updateCallbackDone?.catch(() => {})

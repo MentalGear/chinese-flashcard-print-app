@@ -65,10 +65,6 @@
   /* Linen (default): calm and low-colour; slate teal marks main actions and selection */
   --bg:        #f1ebe2;
   --card-bg:   #fbf9f5;
-  --study:     #d8a94a;  /* gold, a split complement of the teal: Study */
-  --study-ink: #2b1e06;
-  --create:    #cfe0de;  /* light teal: Add, New collection */
-  --create-ink: #20403f;
   --primary:   #2a2420;
   --secondary: #5c534b;
   --accent:    #e5ded3;
@@ -176,10 +172,8 @@
   /* Cards stand off the page: 1.59:1 between them (was 1.35). */
   --bg:         #26221e;
   --card-bg:    #48423b;
-  --study:      #d9b873;  /* light on dark, like this theme's teal */
-  --study-ink:  #241a07;
-  --create:     #46676a;
-  --create-ink: #e3f2f2;
+  --create-mix: 52%; /* dark themes: the second teal darker still, with light text */
+  --create-ink: color-mix(in srgb, var(--action) 14%, white);
   --primary:    #f0eae1;
   --secondary:  #d3cbc0;
   --accent:     #554f48;
@@ -287,12 +281,12 @@
   --glow-action: color-mix(in srgb, var(--action) 22%, transparent);
   --tint-focus: color-mix(in srgb, var(--focus) 12%, transparent);
   --tint-focus-solid: color-mix(in srgb, var(--focus) 16%, var(--card-bg));
-  /* Study's gold and the second action's light tint (Add, New collection):
-     a theme's own, or made from its --warn and --action. */
-  --study-fill: var(--study, color-mix(in srgb, var(--warn) 80%, var(--card-bg)));
-  --on-study: var(--study-ink, color-mix(in srgb, var(--warn) 25%, black));
-  --create-fill: var(--create, color-mix(in srgb, var(--action) 20%, var(--card-bg)));
-  --on-create: var(--create-ink, color-mix(in srgb, var(--action) 70%, var(--ink)));
+  /* The main action (Study) is the theme's teal (--action); the second
+     (Add, New collection) the same teal, darker: one hue, two weights. */
+  --study-fill: var(--action);
+  --on-study: var(--on-action);
+  --create-fill: color-mix(in oklab, var(--action) var(--create-mix, 72%), black);
+  --on-create: var(--create-ink, var(--on-action));
   --card-hover-bg: color-mix(in srgb, var(--card-bg) 95%, var(--ink)); /* a card under the pointer: a hint, toward the text colour */
   --tint-accent: color-mix(in srgb, var(--accent) 45%, transparent);
   /* Elevation: how high a surface sits, as one continuous shadow of soft
@@ -1077,8 +1071,7 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 /* Themes without colours of their own for these (they would inherit the
    default theme's): made from their own --warn and --action. Dark ones: a
    light gold with dark text, like their main buttons. */
-:is([data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --study: color-mix(in srgb, var(--warn) 62%, white); --study-ink: color-mix(in srgb, var(--warn) 18%, black); --create: color-mix(in srgb, var(--action) 30%, var(--card-bg)); --create-ink: var(--ink); }
-:is([data-theme="aged-paper"], [data-theme="antique"], [data-theme="warm-sepia"]) { --create: color-mix(in srgb, var(--action) 18%, var(--card-bg)); --create-ink: var(--action); }
+:is([data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --create-mix: 52%; --create-ink: color-mix(in srgb, var(--action) 14%, white); }
 
 .btn-icon-filled {
     width: 40px; height: 40px; border-radius: var(--radius); border: none;
@@ -1295,6 +1288,9 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .quiz-sol-pinyin { color: var(--primary); font-weight: 700; }
 .quiz-sol-hanzi { font-family: var(--font-chinese), var(--font-head); font-size: 1.2em; color: var(--primary); }
 .quiz-options { display: grid; gap: 8px; width: 100%; }
+/* A finger needs more room between choices than a pointer: a tap on the
+   wrong one can't be taken back (it counts as wrong). */
+@media (pointer: coarse) { .quiz-options { gap: 12px; } }
 .quiz-option {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; text-align: left; cursor: pointer;
   font: 500 1.05rem var(--font-body); color: var(--ink); background: var(--card-bg);
@@ -2441,10 +2437,34 @@ back already landscape */
 ::view-transition-new(root) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
 /* Going in (a collection): the new page drops in from above while the old
    one sinks away. Coming back: the reverse, the page rises from below. */
-:root[data-nav="forward"]::view-transition-old(root) { animation: 120ms ease-in both vt-sink-out; }
-:root[data-nav="forward"]::view-transition-new(root) { animation: 300ms var(--vt-ease) 60ms both vt-drop-in; }
-:root[data-nav="back"]::view-transition-old(root) { animation: 120ms ease-in both vt-lift-out; }
-:root[data-nav="back"]::view-transition-new(root) { animation: 300ms var(--vt-ease) 60ms both vt-rise-in; }
+/* Down a level (Progress, Archive): the page slides in from the right over
+   Home, which moves back a little and dims; up, the same in reverse. The
+   bars stay put (their own layers, above). */
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-old(root),
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-new(root) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); animation-fill-mode: both; mix-blend-mode: normal; }
+:root[data-nav="forward"]::view-transition-old(root) { animation-name: vt-push-under; }
+:root[data-nav="forward"]::view-transition-new(root) { animation-name: vt-push-in; box-shadow: -10px 0 30px var(--shadow); }
+:root[data-nav="back"]::view-transition-old(root) { animation-name: vt-pop-out; z-index: 1; box-shadow: -10px 0 30px var(--shadow); }
+:root[data-nav="back"]::view-transition-new(root) { animation-name: vt-pop-under; }
+/* Into a collection: its card grows into the page (one layer, coll-hero,
+   on a page-coloured ground), its name glides to the top bar's title, and
+   Home fades away under it; out, it shrinks back into its card. */
+:root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-hero),
+:root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-title) { animation-duration: 400ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+/* The collection's title in the top bar, named by its id rather than by
+   script: the bar redraws it just after the page changes. */
+:root:is([data-nav="open"], [data-nav="close"]) #collection-title-text { view-transition-name: coll-title; }
+::view-transition-group(coll-hero) { z-index: 50; }
+::view-transition-group(coll-title) { z-index: 102; }
+::view-transition-image-pair(coll-hero) { overflow: hidden; border-radius: 14px; background: var(--bg); }
+::view-transition-old(coll-hero) { animation: 110ms ease-out both vt-fade-out; }
+::view-transition-old(coll-title) { animation: 180ms ease-out both vt-fade-out; }
+::view-transition-new(coll-hero), ::view-transition-new(coll-title) { animation: 260ms 80ms ease-out both vt-fade-in; }
+::view-transition-old(coll-hero), ::view-transition-new(coll-hero) { height: 100%; object-fit: cover; object-position: top; }
+:root[data-nav="open"]::view-transition-old(root) { animation: 220ms ease-out both vt-fade-out; }
+:root[data-nav="open"]::view-transition-new(root) { animation: none; }
+:root[data-nav="close"]::view-transition-old(root) { animation: none; opacity: 0; }
+:root[data-nav="close"]::view-transition-new(root) { animation: 280ms 80ms ease-out both vt-fade-in; }
 /* A new theme or look: the whole screen crossfades instead of flashing. */
 :root[data-nav="theme"]::view-transition-group(*) { animation-duration: 320ms; }
 /* A theme change is a crossfade, not a fade-through: the old look stays fully
@@ -2481,10 +2501,11 @@ back already landscape */
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-push-in { from { transform: translateX(100%); } }
+@keyframes vt-push-under { to { transform: translateX(-22%); opacity: .5; } }
+@keyframes vt-pop-out { to { transform: translateX(100%); } }
+@keyframes vt-pop-under { from { transform: translateX(-22%); opacity: .5; } }
 @keyframes vt-rise-in { from { opacity: 0; transform: translateY(28px); } }
-@keyframes vt-drop-in { from { opacity: 0; transform: translateY(-28px); } }
-@keyframes vt-sink-out { to { opacity: 0; transform: translateY(12px); } }
-@keyframes vt-lift-out { to { opacity: 0; transform: translateY(-12px); } }
 
 /* Card changes (add, remove, hide, show): one transition. The card that
    leaves fades and shrinks a little where it was; a new one does the reverse;
@@ -2512,7 +2533,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-g7sbzex0.js"></script></head>
+<script type="module" crossorigin src="./index-zrppa59r.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
