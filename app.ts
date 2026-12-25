@@ -390,11 +390,12 @@ export function setupDelegatedActions() {
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
-            // The pinyin says the word too, as Hear it does (then edits, or
-            // on touch hints at holding, like any field).
-            if (e.detail && (e.target as HTMLElement).closest('[data-field="pinyin"]')) {
+            // The characters say the word, as Hear it does (a click or a
+            // tap; they are not for editing).
+            if (e.detail && (e.target as HTMLElement).closest(".big-char-ui, .cl-hanzi")) {
                 const card = getMyCards().find((c) => c.id === id)
                 if (card) sayWord(card.simp)
+                return
             }
             // A click edits only on a field (pinyin, meanings, note): the
             // characters and the card's empty parts are not for editing.
