@@ -936,11 +936,20 @@ await page.evaluate(() => (window.__other = document.querySelectorAll(".sr-card"
 await page.click(`[data-sr-key="${firstGhost}"] [data-sr=add]`); await page.waitForTimeout(500)
 const s1 = await srState()
 const othersKept = await page.evaluate(() => document.body.contains(window.__other))
-await page.click(`[data-sr-key="${firstGhost}"] [data-sr=undo]`); await page.waitForTimeout(500)
+await page.click(`[data-sr-key="${firstGhost}"] [data-sr=remove]`); await page.waitForTimeout(500)
 const s2 = await srState()
+// A word that was in the collection before has Remove too (red); Remove
+// takes it out, Add puts back the same card (its id, so its edits).
+const own = await page.evaluate(() => { const r = [...document.querySelectorAll(".sr-in")].find((e) => e.querySelector(".big-char-ui")?.textContent.trim() === "一"); return r ? { key: r.dataset.srKey, btn: r.querySelector("[data-sr]")?.dataset.sr, bg: getComputedStyle(r.querySelector("[data-sr]")).backgroundColor } : null })
+await page.click(`[data-sr-key="${own.key}"] [data-sr=remove]`); await page.waitForTimeout(500)
+const ownOut = await page.evaluate((k) => ({ ghost: !!document.querySelector(`.sr-ghost[data-sr-key="${CSS.escape(k)}"]`) }), own.key)
+await page.click(`[data-sr-key="${own.key}"] [data-sr=add]`); await page.waitForTimeout(500)
+// the same card back is "in" (there before the search), not "added" (new)
+const ownBack = await page.evaluate((k) => document.querySelector(`[data-sr-key="${CSS.escape(k)}"]`)?.className.match(/sr-(in|added|ghost)/)?.[1], own.key)
+check("search: a word already in the collection has a red Remove; Add puts back the same card", own.btn === "remove" && /rgb\(161, 57, 43\)/.test(own.bg) && ownOut.ghost && ownBack === "in", JSON.stringify({ own, ownOut, ownBack }))
 await page.keyboard.press("Escape"); await page.waitForTimeout(800)
 const ended = await page.evaluate(() => !document.getElementById("search-page-input") && !!document.querySelector("#my-cards-grid [data-action=edit-card]"))
-check("search in the page: own cards, dashed others, Add and Undo in place, Escape ends",
+check("search in the page: own cards, dashed others, Add and Remove in place, Escape ends",
     opened.focus === "search-page-input" && !opened.dialog && s0.inCol.includes("一") && s0.ghosts > 0 &&
     s1.added === 1 && s1.ghosts === s0.ghosts - 1 && /1 added/.test(s1.done) && parseInt(s1.count) === parseInt(s0.count) + 1 && othersKept &&
     s2.added === 0 && s2.ghosts === s0.ghosts && parseInt(s2.count) === parseInt(s0.count) && ended,
