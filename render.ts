@@ -20,12 +20,12 @@ import { isPendingDelete } from "./pending-delete.ts"
 /** A word found while searching (search-page.ts): in the collection
  *  already, added during this search, or not in it (drawn dashed). */
 export type SearchResult = { state: "in" | "added" | "ghost"; key: string }
-// Its button, on the card's bottom edge like the editor's (none if it was
-// in the collection before the search).
+// Its button, on the card's bottom edge like the editor's: Add on a word
+// not in the collection, Remove (red) on one in it, there before the search
+// or added during it, so every result says where it stands and toggles.
 export function resultPillHtml(r: SearchResult, word: string): string {
-    if (r.state === "in") return ""
     const add = r.state === "ghost"
-    return `<div class="sr-pill"><button type="button" class="btn ${add ? "btn-primary" : "btn-secondary"}" data-sr="${add ? "add" : "undo"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Undo adding"} ${esc(word)}">${add ? "＋ Add" : "Undo"}</button></div>`
+    return `<div class="sr-pill"><button type="button" class="btn ${add ? "btn-primary" : "btn-remove"}" data-sr="${add ? "add" : "remove"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Remove"} ${esc(word)}">${add ? "＋ Add" : "Remove"}</button></div>`
 }
 
 export function cardHtml(
@@ -342,14 +342,12 @@ function resultRowHtml(c: any, r: SearchResult): string {
         ${resultCellHtml(r, c.simp)}
     </div>`
 }
-// A result row's Add or Undo: a column of its own at the row's end (the
-// pill over a card's edge would cover the HSK tag here). Every result row
-// has the cell, so the columns line up; the button holds both labels, so
-// Add ↔ Undo keeps its width (.btn-swap).
+// A result row's Add or Remove: a column of its own at the row's end (the
+// pill over a card's edge would cover the HSK tag here). The button holds
+// both labels, so Add ↔ Remove keeps its width (.btn-swap).
 function resultCellHtml(r: SearchResult, word: string): string {
-    if (r.state === "in") return `<div class="sr-act"></div>`
     const add = r.state === "ghost"
-    return `<div class="sr-act"><button type="button" class="btn ${add ? "btn-primary" : "btn-secondary"}" data-sr="${add ? "add" : "undo"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Undo adding"} ${esc(word)}"><span class="btn-swap" aria-hidden="true"><span class="btn-label"${add ? "" : " hidden"}>＋ Add</span><span class="btn-label"${add ? " hidden" : ""}>Undo</span></span></button></div>`
+    return `<div class="sr-act"><button type="button" class="btn ${add ? "btn-primary" : "btn-remove"}" data-sr="${add ? "add" : "remove"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Remove"} ${esc(word)}"><span class="btn-swap" aria-hidden="true"><span class="btn-label"${add ? "" : " hidden"}>＋ Add</span><span class="btn-label"${add ? " hidden" : ""}>Remove</span></span></button></div>`
 }
 // Over a card waiting to be deleted: what will happen, and the way back.
 function pendingDeleteHtml(c: any): string {

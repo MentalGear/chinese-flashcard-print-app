@@ -3,8 +3,10 @@
 // holds the search field, the HSK filter and Done, and the cards area shows
 // the words found, as the collection's own cards or rows. A word in the
 // collection is drawn as usual; one that isn't is drawn dashed, with Add on
-// its edge. Add puts it in the collection at once (it turns solid, with
-// Undo); Done, Escape or leaving the page ends the search.
+// its edge. Add puts it in the collection at once (it turns solid); every
+// word in the collection has Remove (red), which takes it out, and Add puts
+// back the same card, edits and all; Done, Escape or leaving the page ends
+// the search.
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import { esc } from "./ui.ts"
@@ -100,7 +102,7 @@ export function searchPageHtml(): string {
     return listShown() ? `<div class="list-table sr-list">${rows}</div>` : rows
 }
 
-// Only the one result changes after Add or Undo, so the others stay put
+// Only the one result changes after Add or Remove, so the others stay put
 // (and the search field keeps its caret).
 function redrawResult(key: string, cls: string) {
     const old = document.querySelector<HTMLElement>(`#my-cards-grid [data-sr-key="${CSS.escape(key)}"]`)
@@ -118,29 +120,42 @@ function redrawResult(key: string, cls: string) {
     if (count) count.textContent = cardCountText()
 }
 
+// Cards Remove took out during this search (key → the card and its place),
+// so Add puts back the very card, its edits and notes with it, where it was.
+const removedHere = new Map<string, { card: any; at: number }>()
 function addWord(key: string) {
     const name = app.currentCollection
     const e = shown.get(key)
     if (!name || !Object.hasOwn(app.collections, name) || !e || inCollection(e)) return
-    const card = cardFor(e)
     const col = app.collections[name]!
-    col.cards = [card, ...col.cards]
+    const back = removedHere.get(key)
+    if (back) {
+        removedHere.delete(key)
+        col.cards.splice(Math.min(back.at, col.cards.length), 0, back.card)
+    } else {
+        const card = cardFor(e)
+        col.cards = [card, ...col.cards]
+        app.searchAdded.add(card.id)
+    }
     col.lastModified = Date.now()
-    app.searchAdded.add(card.id)
     saveState()
     redrawResult(key, "sr-just-added")
 }
-function undoWord(key: string) {
+function removeWord(key: string) {
     const name = app.currentCollection
     const e = shown.get(key)
     const mine = e && inCollection(e)
-    if (!name || !mine || !app.searchAdded.has(mine.id)) return
+    if (!name || !mine || !Object.hasOwn(app.collections, name)) return
     const col = app.collections[name]!
-    col.cards = col.cards.filter((c: any) => c.id !== mine.id)
+    const at = col.cards.findIndex((c: any) => c.id === mine.id)
+    if (at === -1) return
+    col.cards.splice(at, 1)
     col.lastModified = Date.now()
-    app.searchAdded.delete(mine.id)
+    // one added during this search just goes; one that was there is kept
+    // for Add (its study history is kept by word anyway: memory.ts)
+    if (!app.searchAdded.delete(mine.id)) removedHere.set(key, { card: mine, at })
     saveState()
-    redrawResult(key, "sr-just-undone")
+    redrawResult(key, "sr-just-removed")
 }
 
 /** How many words this search has put in the collection (for Done). */
@@ -158,6 +173,7 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        removedHere.clear()
         // A phone shows one card a screen but about seven rows: results are
         // rows there, whatever the collection shows (its switch says so).
         app.searchView = document.documentElement.dataset.vp === "narrow" ? "list" : null
@@ -181,6 +197,7 @@ export function endSearch(animate = true) {
         app.searchTerm = ""
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
+        removedHere.clear()
         app.searchView = null // the collection's own view again
         results = null
         asking = ""
@@ -214,7 +231,7 @@ export function setupSearchPage() {
         const b = (e.target as HTMLElement).closest<HTMLElement>("[data-sr]")
         if (!b || !app.searching) return
         if (b.dataset.sr === "add") addWord(b.dataset.key || "")
-        else if (b.dataset.sr === "undo") undoWord(b.dataset.key || "")
+        else if (b.dataset.sr === "remove") removeWord(b.dataset.key || "")
     })
     // Escape ends the search (a dialog over it takes Escape first).
     document.addEventListener("keydown", (e) => {

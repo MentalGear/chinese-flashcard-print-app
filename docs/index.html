@@ -299,6 +299,7 @@
   --el-over: 0 2px 3px color-mix(in srgb, var(--shadow-tone) 8%, transparent), 0 7px 6px color-mix(in srgb, var(--shadow-tone) 6%, transparent), 0 15px 12px color-mix(in srgb, var(--shadow-tone) 4.5%, transparent), 0 26px 28px color-mix(in srgb, var(--shadow-tone) 3.5%, transparent);
   --warn: #b8862b;
   --danger-ink: #a1392b;
+  --on-danger: #ffffff; /* text on a --danger-ink fill (Remove) */
   --good-ink: #2f7d4a;                                                 /* "knew it" while swiping */
 }
 
@@ -718,9 +719,9 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 }
 /* Add and Undo: the result settles into its new look. */
 .sr-just-added .card, .cl-row.sr-just-added { animation: sr-settle .32s var(--vt-ease, ease-out); }
-.sr-just-undone .card, .cl-row.sr-just-undone { animation: sr-settle .26s ease-out; }
+.sr-just-removed .card, .cl-row.sr-just-removed { animation: sr-settle .26s ease-out; }
 @keyframes sr-settle { from { transform: scale(.97); opacity: .6; } }
-@media (prefers-reduced-motion: reduce) { .sr-just-added .card, .cl-row.sr-just-added, .sr-just-undone .card, .cl-row.sr-just-undone { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sr-just-added .card, .cl-row.sr-just-added, .sr-just-removed .card, .cl-row.sr-just-removed { animation: none; } }
 
 /* ── TOPICS in New collection (topics-ui.ts) ─── */
 .col-topics { margin-top: 20px; }
@@ -1046,15 +1047,17 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 .btn-primary { --btn-fill: var(--action); color: var(--on-action); --btn-drop: 0 2px 4px var(--shadow); }
 .btn-study { --btn-fill: var(--study-fill); color: var(--on-study); --btn-drop: 0 2px 4px var(--shadow); }
 .btn-create { --btn-fill: var(--create-fill); color: var(--on-create); --btn-drop: 0 2px 4px var(--shadow); }
+/* Taking a word out (search's Remove): the alert red. */
+.btn-remove { --btn-fill: var(--danger-ink); color: var(--on-danger); --btn-drop: 0 2px 4px var(--shadow); }
 .btn-secondary { --btn-fill: var(--accent); color: var(--primary); --btn-drop: 0 1px 3px var(--shadow); }
 .btn-cta { --btn-fill: var(--cta-bg); color: var(--on-cta); }
-:is(.btn-primary, .btn-study, .btn-create, .btn-secondary, .btn-cta) {
+:is(.btn-primary, .btn-study, .btn-create, .btn-remove, .btn-secondary, .btn-cta) {
   background: var(--btn-fill);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--btn-fill) 84%, var(--ink)), var(--btn-drop, 0 0 0 transparent);
   transition: all 0.2s;
 }
-:is(.btn-primary, .btn-study, .btn-create, .btn-secondary):hover { filter: brightness(1.05); transform: translateY(-1px); --btn-drop: 0 3px 6px var(--shadow); }
-:is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --danger-ink: #f0a493; --good-ink: #8fd3a6; }
+:is(.btn-primary, .btn-study, .btn-create, .btn-remove, .btn-secondary):hover { filter: brightness(1.05); transform: translateY(-1px); --btn-drop: 0 3px 6px var(--shadow); }
+:is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) { --danger-ink: #f0a493; --on-danger: #2b100b; --good-ink: #8fd3a6; }
 /* Dark themes: shadows are black and stronger (cast toward light text they
    would glow). */
 :is([data-theme="linen-dark"], [data-theme="slate"], [data-theme="moss"], [data-theme="night-blue"]) {
@@ -2533,7 +2536,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-kt6a5qnd.js"></script></head>
+<script type="module" crossorigin src="./index-jym9ghmf.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
