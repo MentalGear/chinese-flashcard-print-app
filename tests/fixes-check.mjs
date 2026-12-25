@@ -1039,9 +1039,10 @@ const rowCursors = await cursors()
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
 const voiced = await page.evaluate(() => document.documentElement.classList.contains("has-voice"))
 // the characters: a speaker with a voice (they say the word), else nothing
-const hanziOk = (h) => (voiced ? /^url\(.+ 8 14, pointer$/.test(h) : h === "default")
-const pointerOnFields = (x) => hanziOk(x.hanzi) && x.card === "default" && x.pinyin === "pointer" && x.meaning === "pointer" && x.audio === "pointer"
-check("cards: the pointer shows over fields only; over the characters a speaker", pointerOnFields(cardCursors) && pointerOnFields(rowCursors), JSON.stringify({ voiced, cardCursors, rowCursors }))
+// list rows' characters are plain text (only a card's big ones say the word)
+const hanziOk = (h, row) => (voiced && !row ? h === "pointer" : h === "default")
+const pointerOnFields = (x, row) => hanziOk(x.hanzi, row) && x.card === "default" && x.pinyin === "pointer" && x.meaning === "pointer" && x.audio === "pointer"
+check("cards: the pointer shows over fields only, and over a card's big characters", pointerOnFields(cardCursors) && pointerOnFields(rowCursors, true), JSON.stringify({ voiced, cardCursors, rowCursors }))
 // A click on the characters says the word, in a card and in a row, and
 // edits nothing.
 {
@@ -1061,11 +1062,11 @@ check("cards: the pointer shows over fields only; over the characters a speaker"
     await page.locator("#my-cards-grid [data-action=edit-card] .big-char-ui").first().click(); await saidIt()
     const inCard = await page.evaluate(() => [window.__lastSaid?.word, !!document.querySelector("#my-cards-grid .is-editing")])
     await page.evaluate(() => { window.setCollectionView("list"); window.__lastSaid = null }); await page.waitForTimeout(600)
-    await page.locator("#my-cards-grid [data-action=edit-card] .cl-hanzi").first().click(); await saidIt()
-    const inRow = await page.evaluate(() => [window.__lastSaid?.word, !!document.querySelector("#my-cards-grid .is-editing")])
+    await page.locator("#my-cards-grid [data-action=edit-card] .cl-hanzi").first().click(); await page.waitForTimeout(800)
+    const inRow = await page.evaluate(() => [window.__lastSaid?.word ?? null, !!document.querySelector("#my-cards-grid .is-editing")])
     await context.unroute(/cdn\.jsdelivr\.net\/gh\/hugolpz\/audio-cmn@/, noClips)
     await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
-    check("a click on the characters says the word and edits nothing, in a card and a row", inCard[0] === word && !inCard[1] && inRow[0] === word && !inRow[1], JSON.stringify({ word, inCard, inRow }))
+    check("a click on a card's big characters says the word and edits nothing; a row's say nothing", inCard[0] === word && !inCard[1] && inRow[0] === null, JSON.stringify({ word, inCard, inRow }))
 }
 
 // Editing the collection moves nothing: the name is the title itself, made

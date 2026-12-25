@@ -390,9 +390,9 @@ export function setupDelegatedActions() {
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
-            // The characters say the word, as Hear it does (a click or a
-            // tap; they are not for editing).
-            if (e.detail && (e.target as HTMLElement).closest(".big-char-ui, .cl-hanzi")) {
+            // A card's big characters say the word, as Hear it does (a click
+            // or a tap; they are not for editing).
+            if (e.detail && (e.target as HTMLElement).closest(".big-char-ui")) {
                 const card = getMyCards().find((c) => c.id === id)
                 if (card) sayWord(card.simp)
                 return
