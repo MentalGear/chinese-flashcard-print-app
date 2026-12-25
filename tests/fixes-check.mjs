@@ -2054,7 +2054,14 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
         await p.click(".ch-back"); await p.waitForTimeout(800)
     }
     const l1 = await len()
+    const slideIn = await p.evaluate(() => window.__vt.slice(0, 2).map((v) => v.nav))
+    // Settings → Opening a collection: Grow from card
+    await p.evaluate(() => localStorage.setItem("chinese-cards-collection-motion", "grow"))
+    await p.evaluate(() => (window.__vt = []))
+    await p.click('#collections-grid [data-name="Numbers"]'); await p.waitForTimeout(800)
+    await p.click(".ch-back"); await p.waitForTimeout(800)
     const vt = await p.evaluate(() => window.__vt.slice(0, 2))
+    await p.evaluate(() => localStorage.removeItem("chinese-cards-collection-motion"))
     await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(800)
     await p.goBack(); await p.waitForTimeout(800)
     const home = await p.evaluate(() => getComputedStyle(document.getElementById("start-view")).display !== "none")
@@ -2065,7 +2072,7 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     const linked = await p.evaluate(() => [location.hash, history.length])
     await ctx.close()
     check("navigation: the way back goes up; in and out three times adds nothing to the history; system Back from Progress lands Home; a linked collection goes up in place", l1 === l0 + 1 && home && linked[0] === "#start" && linked[1] === l2, JSON.stringify({ l0, l1, home, l2, linked }))
-    check("navigation: a collection grows from its card and shrinks back into it; Progress slides in and out", vt[0]?.nav === "open" && vt[0].hero && vt[0].ms > 300 && vt[1]?.nav === "close" && vt[1].hero && vt[1].ms > 300 && slid.join() === "forward,back", JSON.stringify({ vt, slid }))
+    check("navigation: a collection slides in and out by default, as Progress does; set to grow, it grows from its card and shrinks back into it", slideIn.join() === "forward,back" && vt[0]?.nav === "open" && vt[0].hero && vt[0].ms > 300 && vt[1]?.nav === "close" && vt[1].hero && vt[1].ms > 300 && slid.join() === "forward,back", JSON.stringify({ slideIn, vt, slid }))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

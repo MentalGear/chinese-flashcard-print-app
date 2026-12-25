@@ -3,7 +3,7 @@ import { askVersion } from "./update.ts"
 import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
-import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
+import { PREF_KEYS, PRINT_SIZES, appearanceBoot, collectionMotion, printSizeText, type CollectionMotion } from "./prefs.ts"
 import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { cardHtml, updateToggles } from "./render.ts"
@@ -40,6 +40,7 @@ interface Draft {
     voice?: string // "auto" or a voiceURI
     rate?: number
     recorded?: boolean // recorded voice where available (audio.ts)
+    motion?: CollectionMotion // how a collection opens
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
@@ -53,6 +54,7 @@ const shown = {
     voice: () => draft?.voice ?? voicePref(),
     rate: () => draft?.rate ?? ratePref(),
     recorded: () => draft?.recorded ?? recordingsOn(),
+    motion: () => draft?.motion ?? collectionMotion(),
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
@@ -95,6 +97,8 @@ function refreshAppearanceControls() {
     pressed("hanzi-book", shown.hanzi() === "book")
     pressed("english-list", shown.english() === "list")
     pressed("english-inline", shown.english() === "inline")
+    pressed("motion-slide", shown.motion() === "slide")
+    pressed("motion-grow", shown.motion() === "grow")
     updateSizeControls()
     renderScreenPreview()
 }
@@ -110,6 +114,7 @@ function refreshAppearanceControls() {
     if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
+    if (d.motion) localStorage.setItem(PREF_KEYS.collectionMotion, d.motion)
     if (d.recorded !== undefined) {
         setRecordingsOn(d.recorded)
         canSay().then((v) => document.documentElement.classList.toggle("has-voice", v))
@@ -233,6 +238,15 @@ export function applyTexture() {
     document.documentElement.style.setProperty("--paper-texture", textureCss(pref))
     for (const t of Object.keys(TEXTURES))
         document.getElementById(`texture-${t}`)?.setAttribute("aria-pressed", String(t === shown.texture()))
+}
+;(window as any).setCollectionMotion = (m: CollectionMotion) => {
+    // no look to preview: the draft only, saved on Done
+    if (inSettings()) {
+        draft = { ...draft, motion: m }
+        refreshAppearanceControls()
+        return
+    }
+    localStorage.setItem(PREF_KEYS.collectionMotion, m)
 }
 ;(window as any).setTexture = (t: Texture) => {
     if (inSettings()) return changeDraft({ texture: t })

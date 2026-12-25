@@ -1003,15 +1003,12 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 
 .pinyin-value { font-size: 1.3rem; color: var(--primary); }
 .english-value { font-size: 1rem; color: var(--ink); font-style: italic; }
-/* Under the pointer a card brightens slightly; it doesn't move. */
-/* transform: a held card (touch) eases back when let go, as it eased in. */
+/* A card doesn't react to the pointer: only its fields do (their pointer).
+   transform: a held card (touch) eases back when let go, as it eased in. */
 .card { transition: background-color .18s ease, border-color .18s ease, transform .2s ease-out; }
-.card:hover { background-color: var(--card-hover-bg); }
 /* Cards on screen are paper: no border (kept, transparent, so nothing
-   changes size), resting on the page; under the pointer a step higher, by
-   shadow only (no lift). Print keeps its own cards. */
+   changes size), resting on the page. Print keeps its own cards. */
 .canvas .card.ui-card-combined { border-color: transparent; box-shadow: 0 0 0 0 transparent, var(--el-rest); transition: background-color .18s ease, box-shadow .25s ease, transform .2s ease-out; }
-.canvas .card.ui-card-combined:not(.is-editing):hover { box-shadow: 0 0 0 0 transparent, var(--el-raise); }
 
 .card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
 
@@ -2453,7 +2450,9 @@ back already landscape */
 :root:is([data-nav="open"], [data-nav="close"]) #collection-title-text { view-transition-name: coll-title; }
 ::view-transition-group(coll-hero) { z-index: 50; }
 ::view-transition-group(coll-title) { z-index: 102; }
-::view-transition-image-pair(coll-hero) { overflow: hidden; border-radius: 14px; background: var(--bg); }
+/* its ground is the page's own, texture and all (a plain colour showed as
+   a flash when the page took over, plainest in dark themes) */
+::view-transition-image-pair(coll-hero) { overflow: hidden; border-radius: 14px; background-color: var(--bg); background-image: var(--paper-texture, none); }
 ::view-transition-old(coll-hero) { animation: 110ms ease-out both vt-fade-out; }
 ::view-transition-old(coll-title) { animation: 180ms ease-out both vt-fade-out; }
 ::view-transition-new(coll-hero), ::view-transition-new(coll-title) { animation: 260ms 80ms ease-out both vt-fade-in; }
@@ -2523,6 +2522,10 @@ back already landscape */
 :root[data-nav="edit"]::view-transition-old(*) { animation: none; opacity: 0; }
 :root[data-nav="edit"]::view-transition-new(*) { animation: none; }
 :root[data-nav="edit"]::view-transition-group(*) { animation-duration: 260ms; }
+/* A card with an edit bar is drawn above its neighbours while it moves
+   (transitions.ts markLift), and at rest (its bar hangs past its edge). */
+::view-transition-group(*.lift) { z-index: 3; }
+#my-cards-grid :is(.card-wrapper, .cl-row, .cl-editor):has(.ce-pill) { position: relative; z-index: 2; }
 /* The new form is revealed as its card grows (clipped to the moving frame),
    rather than spilling over the cards below for the length of the move. */
 :root[data-nav="edit"]::view-transition-image-pair(*) { overflow: hidden; border-radius: var(--radius); }
@@ -2530,7 +2533,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-gsstjxg2.js"></script></head>
+<script type="module" crossorigin src="./index-kt6a5qnd.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
@@ -2757,6 +2760,13 @@ back already landscape */
               <div class="seg-control" role="group" aria-labelledby="ap-english-label">
                 <button id="english-list" aria-pressed="false" onclick="window.setEnglishLayout('list')">List</button>
                 <button id="english-inline" aria-pressed="false" onclick="window.setEnglishLayout('inline')">One line</button>
+              </div>
+            </div>
+            <div class="ap-group">
+              <p class="ap-label" id="ap-motion-label">Opening a collection</p>
+              <div class="seg-control" role="group" aria-labelledby="ap-motion-label">
+                <button id="motion-slide" aria-pressed="false" onclick="window.setCollectionMotion('slide')" title="Slides in from the right, as Progress and Archive do">Slide</button>
+                <button id="motion-grow" aria-pressed="false" onclick="window.setCollectionMotion('grow')" title="Grows out of its card and shrinks back into it">Grow from card</button>
               </div>
             </div>
           </div>
