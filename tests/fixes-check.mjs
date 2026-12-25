@@ -1036,8 +1036,36 @@ const cardCursors = await cursors()
 await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(600)
 const rowCursors = await cursors()
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
-const pointerOnFields = (x) => x.hanzi === "default" && x.card === "default" && x.pinyin === "pointer" && x.meaning === "pointer" && x.audio === "pointer"
-check("cards: the pointer shows over fields only", pointerOnFields(cardCursors) && pointerOnFields(rowCursors), JSON.stringify({ cardCursors, rowCursors }))
+const voiced = await page.evaluate(() => document.documentElement.classList.contains("has-voice"))
+// the characters: a speaker with a voice (they say the word), else nothing
+const hanziOk = (h) => (voiced ? /^url\(.+ 8 14, pointer$/.test(h) : h === "default")
+const pointerOnFields = (x) => hanziOk(x.hanzi) && x.card === "default" && x.pinyin === "pointer" && x.meaning === "pointer" && x.audio === "pointer"
+check("cards: the pointer shows over fields only; over the characters a speaker", pointerOnFields(cardCursors) && pointerOnFields(rowCursors), JSON.stringify({ voiced, cardCursors, rowCursors }))
+// A click on the characters says the word, in a card and in a row, and
+// edits nothing.
+{
+    await page.evaluate(() => {
+        document.documentElement.classList.add("has-voice")
+        // a voice to say it with (headless Chrome has none)
+        speechSynthesis.getVoices = () => [{ name: "Tingting", lang: "zh-CN", localService: true, voiceURI: "tingting", default: false }]
+        window.SpeechSynthesisUtterance = function (t) { this.text = t }
+        speechSynthesis.speak = () => {}
+        window.__lastSaid = null
+    })
+    const word = await page.evaluate(() => document.querySelector("#my-cards-grid [data-action=edit-card] .big-char-ui")?.textContent)
+    // (a word with a recording tries it first: refused here, so the voice says it)
+    const noClips = (route) => route.abort()
+    await context.route(/cdn\.jsdelivr\.net\/gh\/hugolpz\/audio-cmn@/, noClips)
+    const saidIt = () => page.waitForFunction(() => window.__lastSaid, null, { timeout: 5000 }).catch(() => {})
+    await page.locator("#my-cards-grid [data-action=edit-card] .big-char-ui").first().click(); await saidIt()
+    const inCard = await page.evaluate(() => [window.__lastSaid?.word, !!document.querySelector("#my-cards-grid .is-editing")])
+    await page.evaluate(() => { window.setCollectionView("list"); window.__lastSaid = null }); await page.waitForTimeout(600)
+    await page.locator("#my-cards-grid [data-action=edit-card] .cl-hanzi").first().click(); await saidIt()
+    const inRow = await page.evaluate(() => [window.__lastSaid?.word, !!document.querySelector("#my-cards-grid .is-editing")])
+    await context.unroute(/cdn\.jsdelivr\.net\/gh\/hugolpz\/audio-cmn@/, noClips)
+    await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+    check("a click on the characters says the word and edits nothing, in a card and a row", inCard[0] === word && !inCard[1] && inRow[0] === word && !inRow[1], JSON.stringify({ word, inCard, inRow }))
+}
 
 // Editing the collection moves nothing: the name is the title itself, made
 // editable, so the header keeps its height and the cards their place.

@@ -1409,6 +1409,11 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
   color: var(--secondary); background: var(--card-bg); box-shadow: 0 2px 4px var(--shadow);
 }
 .has-voice .card-hide-status-icon { left: 62px; }
+/* With a voice, a card's or row's characters say the word on a click: the
+   pointer over them is a speaker, so it shows before the click. */
+.has-voice [data-action="edit-card"] :is(.big-char-ui, .cl-hanzi) {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='white' stroke='black' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M11 5 6 9H3v6h3l5 4z'/%3E%3Cpath fill='none' stroke='white' stroke-width='4' d='M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'/%3E%3Cpath fill='none' d='M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'/%3E%3C/svg%3E") 8 14, pointer;
+}
 /* What sits on a card but not in its editor (Hear it, the hidden mark) stays
    in the markup while the card is edited and fades with the editor's own
    is-open, out as it opens and back in as it shuts, so nothing on a card
@@ -2507,7 +2512,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-nnyvp2pk.js"></script></head>
+<script type="module" crossorigin src="./index-g7sbzex0.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
