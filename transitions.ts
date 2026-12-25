@@ -55,6 +55,25 @@ function markCut(cut: Set<string>) {
     }
 }
 
+// A card with an edit bar, before or after the change, lifts above its
+// neighbours for the transition: each card is a layer of its own then,
+// stacked in page order, so the next row's cards were drawn over the bar
+// where it hangs past its card's edge (index.html: view-transition-class
+// "lift"). Collected over both states, so a closing editor's bar stays on
+// top as it fades as much as an opening one's.
+function markLift(lift: Set<string>) {
+    const els = [...document.querySelectorAll<HTMLElement>("#my-cards-grid :is(.card-wrapper, .cl-row, .cl-editor)")]
+    for (const el of els) {
+        const name = el.style.getPropertyValue("--vt-name").trim()
+        if (name && el.querySelector(".ce-pill")) lift.add(name)
+    }
+    for (const el of els) {
+        if (!lift.has(el.style.getPropertyValue("--vt-name").trim())) continue
+        el.style.setProperty("view-transition-class", "lift")
+        el.classList.add("vt-lift")
+    }
+}
+
 export function runTransition(update: () => void, kind: TransitionKind, hero?: Hero) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -72,16 +91,23 @@ export function runTransition(update: () => void, kind: TransitionKind, hero?: H
     // fades with the page instead of moving.
     const cut = kind === "cards" || kind === "edit" ? new Set<string>() : null
     if (cut) markCut(cut)
+    const lift = cut ? new Set<string>() : null
+    if (lift) markLift(lift)
     hero?.before()
     const done = () => {
         hero?.clear()
         delete root.dataset.nav
         if (cut) document.querySelectorAll(".vt-cut").forEach((el) => el.classList.remove("vt-cut"))
+        document.querySelectorAll<HTMLElement>(".vt-lift").forEach((el) => {
+            el.classList.remove("vt-lift")
+            el.style.removeProperty("view-transition-class")
+        })
     }
     try {
         const t = (document as any).startViewTransition(() => {
             update()
             if (cut) markCut(cut) // the new state: cut before or now
+            if (lift) markLift(lift) // and lifted if it had a bar before or has one now
             hero?.after()
         })
         running = t

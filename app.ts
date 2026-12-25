@@ -6,7 +6,7 @@ import { renderBars } from "./bars.ts"
 import { ensureEntriesFor, loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
-import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
+import { collectionMotion, PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS, openMeanings } from "./ui.ts"
 import { PAGE_DEPTH, runTransition, type Hero, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
@@ -598,14 +598,16 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
         update()
         return
     }
-    // The motion says where you went (index.html, VIEW TRANSITIONS): a
-    // collection grows out of its card on the home page and shrinks back
-    // into it; other pages below Home slide in from the right and back out;
+    // The motion says where you went (index.html, VIEW TRANSITIONS): pages
+    // below Home slide in from the right and back out, a collection too
+    // unless Settings has it grow out of its card and shrink back into it;
     // pages side by side fade through.
     const from = app.currentView
     const coll = app.currentCollection // the one opened, or the one being left
-    const hero =
-        from === "start" && view === "collection" ? collectionHero(coll, "open") : from === "collection" && view === "start" ? collectionHero(coll, "close") : null
+    const grow = collectionMotion() === "grow" // else it slides, as Progress and Archive do
+    const hero = !grow
+        ? null
+        : from === "start" && view === "collection" ? collectionHero(coll, "open") : from === "collection" && view === "start" ? collectionHero(coll, "close") : null
     const kind: TransitionKind = hero
         ? from === "start" ? "open" : "close"
         : PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
