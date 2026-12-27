@@ -14,6 +14,8 @@ import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
 import { isPendingDelete } from "./pending-delete.ts"
+import { sayAttrs, scopeAttrs } from "./say-target.ts"
+import { kokoroButtonHtml } from "./kokoro.ts"
 
 // `preview` cards (in Settings) are not clickable and take no part in view
 // transitions, so their names never clash with the real card's.
@@ -136,9 +138,9 @@ export function cardHtml(
             </div>
             ${editable ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${deleting ? pendingDeleteHtml(c) : ""}
-            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${scopeAttrs(c.simp)} ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
                 ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
-                <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+                <div lang="zh-Hans" class="big-char-ui" ${editable && !deleting ? sayAttrs(c.simp) : ""} style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}${editable && !deleting ? kokoroButtonHtml(c) : ""}</div>
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>

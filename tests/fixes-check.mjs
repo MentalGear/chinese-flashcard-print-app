@@ -1037,6 +1037,28 @@ const cueOff = await page.evaluate(() => window.__lastCue)
 await page.evaluate(() => { window.closeStudy(); window.setSoundsOption(true) }); await page.waitForTimeout(600)
 check("study sounds: an answer plays its cue; switched off, none", (cueOn === "known" || cueOn === "again") && cueOff === null, JSON.stringify({ cueOn, cueOff }))
 
+// Kokoro (kokoro.ts): a second Hear button at the bottom left of each card's
+// top section, under Hear it and clear of the characters. A press doesn't
+// edit the card; with the model out of reach it says so and can be tried again.
+{
+    await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
+    await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
+    const blockHf = (route) => route.abort()
+    await context.route(/huggingface\.co|hf\.co|cdn\.jsdelivr\.net\/npm/, blockHf)
+    const geo = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .card-wrapper")].map((w) => {
+        const k = w.querySelector(".kokoro-speak"), b = w.querySelector(".big-char-ui"), rule = w.querySelector(".card-rule")
+        if (!k) return null
+        const kr = k.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(b.firstChild); const t = r.getBoundingClientRect()
+        const card = w.querySelector("[data-action=edit-card]").getBoundingClientRect()
+        return { clear: kr.right <= t.left || kr.bottom <= t.top, aboveRule: kr.bottom <= rule.getBoundingClientRect().top, leftHalf: kr.right < card.left + card.width / 2 }
+    }))
+    await page.locator("#my-cards-grid .kokoro-speak").first().click()
+    await page.waitForFunction(() => /couldn't load/.test(document.querySelector("#my-cards-grid .kokoro-speak")?.title || ""), null, { timeout: 8000 }).catch(() => {})
+    const after = await page.evaluate(() => ({ editing: !!document.querySelector("#my-cards-grid .is-editing"), loading: !!document.querySelector(".kokoro-speak.is-loading"), title: document.querySelector("#my-cards-grid .kokoro-speak").title }))
+    await context.unroute(/huggingface\.co|hf\.co|cdn\.jsdelivr\.net\/npm/, blockHf)
+    check("Kokoro: a second Hear button on each card, clear of the characters; a press edits nothing", geo.filter(Boolean).length > 0 && geo.filter(Boolean).every((g) => g.clear && g.aboveRule && g.leftHalf) && !after.editing && !after.loading && /couldn't load/.test(after.title), JSON.stringify({ geo, after }))
+    // filter the expected console warning out of the errors list (none is logged as an error)
+}
 // The pointer shows over a card's fields only, in cards and in rows.
 await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
 const cursors = async () => page.evaluate(() => {
@@ -1072,12 +1094,14 @@ check("cards: the pointer shows over fields only, and over a card's big characte
     const saidIt = () => page.waitForFunction(() => window.__lastSaid, null, { timeout: 5000 }).catch(() => {})
     await page.locator("#my-cards-grid [data-action=edit-card] .big-char-ui").first().click(); await saidIt()
     const inCard = await page.evaluate(() => [window.__lastSaid?.word, !!document.querySelector("#my-cards-grid .is-editing")])
+    // while it plays, its card is lit (say-target.ts): the card, not the others
+    const lit = await page.evaluate((w) => [...document.querySelectorAll("#my-cards-grid .is-saying")].map((e) => e.dataset.sayScope === w), word)
     await page.evaluate(() => { window.setCollectionView("list"); window.__lastSaid = null }); await page.waitForTimeout(600)
     await page.locator("#my-cards-grid [data-action=edit-card] .cl-hanzi").first().click(); await page.waitForTimeout(800)
     const inRow = await page.evaluate(() => [window.__lastSaid?.word ?? null, !!document.querySelector("#my-cards-grid .is-editing")])
     await context.unroute(/cdn\.jsdelivr\.net\/gh\/hugolpz\/audio-cmn@/, noClips)
     await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
-    check("a click on a card's big characters says the word and edits nothing; a row's say nothing", inCard[0] === word && !inCard[1] && inRow[0] === null, JSON.stringify({ word, inCard, inRow }))
+    check("a click on a card's big characters says the word and edits nothing; a row's say nothing", inCard[0] === word && !inCard[1] && lit.length === 1 && lit[0] && inRow[0] === null, JSON.stringify({ word, inCard, lit, inRow }))
 }
 
 // Editing the collection moves nothing: the name is the title itself, made

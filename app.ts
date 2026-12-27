@@ -1,4 +1,6 @@
 import { mergeStates } from "./merge.ts"
+import { setupKokoro } from "./kokoro.ts"
+import { setupSayTargets } from "./say-target.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { renderProgress } from "./progress.ts"
 import { loadLog, onLogChange } from "./reviewlog.ts"
@@ -390,13 +392,9 @@ export function setupDelegatedActions() {
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
-            // A card's big characters say the word, as Hear it does (a click
-            // or a tap; they are not for editing).
-            if (e.detail && (e.target as HTMLElement).closest(".big-char-ui")) {
-                const card = getMyCards().find((c) => c.id === id)
-                if (card) sayWord(card.simp)
-                return
-            }
+            // A card's characters say the word (say-target.ts listens):
+            // a click or a tap there isn't for editing.
+            if (e.detail && (e.target as HTMLElement).closest("[data-say]")) return
             // A click edits only on a field (pinyin, meanings, note): the
             // characters and the card's empty parts are not for editing.
             // Enter on the focused card (no click: detail 0) still opens it.
@@ -467,6 +465,8 @@ export function setupEventListeners() {
     setupThemePicker()
     setupSearchPage()
     setupUpdates()
+    setupSayTargets()
+    setupKokoro()
 
     // Escape closes the top dialog: the same way Back does when the dialog
     // has a history entry, otherwise with its own close function.

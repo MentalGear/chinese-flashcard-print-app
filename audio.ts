@@ -74,6 +74,18 @@ if (typeof document !== "undefined") {
 }
 
 let saying = 0
+// Which word is being said, for whoever shows it (say-target.ts): a
+// "saying" event on document with the word, then with null when it stops.
+let sayingNow: string | null = null
+let sayingGuard: ReturnType<typeof setTimeout> | undefined
+export function setSaying(word: string | null) {
+    clearTimeout(sayingGuard)
+    // never lit for good: an end that never comes (a voice that reports none)
+    if (word) sayingGuard = setTimeout(() => setSaying(null), 8000)
+    if (sayingNow === word) return
+    sayingNow = word
+    document.dispatchEvent(new CustomEvent("saying", { detail: word }))
+}
 /** Says a card's word: its recording if there is one, else the device's
  *  voice. False when neither could say it. */
 export async function sayWord(word: string): Promise<boolean> {
@@ -81,6 +93,9 @@ export async function sayWord(word: string): Promise<boolean> {
     const p = getPlayer()
     p.pause()
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel()
+    const stopped = () => {
+        if (n === saying) setSaying(null)
+    }
     if (await hasRecording(word)) {
         try {
             const url = await clip(word)
@@ -88,6 +103,9 @@ export async function sayWord(word: string): Promise<boolean> {
             p.src = url
             p.playbackRate = ratePref() // the Speed setting: % of normal speed
             await p.play()
+            setSaying(word)
+            p.addEventListener("ended", stopped, { once: true })
+            p.addEventListener("pause", stopped, { once: true })
             ;(window as any).__lastSaid = { word, how: "recording" }
             return true
         } catch (err) {
@@ -95,8 +113,10 @@ export async function sayWord(word: string): Promise<boolean> {
             if (n !== saying) return true
         }
     }
-    const ok = await speak(word)
+    setSaying(word)
+    const ok = await speak(word, { onEnd: stopped })
     if (ok) (window as any).__lastSaid = { word, how: "voice" }
+    else stopped()
     return ok
 }
 /** Plays a recording for Settings → Voice, at a given speed. */

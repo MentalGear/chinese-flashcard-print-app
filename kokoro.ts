@@ -1,0 +1,117 @@
+// ── Kokoro: a second voice, on trial (A/B) ─────────────────────────────────
+// Kokoro-82M (v1.0, Apache-2.0) runs in the browser through kokoro-js. A card
+// has a second Hear button for it, at the bottom left of its top section
+// (kokoroButtonHtml), beside the usual Hear it (recording or device voice),
+// so the two can be compared.
+//
+// Kokoro's own text front end guesses readings: measured on the 4,987 HSK
+// words it got 97.6% right, the misses mostly neutral tones and a few real
+// errors (分散 as fēn sǎn). Here it never guesses: the card's own pinyin is
+// turned into Kokoro's phonemes with kokoro-zh-v1.json, a table made from
+// the converter Kokoro v1.0 was trained with (misaki 0.7.4, py2ipa: one
+// entry per syllable and tone in the dictionary), so the readings are the
+// dictionary's and the sounds are the ones the model knows.
+//
+// Loaded on the first press only: kokoro-js (copied into the build as
+// __KOKORO__, not precached), the table, then the model from Hugging Face
+// (onnx-community/Kokoro-82M-v1.0-ONNX, 8-bit, 92 MB), which the browser
+// keeps after that. Nothing of it loads for anyone who never presses it.
+import { setSaying } from "./audio.ts"
+import { ratePref } from "./voice.ts"
+import { PREF_KEYS } from "./prefs.ts"
+import { phonemesFor } from "./kokoro-pinyin.ts"
+
+declare const __KOKORO__: string
+declare const __KOKORO_TABLE__: string
+
+const MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX"
+export const KOKORO_VOICE = "zf_xiaoxiao"
+
+/** Whether cards show the Kokoro button (Settings → Voice; on while on trial).
+ *  The button is always drawn; html.kokoro-off hides it, so switching needs
+ *  no redraw. */
+export const kokoroOn = () => localStorage.getItem(PREF_KEYS.kokoro) !== "off"
+export function setKokoroOn(on: boolean) {
+    localStorage.setItem(PREF_KEYS.kokoro, on ? "on" : "off")
+    applyKokoroPref()
+}
+export const applyKokoroPref = () => document.documentElement.classList.toggle("kokoro-off", !kokoroOn())
+
+const SPEAKER = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+
+/** The Kokoro button, drawn in a card's and its editor's top section alike
+ *  (so it fades with the editor instead of vanishing). */
+export function kokoroButtonHtml(c: { id?: string; simp: string; pinyin?: string; customPinyin?: string }): string {
+    const py = c.customPinyin || c.pinyin || ""
+    if (!py) return ""
+    return `<button type="button" class="kokoro-speak" data-kokoro="${esc(c.simp)}" data-pinyin="${esc(py)}" title="Hear it with Kokoro (test voice)" aria-label="Hear ${esc(c.simp)} with Kokoro">${SPEAKER}</button>`
+}
+
+// ── loading and saying ──────────────────────────────────────────────────────
+let engine: Promise<{ tts: any; table: Record<string, string> }> | null = null
+function load() {
+    engine ??= (async () => {
+        const lib = new URL(__KOKORO__, location.href).href
+        const [mod, table] = await Promise.all([import(/* @vite-ignore */ lib), fetch(__KOKORO_TABLE__).then((r) => r.json())])
+        const tts = await mod.KokoroTTS.from_pretrained(MODEL, { dtype: "q8", device: "wasm" })
+        return { tts, table }
+    })()
+    engine.catch(() => (engine = null)) // a failed load can be tried again
+    return engine
+}
+const made = new Map<string, { audio: Float32Array; rate: number }>()
+let ctx: AudioContext | null = null
+let playing: AudioBufferSourceNode | null = null
+
+/** Says a word with Kokoro from its pinyin. */
+export async function sayWithKokoro(word: string, pinyin: string, btn?: HTMLElement) {
+    try {
+        ctx ??= new AudioContext()
+        if (ctx.state === "suspended") await ctx.resume()
+        let clip = made.get(pinyin)
+        if (!clip) {
+            btn?.classList.add("is-loading")
+            btn?.setAttribute("aria-busy", "true")
+            const { tts, table } = await load()
+            const ph = phonemesFor(pinyin, table)
+            if (!ph) throw new Error(`No phonemes for “${pinyin}”`)
+            const { input_ids } = tts.tokenizer(ph, { truncation: true })
+            const out = await tts.generate_from_ids(input_ids, { voice: KOKORO_VOICE, speed: ratePref() })
+            clip = { audio: out.audio as Float32Array, rate: out.sampling_rate as number }
+            made.set(pinyin, clip)
+            ;(window as any).__lastKokoro = { word, phonemes: ph, samples: clip.audio.length, rate: clip.rate }
+        }
+        playing?.stop()
+        const buf = ctx.createBuffer(1, clip.audio.length, clip.rate)
+        buf.copyToChannel(clip.audio as Float32Array<ArrayBuffer>, 0)
+        const src = ctx.createBufferSource()
+        src.buffer = buf
+        src.connect(ctx.destination)
+        src.onended = () => {
+            if (playing === src) {
+                playing = null
+                setSaying(null)
+            }
+        }
+        playing = src
+        setSaying(word)
+        src.start()
+    } catch (err) {
+        console.warn("Kokoro couldn't say it:", err)
+        btn?.setAttribute("title", "Kokoro couldn't load. Check the connection and try again.")
+    } finally {
+        btn?.classList.remove("is-loading")
+        btn?.removeAttribute("aria-busy")
+    }
+}
+
+export function setupKokoro() {
+    applyKokoroPref()
+    document.addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-kokoro]")
+        if (!btn) return
+        e.stopPropagation() // not the card's click (editing, the characters' Hear)
+        void sayWithKokoro(btn.dataset.kokoro!, btn.dataset.pinyin!, btn)
+    }, true)
+}

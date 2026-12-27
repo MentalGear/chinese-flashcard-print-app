@@ -1,4 +1,5 @@
 import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
+import { kokoroButtonHtml } from "./kokoro.ts"
 import { hskLabel } from "./hsk.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings } from "./ui.ts"
@@ -446,7 +447,7 @@ export function cardEditorHtml(c: any): string {
     return `
         <div class="card ui-card-combined is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
-            <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+            <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}${kokoroButtonHtml(c)}</div>
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>

@@ -411,7 +411,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   width: 100%; height: 44px; justify-content: flex-start; gap: 12px; padding: 0 12px !important;
   background: transparent; box-shadow: none; filter: none; transform: none; color: var(--ink); font-size: .95rem; border-radius: 10px;
 }
-.more-menu .bar-btn:not(.view-switch *):is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--fill-hover); }
+.more-menu .bar-btn:not(.view-switch *):is(:hover, :focus-visible):not([aria-pressed="true"]) { background: var(--fill-hover); }
 .more-menu .bar-icon-btn:not(.view-switch *)::after { content: attr(data-menu-label); font-weight: 600; }
 .more-menu .view-switch > button { gap: 8px; font-weight: 600; }
 .more-menu .view-switch > button::after { content: attr(aria-label); }
@@ -470,7 +470,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   transition: background-color .15s ease;
 }
 :root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *) { color: var(--on-bar); }
-:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *, .btn-primary):is(:hover, :active, [aria-pressed="true"]) {
+:root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *, .btn-primary, [aria-pressed="true"]):is(:hover, :active) {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 :root[data-vp="narrow"] .bar-secondary .bar-btn:not(.view-switch *, .btn-primary):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
@@ -1084,6 +1084,20 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 
 .btn-icon-filled:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 3px 6px var(--shadow); }
 .btn-icon-filled.toggle-active { background: var(--secondary); color: var(--card-bg); }
+/* BAR TOGGLES: every one-button switch in the bars (Progress on each
+   collection, the 字 style) looks the same: off, a button like the rest;
+   on, the chosen item of Cards / List (.seg-control): the card-coloured
+   pill with its faint edge, sitting in the switch's accent track, no lift.
+   In the ⋯ menu too. */
+.bar .bar-btn[aria-pressed]:not(.view-switch *) { transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.bar .bar-btn[aria-pressed="true"]:not(.view-switch *),
+.more-menu .bar-btn[aria-pressed="true"]:not(.view-switch *) {
+  --btn-fill: var(--card-bg);
+  background: var(--card-bg); color: var(--ink);
+  /* the track (3px of accent, as .seg-control's padding), then the pill's edge */
+  box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px var(--line-faint);
+  transform: none; filter: none;
+}
 
 /* ── OVERLAY / DIALOG ──────────────────────────── */
 /* How long a dialog fades in and out; dialogs.ts reads the same value. */
@@ -1399,9 +1413,50 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .card-speak:hover { background: var(--fill-subtle-hover); color: var(--ink); }
 .card-speak:active { transform: scale(.94); }
 .card-speak:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Kokoro, the voice on trial (kokoro.ts): Hear it's look, smaller, at the
+   bottom left of the card's top section, under Hear it and in its column
+   (clear of the characters, which are centred), marked K. It is drawn in the card
+   and in its editor alike, so it fades out as the editor opens and back in
+   as it shuts. While the model loads (the first press), a ring turns. */
+.big-char-ui { position: relative; }
+.kokoro-off .kokoro-speak { display: none; }
+.kokoro-speak {
+  position: absolute; left: -18px; bottom: 0; z-index: 2; width: 38px; height: 38px; border-radius: 50%; padding: 0;
+  border: none; background: var(--fill-subtle); color: var(--label); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font: inherit;
+  transition: opacity .2s ease, visibility 0s, background-color .18s ease;
+}
+.kokoro-speak:hover { background: var(--fill-subtle-hover); color: var(--ink); }
+.kokoro-speak:active { transform: scale(.94); }
+.kokoro-speak:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.kokoro-speak::before { content: "K"; position: absolute; right: 3px; bottom: 2px; font: 800 .6rem/1 var(--font-body); color: var(--action); }
+.is-editing.is-open .kokoro-speak { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .2s; }
+.kokoro-speak.is-loading::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%;
+  border: 2px solid transparent; border-top-color: var(--action); animation: kokoro-spin .9s linear infinite;
+}
+@keyframes kokoro-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kokoro-speak { transition: none; } .kokoro-speak.is-loading::after { animation: none; border-color: var(--action); } }
 
 /* With a voice, a card's big characters say the word on a click. */
-.has-voice [data-action="edit-card"] .big-char-ui { cursor: pointer; }
+/* SAY TARGETS (say-target.ts): a word you can hear, the same everywhere: a
+   card's characters (the part above its rule) and the quiz's. The pointer
+   and a soft tint under it say so; the tint is a layer of its own reaching
+   out into the padding (its box stays as it was: nothing moves, and a click
+   on the tint is a click on the word). While the word plays, its card's
+   pinyin is lit, by a tint and a ring (no size change), in and out alike. */
+.has-voice [data-say] { cursor: pointer; position: relative; isolation: isolate; }
+.has-voice [data-say]::before {
+  content: ""; position: absolute; inset: -10px -14px; z-index: -1; border-radius: 14px;
+  background-color: transparent; transition: background-color .18s ease;
+}
+@media (hover: hover) { .has-voice [data-say]:hover::before { background-color: color-mix(in srgb, var(--ink) 5%, transparent); } }
+[data-say-scope] :is([data-field="pinyin"], .quiz-sol-pinyin) { border-radius: 6px; transition: background-color .25s ease, box-shadow .25s ease; }
+[data-say-scope].is-saying :is([data-field="pinyin"], .quiz-sol-pinyin) {
+  background-color: color-mix(in srgb, var(--action) 14%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--action) 14%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { [data-say]::before, [data-say-scope] :is([data-field="pinyin"], .quiz-sol-pinyin) { transition: none; } }
 /* What sits on a card but not in its editor (Hear it) stays
    in the markup while the card is edited and fades with the editor's own
    is-open, out as it opens and back in as it shuts, so nothing on a card
@@ -2530,7 +2585,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-a8bzndf9.js"></script></head>
+<script type="module" crossorigin src="./index-rsjb9zd7.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

@@ -1,4 +1,5 @@
 import { canSay, recordedWords, recordingsOn, setRecordingsOn, trySample } from "./audio.ts"
+import { kokoroOn, setKokoroOn } from "./kokoro.ts"
 import { askVersion } from "./update.ts"
 import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
@@ -40,6 +41,7 @@ interface Draft {
     voice?: string // "auto" or a voiceURI
     rate?: number
     recorded?: boolean // recorded voice where available (audio.ts)
+    kokoro?: boolean // the Kokoro button on cards (kokoro.ts)
     motion?: CollectionMotion // how a collection opens
 }
 let draft: Draft | null = null
@@ -54,6 +56,7 @@ const shown = {
     voice: () => draft?.voice ?? voicePref(),
     rate: () => draft?.rate ?? ratePref(),
     recorded: () => draft?.recorded ?? recordingsOn(),
+    kokoro: () => draft?.kokoro ?? kokoroOn(),
     motion: () => draft?.motion ?? collectionMotion(),
 }
 function changeDraft(change: Draft, crossfade = false) {
@@ -66,7 +69,7 @@ function changeDraft(change: Draft, crossfade = false) {
     else apply()
 }
 // Voice and speed have no look: they only change the draft.
-function changeVoiceDraft(change: Pick<Draft, "voice" | "rate" | "recorded">) {
+function changeVoiceDraft(change: Pick<Draft, "voice" | "rate" | "recorded" | "kokoro">) {
     draft = { ...draft, ...change }
 }
 // The draft's look, on one element (the Settings dialog). Only the values
@@ -115,6 +118,7 @@ function refreshAppearanceControls() {
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
     if (d.motion) localStorage.setItem(PREF_KEYS.collectionMotion, d.motion)
+    if (d.kokoro !== undefined) setKokoroOn(d.kokoro)
     if (d.recorded !== undefined) {
         setRecordingsOn(d.recorded)
         canSay().then((v) => document.documentElement.classList.toggle("has-voice", v))
@@ -641,7 +645,7 @@ export function fitPreviewFrames() {
 let recordedCount = 0
 function renderVoicePanel() {
     const box = document.getElementById("voice-panel")
-    if (box) box.innerHTML = voicePanelHtml(shown.voice(), shown.rate(), shown.recorded(), recordedCount)
+    if (box) box.innerHTML = voicePanelHtml(shown.voice(), shown.rate(), shown.recorded(), recordedCount, shown.kokoro())
     if (!recordedCount) recordedWords().then((w) => { recordedCount = w.size; if (w.size && document.getElementById("settings-voice")?.hidden === false) renderVoicePanel() })
 }
 const voicePanel = document.getElementById("voice-panel")
@@ -649,6 +653,7 @@ voicePanel?.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement
     if (t.name === "voice-choice") changeVoiceDraft({ voice: t.value })
     if (t.id === "voice-recorded") changeVoiceDraft({ recorded: (t as HTMLInputElement).checked })
+    if (t.id === "voice-kokoro") changeVoiceDraft({ kokoro: (t as HTMLInputElement).checked })
 })
 voicePanel?.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement

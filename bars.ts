@@ -68,7 +68,8 @@ function studyTitle(cards: any[], what: string): string {
 function hanziToggleHtml(): string {
     const book = document.documentElement.style.getPropertyValue("--font-chinese").includes("book")
     const label = book ? "Hanzi style: Book. Switch to Clean" : "Hanzi style: Clean. Switch to Book"
-    return `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-font-toggle" onclick="window.cycleChineseFont()" title="${label}" aria-label="${label}" data-menu-label="Hanzi style: ${book ? "Book" : "Clean"}"><span class="bar-hanzi" aria-hidden="true">字</span></button>`
+    // a switch like the others (index.html, BAR TOGGLES): on = the Book style
+    return `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-font-toggle" onclick="window.cycleChineseFont()" aria-pressed="${book}" title="${label}" aria-label="${label}" data-menu-label="Hanzi style: ${book ? "Book" : "Clean"}"><span class="bar-hanzi" aria-hidden="true">字</span></button>`
 }
 
 const settingsButton = () => button({ id: "btn-settings", label: "Settings", icon: ICON_GEAR, onclick: "window.toggleSettingsModal()", attrs: 'aria-haspopup="dialog"' })
