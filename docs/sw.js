@@ -5,8 +5,8 @@
 // fonts address used by index.html. In development (VERSION
 // "dev") every request goes to the network first, so code changes show up
 // on reload.
-const VERSION = "6f2b754a2aab";
-const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker-z543n0vq.js","./favicon-fx3qbtt6.ico","./html2canvas-86akqap9.js","./icon-192-1nmv02hs.png","./index-fd4pxp0q.js","./index-jef20mh4.js","./index-wp2sgcsh.js","./index.es-48hc9se5.js","./index.html","./jsQR-v716hvkn.js","./jspdf.es.min-7svgj1x6.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
+const VERSION = "03dac447b258";
+const PRECACHE = ["./","./app-icons/apple-touch-icon.png","./app-icons/favicon.ico","./app-icons/icon-192-maskable.png","./app-icons/icon-192.png","./app-icons/icon-512-maskable.png","./app-icons/icon-512.png","./apple-touch-icon-hsw0ae2p.png","./audio-words-d27jx87z.js","./dictionary-worker-z543n0vq.js","./favicon-fx3qbtt6.ico","./html2canvas-sm0c206r.js","./icon-192-1nmv02hs.png","./index-fd4pxp0q.js","./index-jef20mh4.js","./index-n344g0dw.js","./index.es-wbvgrfkn.js","./index.html","./jsQR-crvq8ca1.js","./jspdf.es.min-8a0xevwe.js","./manifest-xsmrp2p7.json","./manifest.json","./pure-2h441kdv.js","./purify.es-59jxcp92.js","./snapdom-wzb7dz97.js"];
 
 const CACHE_NAME = `chinese-cards-${VERSION}`;
 const FONT_CACHE = "chinese-cards-fonts";

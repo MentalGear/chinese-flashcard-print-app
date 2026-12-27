@@ -574,18 +574,15 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: var(--el-rest);
-    transition: all 0.2s;
     min-height: 150px;
     min-width: 180px;
     overflow: hidden;
     position: relative;
 }
-.collection-card:hover { box-shadow: var(--el-raise); }
 /* A new collection (collections.ts showNewCollection): a ring that fades in
    as it takes first place and fades back out. */
 :is(.collection-card, .coll-row) { outline: 3px solid transparent; outline-offset: 3px; }
-.collection-card { transition: all .2s, outline-color .6s ease; }
+.collection-card { transition: box-shadow .25s ease, background-color .18s ease, outline-color .6s ease; }
 .coll-row { transition: outline-color .6s ease; }
 :is(.collection-card, .coll-row).is-just-made { outline-color: var(--focus); }
 .collection-card:active { background: var(--accent); }
@@ -679,7 +676,7 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 #search-page-done .search-added { position: absolute; top: -7px; right: -7px; margin: 0; box-shadow: 0 0 0 2px var(--bar-bg, var(--bg)); }
 
 .sr-note-block { grid-column: 1 / -1; }
-.sr-ghost .card { background: transparent; border: 1.5px dashed var(--border); box-shadow: none; }
+.sr-ghost .card, .sr-ghost .paper[role="button"]:hover { background: transparent; border: 1.5px dashed var(--border); box-shadow: none; }
 /* ADDING (search-page.ts): the collection in its edit mode, with the search
    sliding in above its first row, the words found first, then its own cards
    (a step back, each with Remove, as in edit mode). Out the same way. */
@@ -1013,7 +1010,15 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 .card { transition: background-color .18s ease, border-color .18s ease, transform .2s ease-out; }
 /* Cards on screen are paper: no border (kept, transparent, so nothing
    changes size), resting on the page. Print keeps its own cards. */
-.canvas .card.ui-card-combined { border-color: transparent; box-shadow: 0 0 0 0 transparent, var(--el-rest); transition: background-color .18s ease, box-shadow .25s ease, transform .2s ease-out; }
+.canvas .card.ui-card-combined { border-color: transparent; transition: background-color .18s ease, box-shadow .25s ease, transform .2s ease-out; }
+/* PAPER: the one card surface (a collection on the home page, a card in a
+   collection; render.ts). It rests on the page, and one that does something
+   when clicked lifts a little under the pointer (hover devices only), as
+   the editor's highest shadow continues it. The first layer is a ring of
+   none, so the editor's focus ring fades out of it. An open editor, a card
+   waiting to go and a dashed search result don't lift. */
+.paper { box-shadow: 0 0 0 0 transparent, var(--el-rest); }
+@media (hover: hover) { .paper[role="button"]:hover { box-shadow: 0 0 0 0 transparent, var(--el-raise); } }
 
 .card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
 
@@ -2544,6 +2549,11 @@ back already landscape */
    through: the old page fades out quickly, then the new one fades in, so the
    two never overlap. Direction follows page depth. */
 :root { --vt-out: 90ms; --vt-in: 180ms; --vt-ease: cubic-bezier(.2, .8, .2, 1); }
+/* A push (a page slides in over the one it opens from, or back off it): it
+   moves from the first frame and settles slowly, as iOS's does. Filmed at a
+   tenth of the speed, the curve it had, (.2, 0, 0, 1), starts flat: for the
+   first quarter of the time nothing seemed to move, then all of it at once. */
+:root { --vt-push: 400ms; --vt-push-ease: cubic-bezier(.32, .72, 0, 1); }
 ::view-transition-old(root) { animation: var(--vt-out) ease-in both vt-fade-out; }
 ::view-transition-new(root) { animation: var(--vt-in) var(--vt-ease) var(--vt-out) both vt-fade-in; }
 /* Going in (a collection): the new page drops in from above while the old
@@ -2552,7 +2562,9 @@ back already landscape */
    Home, which moves back a little and dims; up, the same in reverse. The
    bars stay put (their own layers, above). */
 :root:is([data-nav="forward"], [data-nav="back"], [data-nav="study-in"], [data-nav="study-out"])::view-transition-old(root),
-:root:is([data-nav="forward"], [data-nav="back"], [data-nav="study-in"], [data-nav="study-out"])::view-transition-new(root) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); animation-fill-mode: both; mix-blend-mode: normal; }
+:root:is([data-nav="forward"], [data-nav="back"], [data-nav="study-in"], [data-nav="study-out"])::view-transition-new(root) { animation-duration: var(--vt-push); animation-timing-function: var(--vt-push-ease); animation-delay: 0s; animation-fill-mode: both; mix-blend-mode: normal; }
+/* (no delay: the fade-through's new page waits for the old one to go, a
+   push's doesn't; delayed, the old page slid off alone for 90ms first) */
 :root:is([data-nav="forward"], [data-nav="study-in"])::view-transition-old(root) { animation-name: vt-push-under; }
 :root:is([data-nav="forward"], [data-nav="study-in"])::view-transition-new(root) { animation-name: vt-push-in; box-shadow: -10px 0 30px var(--shadow); }
 :root:is([data-nav="back"], [data-nav="study-out"])::view-transition-old(root) { animation-name: vt-pop-out; z-index: 1; box-shadow: -10px 0 30px var(--shadow); }
@@ -2564,7 +2576,7 @@ back already landscape */
    on a page-coloured ground), its name glides to the top bar's title, and
    Home fades away under it; out, it shrinks back into its card. */
 :root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-hero),
-:root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-title) { animation-duration: 400ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); }
+:root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-title) { animation-duration: var(--vt-push); animation-timing-function: var(--vt-push-ease); }
 /* The collection's title in the top bar, named by its id rather than by
    script: the bar redraws it just after the page changes. */
 :root:is([data-nav="open"], [data-nav="close"]) #collection-title-text { view-transition-name: coll-title; }
@@ -2572,15 +2584,22 @@ back already landscape */
 ::view-transition-group(coll-title) { z-index: 102; }
 /* its ground is the page's own, texture and all (a plain colour showed as
    a flash when the page took over, plainest in dark themes) */
-::view-transition-image-pair(coll-hero) { overflow: hidden; border-radius: 14px; background-color: var(--bg); background-image: var(--paper-texture, none); }
-::view-transition-old(coll-hero) { animation: 110ms ease-out both vt-fade-out; }
+::view-transition-image-pair(coll-hero) { overflow: hidden; border-radius: 14px; background-color: var(--bg); background-image: var(--paper-texture, none); box-shadow: var(--el-raise); }
+/* ...which starts as the card's paper and ends as the page (and back): a
+   page-coloured box over the fading Home read as a blank rectangle growing */
+:root[data-nav="open"]::view-transition-image-pair(coll-hero) { animation: var(--vt-push) var(--vt-push-ease) both vt-hero-open; }
+:root[data-nav="close"]::view-transition-image-pair(coll-hero) { animation: var(--vt-push) var(--vt-push-ease) both vt-hero-close; }
+@keyframes vt-hero-open { from { background-color: var(--card-bg); } }
+@keyframes vt-hero-close { to { background-color: var(--card-bg); box-shadow: var(--el-rest); } }
+/* the two contents overlap a little, so the box is never empty between them */
+::view-transition-old(coll-hero) { animation: 140ms ease-out both vt-fade-out; }
 ::view-transition-old(coll-title) { animation: 180ms ease-out both vt-fade-out; }
-::view-transition-new(coll-hero), ::view-transition-new(coll-title) { animation: 260ms 80ms ease-out both vt-fade-in; }
+::view-transition-new(coll-hero), ::view-transition-new(coll-title) { animation: 220ms 40ms ease-out both vt-fade-in; }
 ::view-transition-old(coll-hero), ::view-transition-new(coll-hero) { height: 100%; object-fit: cover; object-position: top; }
 :root[data-nav="open"]::view-transition-old(root) { animation: 220ms ease-out both vt-fade-out; }
 :root[data-nav="open"]::view-transition-new(root) { animation: none; }
 :root[data-nav="close"]::view-transition-old(root) { animation: none; opacity: 0; }
-:root[data-nav="close"]::view-transition-new(root) { animation: 280ms 80ms ease-out both vt-fade-in; }
+:root[data-nav="close"]::view-transition-new(root) { animation: 260ms 40ms ease-out both vt-fade-in; }
 /* A new theme or look: the whole screen crossfades instead of flashing. */
 :root[data-nav="theme"]::view-transition-group(*) { animation-duration: 320ms; }
 /* A theme change is a crossfade, not a fade-through: the old look stays fully
@@ -2596,6 +2615,36 @@ back already landscape */
 ::view-transition-group(top-bar), ::view-transition-group(bottom-bar) { z-index: 100; }
 ::view-transition-old(top-bar), ::view-transition-new(top-bar),
 ::view-transition-old(bottom-bar), ::view-transition-new(bottom-bar) { animation: none; }
+/* ...but in a push they change with the page, rather than the title and
+   buttons snapping before the page has come: the old contents fade out, then
+   the new fade in (crossfaded, the two titles showed over each other). The
+   bar itself stays: its colour, texture and edge are drawn on its layer, so
+   it is never see-through and its edge never dims as the two fade. */
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-group(top-bar),
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-group(bottom-bar) { background-color: var(--bar-bg); background-image: var(--paper-texture, none); background-attachment: fixed; }
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-group(top-bar) { box-shadow: inset 0 -1px var(--bar-border); }
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-group(bottom-bar) { box-shadow: inset 0 1px var(--bar-border); }
+:root[data-vp="narrow"]:is([data-nav="forward"], [data-nav="back"])::view-transition-group(top-bar) { box-shadow: inset 0 1px var(--bar-border); }
+:root[data-vp="narrow"]:is([data-nav="forward"], [data-nav="back"])::view-transition-group(bottom-bar) { box-shadow: inset 0 -1px var(--bar-border); }
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-old(top-bar),
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-old(bottom-bar) { animation: calc(var(--vt-push) * .35) ease-in both vt-fade-out; }
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-new(top-bar),
+:root:is([data-nav="forward"], [data-nav="back"])::view-transition-new(bottom-bar) { animation: calc(var(--vt-push) * .5) ease-out calc(var(--vt-push) * .3) both vt-fade-in; }
+/* A fade-through within a page (New collection, Cards / List): the bars'
+   contents fade through with it, on the bar that stays. */
+:root[data-nav="swap"]::view-transition-group(top-bar),
+:root[data-nav="swap"]::view-transition-group(bottom-bar) { background-color: var(--bar-bg); background-image: var(--paper-texture, none); background-attachment: fixed; }
+:root[data-nav="swap"]::view-transition-group(top-bar) { box-shadow: inset 0 -1px var(--bar-border); }
+:root[data-nav="swap"]::view-transition-group(bottom-bar) { box-shadow: inset 0 1px var(--bar-border); }
+:root[data-vp="narrow"][data-nav="swap"]::view-transition-group(top-bar) { box-shadow: inset 0 1px var(--bar-border); }
+:root[data-vp="narrow"][data-nav="swap"]::view-transition-group(bottom-bar) { box-shadow: inset 0 -1px var(--bar-border); }
+:root[data-nav="swap"]::view-transition-old(top-bar),
+:root[data-nav="swap"]::view-transition-old(bottom-bar) { animation: 70ms ease-in both vt-fade-out; }
+:root[data-nav="swap"]::view-transition-new(top-bar),
+:root[data-nav="swap"]::view-transition-new(bottom-bar) { animation: 120ms var(--vt-ease) 50ms both vt-fade-in; }
+/* The home page's heading is the same before and after: it stays, rather
+   than blinking with the page around it. */
+:root[data-nav="swap"] #start-view .section-head { view-transition-name: page-head; }
 
 /* The bar's main button resizes while its label fades through. */
 .btn-cta { view-transition-name: bar-action; }
@@ -2618,9 +2667,11 @@ back already landscape */
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
 @keyframes vt-push-in { from { transform: translateX(100%); } }
-@keyframes vt-push-under { to { transform: translateX(-22%); opacity: .5; } }
+/* the page underneath moves back a little and fades well down, so the one
+   coming over it stands out (half-faded, the two read as one page) */
+@keyframes vt-push-under { to { transform: translateX(-22%); opacity: .25; } }
 @keyframes vt-pop-out { to { transform: translateX(100%); } }
-@keyframes vt-pop-under { from { transform: translateX(-22%); opacity: .5; } }
+@keyframes vt-pop-under { from { transform: translateX(-22%); opacity: .25; } }
 @keyframes vt-rise-in { from { opacity: 0; transform: translateY(28px); } }
 
 /* Card changes (add, remove, hide, show): one transition. The card that

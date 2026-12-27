@@ -132,13 +132,13 @@ export function cardHtml(
         const deleting = !preview && isPendingDelete(c.id)
         const editing = !preview && !deleting && (c.id === app.editingCardId || app.editingCollection)
         return `
-        <div class="card-wrapper mode-both${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}${result.own ? " sr-own" : ""}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${preview ? "" : ` --vt-name: card-${cardId}`}">
+        <div class="card-wrapper mode-both${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}${result.own ? " sr-own" : ""}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${preview && !result?.own ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
             ${editable ? `<button type="button" class="card-speak" ${scopeAttrs(c.simp)} data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${deleting ? pendingDeleteHtml(c) : ""}
-            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${scopeAttrs(c.simp)} ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined paper" ${scopeAttrs(c.simp)} ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
                 ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
                 <div lang="zh-Hans" class="big-char-ui" ${editable && !deleting ? sayAttrs(c.simp) : ""} style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))"><span class="hz-ink">${esc(c.simp)}</span></div>
                 <div class="card-rule"></div>
@@ -188,7 +188,7 @@ export function renderCollectionGrid(
             }
 
             return `
-            <div class="collection-card" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
+            <div class="collection-card paper" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
                 ${isArchive ? `<div class="card-archived-banner">archived</div>` : collectionProgressHtml(map[k]!.cards)}
@@ -326,7 +326,7 @@ export function memoryMeterHtml(c: any): string {
 // A search result as a list row: the same cells as the collection's rows.
 function resultRowHtml(c: any, r: SearchResult): string {
     return `
-    <div class="list-row cl-row sr-card sr-${r.state}${r.own ? " sr-own" : ""}" data-sr-key="${esc(r.key)}">
+    <div class="list-row cl-row sr-card sr-${r.state}${r.own ? " sr-own" : ""}" data-sr-key="${esc(r.key)}"${r.own ? ` style="--vt-name: card-${esc(c.id || "")}"` : ""}>
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
         <div class="cl-english">${formatEnglish(c, true)}</div>

@@ -230,7 +230,7 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
         app.searchView = document.documentElement.dataset.vp === "narrow" ? "list" : null
         showAddSearch(true)
         renderMyCards()
-    }, "swap")
+    }, "cards") // the collection's own cards keep their names (render.ts): they glide down under the field, nothing blinks
     // An entry of its own, so Back ends the search and stays on the
     // collection (without one, Back left the collection too).
     pushDialogEntry("add")

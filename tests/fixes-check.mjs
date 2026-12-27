@@ -205,7 +205,8 @@ const page2 = await context.newPage()
 await page2.goto(BASE, { waitUntil: "domcontentloaded" })
 await page2.waitForSelector(".collection-card, .coll-row:not(.list-head)")
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(300)
-await page.evaluate(() => window.newCollection()); await page.waitForTimeout(200)
+await page.evaluate(() => window.newCollection())
+await page.waitForSelector("#start-view.is-creating #col-name-input:not([inert] *)"); await page.waitForTimeout(200)
 await page.fill("#col-name-input", "From the other window")
 await page.click("#btn-save-collection"); await page.waitForTimeout(300)
 const seen = await page2.waitForFunction(() => document.body.innerText.includes("From the other window"), null, { timeout: 5000 }).then(() => true, () => false)
@@ -567,6 +568,57 @@ const backTransitions = async (swipe) => {
 const plainBack = await backTransitions(false), swipeBack = await backTransitions(true)
 check("iOS swipe back: no transition of the app's own; ordinary Back still has one", plainBack.home && swipeBack.home && plainBack.vt > 0 && swipeBack.vt === 0, JSON.stringify({ plainBack, swipeBack }))
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(700)
+
+// 32c. One card's editor: a click outside it changes nothing (the editor
+// stays open, the typing kept); opening another card without Save leaves
+// the first as it was (its edits discarded).
+{
+    const ids = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid [data-id]")].map((e) => e.dataset.id).slice(0, 2))
+    const pinyinOf = (id) => page.evaluate((id) => document.querySelector(`#my-cards-grid [data-id="${id}"] :not(.is-editing) [data-field=pinyin]`)?.textContent.trim() ?? null, id)
+    const before = await pinyinOf(ids[0])
+    await page.evaluate((id) => window.openEditModal(id), ids[0]); await page.waitForTimeout(800)
+    await page.fill("#my-cards-grid .is-editing .ce-pinyin", "typed here")
+    const box = await page.evaluate(() => { const r = document.getElementById("main-canvas").getBoundingClientRect(); return { x: r.right - 30, y: r.bottom - 30 } })
+    await page.mouse.click(box.x, box.y); await page.waitForTimeout(500)
+    const outside = await page.evaluate(() => ({ open: !!document.querySelector("#my-cards-grid .is-editing"), text: document.querySelector("#my-cards-grid .is-editing .ce-pinyin")?.textContent }))
+    await page.locator(`#my-cards-grid [data-id="${ids[1]}"] [data-field=pinyin]`).click(); await page.waitForTimeout(900)
+    const after = await pinyinOf(ids[0])
+    const second = await page.evaluate((id) => !!document.querySelector(`#my-cards-grid [data-id="${id}"] .is-editing`), ids[1])
+    await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(600)
+    check("editor: a click outside keeps it open with the typing; opening another card discards the first's edits", outside.open && outside.text === "typed here" && second && after === before, JSON.stringify({ before, outside, second, after }))
+}
+// 32d. Paper: a card in a collection lifts under the pointer, as a
+// collection on the home page does (one shadow, the same surface).
+{
+    const lift = async (sel) => {
+        await page.mouse.move(5, 5); await page.waitForTimeout(350)
+        const rest = await page.evaluate((sel) => getComputedStyle(document.querySelector(sel)).boxShadow, sel)
+        await page.hover(sel); await page.waitForTimeout(400)
+        const hover = await page.evaluate((sel) => getComputedStyle(document.querySelector(sel)).boxShadow, sel)
+        return { changed: rest !== hover, paper: await page.evaluate((sel) => document.querySelector(sel).classList.contains("paper"), sel), hover }
+    }
+    const card = await lift("#my-cards-grid .ui-card-combined[role=button]")
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
+    const tile = await lift("#collections-grid .collection-card.paper")
+    check("hover: a collection's card lifts as a home tile does, one paper surface", card.changed && card.paper && tile.changed && tile.paper && card.hover === tile.hover, JSON.stringify({ card, tile }))
+    await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(700)
+}
+// 32e. A push: the new page moves from the first frame (no delay), on the
+// one curve, while the page under it fades down to a quarter.
+{
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
+    const anim = await page.evaluate(async () => {
+        window.showProgressView()
+        await new Promise((r) => setTimeout(r, 80))
+        const a = document.getAnimations().filter((x) => x.effect?.pseudoElement?.includes("(root)"))
+        const get = (pe) => { const x = a.find((y) => y.effect.pseudoElement === pe); if (!x) return null; const t = x.effect.getTiming(), k = x.effect.getKeyframes(); return { delay: t.delay, duration: t.duration, ease: t.easing === "linear" ? getComputedStyle(document.documentElement, pe).animationTimingFunction : t.easing, endOpacity: k.at(-1)?.opacity } }
+        return { new: get("::view-transition-new(root)"), old: get("::view-transition-old(root)") }
+    })
+    await page.waitForTimeout(600)
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(700)
+    await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(700)
+    check("push: the new page starts at once (no delay) and the page under it fades to a quarter", anim.new?.delay === 0 && anim.new?.duration === 400 && anim.old?.delay === 0 && anim.old?.endOpacity === "0.25", JSON.stringify(anim))
+}
 
 // 33. ↺ sits beside its field (pinyin and meanings), in cards and in rows.
 const besideCheck = async () => page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-restorable")].map((row) => {
