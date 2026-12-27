@@ -15,7 +15,9 @@ import { mergeIncoming } from "./merge.ts"
 import { initSync, scheduleSend } from "./sync.ts"
 import { offerPairingFromLink } from "./sync-ui.ts"
 import { rememberSaved } from "./changes.ts"
-import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, goUp, pushHistory, replaceHistory, topOverlay } from "./dialogs.ts"
+import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, goUp, pushHistory, replaceHistory, studyFromHash, topOverlay } from "./dialogs.ts"
+import { leaveStudy } from "./study.ts"
+import { setStudyMode } from "./study-prefs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
 import { endSearch, setupSearchPage } from "./search-page.ts"
@@ -139,13 +141,13 @@ export async function init() {
         })
     // Each answer in study saves; the collection is sent at most every 20 s
     // while studying, and once more when study closes.
-    const studying = () => !!(document.getElementById("study-modal") as HTMLDialogElement | null)?.open
+    const studying = () => app.studying
     onSaved(() => scheduleSend(studying() ? 20000 : 3000))
     onLogChange(() => {
         scheduleSend(studying() ? 20000 : 3000)
         if (app.currentView === "progress") renderProgress()
     })
-    document.getElementById("study-modal")?.addEventListener("close", () => scheduleSend(500))
+    document.addEventListener("studyclose", () => scheduleSend(500))
 
     // The saved view is read before the first page is drawn: read after,
     // a reload in list view drew cards under a pressed List switch.
@@ -153,6 +155,8 @@ export async function init() {
     const pairHash = /^#pair=/.test(window.location.hash) ? window.location.hash : ""
     if (pairHash) replaceHistory({ view: "start" }, "#start")
     const name = collectionFromHash(window.location.hash)
+    const studyAt = studyFromHash(window.location.hash)
+    const entryBefore = history.state // a reload keeps it: was Study opened from its page?
     if (name !== null) {
         if (Object.hasOwn(app.collections, name)) {
             app.currentCollection = name
@@ -164,7 +168,13 @@ export async function init() {
         showView("start")
     }
     // Give the first entry its page state, so Back to it restores correctly.
-    history.replaceState(pageState(), "")
+    history.replaceState(entryBefore?.modal === "study" ? { ...pageState(), modal: "study" } : pageState(), "")
+    // Study's address ("…&study=quiz"): Study again, over its page, at once.
+    if (studyAt && (studyAt.all || app.currentView === "collection")) {
+        app.studyScope = studyAt.all ? "all" : "collection"
+        setStudyMode(studyAt.mode)
+        ;(window as any).openStudy(false, "load")
+    } else if (studyAt) history.replaceState(pageState(), "", "#start") // its collection is gone
     hideSplash()
 
     // Start the dictionary (in its worker, off the main thread) once the app
@@ -181,6 +191,19 @@ export async function init() {
         // Back while editing a card keeps the edits and closes the editor.
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
+        // Back (or Forward) off Study's entry: Study slides away, the page
+        // under it stays. Onto its entry (Forward): Study comes back.
+        const to = event.state
+        const onPage = to?.view === app.currentView && (to.view !== "collection" || to.name === app.currentCollection)
+        if (app.studying && !to?.study) {
+            leaveStudy(onPage)
+            if (onPage) return
+        } else if (!app.studying && to?.study && onPage) {
+            app.studyScope = to.scope === "all" ? "all" : "collection"
+            setStudyMode(to.study)
+            ;(window as any).openStudy(false, "history")
+            return
+        }
         // Back while searching ends the search, on the same collection.
         if (app.searching) {
             endSearch()
@@ -472,7 +495,14 @@ export function setupEventListeners() {
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || e.defaultPrevented) return
         const top = topOverlay()
-        if (!top) return
+        if (!top) {
+            // Study is a page, but Escape leaves it as it would a dialog.
+            if (app.studying) {
+                e.preventDefault()
+                ;(window as any).closeStudy()
+            }
+            return
+        }
         e.preventDefault()
         if (top.id === "shared-confirm-modal") (window as any).closeConfirmModal()
         else if (history.state?.modal) history.back()

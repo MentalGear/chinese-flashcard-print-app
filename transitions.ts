@@ -1,4 +1,5 @@
 import { OVERLAY_FADE_MS, anyOverlayOpen, onOverlayOpen, overlayFading } from "./dialogs.ts"
+import { app } from "./state.ts"
 
 
 // ── Transitions ─────────────────────────────────────────────────────────────
@@ -7,7 +8,9 @@ import { OVERLAY_FADE_MS, anyOverlayOpen, onOverlayOpen, overlayFading } from ".
 // "forward"/"back" move between pages (direction from page depth), "swap"
 // changes the view in place, "cards" animates cards inside a collection (only
 // then does each card get its own transition name).
-export type TransitionKind = "forward" | "back" | "open" | "close" | "swap" | "cards" | "edit" | "theme"
+// "study-in"/"study-out" move Study over the page and off it again: the
+// same slide as "forward"/"back", but of the whole screen, bars included.
+export type TransitionKind = "forward" | "back" | "open" | "close" | "swap" | "cards" | "edit" | "theme" | "study-in" | "study-out"
 /** Elements that move between pages as one ("open"/"close"): named in the
  *  old state (before), renamed for the new (after), cleared when it ends. */
 export interface Hero {
@@ -77,7 +80,11 @@ function markLift(lift: Set<string>) {
 export function runTransition(update: () => void, kind: TransitionKind, hero?: Hero) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    const blocked = overlayFading() || (anyOverlayOpen() && kind !== "theme")
+    // Study covers the screen as a dialog does: nothing behind it animates
+    // (a whole-screen snapshot would flash Study), only Study's own coming
+    // and going.
+    const covered = anyOverlayOpen() || (app.studying && kind !== "study-in" && kind !== "study-out")
+    const blocked = overlayFading() || (covered && kind !== "theme")
     if (!(document as any).startViewTransition || reduce || blocked) {
         update()
         return

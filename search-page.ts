@@ -240,7 +240,7 @@ export function setupSearchPage() {
     })
     // Escape ends the search (a dialog over it takes Escape first).
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !app.searching || e.defaultPrevented || document.querySelector(".overlay.open")) return
+        if (e.key !== "Escape" || !app.searching || app.studying || e.defaultPrevented || document.querySelector(".overlay.open")) return
         e.preventDefault()
         endSearch()
     })

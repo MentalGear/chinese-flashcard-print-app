@@ -24,6 +24,7 @@ export const app = {
     memory: Object.create(null) as import("./memory.ts").Memory,
     /** What Study and Quiz draw from: the open collection, or every one. */
     studyScope: "collection" as "collection" | "all",
+    studying: false, // Study (study.ts) covers the page it was opened from
     /** Every card of the collection and its name are being edited. */
     editingCollection: false,
     /** Cards or list, on every page. */
