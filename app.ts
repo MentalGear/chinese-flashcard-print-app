@@ -1,4 +1,5 @@
 import { mergeStates } from "./merge.ts"
+import { endNewCollection, setupNewCollection } from "./new-collection.ts"
 import { completedMeanings } from "./meanings.ts"
 import { setupSayTargets } from "./say-target.ts"
 import { canSay, sayWord } from "./audio.ts"
@@ -10,7 +11,7 @@ import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
 import { collectionMotion, PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS, openMeanings } from "./ui.ts"
-import { PAGE_DEPTH, runTransition, type Hero, type TransitionKind } from "./transitions.ts"
+import { PAGE_DEPTH, instantly, runTransition, type Hero, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
 import { mergeIncoming } from "./merge.ts"
 import { initSync, scheduleSend } from "./sync.ts"
@@ -189,6 +190,12 @@ export async function init() {
     )
 
     window.addEventListener("popstate", (event) => {
+        // Safari's swipe back (or forward) has already slid the page: the
+        // change is made at once, not animated a second time.
+        if ((event as any).hasUAVisualTransition) return instantly(() => onPopState(event))
+        onPopState(event)
+    })
+    const onPopState = (event: PopStateEvent) => {
         // Back while editing a card keeps the edits and closes the editor.
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
@@ -203,6 +210,11 @@ export async function init() {
             app.studyScope = to.scope === "all" ? "all" : "collection"
             setStudyMode(to.study)
             ;(window as any).openStudy(false, "history")
+            return
+        }
+        // Back from New collection: the home page, as it was.
+        if (app.creating) {
+            endNewCollection()
             return
         }
         // Back while searching ends the search, on the same collection.
@@ -267,7 +279,7 @@ export async function init() {
                 showView("start")
             }
         }
-    })
+    }
 
     setupEventListeners()
     updateToggles()
@@ -489,6 +501,7 @@ export function setupEventListeners() {
     setupSearchPage()
     setupUpdates()
     setupSayTargets()
+    setupNewCollection()
     forgetKokoro()
 
     // Escape closes the top dialog: the same way Back does when the dialog
@@ -514,7 +527,7 @@ export function setupEventListeners() {
 
 ;(window as any).showStartView = () => {
     app.showStruggling = false
-    if (app.currentView === "start") return
+    if (app.currentView === "start" && app.nextView === "start") return
     // Home is every page's parent: up, not a new page on top.
     goUp({ view: "start" }, "#start", () => showView("start"))
 }
@@ -601,6 +614,7 @@ function collectionHero(name: string, way: "open" | "close"): Hero | null {
 
 export let firstViewShown = false
 export function showView(view: "start" | "collection" | "archive" | "progress") {
+    app.nextView = view
     // Leaving the page (by any route: button, keyboard, Back) keeps the edits
     // of a card being edited, before the collection is closed.
     if (app.editingCardId) finishEditing(true, false)
@@ -609,6 +623,7 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
     // and ends a search for words to add.
     applyPendingDeletes()
     endSearch(false)
+    endNewCollection(false)
     const update = () => {
         app.currentView = view
         if (view !== "archive") document.documentElement.classList.remove("archive-empty")

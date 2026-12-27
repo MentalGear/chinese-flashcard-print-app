@@ -309,7 +309,8 @@ const noteEditorHtml = (c: any, size: string) =>
 // so the cards below move smoothly instead of jumping.
 const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><div class="ce-reveal-inner">${html}</div></div>`
 
-// The card's buttons: a pill on the card's bottom edge, over the gap below
+// The card's buttons: a pill on the card's bottom edge (Remove in red, as on
+// a card while adding: it is the same act, and keeps the card's edits), over the gap below
 // (index.html, EDITOR), so they take no room and nothing below moves. When
 // the whole collection is edited, only Reset and Delete (Cancel and Save are
 // in the main bar). Reset shows only on a card that differs from the
@@ -317,7 +318,7 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 // and adding the word again brings them back; memory.ts keepOwn).
 const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
                 ${differsFromDictionary(c) ? `<button type="button" class="btn btn-secondary ce-icon" data-ce="reset" title="Reset card: the dictionary's pinyin and meanings (the note stays)" aria-label="Reset card to the dictionary's pinyin and meanings">${ICON_RESET}</button>` : ""}
-                <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
+                <button type="button" class="btn btn-remove ce-icon" data-ce="delete" title="Remove card" aria-label="Remove card">${ICON_TRASH}</button>
                 ${!c.notes ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
                 ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
                 <button type="button" class="btn btn-secondary" data-ce="cancel">Cancel</button>
@@ -474,7 +475,7 @@ export function cardEditorHtml(c: any): string {
     return `
         <div class="card ui-card-combined is-editing${openClass()}" tabindex="-1" role="group" aria-label="Editing ${esc(c.simp)}">
             ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
-            <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+            <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))"><span class="hz-ink">${esc(c.simp)}</span></div>
             <div class="card-rule"></div>
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>

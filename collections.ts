@@ -1,4 +1,3 @@
-import { chosenTopicCards, resetTopics, setupTopics, topicChosen } from "./topics-ui.ts"
 import { keepOwn, restoreOwn } from "./memory.ts"
 import { app } from "./state.ts"
 import type { Collection } from "./storage.ts"
@@ -9,35 +8,10 @@ import { renderCollections, renderMyCards } from "./render.ts"
 export let selectedCollectionName: string | null = null
 export let isRenameMode = false
 
-;(window as any).newCollection = () => {
-    selectedCollectionName = null
-    isRenameMode = false
-    resetTopics(true)
-    const title = document.getElementById("col-modal-title")
-    if (title) title.textContent = "New collection"
-    const deleteBtn = document.getElementById(
-        "btn-delete-collection-from-modal",
-    )
-    const archiveBtn = document.getElementById(
-        "btn-archive-collection-from-modal",
-    )
-    const duplicateBtn = document.getElementById(
-        "btn-duplicate-collection-from-modal",
-    )
-    if (deleteBtn) deleteBtn.style.display = "none"
-    if (archiveBtn) archiveBtn.style.display = "none"
-    if (duplicateBtn) duplicateBtn.style.display = "none"
-    ;(document.getElementById("col-name-input") as HTMLInputElement).value = ""
-    openOverlay("collection-name-modal")
-    pushDialogEntry("collection")
-    setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
-}
+// New collection: new-collection.ts. This dialog renames a collection.
 ;(window as any).renameCollection = (oldName: string) => {
     selectedCollectionName = oldName
     isRenameMode = true
-    resetTopics(false)
-    const save = document.getElementById("btn-save-collection")
-    if (save) save.textContent = "Save"
     const title = document.getElementById("col-modal-title")
     if (title) title.textContent = "Edit collection"
     const deleteBtn = document.getElementById(
@@ -56,11 +30,11 @@ export let isRenameMode = false
         duplicateBtn.style.display = "block"
     }
 
-    ;(document.getElementById("col-name-input") as HTMLInputElement).value =
+    ;(document.getElementById("col-rename-input") as HTMLInputElement).value =
         oldName
     openOverlay("collection-name-modal")
     pushDialogEntry("collection")
-    setTimeout(() => document.getElementById("col-name-input")?.focus(), 50)
+    setTimeout(() => document.getElementById("col-rename-input")?.focus(), 50)
 }
 ;(window as any).duplicateCollection = (name: string) => {
     const titleEl = document.getElementById("confirm-modal-title")
@@ -143,20 +117,18 @@ document.addEventListener("click", (e) => {
     popDialogEntry("collection")
 }
 
-setupTopics()
-
 // Enter in the name field saves, like the Save button.
-document.getElementById("col-name-input")?.addEventListener("keydown", (e) => {
+document.getElementById("col-rename-input")?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return
     e.preventDefault()
-    document.getElementById("btn-save-collection")?.click()
+    document.getElementById("btn-save-rename")?.click()
 })
 
 document
-    .getElementById("btn-save-collection")
+    .getElementById("btn-save-rename")
     ?.addEventListener("click", () => {
         const input = document.getElementById(
-            "col-name-input",
+            "col-rename-input",
         ) as HTMLInputElement
         const name = input.value.trim()
         if (!name) return
@@ -181,30 +153,6 @@ document
                 renderCollections()
                 if (app.currentView === "collection") renderMyCards()
             }
-        } else {
-            if (Object.hasOwn(app.archivedCollections, name)) {
-                alert(nameTakenMessage(name))
-                return
-            }
-            // Words from a topic go into a new collection only, never one
-            // that already has this name.
-            if (topicChosen() && Object.hasOwn(app.collections, name)) {
-                alert(nameTakenMessage(name))
-                return
-            }
-            if (!Object.hasOwn(app.collections, name)) {
-                app.collections[name] = {
-                    cards: chosenTopicCards().map((c: any) => (restoreOwn(app.memory, c), c)),
-                    lastModified: Date.now(),
-                    createdAt: Date.now(),
-                }
-                saveState()
-                window.closeCollectionNameModal()
-                showNewCollection(name)
-                return
-            } else {
-                window.openCollection(name)
-            }
         }
         window.closeCollectionNameModal()
     })
@@ -212,7 +160,7 @@ document
 /** A new collection takes first place on the home page where it can be
  *  seen: the page scrolls to the top, the others slide along to make room,
  *  the new one grows into its place, and a ring around it fades away. */
-function showNewCollection(name: string) {
+export function showNewCollection(name: string) {
     const canvas = document.getElementById("main-canvas")
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     const onHome = app.currentView === "start"

@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const root = join(import.meta.dir, "..")
-const RAW = /#[0-9a-fA-F]{3,8}\b|rgba?\(/
+// (a hex colour ends there: "#add-search" is an id, not the colour #add)
+const RAW = /#[0-9a-fA-F]{3,8}(?![\w-])|rgba?\(/
 
 test("CSS rules use colour tokens, not raw colours", () => {
     const html = readFileSync(join(root, "index.html"), "utf8")

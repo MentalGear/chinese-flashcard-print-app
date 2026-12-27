@@ -97,8 +97,8 @@ check("a deleted card goes on the other device", await until(async () => (await 
 
 await b.evaluate(() => window.renameCollection("From B"))
 await b.waitForSelector("#collection-name-modal[open]")
-await b.fill("#col-name-input", "From B, renamed")
-await b.press("#col-name-input", "Enter")
+await b.fill("#col-rename-input", "From B, renamed")
+await b.press("#col-rename-input", "Enter")
 check("a rename reaches the other device", await until(async () => Object.hasOwn(await snapshot(a), "active:From B, renamed")))
 check("still the same on both", await until(() => same(a, b)))
 
