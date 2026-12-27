@@ -125,7 +125,7 @@ function detail(v: SpeechSynthesisVoice): string {
     return `${REGION_TEXT[region(v)]} · ${v.localService ? "on this device" : "online, needs internet"}`
 }
 
-export function voicePanelHtml(choice: string, rate: number, recorded: boolean, recordedCount: number, kokoro = true): string {
+export function voicePanelHtml(choice: string, rate: number, recorded: boolean, recordedCount: number): string {
     const voices = mandarinVoices()
     const auto = resolveVoice("auto")
     const ratePct = Math.round(rate * 100)
@@ -172,14 +172,5 @@ export function voicePanelHtml(choice: string, rate: number, recorded: boolean, 
                 <button type="button" class="voice-try" data-try="current" aria-label="Hear this speed">${SPEAKER}</button>
             </div>
             <p class="ap-note">100% is the voice's normal speed. Slower makes tones easier to hear.</p>
-        </div>
-        <div class="ap-group">
-            <div class="voice-recorded">
-                <label class="voice-recorded-label" for="voice-kokoro">
-                    <span class="voice-name">Kokoro button on cards</span>
-                    <span class="voice-sub">A second voice to compare, under Hear it. The first press downloads it once (92 MB).</span>
-                </label>
-                <input type="checkbox" role="switch" class="switch" id="voice-kokoro"${kokoro ? " checked" : ""}>
-            </div>
         </div>`
 }

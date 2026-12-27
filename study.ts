@@ -14,6 +14,7 @@
 // otherwise it springs back. The cards below move up as the stack advances.
 // Answers are saved as they are given (review.ts schedules each card).
 import { canSay, sayWord } from "./audio.ts"
+import { scopeAttrs } from "./say-target.ts"
 import { ICON_STUDY } from "./ui.ts"
 import { whenText } from "./review.ts"
 export { ICON_STUDY, whenText }
@@ -256,8 +257,8 @@ function cardFace(c: any): string {
     const meanings = cardMainMeanings(c) // the ones the card shows (meanings.ts)
     const size = c.simp.length > 4 ? "3.6rem" : c.simp.length > 2 ? "5rem" : "6.6rem"
     return `
-        <button type="button" class="sc-speak" data-study="speak" title="Hear it (S)">${ICON_SPEAKER}<span>Hear it</span></button>
-        <div lang="zh-Hans" class="sc-hanzi" style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+        <button type="button" class="sc-speak" ${scopeAttrs(c.simp)} data-study="speak" title="Hear it (S)">${ICON_SPEAKER}<span>Hear it</span></button>
+        <div lang="zh-Hans" class="sc-hanzi" ${scopeAttrs(c.simp)} style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(" ")}</div>
         <ul class="sc-meaning" aria-hidden="${reveal < 2}">${meanings.map((m, i) => `<li style="--i:${i}">${esc(m)}</li>`).join("")}</ul>
         ${c.notes ? `<p class="sc-note" aria-hidden="${reveal < 2}">${esc(c.notes)}</p>` : ""}
