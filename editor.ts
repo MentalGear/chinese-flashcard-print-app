@@ -1,4 +1,5 @@
 import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
+import { readable, sameReading } from "./pinyin.ts"
 import { hskLabel } from "./hsk.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings } from "./ui.ts"
@@ -273,8 +274,8 @@ function setCaret(el: HTMLElement, start: number, end = start) {
 }
 
 const pinyinEditorHtml = (c: any, size: string) => `<div class="ce-pinyin-row ce-restorable">
-                    <div ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="card-field-value ce-text ce-pinyin" lang="zh-Latn-pinyin" data-field="pinyin" data-original="${esc(c.pinyin || "")}" style="font-size: ${size}; color: var(--primary)" ${editableAttrs("Pinyin")}>${esc(c.customPinyin || c.pinyin || "")}</div>
-                    ${restoreHtml(c.pinyin || "", c.customPinyin || c.pinyin || "")}
+                    <div ${app.editingCollection ? "" : 'id="ce-pinyin"'} class="card-field-value ce-text ce-pinyin" lang="zh-Latn-pinyin" data-field="pinyin" data-original="${esc(readable(c.pinyin || ""))}" style="font-size: ${size}; color: var(--primary)" ${editableAttrs("Pinyin")}>${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
+                    ${restoreHtml(readable(c.pinyin || ""), readable(c.customPinyin || c.pinyin || ""))}
                 </div>`
 
 const noteEditorHtml = (c: any, size: string) =>
@@ -696,7 +697,8 @@ export function applyEdits(card: any, edits: CardEdits, base: CardEdits = untouc
     const entry = dictionaryEntryFor(card)
     const { pinyin, notes } = edits
     const before = JSON.stringify([card.customPinyin, card.notes, card.selectedDefs, card.definitionOverrides, card.ownMeanings, card.meaningLines, card.english, card.customEnglish])
-    if (pinyin !== base.pinyin) card.customPinyin = !pinyin || pinyin === card.pinyin ? "" : pinyin
+    // (shown a syllable at a time: the dictionary's own reading, spaced or not, is no custom one)
+    if (pinyin !== base.pinyin) card.customPinyin = !pinyin || sameReading(pinyin, card.pinyin ?? "") ? "" : pinyin
     if (notes !== base.notes) card.notes = notes
     const meaningsChanged = JSON.stringify([edits.defs, edits.own, linesOf(edits)]) !== JSON.stringify([base.defs, base.own, linesOf(base)])
     if (!meaningsChanged) {
@@ -738,7 +740,8 @@ export function applyEdits(card: any, edits: CardEdits, base: CardEdits = untouc
 export function differsFromDictionary(c: any): boolean {
     const entry = dictionaryEntryFor(c)
     if (!entry) return false
-    if (c.customPinyin || c.customEnglish || Object.keys(c.definitionOverrides ?? {}).length) return true
+    const ownPinyin = !!c.customPinyin && !sameReading(c.customPinyin, c.pinyin ?? "")
+    if (ownPinyin || c.customEnglish || Object.keys(c.definitionOverrides ?? {}).length) return true
     if (!c.meaningLines) return false // never chose: as the dictionary drew it
     return JSON.stringify(c.meaningLines) !== JSON.stringify(newCardMeanings(entry.definitions).meaningLines)
 }

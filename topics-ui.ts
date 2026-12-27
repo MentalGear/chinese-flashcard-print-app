@@ -5,6 +5,7 @@
 // HSK level: a chip per level, with its count, switches those words on or
 // off, and each word can be left out on its own. Create makes the
 // collection with the words chosen.
+import { readable } from "./pinyin.ts"
 import { TOPICS, type Topic, type TopicCard } from "./topics.ts"
 import { esc } from "./ui.ts"
 import { cardMainMeanings } from "./meanings.ts"
@@ -71,7 +72,7 @@ function detailHtml(t: Topic): string {
             return `<label class="tp-word${levelsOff.has(level(c)) ? " is-level-off" : ""}">
                 <input type="checkbox" data-word="${esc(key(c))}" ${on ? "checked" : ""} ${levelsOff.has(level(c)) ? "disabled" : ""}>
                 <span lang="zh-Hans" class="tp-hanzi">${esc(c.simp)}</span>
-                <span class="tp-pinyin">${esc(c.pinyin)}</span>
+                <span class="tp-pinyin">${esc(readable(c.pinyin))}</span>
                 <span class="tp-meaning">${esc(meaning)}</span>
                 <span class="hsk-tag">${level(c) >= 7 ? "–" : level(c)}</span>
             </label>`
