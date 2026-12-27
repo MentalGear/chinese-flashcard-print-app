@@ -1167,8 +1167,18 @@ dialog.overlay::backdrop { background: transparent; }
 }
 /* ── STUDY MODE (study.ts) ──────────────────────── */
 /* A full-screen deck on the page's own paper. The top card follows the
-   finger; the two below wait, a little smaller, and move up when it goes. */
-dialog.overlay.study-overlay { background-color: var(--bg); background-image: var(--paper-texture); backdrop-filter: none; }
+   finger; the two below wait, a little smaller, and move up when it goes.
+   Study is a page under the one it opens from (its own address, Back
+   leaves it), drawn over that page, which waits behind it as it was
+   (scrolled where it was, inert): above the bars, below dialogs. */
+.study-page {
+  position: fixed; inset: 0; z-index: 250; overflow-y: auto; overscroll-behavior: contain;
+  background-color: var(--bg); background-image: var(--paper-texture);
+}
+.study-page[hidden] { display: none; }
+.study-page:focus { outline: none; }
+/* its main buttons aren't the bar's (one transition name per page) */
+.study-page .btn-cta { view-transition-name: none; }
 .study {
   /* Study's card and the quiz's question are one kind of card. */
   --stage-radius: 16px; --stage-edge: 1px solid var(--border); --stage-shadow: 0 10px 30px var(--shadow);
@@ -1471,7 +1481,7 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 /* One line per mode, in one cell: switching mode crossfades them. */
 .study-keys { display: grid; }
 .study-keys > span { grid-area: 1 / 1; transition: opacity .2s ease, visibility 0s; }
-.study-overlay:not(.is-quiz) .sk-quiz, .is-quiz .sk-cards { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+.study-page:not(.is-quiz) .sk-quiz, .is-quiz .sk-cards { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
 @media (prefers-reduced-motion: reduce) { .study-keys > span { transition: none !important; } }
 @media (pointer: coarse) { .study-keys { display: none; } }
 .is-finished .study-actions, .is-finished .study-keys, .is-empty .study-progress { visibility: hidden; }
@@ -2472,12 +2482,15 @@ back already landscape */
 /* Down a level (Progress, Archive): the page slides in from the right over
    Home, which moves back a little and dims; up, the same in reverse. The
    bars stay put (their own layers, above). */
-:root:is([data-nav="forward"], [data-nav="back"])::view-transition-old(root),
-:root:is([data-nav="forward"], [data-nav="back"])::view-transition-new(root) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); animation-fill-mode: both; mix-blend-mode: normal; }
-:root[data-nav="forward"]::view-transition-old(root) { animation-name: vt-push-under; }
-:root[data-nav="forward"]::view-transition-new(root) { animation-name: vt-push-in; box-shadow: -10px 0 30px var(--shadow); }
-:root[data-nav="back"]::view-transition-old(root) { animation-name: vt-pop-out; z-index: 1; box-shadow: -10px 0 30px var(--shadow); }
-:root[data-nav="back"]::view-transition-new(root) { animation-name: vt-pop-under; }
+:root:is([data-nav="forward"], [data-nav="back"], [data-nav="study-in"], [data-nav="study-out"])::view-transition-old(root),
+:root:is([data-nav="forward"], [data-nav="back"], [data-nav="study-in"], [data-nav="study-out"])::view-transition-new(root) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.2, 0, 0, 1); animation-fill-mode: both; mix-blend-mode: normal; }
+:root:is([data-nav="forward"], [data-nav="study-in"])::view-transition-old(root) { animation-name: vt-push-under; }
+:root:is([data-nav="forward"], [data-nav="study-in"])::view-transition-new(root) { animation-name: vt-push-in; box-shadow: -10px 0 30px var(--shadow); }
+:root:is([data-nav="back"], [data-nav="study-out"])::view-transition-old(root) { animation-name: vt-pop-out; z-index: 1; box-shadow: -10px 0 30px var(--shadow); }
+:root:is([data-nav="back"], [data-nav="study-out"])::view-transition-new(root) { animation-name: vt-pop-under; }
+/* Study slides in over the whole screen: the bars go with the page under
+   it instead of staying put. */
+:root:is([data-nav="study-in"], [data-nav="study-out"]) :is(.bar-main, .bar-secondary, .btn-cta) { view-transition-name: none; }
 /* Into a collection: its card grows into the page (one layer, coll-hero,
    on a page-coloured ground), its name glides to the top bar's title, and
    Home fades away under it; out, it shrinks back into its card. */
@@ -2571,7 +2584,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-q8344jkh.js"></script></head>
+<script type="module" crossorigin src="./index-m8gfk1xn.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
@@ -2894,8 +2907,8 @@ back already landscape */
   </div>
 </dialog>
 
-<!-- STUDY MODE (study.ts) -->
-<dialog class="overlay study-overlay" id="study-modal" aria-label="Study">
+<!-- STUDY (study.ts): a page below the collection (or Home, for Quiz all), over it -->
+<section class="study-page" id="study-page" aria-label="Study" tabindex="-1" hidden>
   <div class="study">
     <header class="study-head">
       <button type="button" class="btn btn-secondary study-options-btn" id="study-options-btn" aria-expanded="false" aria-controls="study-options" onclick="window.toggleStudyOptions()">Options</button>
@@ -2942,7 +2955,7 @@ back already landscape */
     <div class="quiz-foot thumb-bar" id="quiz-foot"></div>
     <p class="study-keys"><span class="sk-cards">Swipe up if you knew it, down to see it again · tap or Space to reveal · S to hear it</span><span class="sk-quiz">Pick an answer or press its number · Enter for the next question · S to hear it</span></p>
   </div>
-</dialog>
+</section>
 
 <dialog class="overlay" id="pdf-ready-modal" aria-labelledby="pdf-ready-title">
   <div class="dialog" style="text-align: center; padding: 30px; max-width: 340px; width: 94%;">

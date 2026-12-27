@@ -381,7 +381,7 @@ const speakerIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
 
 // ── Input ───────────────────────────────────────────────────────────────────
 
-document.getElementById("study-modal")?.addEventListener("click", (e) => {
+document.getElementById("study-page")?.addEventListener("click", (e) => {
     if (!quiz) return
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-quiz]")
     if (!b) return
@@ -397,7 +397,7 @@ document.getElementById("study-modal")?.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
     if (!quiz || e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return
-    if (!$("study-modal")?.classList.contains("open")) return
+    if (!app.studying) return
     // The first-time setup sheet is over the question: its keys are its own.
     if ($("quiz-setup")?.classList.contains("is-open")) return
     const item = quiz.questions[quiz.at]

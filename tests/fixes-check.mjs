@@ -269,7 +269,7 @@ const total = await page.evaluate(() => Number(document.getElementById("study-co
 await page.keyboard.press(" "); await page.waitForTimeout(200)
 const revealed = await page.evaluate(() => document.getElementById("study-top")?.classList.contains("show-1"))
 for (let i = 0; i < 12; i++) {
-    if (await page.evaluate(() => document.getElementById("study-modal").classList.contains("is-finished"))) break
+    if (await page.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break
     await page.keyboard.press("ArrowUp"); await page.waitForTimeout(420)
 }
 const end = await page.evaluate(() => document.querySelector(".study-end h3")?.textContent)
@@ -283,7 +283,26 @@ const twoCards = await page.evaluate(() => new Promise((r) => { const q = indexe
 const mem1 = await storedMemory()
 const reviewed = twoCards.filter((c) => mem1[c.simp + "|" + c.pinyin]?.review?.due && !c.review).length
 check("study: each answer is saved with its next due date", reviewed === total, `${reviewed}/${total}`)
-check("study: Escape leaves and the collection shows again", await page.evaluate(() => !document.getElementById("study-modal").open && document.getElementById("collection-view").style.display !== "none"))
+check("study: Escape leaves and the collection shows again", await page.evaluate(() => document.getElementById("study-page").hidden && document.getElementById("collection-view").style.display !== "none"))
+// Study is a page below the collection: its own address, the collection
+// waiting under it (inert, still drawn), Back leaves it, a reload keeps it.
+{
+    const at = () => page.evaluate(() => ({ hash: location.hash, shown: !document.getElementById("study-page").hidden, inert: document.querySelector(".app").hasAttribute("inert"), under: document.getElementById("collection-view").style.display !== "none", top: document.elementFromPoint(innerWidth / 2, 5)?.closest("#study-page") !== null, len: history.length }))
+    await page.click("#btn-study"); await page.waitForTimeout(700)
+    const open = await at()
+    await page.goBack(); await page.waitForTimeout(700)
+    const back = await at()
+    await page.goForward(); await page.waitForTimeout(700)
+    const forward = await at()
+    await page.reload(); await page.waitForSelector("#study-page:not([hidden])", { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(500)
+    const reloaded = await at()
+    await page.click("#study-page .modal-close"); await page.waitForTimeout(700)
+    const closed = await at()
+    const ok = open.shown && open.inert && open.under && open.top && /^#collection=Two%20cards&study=cards$/.test(open.hash) &&
+        !back.shown && !back.inert && back.hash === "#collection=Two%20cards" && forward.shown &&
+        reloaded.shown && reloaded.hash === open.hash && !closed.shown && closed.hash === "#collection=Two%20cards"
+    check("study: a page with its own address; Back leaves it, Forward and a reload bring it back, ✕ goes up", ok, JSON.stringify({ open, back, forward, reloaded, closed }))
+}
 
 // 20. Print dialog: options stick and redraw the preview; Choose cards picks on the page.
 await page.click("#btn-print-main"); await page.waitForTimeout(500)
@@ -411,17 +430,21 @@ await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "card
 // 26. Study keeps one column width in both modes; Options close on a switch
 // and show what belongs to the mode.
 await page.evaluate(() => window.openStudy(true)); await page.waitForTimeout(800)
+const lenBefore = await page.evaluate(() => history.length)
 const headAt = () => page.evaluate(() => { const b = document.querySelector("#study-options-btn").getBoundingClientRect(); return Math.round(b.left) })
 const cardsHead = await headAt()
 await page.click("#study-options-btn"); await page.waitForTimeout(200)
 const cardsPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, label: document.getElementById("opt-say-name").textContent }))
 await page.click("#study-mode-quiz"); await page.waitForTimeout(1200)
 const quizHead = await headAt()
+// the switch changes Study's address in place (no new history entry)
+const switched = await page.evaluate((n) => ({ hash: location.hash, same: history.length === n }), lenBefore)
+check("study: Cards / Quiz changes the address in place", /&study=quiz$/.test(switched.hash) && switched.same, JSON.stringify(switched))
 const panelClosed = await page.evaluate(() => document.getElementById("study-options").hidden)
 await page.click("#study-options-btn"); await page.waitForTimeout(200)
 const quizPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, tiles: document.querySelectorAll("#opt-kinds .so-kind").length }))
 await page.keyboard.press("Escape"); await page.waitForTimeout(200)
-const escClosesPanelOnly = await page.evaluate(() => document.getElementById("study-options").hidden && document.getElementById("study-modal").classList.contains("open"))
+const escClosesPanelOnly = await page.evaluate(() => document.getElementById("study-options").hidden && !document.getElementById("study-page").hidden)
 check("study: header stays put across modes", cardsHead === quizHead, `${cardsHead} / ${quizHead}`)
 check("study: Options per mode, closed on switch, Escape closes the panel first", !cardsPanel.quizPart && quizPanel.quizPart && quizPanel.tiles === 4 && panelClosed && escClosesPanelOnly, JSON.stringify({ cardsPanel, quizPanel, panelClosed, escClosesPanelOnly }))
 await page.evaluate(() => { window.setStudyMode("cards"); window.closeStudy() }); await page.waitForTimeout(600)
@@ -775,7 +798,7 @@ const quizCentre = await page.evaluate(() => {
 check("quiz: centred on the stage like a study card", quizCentre.fits && Math.abs(quizCentre.off) <= 6, JSON.stringify(quizCentre))
 // Study itself doesn't scroll while the quiz fits (the shut setup sheet,
 // waiting below its veil, once made it scroll by 24px at any size).
-const studyScroll = await page.evaluate(() => { const m = document.getElementById("study-modal"); return [m.scrollHeight, m.clientHeight] })
+const studyScroll = await page.evaluate(() => { const m = document.getElementById("study-page"); return [m.scrollHeight, m.clientHeight] })
 check("quiz: Study doesn't scroll when everything fits", studyScroll[0] <= studyScroll[1], JSON.stringify(studyScroll))
 await page.evaluate(() => {
     window.__q = document.querySelector("#study-stage .quiz"); window.__log = []; const t0 = performance.now()
@@ -1253,7 +1276,7 @@ check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) =
     // Progress's own main action: Study now, saying what the session holds
     const study = await page.evaluate(() => document.getElementById("pg-study")?.innerText.replace(/\n/g, " | ") ?? null)
     await page.click("#pg-study"); await page.waitForTimeout(900)
-    const studying = await page.evaluate(() => !!document.querySelector("#study-modal.open"))
+    const studying = await page.evaluate(() => !document.getElementById("study-page").hidden)
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
     check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /to study/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && /^Study (now|anyway) \| /.test(study ?? "") && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, studying }))

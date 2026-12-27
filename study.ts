@@ -22,7 +22,8 @@ export { ICON_STUDY, whenText }
 import { cardMainMeanings } from "./meanings.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_SPEAKER, esc } from "./ui.ts"
-import { openOverlay, closeOverlay, pushDialogEntry, popDialogEntry } from "./dialogs.ts"
+import { beforeCovering, pageState, popDialogEntry, pushHistory, replaceHistory } from "./dialogs.ts"
+import { runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
@@ -38,7 +39,7 @@ import { inUse } from "./pending-delete.ts"
 ;(window as any).setStudyMode = (m: StudyMode) => {
     closeStudyOptions()
     closeQuizSetup()
-    if (m === studyMode() && $("study-modal")?.classList.contains("open")) return
+    if (m === studyMode() && app.studying) return
     setStudyMode(m)
     ;(window as any).openStudy(false)
 }
@@ -197,23 +198,21 @@ const cardById = (id: string) => findCard(id)
 
 // ── Opening and closing ────────────────────────────────────────────────────
 
-;(window as any).openStudy = (all = false) => {
+;(window as any).openStudy = (all = false, how: Arrival = "push") => {
     if (app.studyScope === "collection" && !app.currentCollection) return
-    const dialog0 = $("study-modal")
+    const page0 = $("study-page")
     const mode = studyMode()
     $("study-mode-cards")?.setAttribute("aria-pressed", String(mode === "cards"))
     $("study-mode-quiz")?.setAttribute("aria-pressed", String(mode === "quiz"))
-    dialog0?.classList.toggle("is-quiz", mode === "quiz")
+    page0?.classList.toggle("is-quiz", mode === "quiz")
+    canSay().then((v) => $("study-page")?.classList.toggle("has-voice", v))
     if (mode === "quiz") {
         session = null
-        dialog0?.classList.remove("is-finished", "is-empty")
-        if (!dialog0?.classList.contains("open")) {
-            openOverlay("study-modal")
-            pushDialogEntry("study")
-        }
-        canSay().then((v) => $("study-modal")?.classList.toggle("has-voice", v))
-        startQuiz(all)
-        if (!quizSetUp()) openQuizSetup()
+        page0?.classList.remove("is-finished", "is-empty")
+        showStudy(how, () => {
+            startQuiz(all)
+            if (!quizSetUp()) openQuizSetup()
+        })
         return
     }
     stopQuiz()
@@ -227,29 +226,97 @@ const cardById = (id: string) => findCard(id)
         streak: 0,
         all,
     }
-    const dialog = $("study-modal")
-    if (!dialog?.classList.contains("open")) {
-        openOverlay("study-modal")
-        pushDialogEntry("study")
+    showStudy(how, render)
+}
+
+// ── Study as a page ─────────────────────────────────────────────────────────
+// Study is a page below the collection it studies (Quiz all: below Home),
+// with its own address: "#collection=…&study=cards|quiz", "#all&study=quiz".
+// It slides in over that page, the whole screen with the bars, and back out;
+// the page under it waits as it was (scrolled where it was), inert. Back,
+// ✕ and Escape leave it; switching Cards / Quiz changes its address in place.
+
+/** How Study came to be shown: opened (a new history entry), by Back or
+ *  Forward onto its entry, or by loading its address. */
+type Arrival = "push" | "history" | "load"
+const studyUrl = () => `${app.studyScope === "all" ? "#all" : `#collection=${encodeURIComponent(app.currentCollection)}`}&study=${studyMode()}`
+const studyEntry = (extra: Record<string, unknown> = {}) => ({ ...pageState(), modal: "study", study: studyMode(), scope: app.studyScope, ...extra })
+/** The address of the page under Study. */
+const pageUrl = () => (app.currentView === "collection" ? `#collection=${encodeURIComponent(app.currentCollection)}` : `#${app.currentView}`)
+let returnFocus: HTMLElement | null = null
+// What Study will draw once its transition shows it (a frame or so after
+// opening): the latest asked for, so a mode switched meanwhile wins.
+let drawWhenShown: (() => void) | null = null
+
+/** Shows Study (or, already shown, draws the new mode in it). `draw` fills
+ *  it: inside the transition, once it is shown, so it measures as itself. */
+function showStudy(how: Arrival, draw: () => void) {
+    const page = $("study-page")
+    if (!page) return
+    if (app.studying) {
+        replaceHistory(studyEntry({ direct: history.state?.direct }), studyUrl())
+        if (drawWhenShown) drawWhenShown = draw // not shown yet: drawn then
+        else draw()
+        return
     }
-    render()
-    canSay().then((v) => $("study-modal")?.classList.toggle("has-voice", v))
+    beforeCovering("study-page") // a card being edited keeps its edits, as for a dialog
+    if (how === "push") pushHistory(studyEntry(), studyUrl())
+    // loaded at its address: the entry is Study's own, with nothing under it
+    // unless it was opened from the page before a reload
+    if (how === "load") replaceHistory(studyEntry({ direct: history.state?.modal !== "study" }), studyUrl())
+    returnFocus = document.activeElement as HTMLElement | null
+    app.studying = true // at once: a second press finds Study shown (the transition draws it a frame later)
+    drawWhenShown = draw
+    const update = () => {
+        if (!app.studying) return // left again before it was drawn
+        page.hidden = false
+        document.querySelector<HTMLElement>(".app")?.setAttribute("inert", "")
+        const latest = drawWhenShown
+        drawWhenShown = null
+        latest?.()
+        page.focus({ preventScroll: true })
+    }
+    if (how === "load") update()
+    else runTransition(update, "study-in")
 }
+/** Takes Study away: the session ends and the page under it redraws (its new
+ *  due counts) as Study slides off it. */
+function hideStudy(animate: boolean) {
+    const page = $("study-page")
+    if (!page || !app.studying) return
+    app.studying = false
+    drawWhenShown = null
+    const update = () => {
+        page.hidden = true
+        document.querySelector<HTMLElement>(".app")?.removeAttribute("inert")
+        session = null
+        stopQuiz()
+        closeStudyOptions()
+        closeQuizSetup()
+        app.studyScope = "collection"
+        if (app.currentView === "collection") (window as any).rerenderAfterStudy?.()
+        else (window as any).renderCollections?.()
+        const back = returnFocus?.isConnected ? returnFocus : document.getElementById("btn-study")
+        back?.focus({ preventScroll: true })
+        returnFocus = null
+        document.dispatchEvent(new Event("studyclose")) // the collection is sent soon (app.ts)
+    }
+    if (animate) runTransition(update, "study-out")
+    else update()
+}
+/** ✕ and Escape: up to the page under Study. Back over Study's entry when it
+ *  was opened from that page; loaded at Study's address, its entry becomes
+ *  the page's. */
 ;(window as any).closeStudy = () => {
-    closeOverlay("study-modal")
-    popDialogEntry("study")
+    if (!app.studying) return
+    const st = history.state
+    hideStudy(true)
+    if (st?.modal === "study" && !st.direct) popDialogEntry("study")
+    else replaceHistory(pageState(), pageUrl())
 }
-// However it closes (✕, Escape, Back), the session ends and the collection
-// redraws with its new due counts.
-document.getElementById("study-modal")?.addEventListener("close", () => {
-    session = null
-    stopQuiz()
-    closeStudyOptions()
-    closeQuizSetup()
-    app.studyScope = "collection"
-    if (app.currentView === "collection") (window as any).rerenderAfterStudy?.()
-    else (window as any).renderCollections?.()
-})
+/** Back (or Forward) left Study's entry: app.ts's popstate. Animated when
+ *  the page under it is where Back lands. */
+export const leaveStudy = (animate: boolean) => hideStudy(animate)
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
@@ -285,8 +352,8 @@ function render() {
     $("study-progress")?.style.setProperty("--p", String(session.total ? answered / session.total : 1))
     const count = $("study-count")
     if (count) count.textContent = session.total ? `${Math.min(answered + 1, session.total)} / ${session.total}` : ""
-    $("study-modal")?.classList.toggle("is-finished", left === 0)
-    $("study-modal")?.classList.toggle("is-empty", session.total === 0)
+    $("study-page")?.classList.toggle("is-finished", left === 0)
+    $("study-page")?.classList.toggle("is-empty", session.total === 0)
 
     if (left === 0) {
         stage.innerHTML = session.total === 0 ? emptyHtml() : resultsHtml()
@@ -368,7 +435,7 @@ function revealMore() {
     reveal += 1
     if (!firstRevealAt) firstRevealAt = performance.now()
     // The pinyin shows: say the word, if that's switched on.
-    if (reveal === 1 && sayOnPinyin() && $("study-modal")?.classList.contains("has-voice")) sayWord(c.simp)
+    if (reveal === 1 && sayOnPinyin() && $("study-page")?.classList.contains("has-voice")) sayWord(c.simp)
     top.classList.add(`show-${reveal}`)
     top.setAttribute("aria-label", `${c.simp}: ${reveal === 1 ? readable(c.customPinyin || c.pinyin || "") : "meaning shown"}`)
     top.querySelector(".sc-pinyin")?.setAttribute("aria-hidden", String(reveal < 1))
@@ -549,7 +616,7 @@ function speakTop() {
     if (c) sayWord(c.simp)
 }
 
-document.getElementById("study-modal")?.addEventListener("click", (e) => {
+document.getElementById("study-page")?.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-study]")
     if (!b) return
     const what = b.dataset.study
@@ -558,7 +625,7 @@ document.getElementById("study-modal")?.addEventListener("click", (e) => {
 })
 document.addEventListener("keydown", (e) => {
     if (!session || !session.queue.length || e.altKey || e.metaKey || e.ctrlKey) return
-    if (!$("study-modal")?.classList.contains("open") || e.defaultPrevented) return
+    if (!app.studying || e.defaultPrevented) return
     if ((e.target as HTMLElement).closest("button") && (e.key === " " || e.key === "Enter")) return
     const keys: Record<string, () => void> = {
         ArrowUp: () => answer("knew"),

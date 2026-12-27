@@ -1,11 +1,12 @@
 import { app } from "./state.ts"
 
 // App lifecycle
-// The collection named in a "#collection=…" address, or null.
+// The collection named in a "#collection=…" address, or null. (Its name is
+// URI-encoded, so a raw "&" starts what follows: "&study=quiz".)
 export function collectionFromHash(hash: string): string | null {
     if (!hash.startsWith("#collection=")) return null
     try {
-        return decodeURIComponent(hash.substring(12))
+        return decodeURIComponent(hash.substring(12).split("&")[0]!)
     } catch {
         return null
     }
@@ -23,6 +24,16 @@ export const overlayStack: string[] = [] // open dialogs, last = on top
 const beforeOverlay: ((id: string) => void)[] = []
 export function onOverlayOpen(f: (id: string) => void) {
     beforeOverlay.push(f)
+}
+/** What happens before a dialog opens, for a page that covers the screen
+ *  the same way (Study): editing ends, a running transition stops. */
+export function beforeCovering(id: string) {
+    for (const f of beforeOverlay) f(id)
+}
+/** Study in an address: "#collection=…&study=quiz", or Quiz all's "#all&study=quiz". */
+export function studyFromHash(hash: string): { mode: "cards" | "quiz"; all: boolean } | null {
+    const m = hash.match(/[#&]study=(cards|quiz)\b/)
+    return m ? { mode: m[1] as "cards" | "quiz", all: hash.startsWith("#all") } : null
 }
 // ── Dialogs change size smoothly ───────────────────────────────────────────
 // A dialog's height follows its content, which CSS can't transition. So each
