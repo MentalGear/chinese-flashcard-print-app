@@ -76,9 +76,16 @@ function load() {
 async function stageVoice() {
     const asked = `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${KOKORO_VOICE}.bin`
     const cache = await caches.open("kokoro-voices")
-    if (await cache.match(asked)) return
+    // kokoro-js caches whatever came back, a 404 page too, so a cached
+    // voice counts only if it is one: float32 numbers, 510 × 256 of them
+    const held = await cache.match(asked)
+    if (held) {
+        const size = (await held.arrayBuffer()).byteLength
+        if (size % 4 === 0 && size >= 100_000) return
+        await cache.delete(asked)
+    }
     const r = await fetch(`https://huggingface.co/${MODEL}/resolve/main/voices/${KOKORO_VOICE}.bin`)
-    if (!r.ok) throw new Error(`Voice ${KOKORO_VOICE}: HTTP ${r.status}`)
+    if (!r.ok) throw new Error(`voice ${KOKORO_VOICE}: HTTP ${r.status}`)
     await cache.put(asked, new Response(await r.arrayBuffer(), { headers: { "content-type": "application/octet-stream" } }))
 }
 const made = new Map<string, { audio: Float32Array; rate: number }>()
