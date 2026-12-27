@@ -1,5 +1,4 @@
 import { mergeStates } from "./merge.ts"
-import { setupKokoro } from "./kokoro.ts"
 import { setupSayTargets } from "./say-target.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { renderProgress } from "./progress.ts"
@@ -466,7 +465,7 @@ export function setupEventListeners() {
     setupSearchPage()
     setupUpdates()
     setupSayTargets()
-    setupKokoro()
+    forgetKokoro()
 
     // Escape closes the top dialog: the same way Back does when the dialog
     // has a history entry, otherwise with its own close function.
@@ -650,3 +649,17 @@ document.addEventListener("DOMContentLoaded", () => {
         alert("Chinese Cards could not load your saved cards. Please reload.")
     })
 })
+
+// Kokoro, a voice tried as a second Hear button and removed (it sounded
+// distorted): free what it left in browsers that pressed it, its model
+// (kept by Transformers.js, about 92 MB), its voice and its setting.
+function forgetKokoro() {
+    try {
+        localStorage.removeItem("chinese-cards-kokoro")
+        if (!("caches" in self)) return
+        for (const name of ["transformers-cache", "kokoro-voices"])
+            caches.delete(name).catch((err) => console.warn(`Couldn't remove the ${name} cache:`, err))
+    } catch (err) {
+        console.warn("Couldn't clear what Kokoro left:", err)
+    }
+}

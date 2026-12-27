@@ -13,7 +13,7 @@ export function setupSayTargets() {
         const t = e.target as HTMLElement
         const el = t.closest<HTMLElement>("[data-say]")
         if (!el?.dataset.say) return
-        // a button inside it is its own (Kokoro's, say); editing and choosing
+        // a button inside it is its own; editing and choosing
         // cards to print aren't listening
         const btn = t.closest("button")
         if (btn && btn !== el && el.contains(btn)) return

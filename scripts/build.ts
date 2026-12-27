@@ -47,18 +47,7 @@ await rm(outdir, { recursive: true, force: true })
 await $`bun build dictionary-worker.ts --outdir ${outdir} --minify --target browser --entry-naming dictionary-worker-[hash].[ext]`.cwd(root)
 const workerFile = (await readdir(outdir)).find((f) => /^dictionary-worker-[a-z0-9]+\.js$/.test(f))
 if (!workerFile) throw new Error("dictionary worker not built")
-// Kokoro, the voice on trial (kokoro.ts): its browser build and its pinyin
-// table, copied as they are under content-hashed names, loaded on the first
-// press only and kept out of the precache (2 MB nobody else needs).
-const hashed = async (src: string, stem: string, ext: string) => {
-    const data = await readFile(join(root, src))
-    const name = `${stem}-${createHash("sha256").update(data).digest("hex").slice(0, 10)}.${ext}`
-    await writeFile(join(outdir, name), data)
-    return name
-}
-const kokoroFile = await hashed("node_modules/kokoro-js/dist/kokoro.web.js", "kokoro", "js")
-const kokoroTable = await hashed("kokoro-zh-v1.json", "kokoro-zh", "json")
-await $`bun build index.html --outdir ${outdir} --minify --splitting --define ${`__DICT_WORKER__=${JSON.stringify(workerFile)}`} --define ${`__KOKORO__=${JSON.stringify(kokoroFile)}`} --define ${`__KOKORO_TABLE__=${JSON.stringify(kokoroTable)}`}`.cwd(root)
+await $`bun build index.html --outdir ${outdir} --minify --splitting --define ${`__DICT_WORKER__=${JSON.stringify(workerFile)}`}`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
 // Tell GitHub Pages to serve the files as they are (no Jekyll processing).
 await writeFile(join(outdir, ".nojekyll"), "")
@@ -75,7 +64,7 @@ async function listFiles(dir: string): Promise<string[]> {
 
 const files = (await listFiles(outdir))
     .map((f) => relative(outdir, f).split("\\").join("/"))
-    .filter((f) => f !== "sw.js" && f !== ".nojekyll" && !f.endsWith(".map") && !/^kokoro(-zh)?-[0-9a-f]+\.(js|json)$/.test(f))
+    .filter((f) => f !== "sw.js" && f !== ".nojekyll" && !f.endsWith(".map"))
     .sort()
 
 const hash = createHash("sha256")

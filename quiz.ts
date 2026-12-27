@@ -194,11 +194,11 @@ function draw() {
         item.kind === "hanzi"
             ? `<div class="quiz-meaning-prompt">${esc(meaningsOf(c).join("; "))}</div>`
             : item.kind === "listen"
-              ? `<button type="button" class="quiz-listen" data-quiz="speak" aria-label="Hear it again">${speakerIcon}<span>Hear it again</span></button>`
+              ? `<button type="button" class="quiz-listen" ${scopeAttrs(c.simp)} data-quiz="speak" aria-label="Hear it again">${speakerIcon}<span>Hear it again</span></button>`
               : big
     const hear =
         sayable(c) && item.kind !== "listen"
-            ? `<button type="button" class="sc-speak quiz-hear" data-quiz="speak" title="Hear it (S)">${speakerIcon}<span>Hear it</span></button>`
+            ? `<button type="button" class="sc-speak quiz-hear" ${scopeAttrs(c.simp)} data-quiz="speak" title="Hear it (S)">${speakerIcon}<span>Hear it</span></button>`
             : ""
     const optionHtml = item.options
         .map((o, i) => {

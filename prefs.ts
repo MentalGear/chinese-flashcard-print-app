@@ -24,7 +24,6 @@ export const PREF_KEYS = {
     voiceRate: "chinese-cards-voice-rate",
     recorded: "chinese-cards-recorded-voice", // "off": always the device's voice
     collectionMotion: "chinese-cards-collection-motion", // "grow": a collection grows from its card
-    kokoro: "chinese-cards-kokoro", // "off": no Kokoro button on cards (kokoro.ts)
 } as const
 /** How a collection opens: "slide" (default, as Progress and Archive do) or
  *  "grow" out of its card on the home page (app.ts collectionHero). */
