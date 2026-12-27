@@ -1202,9 +1202,12 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .study-progress-row .study-progress { flex: 1; }
 /* The first time Quiz opens (study.ts openQuizSetup): a sheet over the
    question asks what it should ask. It rises in and sinks back out, over a
-   veil that fades with it; inert while shut, so nothing in it takes focus. */
+   veil that fades with it; inert while shut, so nothing in it takes focus.
+   The veil clips what it holds: shut, the sheet waits 24px lower, and
+   unclipped that (hidden, but still there) made Study scroll by 24px at
+   every screen size. It rises from the veil's edge instead. */
 .quiz-setup {
-  position: absolute; inset: 0; z-index: 25; display: flex; align-items: flex-end; justify-content: center;
+  position: absolute; inset: 0; z-index: 25; display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
   background: color-mix(in oklab, var(--bg) 70%, transparent);
   opacity: 0; visibility: hidden; transition: opacity .22s ease, visibility 0s linear .22s;
 }
