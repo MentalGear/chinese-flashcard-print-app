@@ -265,7 +265,7 @@ function optionState(i: number): string {
 function solutionHtml(): string {
     const c = current().card
     const kind = current().kind
-    return `${kind !== "meaning" && kind !== "tones" ? `<span lang="zh-Hans" class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span lang="zh-Latn-pinyin" class="quiz-sol-pinyin">${esc(pinyinOf(c))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
+    return `${kind !== "meaning" && kind !== "tones" ? `<span lang="zh-Hans" class="quiz-sol-hanzi">${esc(c.simp)}</span> ` : ""}<span lang="zh-Latn-pinyin" class="quiz-sol-pinyin">${esc(readable(pinyinOf(c)))}</span> · ${esc(meaningsOf(c).slice(0, 2).join("; "))}`
 }
 /** Next shows after a wrong answer; a right one moves on by itself. */
 const nextShown = () => quiz!.chosen !== current().answer

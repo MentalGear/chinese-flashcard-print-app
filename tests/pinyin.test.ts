@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { markTone, readable, splitTone, toneVariants } from "../pinyin.ts"
+import { markTone, readable, sameReading, splitTone, syllables, toneVariants } from "../pinyin.ts"
 
 describe("pinyin tones", () => {
     test("reads and places tone marks", () => {
@@ -28,5 +28,29 @@ describe("pinyin tones", () => {
     test("a single syllable gets its other tones", () => {
         const v = toneVariants("mā")
         expect(v.every((x) => splitTone(x).base === "ma" && splitTone(x).tone !== 1)).toBe(true)
+    })
+    test("pinyin is shown a syllable at a time, however it was written", () => {
+        expect(readable("zǎo\u200bshang\u200bhǎo")).toBe("zǎo shang hǎo")
+        expect(readable("zǎoshanghǎo")).toBe("zǎo shang hǎo")
+        expect(readable("nǐhǎo")).toBe("nǐ hǎo")
+        expect(readable("Zhōngguó")).toBe("Zhōng guó")
+        expect(readable("zhuàngkuàng")).toBe("zhuàng kuàng")
+        expect(readable("lǜsè")).toBe("lǜ sè")
+    })
+    test("splitting backs off, and a syllable has one tone mark at most", () => {
+        expect(syllables("jìniàn")).toEqual(["jì", "niàn"]) // "jìn" would leave "iàn"
+        expect(syllables("xīān")).toEqual(["xī", "ān"]) // not one syllable with two marks
+        expect(syllables("xī'ān")).toEqual(["xī", "ān"])
+        expect(syllables("xiān")).toEqual(["xiān"])
+        expect(syllables("fāngàn")).toEqual(["fāng", "àn"]) // pinyin's own rule
+    })
+    test("what isn't pinyin stays as it is, punctuation kept", () => {
+        expect(readable("kǎlā OK")).toBe("kǎ lā OK")
+        expect(readable("yī bǎi, èr shí")).toBe("yī bǎi, èr shí")
+        expect(readable("huār")).toBe("huār")
+    })
+    test("the same reading, spaced or not", () => {
+        expect(sameReading("zǎoshanghǎo", "zǎo\u200bshang\u200bhǎo")).toBe(true)
+        expect(sameReading("nǐhǎo", "nǐhào")).toBe(false)
     })
 })

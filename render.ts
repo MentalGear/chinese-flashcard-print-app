@@ -1,4 +1,5 @@
 import { collectionProgressHtml, homeProgressHtml } from "./progress.ts"
+import { readable } from "./pinyin.ts"
 import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
@@ -49,7 +50,7 @@ export function cardHtml(
         </div>
     `
 
-    const pinyinToShow = c.customPinyin || c.pinyin
+    const pinyinToShow = readable(c.customPinyin || c.pinyin || "") // a syllable at a time (pinyin.ts)
     const hasNotes = !!c.notes
 
     const isPrint = side === "front" || side === "back"
@@ -280,7 +281,7 @@ function rowHtml(c: any, spacer = false): string {
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
         </div>
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div lang="zh-Latn-pinyin" class="cl-pinyin" data-field="pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin" data-field="pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
         <div class="cl-english" data-field="translation">${formatEnglish(c, true, openMeanings.has(c.id))}</div>
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
@@ -296,7 +297,7 @@ function rowHtml(c: any, spacer = false): string {
 export function wordRowsHtml(cards: any[]): string {
     const row = (c: any) => `<div class="list-row cl-row">
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
         <div class="cl-english">${formatEnglish(c, false)}</div>
     </div>`
     return `<div class="list-table word-rows">${cards.map(row).join("")}</div>`
@@ -327,7 +328,7 @@ function resultRowHtml(c: any, r: SearchResult): string {
     return `
     <div class="list-row cl-row sr-card sr-${r.state}" data-sr-key="${esc(r.key)}">
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(c.customPinyin || c.pinyin)}</div>
+        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
         <div class="cl-english">${formatEnglish(c, true)}</div>
         <div class="cl-note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${r.state === "ghost" ? "" : memoryMeterHtml(c)}</div>

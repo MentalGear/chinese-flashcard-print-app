@@ -13,6 +13,7 @@
 // heading to; let go past the line (or with a quick flick) and it flies off,
 // otherwise it springs back. The cards below move up as the stack advances.
 // Answers are saved as they are given (review.ts schedules each card).
+import { readable, syllables as pinyinSyllables } from "./pinyin.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { scopeAttrs } from "./say-target.ts"
 import { ICON_STUDY } from "./ui.ts"
@@ -253,7 +254,7 @@ document.getElementById("study-modal")?.addEventListener("close", () => {
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
 function cardFace(c: any): string {
-    const syllables = String(c.customPinyin || c.pinyin || "").split(/[\u200b\s]+/).filter(Boolean)
+    const syllables = pinyinSyllables(String(c.customPinyin || c.pinyin || ""))
     const meanings = cardMainMeanings(c) // the ones the card shows (meanings.ts)
     const size = c.simp.length > 4 ? "3.6rem" : c.simp.length > 2 ? "5rem" : "6.6rem"
     return `
@@ -369,7 +370,7 @@ function revealMore() {
     // The pinyin shows: say the word, if that's switched on.
     if (reveal === 1 && sayOnPinyin() && $("study-modal")?.classList.contains("has-voice")) sayWord(c.simp)
     top.classList.add(`show-${reveal}`)
-    top.setAttribute("aria-label", `${c.simp}: ${reveal === 1 ? c.customPinyin || c.pinyin : "meaning shown"}`)
+    top.setAttribute("aria-label", `${c.simp}: ${reveal === 1 ? readable(c.customPinyin || c.pinyin || "") : "meaning shown"}`)
     top.querySelector(".sc-pinyin")?.setAttribute("aria-hidden", String(reveal < 1))
     top.querySelector(".sc-meaning")?.setAttribute("aria-hidden", String(reveal < 2))
     top.querySelector(".sc-note")?.setAttribute("aria-hidden", String(reveal < 2))
