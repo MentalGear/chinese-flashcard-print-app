@@ -16,6 +16,7 @@
 // missed card is asked once more at the end of the round.
 //
 // Keys: 1–4 choose, Enter or Space goes on, S says the word.
+import { sayAttrs, scopeAttrs } from "./say-target.ts"
 import { wordRowsHtml } from "./render.ts"
 import { recordedWords, recordingsOn, sayWord } from "./audio.ts"
 import { cardMainMeanings } from "./meanings.ts"
@@ -188,7 +189,7 @@ function draw() {
     const item = q.questions[q.at]!
     const c = item.card
     const answered = q.chosen !== null
-    const big = item.kind === "hanzi" ? "" : item.kind === "listen" ? "" : `<div lang="zh-Hans" class="quiz-hanzi">${esc(c.simp)}</div>`
+    const big = item.kind === "hanzi" ? "" : item.kind === "listen" ? "" : `<div lang="zh-Hans" class="quiz-hanzi" ${sayable(c) ? sayAttrs(c.simp) : ""}>${esc(c.simp)}</div>`
     const prompt =
         item.kind === "hanzi"
             ? `<div class="quiz-meaning-prompt">${esc(meaningsOf(c).join("; "))}</div>`
@@ -209,7 +210,7 @@ function draw() {
         })
         .join("")
     stage.innerHTML = `<div class="quiz${answered ? " is-answered" : ""}">
-        <div class="quiz-card">
+        <div class="quiz-card" ${scopeAttrs(c.simp)}>
             ${hear}
             <p class="quiz-ask">${PROMPTS[item.kind]}</p>
             ${prompt}
