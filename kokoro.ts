@@ -1,20 +1,22 @@
 // ── Kokoro: a second voice, on trial (A/B) ─────────────────────────────────
-// Kokoro-82M (v1.0, Apache-2.0) runs in the browser through kokoro-js. A card
+// Kokoro-82M v1.1-zh (Apache-2.0), the Chinese build of Kokoro (100 Chinese
+// speakers, >100 hours; v1.0 had little Chinese and sounded off), runs in
+// the browser through kokoro-js. A card
 // has a second Hear button for it, at the bottom left of its top section
 // (kokoroButtonHtml), beside the usual Hear it (recording or device voice),
 // so the two can be compared.
 //
-// Kokoro's own text front end guesses readings: measured on the 4,987 HSK
-// words it got 97.6% right, the misses mostly neutral tones and a few real
-// errors (分散 as fēn sǎn). Here it never guesses: the card's own pinyin is
-// turned into Kokoro's phonemes with kokoro-zh-v1.json, a table made from
-// the converter Kokoro v1.0 was trained with (misaki 0.7.4, py2ipa: one
-// entry per syllable and tone in the dictionary), so the readings are the
-// dictionary's and the sounds are the ones the model knows.
+// Kokoro's own text front end guesses readings. Here it never guesses: the
+// card's own pinyin becomes Kokoro's phonemes through kokoro-zh-v11.json
+// and the tone changes of speech (kokoro-pinyin.ts), so the readings are
+// the dictionary's and the sounds are the ones the model knows. On the
+// 4,976 HSK words this matches Kokoro's own converter (misaki 0.9.4) for
+// 97.4%; most of the rest are neutral tones it guesses differently.
 //
 // Loaded on the first press only: kokoro-js (copied into the build as
 // __KOKORO__, not precached), the table, then the model from Hugging Face
-// (onnx-community/Kokoro-82M-v1.0-ONNX, 8-bit, 92 MB), which the browser
+// (onnx-community/Kokoro-82M-v1.1-zh-ONNX, 16-bit, 164 MB: the 8-bit one
+// is smaller but audibly further from the full model), which the browser
 // keeps after that. Nothing of it loads for anyone who never presses it.
 import { setSaying } from "./audio.ts"
 import { ratePref } from "./voice.ts"
@@ -24,8 +26,8 @@ import { phonemesFor } from "./kokoro-pinyin.ts"
 declare const __KOKORO__: string
 declare const __KOKORO_TABLE__: string
 
-const MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX"
-export const KOKORO_VOICE = "zf_xiaoxiao"
+const MODEL = "onnx-community/Kokoro-82M-v1.1-zh-ONNX"
+export const KOKORO_VOICE = "zf_001"
 
 /** Whether cards show the Kokoro button (Settings → Voice; on while on trial).
  *  The button is always drawn; html.kokoro-off hides it, so switching needs
@@ -54,7 +56,7 @@ function load() {
     engine ??= (async () => {
         const lib = new URL(__KOKORO__, location.href).href
         const [mod, table] = await Promise.all([import(/* @vite-ignore */ lib), fetch(__KOKORO_TABLE__).then((r) => r.json())])
-        const tts = await mod.KokoroTTS.from_pretrained(MODEL, { dtype: "q8", device: "wasm" })
+        const tts = await mod.KokoroTTS.from_pretrained(MODEL, { dtype: "fp16", device: "wasm" })
         return { tts, table }
     })()
     engine.catch(() => (engine = null)) // a failed load can be tried again
@@ -69,17 +71,17 @@ export async function sayWithKokoro(word: string, pinyin: string, btn?: HTMLElem
     try {
         ctx ??= new AudioContext()
         if (ctx.state === "suspended") await ctx.resume()
-        let clip = made.get(pinyin)
+        let clip = made.get(word + pinyin)
         if (!clip) {
             btn?.classList.add("is-loading")
             btn?.setAttribute("aria-busy", "true")
             const { tts, table } = await load()
-            const ph = phonemesFor(pinyin, table)
+            const ph = phonemesFor(pinyin, table, word)
             if (!ph) throw new Error(`No phonemes for “${pinyin}”`)
             const { input_ids } = tts.tokenizer(ph, { truncation: true })
             const out = await tts.generate_from_ids(input_ids, { voice: KOKORO_VOICE, speed: ratePref() })
             clip = { audio: out.audio as Float32Array, rate: out.sampling_rate as number }
-            made.set(pinyin, clip)
+            made.set(word + pinyin, clip)
             ;(window as any).__lastKokoro = { word, phonemes: ph, samples: clip.audio.length, rate: clip.rate }
         }
         playing?.stop()

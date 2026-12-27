@@ -57,7 +57,7 @@ const hashed = async (src: string, stem: string, ext: string) => {
     return name
 }
 const kokoroFile = await hashed("node_modules/kokoro-js/dist/kokoro.web.js", "kokoro", "js")
-const kokoroTable = await hashed("kokoro-zh-v1.json", "kokoro-zh", "json")
+const kokoroTable = await hashed("kokoro-zh-v11.json", "kokoro-zh", "json")
 await $`bun build index.html --outdir ${outdir} --minify --splitting --define ${`__DICT_WORKER__=${JSON.stringify(workerFile)}`} --define ${`__KOKORO__=${JSON.stringify(kokoroFile)}`} --define ${`__KOKORO_TABLE__=${JSON.stringify(kokoroTable)}`}`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
 // Tell GitHub Pages to serve the files as they are (no Jekyll processing).

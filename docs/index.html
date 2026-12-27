@@ -1443,20 +1443,19 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
    card's characters (the part above its rule) and the quiz's. The pointer
    and a soft tint under it say so; the tint is a layer of its own reaching
    out into the padding (its box stays as it was: nothing moves, and a click
-   on the tint is a click on the word). While the word plays, its card's
-   pinyin is lit, by a tint and a ring (no size change), in and out alike. */
+   on the tint is a click on the word). While the word plays, its characters
+   are lit: drawn in the main teal on a teal tint (no size change), in and
+   out alike. */
 .has-voice [data-say] { cursor: pointer; position: relative; isolation: isolate; }
 .has-voice [data-say]::before {
   content: ""; position: absolute; inset: -10px -14px; z-index: -1; border-radius: 14px;
   background-color: transparent; transition: background-color .18s ease;
 }
 @media (hover: hover) { .has-voice [data-say]:hover::before { background-color: color-mix(in srgb, var(--ink) 5%, transparent); } }
-[data-say-scope] :is([data-field="pinyin"], .quiz-sol-pinyin) { border-radius: 6px; transition: background-color .25s ease, box-shadow .25s ease; }
-[data-say-scope].is-saying :is([data-field="pinyin"], .quiz-sol-pinyin) {
-  background-color: color-mix(in srgb, var(--action) 14%, transparent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--action) 14%, transparent);
-}
-@media (prefers-reduced-motion: reduce) { [data-say]::before, [data-say-scope] :is([data-field="pinyin"], .quiz-sol-pinyin) { transition: none; } }
+[data-say-scope] :is(.big-char-ui, .quiz-hanzi) { transition: color .25s ease; }
+[data-say-scope].is-saying :is(.big-char-ui, .quiz-hanzi) { color: var(--action); }
+.has-voice [data-say-scope].is-saying [data-say]::before { background-color: color-mix(in srgb, var(--action) 12%, transparent); }
+@media (prefers-reduced-motion: reduce) { [data-say]::before, [data-say-scope] :is(.big-char-ui, .quiz-hanzi) { transition: none; } }
 /* What sits on a card but not in its editor (Hear it) stays
    in the markup while the card is edited and fades with the editor's own
    is-open, out as it opens and back in as it shuts, so nothing on a card
@@ -2585,7 +2584,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-rsjb9zd7.js"></script></head>
+<script type="module" crossorigin src="./index-krnpd28b.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

@@ -177,7 +177,7 @@ export function voicePanelHtml(choice: string, rate: number, recorded: boolean, 
             <div class="voice-recorded">
                 <label class="voice-recorded-label" for="voice-kokoro">
                     <span class="voice-name">Kokoro button on cards</span>
-                    <span class="voice-sub">A second voice to compare, under Hear it. The first press downloads it once (92 MB).</span>
+                    <span class="voice-sub">A second voice to compare, under Hear it. The first press downloads it once (164 MB).</span>
                 </label>
                 <input type="checkbox" role="switch" class="switch" id="voice-kokoro"${kokoro ? " checked" : ""}>
             </div>
