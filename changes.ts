@@ -61,7 +61,7 @@ type CardSnap = { key: string; at?: number; review: string; reviewAt?: number }
 type Snapshot = Map<string, { name: string; archived: boolean; meta?: number; cards: Map<string, CardSnap> }>
 let last: Snapshot | null = null
 // And per word, its progress as saved and its change time (memory.ts).
-let lastMemory: Map<string, { json: string; at: number }> | null = null
+let lastMemory: Map<string, { json: string; at: number; own: string; ownAt?: number }> | null = null
 
 // A card's text as compared: everything but change times and study progress.
 const cardKey = (c: any) => {
@@ -88,7 +88,7 @@ export function rememberSaved(state: AppState) {
         })
     })
     last = snap
-    lastMemory = new Map(Object.entries(state.memory ?? {}).map(([k, v]) => [k, { json: JSON.stringify(v.review), at: v.at }]))
+    lastMemory = new Map(Object.entries(state.memory ?? {}).map(([k, v]) => [k, { json: JSON.stringify(v.review), at: v.at, own: JSON.stringify(v.own ?? null), ownAt: v.ownAt }]))
 }
 
 /**
@@ -159,12 +159,22 @@ export function stampChanges(state: AppState, now = clock()): { changed: Set<str
     }
     // Words whose progress changed here get this time, and their part is
     // published. A time that changed along with it came from a merge: kept.
+    // The same for the edits a word keeps (memory.ts keepOwn), on their time.
     for (const [k, v] of Object.entries(state.memory ?? {})) {
         const was = lastMemory?.get(k)
         const json = JSON.stringify(v.review)
-        if (was && was.json === json) continue
-        if (!was ? !v.at : v.at === was.at) v.at = now
-        changed.add(shardId(shardOf(k)))
+        const own = JSON.stringify(v.own ?? null)
+        let touched = false
+        // (only progress gets a study time: an entry holding edits alone has none)
+        if ((!was || was.json !== json) && v.review !== undefined) {
+            if (!was ? !v.at : v.at === was.at) v.at = now
+            touched = true
+        }
+        if (was ? was.own !== own : v.own !== undefined) {
+            if (!was ? !v.ownAt : v.ownAt === was.ownAt) v.ownAt = now
+            touched = true
+        }
+        if (touched) changed.add(shardId(shardOf(k)))
     }
     for (const [id, t] of Object.entries(state.removedCollections)) {
         if ((t < cutoff && !keepsForever(id)) || present.has(id)) delete state.removedCollections[id]

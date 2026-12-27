@@ -15,7 +15,7 @@ import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult
 import { runTransition } from "./transitions.ts"
 import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
-import { wordKey } from "./memory.ts"
+import { keepOwn, restoreOwn, wordKey } from "./memory.ts"
 import { newCardMeanings } from "./meanings.ts"
 import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 
@@ -131,9 +131,11 @@ function addWord(key: string) {
     const back = removedHere.get(key)
     if (back) {
         removedHere.delete(key)
+        restoreOwn(app.memory, back.card) // (the same card: just no longer kept apart)
         col.cards.splice(Math.min(back.at, col.cards.length), 0, back.card)
     } else {
         const card = cardFor(e)
+        restoreOwn(app.memory, card) // what the word kept when it last left a collection
         col.cards = [card, ...col.cards]
         app.searchAdded.add(card.id)
     }
@@ -153,7 +155,10 @@ function removeWord(key: string) {
     col.lastModified = Date.now()
     // one added during this search just goes; one that was there is kept
     // for Add (its study history is kept by word anyway: memory.ts)
-    if (!app.searchAdded.delete(mine.id)) removedHere.set(key, { card: mine, at })
+    if (!app.searchAdded.delete(mine.id)) {
+        removedHere.set(key, { card: mine, at })
+        keepOwn(app.memory, mine)
+    }
     saveState()
     redrawResult(key, "sr-just-removed")
 }

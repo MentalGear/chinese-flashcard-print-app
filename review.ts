@@ -80,7 +80,7 @@ export const isDue = (c: any, now = new Date()) => !isNew(c) && dueAt(c, now).ge
 export function answerCard(c: any, answer: Answer, now = new Date()): Date {
     const k = wordKey(c)
     const { card } = fsrs.next(toCard(progress(c), now), now, RATING[answer])
-    app.memory[k] = { review: toStored(card), at: app.memory[k]?.at ?? 0 }
+    app.memory[k] = { ...app.memory[k], review: toStored(card), at: app.memory[k]?.at ?? 0 }
     return card.due
 }
 

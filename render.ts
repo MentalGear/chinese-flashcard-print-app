@@ -9,7 +9,7 @@ import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_EYE, ICON_EYE_OFF, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -127,18 +127,16 @@ export function cardHtml(
         const checkboxMode = app.printSelectionMode && !preview
         const editable = !checkboxMode && !preview
 
-        const isHidden = !!c.hidden
         const deleting = !preview && isPendingDelete(c.id)
         const editing = !preview && !deleting && (c.id === app.editingCardId || app.editingCollection)
         return `
-        <div class="card-wrapper mode-both ${isHidden ? "card-hidden" : ""}${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none" : ""};${preview ? "" : ` --vt-name: card-${cardId}`}">
+        <div class="card-wrapper mode-both${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${preview ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
-            ${isHidden && app.showHiddenCards && !preview ? `<div class="card-hide-status-icon" aria-hidden="true">${ICON_EYE_OFF}</div>` : ""}
             ${editable ? `<button type="button" class="card-speak" data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${deleting ? pendingDeleteHtml(c) : ""}
-            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""} ${isHidden ? "opacity: 0.5;" : ""}">
+            ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
                 ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
                 <div lang="zh-Hans" class="big-char-ui" style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
                 <div class="card-rule"></div>
@@ -181,11 +179,7 @@ export function renderCollectionGrid(
     let html = keys
         .map((k) => {
             const total = map[k]!.cards.length
-            const hidden = map[k]!.cards.filter((c) => c.hidden).length
-            let countStr =
-                hidden > 0
-                    ? `${total} ${total === 1 ? "card" : "cards"} (${hidden} hidden)`
-                    : `${total} ${total === 1 ? "card" : "cards"}`
+            let countStr = `${total} ${total === 1 ? "card" : "cards"}`
 
             if (isArchive) {
                 countStr = `${total} archived Cards`
@@ -233,10 +227,9 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         .map((k) => {
             const col = map[k]!
             const total = col.cards.length
-            const hidden = col.cards.filter((c) => c.hidden).length
             return `<div class="list-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="coll-name" data-collection="${esc(k)}">${esc(k)}${isArchive ? "" : collectionProgressHtml(col.cards)}</div>
-                <div class="coll-count">${total}${hidden ? ` (${hidden} hidden)` : ""}</div>
+                <div class="coll-count">${total}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
             </div>`
         })
@@ -272,16 +265,15 @@ export function cardListHtml(c: any, result?: SearchResult): string {
 /** A card's row; `spacer`: the copy under its editor, unseen and inert. */
 function rowHtml(c: any, spacer = false): string {
     const cardId = esc(c.id || "")
-    const isHidden = !!c.hidden
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = app.printSelectionMode
     const deleting = isPendingDelete(c.id)
     const attrs = spacer
         ? 'aria-hidden="true" inert'
         : `data-id="${cardId}" ${deleting ? "" : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
-         style="${isHidden && !app.showHiddenCards && !app.editingCollection ? "display:none;" : ""} --vt-name: card-${cardId}"`
+         style="--vt-name: card-${cardId}"`
     return `
-    <div class="list-row cl-row${spacer ? " cl-spacer" : ""}${isHidden ? " card-hidden" : ""}${checkboxMode ? " in-selection" : ""}${deleting ? " is-pending-delete" : ""}"
+    <div class="list-row cl-row${spacer ? " cl-spacer" : ""}${checkboxMode ? " in-selection" : ""}${deleting ? " is-pending-delete" : ""}"
          ${attrs}>
         <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
             <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
@@ -442,11 +434,9 @@ export function renderMyCards() {
 export function cardCountText(): string {
     const raw = getMyCards()
     const total = raw.filter((c) => !isPendingDelete(c.id)).length
-    const hidden = raw.filter((c) => c.hidden).length
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-    if (app.showStruggling) return `${plural(raw.filter((c) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length, "word", "words")} to work on`
-    if (app.showHiddenCards) return `${hidden} hidden ${hidden === 1 ? "card" : "cards"}`
-    return hidden > 0 ? `${plural(total, "card", "cards")} (${hidden} hidden)` : plural(total, "card", "cards")
+    if (app.showStruggling) return `${plural(raw.filter((c) => !isPendingDelete(c.id) && isStruggling(c)).length, "word", "words")} to work on`
+    return plural(total, "card", "cards")
 }
 
 // The page's head, drawn in the top bar (bars.ts): its way back (always on
@@ -485,15 +475,8 @@ function drawMyCards() {
     )
 
     let myCards = rawCards
-    if (app.showHiddenCards) {
-        myCards = rawCards.filter((c) => c.hidden)
-        if (myCards.length === 0 && rawCards.length > 0) {
-            app.showHiddenCards = false
-            myCards = rawCards
-        }
-    }
     if (app.showStruggling) {
-        myCards = rawCards.filter((c) => !c.hidden && isStruggling(c))
+        myCards = rawCards.filter((c) => isStruggling(c))
         if (myCards.length === 0) {
             app.showStruggling = false
             myCards = rawCards
@@ -519,7 +502,7 @@ function drawMyCards() {
         </div>
     `
 
-    if (myCards.length === 0 && !app.showHiddenCards) {
+    if (myCards.length === 0) {
         if (app.collectionListView) {
             grid.innerHTML = `<div class="list-table">${LIST_ADD}</div>`
         } else {
@@ -529,11 +512,11 @@ function drawMyCards() {
     }
 
     if (app.collectionListView) {
-        grid.innerHTML = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showHiddenCards || app.showStruggling ? "" : LIST_ADD}</div>`
+        grid.innerHTML = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showStruggling ? "" : LIST_ADD}</div>`
     } else {
         grid.innerHTML =
             myCards.map((c) => cardHtml(c)).join("") +
-            (app.showHiddenCards || app.showStruggling ? "" : addBoxHtml)
+            (app.showStruggling ? "" : addBoxHtml)
     }
 }
 

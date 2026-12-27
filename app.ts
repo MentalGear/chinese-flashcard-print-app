@@ -483,7 +483,6 @@ export function setupEventListeners() {
 }
 
 ;(window as any).showStartView = () => {
-    app.showHiddenCards = false
     app.showStruggling = false
     if (app.currentView === "start") return
     // Home is every page's parent: up, not a new page on top.
@@ -622,21 +621,11 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
     pushHistory({ view: "archive" }, "#archive")
     showView("archive")
 }
-;(window as any).toggleShowHidden = () => {
-    const update = () => {
-        app.showHiddenCards = !app.showHiddenCards
-        if (app.showHiddenCards) app.showStruggling = false
-        renderMyCards()
-    }
-
-    runTransition(update, "swap")
-}
 // Only the words you struggle with (forgotten twice or more, or likely
 // forgotten now), and back.
 ;(window as any).toggleShowStruggling = () => {
     runTransition(() => {
         app.showStruggling = !app.showStruggling
-        if (app.showStruggling) app.showHiddenCards = false
         renderMyCards()
     }, "swap")
 }

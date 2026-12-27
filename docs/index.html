@@ -1399,23 +1399,18 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 .card-speak:hover { background: var(--fill-subtle-hover); color: var(--ink); }
 .card-speak:active { transform: scale(.94); }
 .card-speak:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.card-hide-status-icon {
-  position: absolute; top: 18px; left: 18px; z-index: 5; width: 28px; height: 28px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--secondary); background: var(--card-bg); box-shadow: 0 2px 4px var(--shadow);
-}
-.has-voice .card-hide-status-icon { left: 62px; }
+
 /* With a voice, a card's big characters say the word on a click. */
 .has-voice [data-action="edit-card"] .big-char-ui { cursor: pointer; }
-/* What sits on a card but not in its editor (Hear it, the hidden mark) stays
+/* What sits on a card but not in its editor (Hear it) stays
    in the markup while the card is edited and fades with the editor's own
    is-open, out as it opens and back in as it shuts, so nothing on a card
    just disappears or appears (everything that animates in animates out). */
-.card-wrapper > :is(.card-speak, .card-hide-status-icon) { transition: opacity .2s ease, visibility 0s; }
-.card-wrapper:has(> .is-editing.is-open) > :is(.card-speak, .card-hide-status-icon) {
+.card-wrapper > .card-speak { transition: opacity .2s ease, visibility 0s; }
+.card-wrapper:has(> .is-editing.is-open) > .card-speak {
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .2s;
 }
-@media (prefers-reduced-motion: reduce) { .card-wrapper > :is(.card-speak, .card-hide-status-icon) { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .card-wrapper > .card-speak { transition: none !important; } }
 /* The sheet's footer: Again / Knew it for cards, the quiz's own buttons for
    a quiz, in one grid cell. The quiz's keeps its height from the first
    question (Next fades in inside it), so the stage never resizes. */
@@ -1999,7 +1994,6 @@ dialog.overlay.study-overlay { background-color: var(--bg); background-image: va
 }
 .list-row:first-child { border-top: none; }
 .list-row:hover { background: var(--fill-hover); }
-.list-row.card-hidden { opacity: .5; }
 /* A card or row: only its fields start editing (app.ts onField), so only
    they show the pointer. The whole thing does while choosing cards to
    print, where a click anywhere picks it. */
@@ -2536,7 +2530,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-jym9ghmf.js"></script></head>
+<script type="module" crossorigin src="./index-a8bzndf9.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

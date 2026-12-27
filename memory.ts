@@ -13,13 +13,22 @@
 // stamped by changes.ts); a tie is decided by the content, the same way on
 // every device.
 //
+// What you made of the word goes with it too (own, ownAt): a card leaving
+// its collection (deleted, removed while searching, its collection deleted)
+// leaves its edits here (keepOwn): pinyin, note, which meanings show and in
+// what order, the person's own meanings. Adding the word again puts them
+// back (restoreOwn). Study and edits merge each on their own time, so
+// studying a word on one device never undoes an edit kept on another.
+//
 // Older data kept progress on each card (card.review, card.reviewUpdatedAt).
 // liftReviews moves it here wherever data comes in (loading, a backup, sync),
 // the newer copy winning, so devices that haven't updated yet still count.
 import type { Collection } from "./storage.ts"
 import { stable } from "./merge.ts"
 
-export type MemoryEntry = { review: any; at: number }
+export type MemoryEntry = { review?: any; at: number; own?: Record<string, any>; ownAt?: number }
+/** A card's fields that are the person's own work (editor.ts applyEdits). */
+export const OWN_FIELDS = ["customPinyin", "notes", "selectedDefs", "definitionOverrides", "ownMeanings", "meaningLines", "english", "customEnglish"] as const
 export type Memory = Record<string, MemoryEntry>
 
 export const wordKey = (c: { simp: string; pinyin?: string }) => `${c.simp}|${c.pinyin ?? ""}`
@@ -47,8 +56,14 @@ export function cleanMemory(raw: any): Memory {
     if (!raw || typeof raw !== "object") return out
     for (const [k, v] of Object.entries(raw as Record<string, any>)) {
         if (typeof k !== "string" || !k.includes("|")) continue
-        if (!v || typeof v !== "object" || !v.review || typeof v.review !== "object" || !isTime(v.at)) continue
-        out[k] = { review: v.review, at: v.at }
+        if (!v || typeof v !== "object" || !isTime(v.at)) continue
+        const review = v.review && typeof v.review === "object" ? v.review : undefined
+        const own = v.own && typeof v.own === "object" && isTime(v.ownAt) ? v.own : undefined
+        if (!review && !own) continue
+        // one key order everywhere (review, at, own, ownAt): copies compare equal
+        const e: MemoryEntry = review ? { review, at: v.at } : { at: v.at }
+        if (own) Object.assign(e, { own, ownAt: v.ownAt })
+        out[k] = e
     }
     return out
 }
@@ -73,17 +88,68 @@ export function liftReviews(collections: Collection[], memory: Memory): number {
     return lifted
 }
 
-/** Both sides' memory, per word the one studied last. */
+/** Cards hidden in older data leave their collections; what was theirs
+ *  stays with their words, so adding a word again brings it back (Hide is
+ *  gone: Delete does what it did). Returns how many left. */
+export function dropHidden(collections: Collection[], memory: Memory): number {
+    let dropped = 0
+    for (const col of collections) {
+        const kept = (col.cards as any[]).filter((c) => {
+            if (!c.hidden) return true
+            keepOwn(memory, c)
+            dropped++
+            return false
+        })
+        if (kept.length !== col.cards.length) {
+            col.cards = kept
+            col.lastModified = Date.now()
+        }
+    }
+    return dropped
+}
+
+/** Both sides' memory, per word: the progress studied last, and the edits
+ *  kept last, each on its own time. */
 export function mergeMemory(mine: Memory = {}, theirs: Memory = {}): { memory: Memory; changed: number } {
     const memory: Memory = Object.assign(Object.create(null), mine)
     let changed = 0
     for (const [k, t] of Object.entries(theirs)) {
         const m = memory[k]
-        if (!m || t.at > m.at || (t.at === m.at && stable(t.review) > stable(m.review))) {
-            if (m && stable(m) === stable(t)) continue
+        if (!m) {
             memory[k] = t
             changed++
+            continue
         }
+        // a side with no progress never wins the progress
+        const study = t.review === undefined ? m : m.review === undefined ? t : t.at > m.at || (t.at === m.at && stable(t.review) > stable(m.review)) ? t : m
+        const tOwn = t.ownAt ?? -1, mOwn = m.ownAt ?? -1
+        const edits = tOwn > mOwn || (tOwn === mOwn && stable(t.own) > stable(m.own)) ? t : m
+        const next: MemoryEntry = study.review !== undefined ? { review: study.review, at: study.at } : { at: study.at }
+        if (edits.ownAt !== undefined) Object.assign(next, edits.own ? { own: edits.own, ownAt: edits.ownAt } : { ownAt: edits.ownAt })
+        if (stable(next) === stable(m)) continue
+        memory[k] = next
+        changed++
     }
     return { memory, changed }
+}
+
+/** A card leaving its collection: its own work stays with the word. */
+export function keepOwn(memory: Memory, card: any) {
+    const own: Record<string, any> = {}
+    for (const f of OWN_FIELDS) if (card[f] !== undefined) own[f] = card[f]
+    const k = wordKey(card)
+    memory[k] = { ...(memory[k] ?? { at: 0 }), own, ownAt: memory[k]?.ownAt ?? 0 } // ownAt: stamped by changes.ts
+}
+/** A word becoming a card again: the edits it left, back on it (and no
+ *  longer kept apart). Returns whether there were any. */
+export function restoreOwn(memory: Memory, card: any): boolean {
+    const k = wordKey(card)
+    const e = memory[k]
+    if (!e?.own) return false
+    for (const f of OWN_FIELDS) {
+        if (e.own[f] !== undefined) card[f] = e.own[f]
+    }
+    const { own, ...rest } = e
+    memory[k] = rest // ownAt stays: stamped as the change that took them back
+    return true
 }

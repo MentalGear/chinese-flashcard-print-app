@@ -1,4 +1,4 @@
-import { SHARDS, cleanMemory, liftReviews, shardId, shards, type Memory } from "./memory.ts"
+import { SHARDS, cleanMemory, dropHidden, liftReviews, shardId, shards, type Memory } from "./memory.ts"
 // Persistent storage for collections.
 //
 // Collections live in IndexedDB: one record per collection, all written in a
@@ -145,7 +145,10 @@ export function normalizeState(raw: any, report = { dropped: 0 }): AppState {
     state.removedCollections = cleanMarkers(raw?.removedCollections)
     state.memory = cleanMemory(raw?.memory)
     // Progress kept on cards (older data) moves to the word (memory.ts).
-    liftReviews([...Object.values(state.collections), ...Object.values(state.archivedCollections)], state.memory)
+    const all = [...Object.values(state.collections), ...Object.values(state.archivedCollections)]
+    liftReviews(all, state.memory)
+    // Hidden cards (older data) leave, keeping their edits with the word.
+    dropHidden(all, state.memory)
     return state
 }
 

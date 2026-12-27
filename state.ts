@@ -28,7 +28,6 @@ export const app = {
     editingCollection: false,
     /** Cards or list, on every page. */
     collectionListView: false,
-    showHiddenCards: false,
     /** The collection page is the search for words to add (search-page.ts). */
     searching: false,
     /** The search's own Cards/List choice, or null for the collection's. On
