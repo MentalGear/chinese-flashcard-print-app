@@ -2106,7 +2106,7 @@ check("holding a meaning on a phone opens the editor; the release ticks nothing 
     const cdp = await ctx.newCDPSession(p)
     const emulated = await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 24, bottom: 20, left: 0, right: 0 } }).then(() => true, () => false)
     await p.goto(BASE, { waitUntil: "domcontentloaded" }); await p.waitForSelector(".collection-card, .coll-row:not(.list-head)"); await p.waitForTimeout(600)
-    const bars = await p.evaluate(() => [...document.querySelectorAll(".bar")].map((bar) => {
+    const bars = await p.evaluate(() => [...document.querySelectorAll(".bar")].filter((bar) => bar.checkVisibility()).map((bar) => {
         const r = bar.getBoundingClientRect(), cs = getComputedStyle(bar)
         const band = [r.top + parseFloat(cs.paddingTop), r.bottom - parseFloat(cs.paddingBottom)]
         const off = [...bar.querySelectorAll(".btn")].filter((b) => b.offsetParent && !b.closest(".bar-fading")).map((b) => { const q = b.getBoundingClientRect(); return Math.abs((q.top + q.bottom) / 2 - (band[0] + band[1]) / 2) })
@@ -2143,6 +2143,60 @@ check("holding a meaning on a phone opens the editor; the release ticks nothing 
     const second = await p.evaluate(() => document.getElementById("start-view").style.display !== "none")
     await ctx.close()
     check("Back while searching ends the search on the collection; Back again goes home", !first.searching && first.coll && second, JSON.stringify({ first, second }))
+}
+// Study's bar is the app's top bar: as wide and as tall, its way back
+// where the bar's is, on a computer and on a phone.
+for (const [width, height, mobile] of [[1200, 800, false], [390, 844, true]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.click(".collection-card"); await p.waitForTimeout(1000)
+    const app = await p.evaluate(() => { const b = [...document.querySelectorAll("#bar-main, #bar-secondary")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top)[0]; const back = document.querySelector(".bar .ch-back").getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height), Math.round(back.left)] })
+    await p.evaluate(() => window.openStudy()); await p.waitForTimeout(1200)
+    const study = await p.evaluate(() => { const b = document.querySelector(".study-bar").getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height), Math.round(document.getElementById("study-back").getBoundingClientRect().left)] })
+    await p.click("#study-options-btn"); await p.waitForTimeout(300)
+    const under = await p.evaluate(() => { const o = document.getElementById("study-options").getBoundingClientRect(), b = document.getElementById("study-options-btn").getBoundingClientRect(); return Math.abs(o.right - b.right) < 2 && o.top > b.bottom })
+    await ctx.close()
+    check(`Study's bar is the app's top bar (${width}px): width, height, way back; Options opens under its button`, JSON.stringify(app) === JSON.stringify(study) && under, JSON.stringify({ app, study, under }))
+}
+// Touch: a card held open has its field scrolled up clear of where the
+// keyboard comes, before the focus (so the page doesn't jump as it grows);
+// the last card gets room below it for that, gone when the editor closes.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.click(".collection-card"); await p.waitForTimeout(3000)
+    const cdp = await ctx.newCDPSession(p)
+    const holdField = async (pick) => {
+        const at = await p.evaluate((pick) => {
+            const c = document.getElementById("main-canvas"), fs = [...document.querySelectorAll("#my-cards-grid [data-field=pinyin]")]
+            const f = pick === "last" ? fs.at(-1) : fs[1]
+            c.scrollTop = pick === "last" ? c.scrollHeight : c.scrollTop + f.getBoundingClientRect().top - innerHeight * 0.7
+            const r = document.createRange(); r.selectNodeContents(f); const b = r.getClientRects()[0]
+            window.__seen = []
+            document.addEventListener("focusin", (e) => window.__seen.push(Math.round(e.target.getBoundingClientRect().top)), { once: true })
+            return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+        }, pick)
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] }); await p.waitForTimeout(650)
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(1800)
+        const r = await p.evaluate(() => ({ focusTop: window.__seen[0], head: Math.round(document.getElementById("main-canvas").getBoundingClientRect().top), safe: Math.round(innerHeight * 0.38), room: !!document.querySelector(".keyboard-room") }))
+        await p.evaluate(() => window.closeEditModal()); await p.waitForTimeout(800)
+        r.roomAfter = await p.evaluate(() => !!document.querySelector(".keyboard-room"))
+        return { at: Math.round(at.y), ...r }
+    }
+    const mid = await holdField("mid"), last = await holdField("last")
+    const clear = (r) => r.focusTop !== undefined && r.focusTop >= r.head && r.focusTop <= r.head + r.safe && !r.roomAfter
+    await ctx.close()
+    check("touch: a held card's field is scrolled clear of the keyboard before focus (and the last card gets room, removed on close)", clear(mid) && clear(last) && last.room, JSON.stringify({ mid, last }))
+}
+// New collection, nothing by that name: it says so, and where Add New is.
+for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, true, "in the bar at the bottom"]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height: 800 }, hasTouch: mobile, isMobile: mobile })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card")
+    await p.evaluate(() => window.newCollection()); await p.waitForTimeout(700); await p.fill("#col-name-input", "Trip to Xi'an"); await p.waitForTimeout(300)
+    const text = await p.evaluate(() => document.querySelector("#new-rows .nc-none")?.innerText.replace(/\s+/g, " ").trim())
+    await ctx.close()
+    check(`New collection, no match (${width}px): says where Add New is`, text === `No collection is called “Trip to Xi'an” yet To make it, press Add New ${where}.`, text)
 }
 // Navigation is a hierarchy: the way back goes up (Back itself when the page
 // below is the parent), so the history never grows by going in and out, the
