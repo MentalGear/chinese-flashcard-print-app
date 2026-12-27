@@ -1,4 +1,5 @@
 import { canSay, recordedWords, recordingsOn, setRecordingsOn, trySample } from "./audio.ts"
+import { pinyinStyle, setPinyinStyle, withPinyinStyle, type PinyinStyle } from "./pinyin.ts"
 import { askVersion } from "./update.ts"
 import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
@@ -6,7 +7,7 @@ import { app, getMyCards } from "./state.ts"
 import { PREF_KEYS, PRINT_SIZES, appearanceBoot, collectionMotion, printSizeText, type CollectionMotion } from "./prefs.ts"
 import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
-import { cardHtml, updateToggles } from "./render.ts"
+import { cardHtml, rerenderCurrentView, updateToggles } from "./render.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
@@ -41,6 +42,7 @@ interface Draft {
     rate?: number
     recorded?: boolean // recorded voice where available (audio.ts)
     motion?: CollectionMotion // how a collection opens
+    pinyin?: PinyinStyle // a syllable at a time, or as words (pinyin.ts)
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
@@ -55,6 +57,7 @@ const shown = {
     rate: () => draft?.rate ?? ratePref(),
     recorded: () => draft?.recorded ?? recordingsOn(),
     motion: () => draft?.motion ?? collectionMotion(),
+    pinyin: () => draft?.pinyin ?? pinyinStyle(),
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
@@ -99,6 +102,8 @@ function refreshAppearanceControls() {
     pressed("english-inline", shown.english() === "inline")
     pressed("motion-slide", shown.motion() === "slide")
     pressed("motion-grow", shown.motion() === "grow")
+    pressed("pinyin-syllables", shown.pinyin() === "syllables")
+    pressed("pinyin-words", shown.pinyin() === "words")
     updateSizeControls()
     renderScreenPreview()
 }
@@ -115,6 +120,8 @@ function refreshAppearanceControls() {
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
     if (d.motion) localStorage.setItem(PREF_KEYS.collectionMotion, d.motion)
+    const pinyinChanged = !!d.pinyin && d.pinyin !== pinyinStyle()
+    if (d.pinyin) setPinyinStyle(d.pinyin)
     if (d.recorded !== undefined) {
         setRecordingsOn(d.recorded)
         canSay().then((v) => document.documentElement.classList.toggle("has-voice", v))
@@ -132,6 +139,7 @@ function refreshAppearanceControls() {
             applyEnglishLayout()
             applyTextSizes()
             updateToggles()
+            if (pinyinChanged) rerenderCurrentView() // the words themselves change
         }, "theme")
     }, OVERLAY_FADE_MS + 20) // after the fade, or runTransition leaves the crossfade out
 }
@@ -238,6 +246,11 @@ export function applyTexture() {
     document.documentElement.style.setProperty("--paper-texture", textureCss(pref))
     for (const t of Object.keys(TEXTURES))
         document.getElementById(`texture-${t}`)?.setAttribute("aria-pressed", String(t === shown.texture()))
+}
+;(window as any).setPinyinStyle = (s: PinyinStyle) => {
+    if (inSettings()) return changeDraft({ pinyin: s }) // shown in the preview card
+    setPinyinStyle(s)
+    rerenderCurrentView()
 }
 ;(window as any).setCollectionMotion = (m: CollectionMotion) => {
     // no look to preview: the draft only, saved on Done
@@ -475,7 +488,7 @@ export function renderAppearancePreviews() {
 export function renderScreenPreview() {
     const screen = document.getElementById("preview-screen")
     if (!screen) return
-    screen.innerHTML = `<span class="ap-scale">${cardHtml(previewCard(), "both", { preview: true })}</span>`
+    screen.innerHTML = `<span class="ap-scale">${withPinyinStyle(shown.pinyin(), () => cardHtml(previewCard(), "both", { preview: true }))}</span>`
     fitScreenPreview()
 }
 export function renderPrintPreview() {
@@ -599,8 +612,14 @@ export function fitPrintPreview() {
     // the preview turns them back, so they read as they will once cut.
     const landscape = app.printOrientation === "landscape"
     const [w, h] = landscape ? [ph, pw] : [pw, ph]
-    // Two cards side by side with a 10px gap, as large as there is room for.
-    const scale = Math.min((room - 10) / (2 * w), maxPreviewH() / h, 0.9)
+    // Two cards side by side with a 10px gap, as large as there is room for:
+    // beside the options (a wide Print page), the stage's whole height, up
+    // to a little over real size; above them, a strip of the page.
+    const stage = print.closest<HTMLElement>(".pd-stage")
+    const beside = !!stage && getComputedStyle(stage.parentElement!).display === "grid"
+    // (on a phone the stage holds the top half: the preview fits in it)
+    const tall = beside ? stage!.clientHeight - 110 : Math.min(maxPreviewH(), (stage?.parentElement?.clientHeight ?? 1e4) / 2 - 70)
+    const scale = Math.min((room - 10) / (2 * w), tall / h, beside ? 1.4 : 0.9)
     print.querySelectorAll<HTMLElement>(".pp-card").forEach((c) => {
         c.style.width = `${w * scale}px`
         c.style.height = `${h * scale}px`

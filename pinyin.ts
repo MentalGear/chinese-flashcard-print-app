@@ -77,10 +77,40 @@ function splitChunk(chunk: string): string[] {
 }
 /** Syllables, however they were written (U+200B, spaces, apostrophes, none). */
 export const syllables = (p: string) => p.split(/[\u200B\s'’]+/).filter(Boolean).flatMap(splitChunk)
-/** Pinyin as shown everywhere: a space between syllables. */
-export const readable = (p: string) => syllables(p).join(" ")
-/** Two spellings of the same reading (spacing aside): zǎoshanghǎo, zǎo shang hǎo. */
-export const sameReading = (a: string, b: string) => readable(a) === readable(b)
+
+/** How pinyin is shown (Settings → Appearance): a syllable at a time (zǎo
+ *  shang hǎo, the default) or as words, as the dictionary writes it
+ *  (zǎoshanghǎo). Kept in localStorage as PREF_KEYS.pinyin (prefs.ts); the
+ *  dictionary worker, which has none, always splits. */
+export type PinyinStyle = "syllables" | "words"
+const STYLE_KEY = "chinese-cards-pinyin"
+let style: PinyinStyle | null = null
+export const pinyinStyle = (): PinyinStyle =>
+    (style ??= typeof localStorage !== "undefined" && localStorage.getItem(STYLE_KEY) === "words" ? "words" : "syllables")
+export function setPinyinStyle(s: PinyinStyle) {
+    style = s
+    try {
+        localStorage.setItem(STYLE_KEY, s)
+    } catch (err) {
+        console.warn("Pinyin style not saved:", err)
+    }
+}
+/** Draws something in a given style without keeping it (Settings' preview). */
+export function withPinyinStyle<T>(s: PinyinStyle, draw: () => T): T {
+    const was = pinyinStyle()
+    style = s
+    try {
+        return draw()
+    } finally {
+        style = was
+    }
+}
+/** Pinyin as shown: by syllable, or as written (the dictionary's U+200B
+ *  between syllables of a word is invisible, so they read as one). */
+export const readable = (p: string) => (pinyinStyle() === "words" ? p.replace(/\u200B/g, "").trim() : syllables(p).join(" "))
+/** Two spellings of the same reading, spacing aside (zǎoshanghǎo, zǎo shang
+ *  hǎo), whichever way pinyin is shown. */
+export const sameReading = (a: string, b: string) => syllables(a).join(" ") === syllables(b).join(" ")
 const OPTIONS = 4
 const shuffle = <T>(a: T[]) => {
     for (let i = a.length - 1; i > 0; i--) {

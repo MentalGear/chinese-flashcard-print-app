@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { markTone, readable, sameReading, splitTone, syllables, toneVariants } from "../pinyin.ts"
+import { markTone, readable, sameReading, splitTone, syllables, toneVariants, withPinyinStyle } from "../pinyin.ts"
 
 describe("pinyin tones", () => {
     test("reads and places tone marks", () => {
@@ -52,5 +52,11 @@ describe("pinyin tones", () => {
     test("the same reading, spaced or not", () => {
         expect(sameReading("zǎoshanghǎo", "zǎo\u200bshang\u200bhǎo")).toBe(true)
         expect(sameReading("nǐhǎo", "nǐhào")).toBe(false)
+    })
+    test("By word (Settings): pinyin as the dictionary writes it, still the same reading", () => {
+        expect(withPinyinStyle("words", () => readable("zǎo\u200bshang\u200bhǎo"))).toBe("zǎoshanghǎo")
+        expect(withPinyinStyle("words", () => readable("nǐ hǎo"))).toBe("nǐ hǎo") // typed spaces stay
+        expect(withPinyinStyle("words", () => sameReading("zǎoshanghǎo", "zǎo shang hǎo"))).toBe(true)
+        expect(readable("zǎo\u200bshang\u200bhǎo")).toBe("zǎo shang hǎo") // and back
     })
 })

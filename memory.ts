@@ -28,7 +28,7 @@ import { stable } from "./merge.ts"
 
 export type MemoryEntry = { review?: any; at: number; own?: Record<string, any>; ownAt?: number }
 /** A card's fields that are the person's own work (editor.ts applyEdits). */
-export const OWN_FIELDS = ["customPinyin", "notes", "selectedDefs", "definitionOverrides", "ownMeanings", "meaningLines", "english", "customEnglish"] as const
+export const OWN_FIELDS = ["customPinyin", "notes", "selectedDefs", "definitionOverrides", "ownMeanings", "meaningLines", "offDefs", "english", "customEnglish"] as const
 export type Memory = Record<string, MemoryEntry>
 
 export const wordKey = (c: { simp: string; pinyin?: string }) => `${c.simp}|${c.pinyin ?? ""}`

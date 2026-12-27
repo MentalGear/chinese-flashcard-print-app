@@ -2,8 +2,7 @@
 // Drawn from the review log (reviewlog.ts: answers per day, every device)
 // and the words' progress (review.ts: how well each is known now).
 import { currentLog, type Counts } from "./reviewlog.ts"
-import { ICON_STUDY } from "./ui.ts"
-import { allCards, dueAt, isKnown, isNew, nextDue, whenText, isStruggling, oneCardPerWord, studyOutlook, studyPool } from "./review.ts"
+import { allCards, dueAt, isKnown, isNew, isStruggling, oneCardPerWord, studyOutlook, studyPool } from "./review.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -149,33 +148,19 @@ function comingChart(p: ProgressData): string {
 
 /** Progress's main action, in its content: a session of every collection's
  *  words (the same as Study in the bar), saying what it holds. */
-function studyNowHtml(now = new Date()): string {
-    const pool = studyPool("all")
-    if (!pool.length) return ""
-    // The same count as the bar's Study badge and the home strip (studyOutlook).
-    const { toStudy, freshInSession, due, dueToday } = studyOutlook(pool, now)
-    const next = nextDue(pool, now)
-    // Words studied today come back later today (FSRS's short steps): said
-    // here, so the count growing then is expected, and it matches Coming up.
-    const later = dueToday - due
-    const holds = toStudy ? `${toStudy} to study${freshInSession ? ` · ${freshInSession} new` : ""}${later ? ` · ${later} more later today` : ""}` : ""
-    const sub = holds || (next ? `Nothing to study · next review ${whenText(next)}` : "Nothing to study")
-    return `<button type="button" class="btn btn-study pg-study" id="pg-study" onclick="window.quizAll()">${ICON_STUDY}<span class="pg-study-text"><span class="pg-study-label">${holds ? "Study now" : "Study anyway"}</span><span class="pg-study-sub">${sub}</span></span></button>`
-}
-
 export function renderProgress() {
     const el = document.getElementById("progress-body")
     if (!el) return
     const p = progressData()
     if (!p.everStudied) {
-        el.innerHTML = `${studyNowHtml()}<div class="empty-note">
+        el.innerHTML = `<div class="empty-note">
             <p class="empty-note-title">Nothing studied yet</p>
             <p>Study a few cards, and how it's going shows here: each day's answers, what you know, and what's coming up.</p>
         </div>`
         return
     }
     const pct = p.remembered30 === null ? "–" : `${Math.round(p.remembered30 * 100)}%`
-    el.innerHTML = `${studyNowHtml()}
+    el.innerHTML = `
         <div class="pg-tiles">
             ${tile(String(p.streak), p.streak === 1 ? "day in a row" : "days in a row")}
             ${tile(String(p.reviews30), "answers in 30 days")}

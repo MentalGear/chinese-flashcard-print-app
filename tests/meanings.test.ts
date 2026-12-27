@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { MAX_SHOWN, isMinorMeaning, shownMeanings } from "../meanings.ts"
+import { MAX_SHOWN, isMinorMeaning, shownMeanings, completedMeanings } from "../meanings.ts"
 
 describe("which meanings a card shows", () => {
     test("一: the main four, in order; notes about the word are left out", () => {
@@ -44,7 +44,7 @@ describe("the meanings a person chose, in their order", async () => {
     const { cardFace, composeMeanings, editorLines, newCardMeanings, chosenLines } = await import("../meanings.ts")
     const SHUI = ["water", "river", "liquid", "beverage", "additional charges or income", "(of clothes) classifier for number of washes"]
     const CAI = ["dish (type of food)", "vegetable", "cuisine", "CL:盤|盘[pán],道[dào]", "(coll.) (one's) type", "(of one's skills etc) weak", "poor"]
-    test("水 added before choosing was kept: switching river off brings nothing in, and the own meaning shows", () => {
+    test("水 added before choosing was kept: switching river off brings nothing else onto the face, and the own meaning shows", () => {
         // as search used to add it: the first five, the fifth behind the chip
         const legacy = { english: "water; river; liquid; beverage; additional charges or income (...)" }
         expect(cardFace(legacy).face).toEqual(["water", "river", "liquid", "beverage"])
@@ -52,9 +52,11 @@ describe("the meanings a person chose, in their order", async () => {
         expect(on).toEqual([0, 1, 2, 3])
         expect(off).toEqual([4, 5])
         // river off, beverage reworded, an own meaning added after it
-        const card = { ...legacy, ...composeMeanings(SHUI, { 3: "a drink" }, [0, 2, 3, "tea/water at a restaurant"]) }
+        const card = { ...legacy, ...composeMeanings(SHUI, { 3: "a drink" }, [0, 2, 3, "tea/water at a restaurant"], [1]) }
         expect(cardFace(card).face).toEqual(["water", "liquid", "a drink", "tea/water at a restaurant"])
-        expect(cardFace(card).rest).toEqual([])
+        // river, switched off, leaves the card; the others wait behind the chip
+        expect(cardFace(card).rest).toEqual([SHUI[4]!, SHUI[5]!])
+        expect(card.offDefs).toEqual([1])
     })
     test("own meanings share one order with the dictionary's, and it is kept", () => {
         const card = composeMeanings(SHUI, {}, ["my own first", 2, 0])
@@ -63,14 +65,25 @@ describe("the meanings a person chose, in their order", async () => {
         expect(card.selectedDefs).toEqual([2, 0])
         expect(card.ownMeanings).toEqual(["my own first"])
     })
-    test("the chip holds only the dictionary's minor meanings nobody chose", () => {
+    test("the chip holds every meaning the face leaves out, in the dictionary's order", () => {
         const card = newCardMeanings(CAI)
         expect(cardFace(card).face).toEqual(["dish (type of food)", "vegetable", "cuisine", "(coll.) (one's) type"])
-        expect(cardFace(card).rest).toEqual(["CL:盤|盘[pán],道[dào]"])
-        // ticking the measure word puts it on the face, at the end
+        const off = CAI.filter((_, i) => !card.meaningLines.includes(i))
+        expect(cardFace(card).rest).toEqual(off)
+        expect(cardFace(card).rest).toContain("CL:盤|盘[pán],道[dào]")
+        // ticking the measure word puts it on the face, at the end, and out of the chip
         const ticked = composeMeanings(CAI, {}, [...card.meaningLines, 3])
         expect(cardFace(ticked).face.at(-1)).toBe("CL:盤|盘[pán],道[dào]")
-        expect(cardFace(ticked).rest).toEqual([])
+        expect(cardFace(ticked).rest).toEqual(off.filter((m) => m !== "CL:盤|盘[pán],道[dào]"))
+    })
+    test("a card stored with meanings left out gets them all behind its chip, its face as it was (一)", () => {
+        const YI = ["one", "1", "single", "a (article)", "as soon as", "entire", "whole", "all", "throughout", '"one" radical in Chinese characters (Kangxi radical 1)', "also pr. [yāo] for greater clarity when spelling out numbers digit by digit"]
+        // as stored before: the face, then only the minor ones, and "(...)"
+        const old = { english: "one; 1; single; a (article); \"one\" radical in Chinese characters (Kangxi radical 1); also pr. [yāo] for greater clarity when spelling out numbers digit by digit (...)", meaningLines: [0, 1, 2, 3], selectedDefs: [0, 1, 2, 3], ownMeanings: [] }
+        const fixed = { ...old, ...completedMeanings(old, YI)! }
+        expect(cardFace(fixed).face).toEqual(["one", "1", "single", "a (article)"])
+        expect(cardFace(fixed).rest).toEqual(YI.slice(4))
+        expect(completedMeanings(fixed, YI)).toBeNull() // whole now: nothing more to mend
     })
     test("lines an older version left behind are not used", () => {
         const card = { ...composeMeanings(SHUI, {}, [2, 0]), selectedDefs: [0, 1] }

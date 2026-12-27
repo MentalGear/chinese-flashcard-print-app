@@ -63,8 +63,12 @@ export const cardMainMeanings = (c: HasMeanings) => cardFace(c).face
 // A card's meanings are one ordered list of lines: a dictionary meaning (its
 // index in the entry) or one of the person's own (its text), interleaved as
 // the person left them. `meaningLines` stores that list; `english` is its
-// text, followed by the dictionary's minor meanings nobody chose (a measure
-// word, a dialect use), which wait behind the card's "…" chip. The older
+// text, followed by every other meaning of the dictionary's, in its order,
+// which wait behind the card's "…" chip: the minor ones (a measure word, a
+// dialect use) and those past a new card's first few, but not those the
+// person switched off, which the card no longer carries (`offDefs` names
+// them; switched on again, they leave it). (Once only the minor ones were kept, so the chip held fewer than the
+// editor showed as hidden: completedMeanings mends such cards.) The older
 // fields (`selectedDefs`, `ownMeanings`) are written alongside, for versions
 // that read only those.
 export type Line = number | string
@@ -89,7 +93,7 @@ export function chosenLines(c: CardLike): Line[] | null {
 
 /** What a card shows: `face`, its meanings in order, and `rest`, those
  *  behind its "…" chip. Chosen lines are the face, whole and in their
- *  order; the chip holds only the minor meanings stored after them. A card
+ *  order; the chip holds the meanings stored after them. A card
  *  that never chose (added before choosing was kept, or from a topic list)
  *  shows its own meanings and its main dictionary ones, at most MAX_SHOWN. */
 export function cardFace(c: CardLike): { face: string[]; rest: string[] } {
@@ -105,12 +109,16 @@ export function cardFace(c: CardLike): { face: string[]; rest: string[] } {
     return { face: list.filter(onFace), rest: list.filter((m, i) => !onFace(m, i)) }
 }
 
-/** A card's meanings as written from its lines: the fields to store. */
-export function composeMeanings(defs: string[], overrides: Record<number, string>, lines: Line[]) {
+/** A card's meanings as written from its lines: the fields to store.
+ *  `off`: the dictionary meanings the person switched off (kept off the
+ *  chip too). */
+export function composeMeanings(defs: string[], overrides: Record<number, string>, lines: Line[], off: Iterable<number> = []) {
     const text = (l: Line) => (typeof l === "number" ? overrides[l] || defs[l] || "" : l)
     const on = new Set(lines.filter((l): l is number => typeof l === "number"))
-    // The dictionary's minor meanings left off the face: behind the chip.
-    const extras = defs.map((_, i) => i).filter((i) => !on.has(i) && isMinorMeaning(defs[i]!))
+    const switchedOff = [...new Set(off)].filter((i) => !on.has(i) && i < defs.length).sort((a, b) => a - b)
+    const gone = new Set(switchedOff)
+    // Every other dictionary meaning left off the face: behind the chip.
+    const extras = defs.map((_, i) => i).filter((i) => !on.has(i) && !gone.has(i))
     let english = [...lines.map(text), ...extras.map(text)].join("; ")
     if (on.size + extras.length < defs.length) english += " (...)"
     return {
@@ -118,11 +126,12 @@ export function composeMeanings(defs: string[], overrides: Record<number, string
         meaningLines: [...lines],
         selectedDefs: [...on],
         ownMeanings: lines.filter((l): l is string => typeof l === "string"),
+        ...(switchedOff.length ? { offDefs: switchedOff } : {}),
     }
 }
 
-/** A new card's meanings from its dictionary entry: the main ones on its
- *  face, the minor ones behind its chip. */
+/** A new card's meanings from its dictionary entry: the first main ones on
+ *  its face, the rest behind its chip. */
 export const newCardMeanings = (defs: string[]) => composeMeanings(defs, {}, shownIndices(defs))
 
 /** The editor's lines for a card: `on`, the face in its order (a dictionary
@@ -151,4 +160,18 @@ export function editorLines(c: CardLike, defs: string[]): { on: Line[]; off: num
     }
     const onSet = new Set(on.filter((l): l is number => typeof l === "number"))
     return { on, off: defs.map((_, i) => i).filter((i) => !onSet.has(i)) }
+}
+
+/** A card stored when only the dictionary's minor meanings went behind its
+ *  chip ("(...)" at the end: some were left out): its meanings composed
+ *  again from its own lines, so the chip holds every one the editor shows
+ *  as hidden. Its face stays as it was. Null when there is nothing to mend
+ *  (a card of the person's own words, or one already whole). */
+export function completedMeanings(c: CardLike, defs: string[]): ReturnType<typeof composeMeanings> | null {
+    if (c.customEnglish || !defs.length || !parseMeanings(c.english).more) return null
+    const lines = editorLines(c, defs).on
+    if (!lines.length) return null
+    const off = Array.isArray((c as any).offDefs) ? ((c as any).offDefs as number[]) : []
+    const fields = composeMeanings(defs, c.definitionOverrides ?? {}, lines, off)
+    return fields.english === c.english ? null : fields
 }

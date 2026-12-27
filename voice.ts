@@ -125,6 +125,17 @@ function detail(v: SpeechSynthesisVoice): string {
     return `${REGION_TEXT[region(v)]} · ${v.localService ? "on this device" : "online, needs internet"}`
 }
 
+// A Mac, not an iPad (which also says "Macintosh", but has touch).
+const onMac = () => typeof navigator !== "undefined" && /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2
+// macOS 26 Tahoe's steps (Apple's guide, "Change the voice your Mac uses to
+// speak text"): Spoken Content became Read & Speak.
+const MAC_VOICE_STEPS = `<ol class="voice-steps">
+              <li>Apple menu → System Settings → Accessibility → <strong>Read &amp; Speak</strong>.</li>
+              <li>Click <strong>ⓘ</strong> next to “System voice”.</li>
+              <li>Choose <strong>Chinese (China mainland)</strong> on the left, then click a voice to download it (Tingting, say; an Enhanced or Premium one sounds better).</li>
+              <li>Quit the browser and open it again, then this page: browsers read the list of voices when they start.</li>
+            </ol>
+            <p class="voice-sub">Before macOS 26: Accessibility → Spoken Content → System voice → Manage Voices.</p>`
 export function voicePanelHtml(choice: string, rate: number, recorded: boolean, recordedCount: number): string {
     const voices = mandarinVoices()
     const auto = resolveVoice("auto")
@@ -142,8 +153,10 @@ export function voicePanelHtml(choice: string, rate: number, recorded: boolean, 
           </div>`
         : `<div class="voice-none">
             <p><strong>This device has no Mandarin voice yet.</strong> Add one in the system settings, then reopen this page:</p>
+            ${onMac() ? MAC_VOICE_STEPS : ""}
             <ul>
-              <li>iPhone, iPad, Mac: Accessibility → Spoken Content → Voices → Chinese (China mainland)</li>
+              ${onMac() ? "" : "<li>Mac: System Settings → Accessibility → Read &amp; Speak → ⓘ next to “System voice” → Chinese (China mainland)</li>"}
+              <li>iPhone, iPad: Settings → Accessibility → Read &amp; Speak (Spoken Content before iOS 26) → Voices → Chinese (China mainland)</li>
               <li>Windows: Time &amp; language → Speech → Add voices → Chinese (Simplified, China)</li>
               <li>Android: Text-to-speech output → install Chinese for the speech engine</li>
             </ul>
