@@ -56,11 +56,24 @@ function load() {
     engine ??= (async () => {
         const lib = new URL(__KOKORO__, location.href).href
         const [mod, table] = await Promise.all([import(/* @vite-ignore */ lib), fetch(__KOKORO_TABLE__).then((r) => r.json())])
-        const tts = await mod.KokoroTTS.from_pretrained(MODEL, { dtype: "fp16", device: "wasm" })
+        const [tts] = await Promise.all([mod.KokoroTTS.from_pretrained(MODEL, { dtype: "fp16", device: "wasm" }), stageVoice()])
         return { tts, table }
     })()
     engine.catch(() => (engine = null)) // a failed load can be tried again
     return engine
+}
+// kokoro-js 1.2 fetches every voice from the v1.0 repo, whatever the model
+// (https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/…/voices/<name>.bin),
+// after looking in its cache "kokoro-voices" under that address. v1.1-zh's
+// voices are only in its own repo, so the voice is put in that cache under
+// the address kokoro-js will ask for (no v1.0 voice has the name).
+async function stageVoice() {
+    const asked = `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${KOKORO_VOICE}.bin`
+    const cache = await caches.open("kokoro-voices")
+    if (await cache.match(asked)) return
+    const r = await fetch(`https://huggingface.co/${MODEL}/resolve/main/voices/${KOKORO_VOICE}.bin`)
+    if (!r.ok) throw new Error(`Voice ${KOKORO_VOICE}: HTTP ${r.status}`)
+    await cache.put(asked, new Response(await r.arrayBuffer(), { headers: { "content-type": "application/octet-stream" } }))
 }
 const made = new Map<string, { audio: Float32Array; rate: number }>()
 let ctx: AudioContext | null = null
