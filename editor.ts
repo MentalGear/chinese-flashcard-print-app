@@ -523,8 +523,9 @@ export interface FocusTarget {
 export async function startEditing(cardId: string, focus?: FocusTarget) {
     if (app.editingCardId === cardId) return
     // The card being edited closes as it always does (sliding shut) while
-    // this one opens: only the two cards change.
-    if (app.editingCardId) finishEditing(true)
+    // this one opens: only the two cards change. Opening another card
+    // without Save leaves the first one as it was: its edits are discarded.
+    if (app.editingCardId) finishEditing(false)
     if (!getMyCards().some((c) => c.id === cardId)) return
     revealed.delete(cardId) // opened fresh: its hidden meanings slide open again
     // The editor lists the word's dictionary meanings; usually fetched already
@@ -1142,22 +1143,7 @@ export function setupCardEditor() {
             finishEditing(true)
         }
     })
-    // A click anywhere outside the card (but not in a dialog) keeps the edits.
-    document.addEventListener("pointerdown", (e) => {
-        if (!app.editingCardId) return
-        const t = e.target as HTMLElement
-        // Inside the editor or a dialog: nothing to do. On another card or an
-        // add button: its own click finishes this edit (a redraw here would
-        // swallow that click).
-        if (t.closest(".is-editing, .is-editing-row, .overlay, [data-action='edit-card'], .dashed-add-card, .list-add")) return
-        finishEditing(true)
-    })
-    // Keyboard: when focus leaves the editor for something outside it (not a
-    // dialog it opened), the edits are kept the same way.
-    grid.addEventListener("focusout", (e) => {
-        if (!app.editingCardId) return
-        const next = e.relatedTarget as HTMLElement | null
-        if (!next || next.closest(".is-editing, .is-editing-row, .overlay, [data-action='edit-card']")) return
-        finishEditing(true)
-    })
+    // A click outside the card, or focus leaving it, changes nothing: the
+    // editor stays open until Save, Cancel (or Escape), Back, or another
+    // card is opened (which discards these edits; startEditing).
 }
