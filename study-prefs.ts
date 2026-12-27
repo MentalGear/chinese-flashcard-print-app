@@ -60,6 +60,6 @@ export const setQuizSetUp = () => write(KEYS.setUp, "1")
 /** Say the word when its pinyin shows (Cards: on reveal; Quiz: on answering). On by default. */
 export const sayOnPinyin = () => read(KEYS.say) !== "off"
 export const setSayOnPinyin = (on: boolean) => write(KEYS.say, on ? "on" : "off")
-/** Soft sounds for answers (sounds.ts); on unless switched off. */
+/** A sound for each answer, right or wrong (sounds.ts); on unless switched off. */
 export const soundsOn = () => read(KEYS.sounds) !== "off"
 export const setSoundsOn = (on: boolean) => write(KEYS.sounds, on ? "on" : "off")

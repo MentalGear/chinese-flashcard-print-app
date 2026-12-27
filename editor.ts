@@ -91,9 +91,32 @@ function meaningsEditorHtml(c: any, now?: CardEdits): string {
           // take no focus or click (inert), so Tab never lands on one unseen.
           `<li class="definition-item def-more ce-more${late ? " ce-more-late" : ""}">${late ? '<div class="ce-reveal ce-late-reveal"><div class="ce-reveal-inner">' : ""}<button type="button" class="def-more-chip" data-ce="more" aria-expanded="false" title="${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}" aria-label="Show ${rest.length} more ${rest.length === 1 ? "meaning" : "meanings"}">${MORE_DOTS}</button><div class="ce-reveal ce-more-reveal" inert><div class="ce-reveal-inner"><ul class="definition-list ce-defs">${rest.map((i) => defRow(i, defs[i]!, state.texts.get(i) ?? defs[i]!, state.on.get(i) ?? false, ++n, false)).join("")}</ul></div></div>${late ? "</div></div>" : ""}</li>`
         : ""
-    // Open as the card's chip was, so starting to edit moves nothing.
-    const open = rest.length > 0 && openMeanings.has(c.id)
+    // Open as the card's chip was, so starting to edit moves nothing; or
+    // as the editor opened them (revealHidden), when it is drawn again.
+    const open = rest.length > 0 && (openMeanings.has(c.id) || revealed.has(c.id))
     return `<ul class="definition-list ce-defs${open ? " is-more" : ""}">${mainHtml}${open ? more.replace('aria-expanded="false"', 'aria-expanded="true"').replace(" inert>", ">") : more}</ul>${addMeaningHtml()}`
+}
+// Editing a card shows every meaning, those it keeps behind its "…" chip
+// too. They slide open in the editor's own opening, with its other parts:
+// the text above them stays put, and nothing moves a second time (opened a
+// moment later, they moved the buttons from under a tap meant for them).
+// Not in collection Edit, where every card would grow at once. The cards they were opened
+// in, so a redraw while editing (another window's save) keeps them open;
+// folded again with the chip, they stay folded.
+const revealed = new Set<string>()
+function revealHidden(editors: Iterable<HTMLElement>) {
+    for (const ed of editors) {
+        const list = ed.querySelector<HTMLElement>(".ce-defs")
+        // only the meanings behind the card's own "…" chip: a card without one
+        // keeps its switched-off lines folded as before (.ce-more-late)
+        const chip = list?.querySelector<HTMLElement>(':scope > .ce-more:not(.ce-more-late) [data-ce="more"]')
+        if (!list || !chip || list.classList.contains("is-more")) continue
+        list.classList.add("is-more")
+        chip.setAttribute("aria-expanded", "true")
+        list.querySelector(":scope > .ce-more .ce-more-reveal")?.removeAttribute("inert")
+        const id = ed.closest<HTMLElement>("[data-id]")?.dataset.id
+        if (id) revealed.add(id)
+    }
 }
 const defRow = (i: number, original: string, text: string, on: boolean, n: number, movable: boolean) => `<li class="definition-item ce-def ce-restorable${on ? "" : " is-off"}${movable ? " ce-movable" : ""}">
                     <span class="ce-def-check" role="checkbox" tabindex="0" data-index="${i}" aria-checked="${on}" aria-label="Show meaning ${n} on the card"></span>
@@ -376,11 +399,15 @@ export function startCollectionEditing() {
     if (app.editingCardId) finishEditing(true, false)
     app.editingCollection = true
     app.editorOpen = false
-    document.body.classList.add("is-editing", "is-editing-collection")
+    // (the page's flag is "page-editing": ".is-editing" is a card's editor
+    // and nothing else, so a rule about one editor can't match the page)
+    document.body.classList.add("page-editing", "is-editing-collection")
     pushDialogEntry("edit")
+    revealed.clear()
     const open = () => {
         app.editorOpen = true
-        document.querySelectorAll("#my-cards-grid .is-editing").forEach((ed) => ed.classList.add("is-open"))
+        const editors = [...document.querySelectorAll<HTMLElement>("#my-cards-grid .is-editing")]
+        editors.forEach((ed) => ed.classList.add("is-open"))
     }
     // the cards' dictionary entries (their meanings to pick), usually fetched already
     ensureEntriesFor(getMyCards())
@@ -416,7 +443,7 @@ export function finishCollectionEditing(save: boolean, rerender = true): boolean
     }
     app.editingCollection = false
     app.editorOpen = false
-    document.body.classList.remove("is-editing", "is-editing-collection")
+    document.body.classList.remove("page-editing", "is-editing-collection")
     popDialogEntry("edit")
     if (rerender) {
         // Every card's extra parts slide shut, then the cards show their text.
@@ -498,6 +525,7 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     // this one opens: only the two cards change.
     if (app.editingCardId) finishEditing(true)
     if (!getMyCards().some((c) => c.id === cardId)) return
+    revealed.delete(cardId) // opened fresh: its hidden meanings slide open again
     // The editor lists the word's dictionary meanings; usually fetched already
     // (when the collection opened), else fetched now from the dictionary worker.
     const card = getMyCards().find((c) => c.id === cardId)!
@@ -511,7 +539,7 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     }
     app.editingCardId = cardId
     app.editorOpen = false // opening: drawn shut, then slides open
-    document.body.classList.add("is-editing")
+    document.body.classList.add("page-editing")
     pushDialogEntry("edit")
     // This card may still be sliding shut from a moment ago: it opens again.
     clearTimeout(closingTimers.get(cardId))
@@ -523,8 +551,10 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         requestAnimationFrame(() => {
             if (app.editingCardId !== cardId) return
             app.editorOpen = true
-            currentEditor()?.classList.add("is-open")
-            watchPill(currentEditor())
+            const ed = currentEditor()
+            ed?.classList.add("is-open")
+            if (ed) revealHidden([ed]) // in the same slide as the editor's own parts
+            watchPill(ed)
         }),
     )
     // After the transition has drawn the editor: bring it into view. The
@@ -600,7 +630,7 @@ export function finishEditing(save: boolean, animate = true) {
     app.editorOpen = false
     coverRows(null)
     watchPill(null)
-    document.body.classList.remove("is-editing")
+    document.body.classList.remove("page-editing")
     popDialogEntry("edit")
     if (animate && id) {
         // The extra parts slide shut first; then the card shows its text again
@@ -710,7 +740,13 @@ export function applyEdits(card: any, edits: CardEdits, base: CardEdits = untouc
         }
         // One order for the dictionary's lines and the person's own, as left
         // in the editor (meanings.ts composeMeanings writes every field).
-        Object.assign(card, composeMeanings(entry.definitions, card.definitionOverrides, linesOf(edits)))
+        // Switched off: what was on as the editor opened and is off now, and
+        // what was off before and stays off (switched on, it leaves the list).
+        const nums = (ls: Line[]) => ls.filter((l): l is number => typeof l === "number")
+        const onNow = new Set(nums(linesOf(edits)))
+        const off = [...(Array.isArray(card.offDefs) ? card.offDefs : []), ...nums(linesOf(base))].filter((i) => !onNow.has(i))
+        delete card.offDefs
+        Object.assign(card, composeMeanings(entry.definitions, card.definitionOverrides, linesOf(edits), off))
         if (!card.ownMeanings.length) delete card.ownMeanings
     } else if (meaningsChanged && !entry && entriesFetched(card) && edits.own.length) {
         // Not in the dictionary: its meanings are all its own (a card keeps
@@ -756,6 +792,7 @@ function resetCard(id: string | null | undefined) {
         delete card.customPinyin
         delete card.customEnglish
         delete card.definitionOverrides
+        delete card.offDefs
         Object.assign(card, newCardMeanings(entry.definitions))
         if (!card.ownMeanings?.length) delete card.ownMeanings
         app.collections[name]!.lastModified = Date.now()
@@ -928,6 +965,7 @@ export function setupCardEditor() {
             btn.closest(".ce-more")?.querySelector(".ce-more-reveal")?.toggleAttribute("inert", !open)
             const id = btn.closest<HTMLElement>("[data-id]")?.dataset.id
             if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
+            if (id && !open) revealed.delete(id)
         }
         else if (action === "up" || action === "down") {
             // The line these buttons sit beside.

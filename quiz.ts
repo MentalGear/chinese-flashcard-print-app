@@ -219,7 +219,7 @@ function draw() {
                 <p class="quiz-hint" aria-hidden="true">${item.kind === "listen" ? "Pick what you heard" : "Pick the answer below"}</p>
             </div>
         </div>
-        <div class="quiz-options" role="group" aria-label="Answers">${optionHtml}</div>
+        <div class="quiz-options${item.kind === "hanzi" || item.kind === "listen" ? " is-hanzi" : ""}" role="group" aria-label="Answers">${optionHtml}</div>
         <p class="quiz-live" aria-live="polite">${answered ? esc(liveText()) : ""}</p>
     </div>`
     setFoot(NEXT_HTML, answered && nextShown())
@@ -318,7 +318,9 @@ function choose(i: number) {
     // The pinyin shows now: say the word, if that's switched on.
     if (sayOnPinyin() && sayable(item.card) && item.kind !== "listen") sayWord(item.card.simp)
     reveal()
-    if (right) advanceTimer = setTimeout(next, 900)
+    // Right: on by itself, after time to take in the answer and its pinyin
+    // (and hear it). Wrong: Next, or a tap, when ready.
+    if (right) advanceTimer = setTimeout(next, QUIZ_NEXT_MS)
 }
 
 function next() {
@@ -340,6 +342,7 @@ function next() {
     }, QUIZ_LEAVE_MS)
 }
 const QUIZ_LEAVE_MS = 160 // matches .quiz.is-leaving in index.html
+const QUIZ_NEXT_MS = 2900 // after a right answer
 let leaveTimer: ReturnType<typeof setTimeout> | null = null
 
 function emptyHtml(): string {

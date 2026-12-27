@@ -1,4 +1,5 @@
 import { mergeStates } from "./merge.ts"
+import { completedMeanings } from "./meanings.ts"
 import { setupSayTargets } from "./say-target.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { renderProgress } from "./progress.ts"
@@ -529,26 +530,41 @@ export function setupEventListeners() {
     ensureEntriesFor(getMyCards()).catch((err: unknown) => console.warn("Dictionary lookup failed:", err))
 }
 
-// Cards that received another card's edits (repair.ts) get their own back.
-// Runs on every start; it finds nothing once they are repaired. The repair
-// is an ordinary change, so sync carries it to the other devices.
+// Cards that received another card's edits (repair.ts) get their own back,
+// and cards stored with meanings left out get them behind their chip
+// (meanings.ts completedMeanings). Runs on every start; it finds nothing
+// once they are repaired. A repair is an ordinary change, so sync carries it
+// to the other devices.
 async function repairCopiedCards() {
     const collections = [...Object.values(app.collections), ...Object.values(app.archivedCollections)] as any[]
     const all = collections.flatMap((col) => col.cards)
     await ensureEntriesFor(all) // their dictionary meanings, from the worker
     const defsOf = (c: any) => dictionaryEntryFor(c)?.definitions as string[] | undefined
     const found = findCopiedEdits(all, defsOf)
-    if (!found.length) return
+    const incomplete = all.filter((c) => !found.some((f) => f.card === c) && completedMeanings(c, defsOf(c) ?? []))
+    if (!found.length && !incomplete.length) return
     const run = () => {
         for (const { card, from } of found) restoreFromDictionary(card, from, defsOf(card))
-        for (const col of collections) if (col.cards.some((c: any) => found.some((f) => f.card === c))) col.lastModified = Date.now()
+        for (const card of incomplete) {
+            const fields = completedMeanings(card, defsOf(card) ?? [])
+            if (fields) Object.assign(card, fields)
+        }
+        const changed = new Set([...found.map((f) => f.card), ...incomplete])
+        for (const col of collections) if (col.cards.some((c: any) => changed.has(c))) col.lastModified = Date.now()
         saveState()
         rerenderCurrentView()
-        console.info(`Repaired ${found.length} card(s) that had another card's pinyin and meanings:`, found.map((f) => `${f.card.simp} (had ${f.from.simp}'s)`).join(", "))
+        if (found.length) console.info(`Repaired ${found.length} card(s) that had another card's pinyin and meanings:`, found.map((f) => `${f.card.simp} (had ${f.from.simp}'s)`).join(", "))
+        if (incomplete.length) console.info(`Put the left-out meanings of ${incomplete.length} card(s) behind their "…":`, incomplete.map((c) => c.simp).join(" "))
     }
-    // Not under an open editor: wait until it closes.
-    if (app.editingCardId || app.editingCollection) deferUntilEditorCloses(run)
-    else run()
+    // Not under an open editor, nor while one closes (the redraw would cut
+    // its animation short): once every editor is shut and has finished.
+    const editing = () => !!(app.editingCardId || app.editingCollection)
+    if (!editing()) return run()
+    const wait = setInterval(() => {
+        if (editing()) return
+        clearInterval(wait)
+        setTimeout(() => (editing() ? repairCopiedCards() : run()), 600) // reopened meanwhile: try again later
+    }, 300)
 }
 
 /** A collection's card on the home page (or its row) and the page it opens

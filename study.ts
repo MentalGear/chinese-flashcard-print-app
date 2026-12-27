@@ -13,7 +13,7 @@
 // heading to; let go past the line (or with a quick flick) and it flies off,
 // otherwise it springs back. The cards below move up as the stack advances.
 // Answers are saved as they are given (review.ts schedules each card).
-import { readable, syllables as pinyinSyllables } from "./pinyin.ts"
+import { pinyinStyle, readable, syllables as pinyinSyllables } from "./pinyin.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { scopeAttrs } from "./say-target.ts"
 import { ICON_STUDY } from "./ui.ts"
@@ -265,6 +265,12 @@ function showStudy(how: Arrival, draw: () => void) {
     // unless it was opened from the page before a reload
     if (how === "load") replaceHistory(studyEntry({ direct: history.state?.modal !== "study" }), studyUrl())
     returnFocus = document.activeElement as HTMLElement | null
+    // The way back names where it goes, as the bar's does.
+    const back = app.studyScope === "all" ? "Collections" : app.currentCollection
+    const label = $("study-back-label")
+    if (label) label.textContent = back
+    $("study-back")?.setAttribute("aria-label", `Back to ${back}`)
+    $("study-back")?.setAttribute("title", `Back to ${back}`)
     app.studying = true // at once: a second press finds Study shown (the transition draws it a frame later)
     drawWhenShown = draw
     const update = () => {
@@ -327,7 +333,7 @@ function cardFace(c: any): string {
     return `
         <button type="button" class="sc-speak" ${scopeAttrs(c.simp)} data-study="speak" title="Hear it (S)">${ICON_SPEAKER}<span>Hear it</span></button>
         <div lang="zh-Hans" class="sc-hanzi" ${scopeAttrs(c.simp)} style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
-        <div lang="zh-Latn-pinyin" class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(" ")}</div>
+        <div lang="zh-Latn-pinyin" class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(pinyinStyle() === "words" ? "" : " ")}</div>
         <ul class="sc-meaning" aria-hidden="${reveal < 2}">${meanings.map((m, i) => `<li style="--i:${i}">${esc(m)}</li>`).join("")}</ul>
         ${c.notes ? `<p class="sc-note" aria-hidden="${reveal < 2}">${esc(c.notes)}</p>` : ""}
         <p class="sc-hint">${reveal === 0 ? "Tap to see the pinyin" : reveal === 1 ? "Tap again for the meaning" : ""}</p>

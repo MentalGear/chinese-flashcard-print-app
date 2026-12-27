@@ -78,6 +78,12 @@ export function updatePrintArea() {
 // ── The Print & PDF dialog ──────────────────────────────────────────────
 // The print preview, the options that change it, and what to print. Every
 // option redraws the preview at once.
+// The preview refits whenever its stage changes size (the window, or the
+// page turning between its wide and narrow layouts).
+if (typeof ResizeObserver !== "undefined") {
+    const stage = document.querySelector(".pd-stage")
+    if (stage) new ResizeObserver(() => document.getElementById("print-modal")?.classList.contains("open") && fitPrintPreview()).observe(stage)
+}
 ;(window as any).openPrintDialog = () => {
     if (!app.currentCollection) return
     openOverlay("print-modal")
@@ -103,7 +109,22 @@ export function updatePrintDialog() {
     const cuts = document.getElementById("pd-cuts") as HTMLInputElement | null
     if (notes) notes.checked = app.includeNotesInPrint
     if (cuts) cuts.checked = app.showCutLines
-    const n = getMyCards().filter(inUse).length
+    const printed = getMyCards().filter(inUse)
+    const n = printed.length
+    // Options that would change nothing for these cards are switched off,
+    // with the reason beside them.
+    const anyNote = printed.some((c: any) => String(c.notes ?? "").trim())
+    if (notes) notes.disabled = !anyNote
+    const moot = document.getElementById("pd-notes-moot")
+    if (moot) moot.hidden = anyNote
+    updateSizeControls()
+    const notesSize = document.getElementById("size-print-notes") as HTMLInputElement | null
+    const notesMoot = !anyNote ? "None of these cards has a note" : !app.includeNotesInPrint ? "Notes aren't printed" : ""
+    if (notesSize) {
+        notesSize.disabled = !!notesMoot
+        notesSize.closest(".ap-slider")?.classList.toggle("is-moot", !!notesMoot)
+        notesSize.closest<HTMLElement>(".ap-slider")?.setAttribute("title", notesMoot)
+    }
     const what = `${n} card${n === 1 ? "" : "s"}`
     const print = document.getElementById("pd-print") as HTMLButtonElement | null
     const pdf = document.getElementById("pd-pdf") as HTMLButtonElement | null
@@ -118,7 +139,6 @@ export function updatePrintDialog() {
         pdf.classList.toggle("btn-cta", isIOS())
         pdf.classList.toggle("btn-primary", isIOS())
     }
-    updateSizeControls()
     renderPrintPreview()
 }
 // Print or save every card in the collection (hidden cards stay out).

@@ -11,7 +11,7 @@
 // audio a service worker serves to an <audio> element from another site.
 import { PREF_KEYS } from "./prefs.ts"
 import { DEFAULT_RATE, chineseVoice, ratePref, speak } from "./voice.ts"
-import { clipUrl } from "./audio-cmn.ts"
+import { CLIP_ENDS, clipUrl } from "./audio-cmn.ts"
 const CLIP_TIMEOUT_MS = 4000
 
 export const recordingsOn = () => localStorage.getItem(PREF_KEYS.recorded) !== "off"
@@ -74,6 +74,18 @@ if (typeof document !== "undefined") {
 }
 
 let saying = 0
+/** Stops the player at a clip's end where it has noise after its word
+ *  (CLIP_ENDS), checking every frame while it plays. */
+function stopAtEnd(p: HTMLAudioElement, word: string, n: number) {
+    const end = CLIP_ENDS[word]
+    if (end === undefined) return
+    const watch = () => {
+        if (n !== saying || p.paused || p.ended) return
+        if (p.currentTime >= end) p.pause()
+        else requestAnimationFrame(watch)
+    }
+    requestAnimationFrame(watch)
+}
 // Which word is being said, for whoever shows it (say-target.ts): a
 // "saying" event on document with the word, then with null when it stops.
 let sayingNow: string | null = null
@@ -104,6 +116,7 @@ export async function sayWord(word: string): Promise<boolean> {
             p.playbackRate = ratePref() // the Speed setting: % of normal speed
             await p.play()
             setSaying(word)
+            stopAtEnd(p, word, n)
             p.addEventListener("ended", stopped, { once: true })
             p.addEventListener("pause", stopped, { once: true })
             ;(window as any).__lastSaid = { word, how: "recording" }
