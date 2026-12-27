@@ -10,7 +10,7 @@ import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { pageHead, viewSwitchHtml } from "./render.ts"
-import { ICON_ARROW_LEFT, ICON_EYE, ICON_EYE_OFF, esc } from "./ui.ts"
+import { ICON_ARROW_LEFT, esc } from "./ui.ts"
 import { addedCount } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
@@ -132,12 +132,8 @@ function secondaryActions(): { start: string; end: string } {
     const start = settingsButton()
     if (v === "collection" && (app.printSelectionMode || app.searching)) return { start, end: viewSwitchHtml() }
     if (v === "collection") {
-        const hidden = getMyCards().filter((c: any) => c.hidden && !isPendingDelete(c.id)).length
-        const eye = hidden
-            ? `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn${app.showHiddenCards ? " toggle-active" : ""}" id="btn-toggle-hidden" onclick="window.toggleShowHidden()" aria-pressed="${app.showHiddenCards}" title="${app.showHiddenCards ? "Back to the cards in use" : `Show the ${hidden} hidden ${hidden === 1 ? "card" : "cards"}`}" aria-label="Show hidden cards" data-menu-label="${app.showHiddenCards ? "Cards in use" : `Hidden cards (${hidden})`}">${app.showHiddenCards ? ICON_EYE : ICON_EYE_OFF}</button>`
-            : ""
         // Words you struggle with: a switch to show only them, with their count.
-        const struggling = getMyCards().filter((c: any) => !c.hidden && !isPendingDelete(c.id) && isStruggling(c)).length
+        const struggling = getMyCards().filter((c: any) => !isPendingDelete(c.id) && isStruggling(c)).length
         const struggle =
             struggling || app.showStruggling
                 ? button({
@@ -153,7 +149,7 @@ function secondaryActions(): { start: string; end: string } {
                 : ""
         return {
             start: start + button({ id: "btn-print-main", label: "Print", icon: ICON_PRINT, onclick: "window.openPrintDialog()", attrs: 'aria-haspopup="dialog"' }),
-            end: struggle + eye + viewSwitchHtml() + hanziToggleHtml(),
+            end: struggle + viewSwitchHtml() + hanziToggleHtml(),
         }
     }
     // The way back is in the top bar's left, as on every page (pageHead).

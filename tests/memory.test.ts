@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { SHARDS, cleanMemory, liftReviews, mergeMemory, shardOf, shards, wordKey } from "../memory.ts"
+import { SHARDS, cleanMemory, dropHidden, keepOwn, liftReviews, mergeMemory, restoreOwn, shardOf, shards, wordKey } from "../memory.ts"
 import { mergeIncoming } from "../merge.ts"
 import { normalizeState } from "../storage.ts"
 
@@ -57,4 +57,40 @@ test("loading or importing data moves card progress to the word", () => {
     const s = normalizeState({ collections: { A: { cards: [{ simp: "水", pinyin: "shuǐ", review: { reps: 2 }, reviewUpdatedAt: 9 }] } }, memory: { "茶|chá": { review: { reps: 1 }, at: 3 }, junk: 5 } })
     expect(Object.keys(s.memory!).sort()).toEqual(["水|shuǐ", "茶|chá"])
     expect(s.collections.A!.cards[0].review).toBeUndefined()
+})
+
+test("a card leaving keeps its own work with the word; adding it again brings it back", () => {
+    const memory = cleanMemory({ "水|shuǐ": { review: { reps: 2 }, at: 5 } })
+    const card = { id: "a", simp: "水", pinyin: "shuǐ", notes: "my note", customPinyin: "shuǐr", meaningLines: [1, "own"], ownMeanings: ["own"], hsk: 1 }
+    keepOwn(memory, card)
+    expect(memory["水|shuǐ"]!.review).toEqual({ reps: 2 }) // progress untouched
+    expect(memory["水|shuǐ"]!.own).toEqual({ notes: "my note", customPinyin: "shuǐr", meaningLines: [1, "own"], ownMeanings: ["own"] })
+    const fresh: any = { id: "b", simp: "水", pinyin: "shuǐ", meaningLines: [0], hsk: 1 }
+    expect(restoreOwn(memory, fresh)).toBe(true)
+    expect(fresh).toMatchObject({ notes: "my note", customPinyin: "shuǐr", meaningLines: [1, "own"], ownMeanings: ["own"], id: "b" })
+    expect(memory["水|shuǐ"]!.own).toBeUndefined() // no longer kept apart
+    expect(restoreOwn(memory, { simp: "茶", pinyin: "chá" })).toBe(false)
+})
+
+test("merging: progress and kept edits each on their own time; no progress never wins", () => {
+    const mine = cleanMemory({ "水|shuǐ": { review: { reps: 5 }, at: 300 } })
+    const theirs = cleanMemory({ "水|shuǐ": { at: 0, own: { notes: "n" }, ownAt: 200 } })
+    const { memory } = mergeMemory(mine, theirs)
+    expect(memory["水|shuǐ"]).toEqual({ review: { reps: 5 }, at: 300, own: { notes: "n" }, ownAt: 200 })
+    // later edits there, earlier progress there: edits from there, progress from here
+    const t2 = cleanMemory({ "水|shuǐ": { review: { reps: 1 }, at: 100, own: { notes: "newer" }, ownAt: 400 } })
+    const m2 = mergeMemory(memory, t2).memory["水|shuǐ"]!
+    expect(m2.review).toEqual({ reps: 5 })
+    expect(m2.own).toEqual({ notes: "newer" })
+    // the same both ways round
+    expect(mergeMemory(t2, memory).memory["水|shuǐ"]).toEqual(m2)
+})
+
+test("hidden cards (older data) leave their collections, their edits kept by word", () => {
+    const memory = cleanMemory({})
+    const c = col([{ id: "a", simp: "水", pinyin: "shuǐ", hidden: true, notes: "kept" }, { id: "b", simp: "茶", pinyin: "chá" }])
+    expect(dropHidden([c], memory)).toBe(1)
+    expect(c.cards.map((x: any) => x.id)).toEqual(["b"])
+    expect(memory["水|shuǐ"]!.own).toEqual({ notes: "kept" })
+    expect(normalizeState({ collections: { L: { cards: [{ id: "c", simp: "一", pinyin: "yī", hidden: true }] } } } as any).collections.L!.cards).toEqual([])
 })

@@ -17,7 +17,7 @@
 //   " (2)" (" (3)", ...) added.
 // Card order: local order, then incoming cards in their own order.
 import type { AppState, Collection } from "./storage.ts"
-import { liftReviews, mergeMemory, type Memory } from "./memory.ts"
+import { dropHidden, liftReviews, mergeMemory, type Memory } from "./memory.ts"
 
 export interface MergeReport {
     /** Collections that were not here before. */
@@ -168,6 +168,7 @@ export function mergeIncoming(
     // Progress the other side still keeps on cards (an older version) counts too.
     const theirMemory: Memory = Object.assign(Object.create(null), incomingMemory ?? {})
     liftReviews(incomingEntries.map((e) => e.col), theirMemory)
+    dropHidden(incomingEntries.map((e) => e.col), theirMemory) // hidden there: gone here, edits kept
     const mem = mergeMemory(local.memory, theirMemory)
     report.memory = mem.changed
     const removedCollections = restoreAt ? { ...local.removedCollections } : mergeMarkers(local.removedCollections, incomingRemoved)

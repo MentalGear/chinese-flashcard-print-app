@@ -242,11 +242,12 @@ await page.keyboard.press("Enter"); await page.waitForTimeout(600)
 await page.focus("#ce-pinyin"); await page.keyboard.press("Enter"); await page.waitForTimeout(700)
 check("focus returns to the card after Done", await page.evaluate(() => document.activeElement?.dataset?.action === "edit-card"))
 
-// 17. Back while the Hide confirm is open over the editor closes both.
+// 17. Back while a card is edited closes the editor, and there is no Hide:
+// Delete keeps a card's edits with its word.
 await page.locator("#collection-view [data-action=edit-card] [data-field=pinyin]").first().click(); await page.waitForTimeout(500)
-await page.click("[data-ce=hide]"); await page.waitForTimeout(300)
+const noHide = await page.evaluate(() => !document.querySelector("[data-ce=hide]") && !document.getElementById("btn-toggle-hidden"))
 await page.goBack(); await page.waitForTimeout(600)
-check("Back closes the editor and its confirm", await page.evaluate(() => !document.querySelector(".overlay.open") && !document.querySelector(".is-editing")))
+check("Back closes the editor; no Hide anywhere", noHide && await page.evaluate(() => !document.querySelector(".overlay.open") && !document.querySelector(".is-editing")))
 
 // 18. Search picks are applied on top of changes another window made meanwhile.
 const other = await context.newPage()
@@ -588,7 +589,8 @@ if (delInfo) {
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(800)
 }
 const memAfter = await storedMemory()
-check("delete: the word's progress stays after its card is deleted", !!delInfo && !!memAfter[studiedKey] && JSON.stringify(memAfter[studiedKey]) === JSON.stringify(memBefore[studiedKey]), String(studiedKey))
+// (the entry now also keeps the card's own work: memory.ts keepOwn)
+check("delete: the word's progress stays after its card is deleted, its edits kept with it", !!delInfo && !!memAfter[studiedKey] && JSON.stringify(memAfter[studiedKey].review) === JSON.stringify(memBefore[studiedKey].review) && memAfter[studiedKey].at === memBefore[studiedKey].at && !!memAfter[studiedKey].own, String(studiedKey))
 
 // 37. Touch: a tap on a card doesn't edit (says to hold); holding does.
 await page.evaluate(() => window.openCollection("Two cards edited")); await page.waitForTimeout(500)
@@ -1564,12 +1566,19 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     const h0 = await stageH()
     const heights = new Set([h0])
     let sawNext = false
-    for (let i = 0; i < 30 && (await p.$("#study-stage .quiz")); i++) {
-        // pick a wrong answer when there is one, so Next shows
-        await p.locator("#study-stage .quiz-option").nth(3).click().catch(() => {}); await p.waitForTimeout(350)
-        heights.add(await stageH())
-        if (await p.$("#quiz-foot.has-next .quiz-next-btn")) { sawNext = true; await p.click("#quiz-foot .quiz-next-btn") }
-        await p.waitForTimeout(1000)
+    // The fourth choice is wrong more often than not, so Next shows; a small
+    // round can still be all right by chance: then another round, up to three.
+    for (let round = 0; round < 3 && !sawNext; round++) {
+        if (round) {
+            await p.locator("#quiz-foot > .btn", { hasText: "Another round" }).click().catch(() => {})
+            await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(400)
+        }
+        for (let i = 0; i < 30 && (await p.$("#study-stage .quiz")); i++) {
+            await p.locator("#study-stage .quiz-option").nth(3).click().catch(() => {}); await p.waitForTimeout(350)
+            heights.add(await stageH())
+            if (await p.$("#quiz-foot.has-next .quiz-next-btn")) { sawNext = true; await p.click("#quiz-foot .quiz-next-btn") }
+            await p.waitForTimeout(1000)
+        }
     }
     const end = await p.evaluate(() => [...document.querySelectorAll("#quiz-foot > .btn")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inView: r.bottom <= innerHeight } }))
     await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(500)
@@ -1944,7 +1953,7 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
         return {
             shown: shown.length, focused: !!row?.contains(document.activeElement),
             clearOfText: !!mr && mr.left >= tr.right, insideCard: !!mr && mr.right <= cr.right,
-            pill: [...ed.querySelectorAll('.ce-pill [data-ce="hide"], .ce-pill [data-ce="delete"]')].map((b) => getComputedStyle(b).visibility),
+            pill: [...ed.querySelectorAll('.ce-pill [data-ce="delete"]')].map((b) => getComputedStyle(b).visibility),
         }
     })
     const first = await state()
@@ -2082,6 +2091,44 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     await ctx.close()
     check("navigation: the way back goes up; in and out three times adds nothing to the history; system Back from Progress lands Home; a linked collection goes up in place", l1 === l0 + 1 && home && linked[0] === "#start" && linked[1] === l2, JSON.stringify({ l0, l1, home, l2, linked }))
     check("navigation: a collection slides in and out by default, as Progress does; set to grow, it grows from its card and shrinks back into it", slideIn.join() === "forward,back" && vt[0]?.nav === "open" && vt[0].hero && vt[0].ms > 300 && vt[1]?.nav === "close" && vt[1].hero && vt[1].ms > 300 && slid.join() === "forward,back", JSON.stringify({ slideIn, vt, slid }))
+}
+// Deleting a card keeps what you made of it with the word: its note comes
+// back when the word is added again. A card whose meanings differ from the
+// dictionary has Reset card, which puts back the dictionary's.
+{
+    const { p, ctx } = await r2Page()
+    await p.waitForTimeout(2500)
+    const card = '#my-cards-grid [data-id="w1"]'
+    const word = await p.evaluate((sel) => document.querySelector(`${sel} .big-char-ui`)?.textContent.trim(), card)
+    await p.locator(`${card} [data-field=pinyin]`).click(); await p.waitForSelector(`${card} .is-editing.is-open`, { timeout: 8000 })
+    if (await p.$(`${card} .ce-add-note`)) await p.click(`${card} .ce-add-note`)
+    await p.waitForTimeout(300); await p.fill("#ce-note", "kept with the word")
+    // turn the first meaning off: now it differs from the dictionary
+    await p.locator(`${card} .ce-def .ce-def-check`).first().click(); await p.waitForTimeout(200)
+    await p.click("#btn-save-card-edit"); await p.waitForTimeout(700)
+    await p.locator(`${card} [data-field=pinyin]`).click(); await p.waitForSelector(`${card} .is-editing.is-open`, { timeout: 8000 }); await p.waitForTimeout(300)
+    const resetShown = await p.evaluate((sel) => !!document.querySelector(`${sel} [data-ce=reset]`), card)
+    await p.click(`${card} [data-ce=delete]`); await p.waitForTimeout(500)
+    await p.evaluate(() => window.showStartView()); await p.waitForTimeout(800) // leaving carries the delete out
+    await p.evaluate(() => window.openCollection("Trip")); await p.waitForTimeout(800)
+    const gone = await p.evaluate((sel) => !document.querySelector(sel), card)
+    await p.evaluate(() => window.startSearch()); await p.waitForTimeout(400)
+    await p.fill("#search-page-input", word); await p.waitForSelector(".sr-ghost [data-sr=add]", { timeout: 30000 })
+    // the same word: characters and reading (水 is also a surname, Shuǐ)
+    const key = "水|shuǐ"
+    await p.click(`[data-sr-key="${key}"] [data-sr=add]`); await p.waitForTimeout(400)
+    await p.click("#search-page-done"); await p.waitForTimeout(900)
+    const back = await p.evaluate(() => document.getElementById("my-cards-grid").textContent.includes("kept with the word"))
+    // Reset card on the word back: the dictionary's meanings again, the note kept
+    const backCard = await p.evaluate((w) => [...document.querySelectorAll("#my-cards-grid [data-id]")].find((e) => e.querySelector(".big-char-ui")?.textContent.trim() === w)?.dataset.id, word)
+    await p.locator(`#my-cards-grid [data-id="${backCard}"] [data-field=pinyin]`).click(); await p.waitForTimeout(800)
+    const resetAgain = await p.evaluate(() => !!document.querySelector(".is-editing [data-ce=reset]"))
+    if (resetAgain) await p.click(".is-editing [data-ce=reset]")
+    await p.waitForTimeout(900)
+    await p.locator(`#my-cards-grid [data-id="${backCard}"] [data-field=pinyin]`).click(); await p.waitForTimeout(800)
+    const afterReset = await p.evaluate(() => ({ reset: !!document.querySelector(".is-editing [data-ce=reset]"), note: document.getElementById("ce-note")?.value ?? document.querySelector(".is-editing")?.textContent.includes("kept with the word") }))
+    await ctx.close()
+    check("deleting keeps a card's edits with its word; added again, they're back; Reset card shows on an edited card and puts back the dictionary's", resetShown && gone && back && resetAgain && !afterReset.reset && !!afterReset.note, JSON.stringify({ word, resetShown, gone, back, resetAgain, afterReset }))
 }
 // Saved cards that fail to open are a failure to load (said, nothing saved),
 // not a fresh start on the starter collections.

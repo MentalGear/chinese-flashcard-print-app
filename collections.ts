@@ -1,4 +1,5 @@
 import { chosenTopicCards, resetTopics, setupTopics, topicChosen } from "./topics-ui.ts"
+import { keepOwn, restoreOwn } from "./memory.ts"
 import { app } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { saveState } from "./persist.ts"
@@ -193,7 +194,7 @@ document
             }
             if (!Object.hasOwn(app.collections, name)) {
                 app.collections[name] = {
-                    cards: chosenTopicCards(),
+                    cards: chosenTopicCards().map((c: any) => (restoreOwn(app.memory, c), c)),
                     lastModified: Date.now(),
                     createdAt: Date.now(),
                 }
@@ -316,7 +317,10 @@ document
         const pending = collectionPendingDelete
         if (pending) {
             collectionPendingDelete = null
-            delete (pending.archived ? app.archivedCollections : app.collections)[pending.name]
+            const map = pending.archived ? app.archivedCollections : app.collections
+            // its cards' own work stays with their words (memory.ts keepOwn)
+            for (const c of map[pending.name]?.cards ?? []) keepOwn(app.memory, c)
+            delete map[pending.name]
 
             if (!pending.archived && app.currentCollection === pending.name) {
                 app.currentCollection = ""

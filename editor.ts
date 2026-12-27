@@ -1,11 +1,11 @@
 import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
 import { hskLabel } from "./hsk.ts"
 import { app, getMyCards } from "./state.ts"
-import { ICON_EYE, ICON_EYE_OFF, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings } from "./ui.ts"
-import { cardFace, cardMeanings, composeMeanings, editorLines, type Line } from "./meanings.ts"
+import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings } from "./ui.ts"
+import { cardFace, cardMeanings, composeMeanings, editorLines, newCardMeanings, type Line } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { confirmDialog, onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { memoryMeterHtml, redrawCard, renderMyCards } from "./render.ts"
 import { markForDelete, undoDelete } from "./pending-delete.ts"
 
@@ -287,10 +287,12 @@ const reveal = (html: string, extra = "") => `<div class="ce-reveal ${extra}"><d
 
 // The card's buttons: a pill on the card's bottom edge, over the gap below
 // (index.html, EDITOR), so they take no room and nothing below moves. When
-// the whole collection is edited, only Hide and Delete (Cancel and Save are
-// in the main bar).
+// the whole collection is edited, only Reset and Delete (Cancel and Save are
+// in the main bar). Reset shows only on a card that differs from the
+// dictionary (there is no Hide: Delete keeps a card's edits with its word,
+// and adding the word again brings them back; memory.ts keepOwn).
 const actionsHtml = (c: any) => `<div class="ce-actions ce-pill${app.editingCollection ? " ce-pill-compact" : ""}" role="toolbar" aria-label="Card actions">
-                <button type="button" class="btn btn-secondary ce-icon" data-ce="hide" title="${c.hidden ? "Show card" : "Hide card"}" aria-label="${c.hidden ? "Show card" : "Hide card"}">${c.hidden ? ICON_EYE : ICON_EYE_OFF}</button>
+                ${differsFromDictionary(c) ? `<button type="button" class="btn btn-secondary ce-icon" data-ce="reset" title="Reset card: the dictionary's pinyin and meanings (the note stays)" aria-label="Reset card to the dictionary's pinyin and meanings">${ICON_RESET}</button>` : ""}
                 <button type="button" class="btn btn-secondary ce-icon" data-ce="delete" title="Delete card" aria-label="Delete card">${ICON_TRASH}</button>
                 ${!c.notes ? `<button type="button" class="btn btn-secondary ce-add-note" data-ce="add-note">+ Note</button>` : ""}
                 ${app.editingCollection ? "" : `<span class="ce-pill-gap" aria-hidden="true"></span>
@@ -730,39 +732,43 @@ export function applyEdits(card: any, edits: CardEdits, base: CardEdits = untouc
     if (id) (window as any).removeCard(id)
 }
 
-// Hiding asks first (hidden cards leave the grid); showing doesn't.
-;(window as any).toggleCardHiddenInModal = () => {
-    const card = editingCard()
-    if (!card) return
-    const name = app.currentCollection
-    const setHidden = (hidden: boolean) => {
-        finishEditing(true, false)
-        animateCards(() => {
-            if (!Object.hasOwn(app.collections, name)) return
-            card.hidden = hidden
-            app.collections[name]!.lastModified = Date.now()
-            saveState()
-            if (app.currentCollection === name) renderMyCards()
-        })
-    }
-    if (card.hidden) return setHidden(false)
-    confirmDialog({
-        title: "Hide card?",
-        desc: `${card.simp} leaves the grid and isn't printed. You can show hidden cards again with the eye button at the top.`,
-        confirmLabel: "Hide card",
-        onConfirm: () => setHidden(true),
-    })
+/** A card whose pinyin or meanings are its own, not the dictionary's as
+ *  a new card would have them (the note doesn't count: the dictionary has
+ *  none). Unknown to the dictionary (not loaded, or not in it): no. */
+export function differsFromDictionary(c: any): boolean {
+    const entry = dictionaryEntryFor(c)
+    if (!entry) return false
+    if (c.customPinyin || c.customEnglish || Object.keys(c.definitionOverrides ?? {}).length) return true
+    if (!c.meaningLines) return false // never chose: as the dictionary drew it
+    return JSON.stringify(c.meaningLines) !== JSON.stringify(newCardMeanings(entry.definitions).meaningLines)
 }
-
-// While the whole collection is edited, Hide is immediate (the card stays,
-// faded, so it can be shown again in the same place).
-function toggleHiddenNow(id: string | undefined) {
+/** Reset card: the dictionary's pinyin and meanings again (the note stays;
+ *  each field's ↺ puts back just that one). */
+function resetCard(id: string | null | undefined) {
     const card = id ? getMyCards().find((c) => c.id === id) : null
-    if (!card) return
-    card.hidden = !card.hidden
-    app.collections[app.currentCollection]!.lastModified = Date.now()
-    saveState()
-    renderMyCards()
+    const entry = card && dictionaryEntryFor(card)
+    if (!card || !entry) return
+    const name = app.currentCollection
+    const apply = () => {
+        delete card.customPinyin
+        delete card.customEnglish
+        delete card.definitionOverrides
+        Object.assign(card, newCardMeanings(entry.definitions))
+        if (!card.ownMeanings?.length) delete card.ownMeanings
+        app.collections[name]!.lastModified = Date.now()
+        saveState()
+    }
+    if (app.editingCollection) {
+        apply()
+        renderMyCards()
+        return
+    }
+    finishEditing(true, false)
+    animateCards(() => {
+        if (!Object.hasOwn(app.collections, name)) return
+        apply()
+        if (app.currentCollection === name) renderMyCards()
+    })
 }
 
 // ↺ shows while a field's value differs from the original.
@@ -894,9 +900,8 @@ export function setupCardEditor() {
         const action = btn.dataset.ce
         if (action === "done") finishEditing(true)
         else if (action === "cancel") finishEditing(false)
-        else if (action === "hide") {
-            if (app.editingCollection) toggleHiddenNow(btn.closest<HTMLElement>("[data-id]")?.dataset.id)
-            else (window as any).toggleCardHiddenInModal()
+        else if (action === "reset") {
+            resetCard(app.editingCollection ? btn.closest<HTMLElement>("[data-id]")?.dataset.id : app.editingCardId)
         } else if (action === "delete") {
             const id = app.editingCollection ? btn.closest<HTMLElement>("[data-id]")?.dataset.id : app.editingCardId
             if (id) (window as any).removeCard(id)

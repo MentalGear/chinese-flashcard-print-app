@@ -7,6 +7,7 @@
 //
 // The waiting list is kept on this device (localStorage), not synced: the
 // deletion itself syncs, as any deletion does, once it is carried out.
+import { keepOwn } from "./memory.ts"
 import { app } from "./state.ts"
 import { saveState } from "./persist.ts"
 
@@ -34,8 +35,8 @@ function store() {
 }
 
 export const isPendingDelete = (id: string | undefined) => !!id && Object.hasOwn(pending, id)
-/** A card that counts: not hidden and not waiting to be deleted. */
-export const inUse = (c: any) => !!c && !c.hidden && !isPendingDelete(c.id)
+/** A card that counts: not waiting to be deleted. */
+export const inUse = (c: any) => !!c && !isPendingDelete(c.id)
 
 export function markForDelete(cardId: string, collection: string) {
     const col = app.collections[collection] ?? app.archivedCollections[collection]
@@ -63,6 +64,7 @@ export function applyPendingDeletes(): number {
         const h = holder(ref)
         const at = h ? h.col.cards.findIndex((c: any) => c.id === id) : -1
         if (h && at !== -1) {
+            keepOwn(app.memory, h.col.cards[at]) // its own work stays with the word
             h.col.cards.splice(at, 1)
             h.col.lastModified = Date.now()
             removed++
