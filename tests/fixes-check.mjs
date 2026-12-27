@@ -773,6 +773,10 @@ const quizCentre = await page.evaluate(() => {
     return { off: Math.round((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2), fits: st.scrollHeight <= st.clientHeight + 1 }
 })
 check("quiz: centred on the stage like a study card", quizCentre.fits && Math.abs(quizCentre.off) <= 6, JSON.stringify(quizCentre))
+// Study itself doesn't scroll while the quiz fits (the shut setup sheet,
+// waiting below its veil, once made it scroll by 24px at any size).
+const studyScroll = await page.evaluate(() => { const m = document.getElementById("study-modal"); return [m.scrollHeight, m.clientHeight] })
+check("quiz: Study doesn't scroll when everything fits", studyScroll[0] <= studyScroll[1], JSON.stringify(studyScroll))
 await page.evaluate(() => {
     window.__q = document.querySelector("#study-stage .quiz"); window.__log = []; const t0 = performance.now()
     const id = setInterval(() => {
