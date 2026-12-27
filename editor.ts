@@ -580,12 +580,17 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         }
         const field = focus && fieldFor(ed, focus)
         if (field) {
-            // The editor's own opening focus: it doesn't settle the editor
-            // (the "Add a meaning" line stays shut; see setupCardEditor).
-            openingFocus = true
-            field.focus({ preventScroll: true })
-            openingFocus = false
-            setCaret(field, Math.min(focus!.offset, fieldText(field).length))
+            const id = app.editingCardId
+            clearOfKeyboard(field, () => {
+                // closed or another card opened meanwhile: no focus
+                if (app.editingCardId !== id || !field.isConnected) return
+                // The editor's own opening focus: it doesn't settle the editor
+                // (the "Add a meaning" line stays shut; see setupCardEditor).
+                openingFocus = true
+                field.focus({ preventScroll: true })
+                openingFocus = false
+                setCaret(field, Math.min(focus!.offset, fieldText(field).length))
+            })
         } else if (window.matchMedia?.("(pointer: fine)").matches) {
             const pinyin = ed?.querySelector<HTMLElement>(".ce-pinyin")
             pinyin?.focus({ preventScroll: true })
@@ -593,6 +598,51 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
         }
         else ed?.focus({ preventScroll: true })
     }, 360)
+}
+
+// ── Room for the keyboard (touch) ───────────────────────────────────────────
+// Focusing a field brings up the on-screen keyboard over the lower part of
+// the screen, and a browser whose focused field ends up under it scrolls the
+// page while the keyboard is still growing: the page jumps. So, before the
+// focus, a field below the upper part of the screen is scrolled up to just
+// under the top bar, and focused once the scroll has ended. Near a page's end
+// there may be too little below to scroll that far: room is added under the
+// page for as long as the editor is open.
+const KEYBOARD_SAFE = 0.38 // of the screen's height, from the page's top: never covered
+function clearOfKeyboard(field: HTMLElement, then: () => void) {
+    const canvas = document.getElementById("main-canvas")
+    if (!canvas || window.matchMedia?.("(pointer: fine)").matches) return then()
+    const head = canvas.getBoundingClientRect().top
+    const screen = window.visualViewport?.height ?? innerHeight
+    const f = field.getBoundingClientRect()
+    if (f.bottom <= head + screen * KEYBOARD_SAFE) return then()
+    const by = f.top - head - 16
+    // (a spacer at the page's end: its height is exactly the scroll it adds,
+    // with some to spare: the editor settles a little shorter as the field
+    // takes focus, and a page scrolled to its very end would then follow)
+    const short = by - (canvas.scrollHeight - canvas.clientHeight - canvas.scrollTop)
+    if (short > 0) {
+        const room = document.createElement("div")
+        room.className = "keyboard-room"
+        room.setAttribute("aria-hidden", "true")
+        room.style.height = `${Math.ceil(short + screen / 4)}px`
+        canvas.append(room)
+    }
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    let done = false
+    const finish = () => {
+        if (done) return
+        done = true
+        canvas.removeEventListener("scrollend", finish)
+        then()
+    }
+    canvas.addEventListener("scrollend", finish)
+    setTimeout(finish, reduce ? 0 : 600) // no scrollend (older Safari), or nothing to scroll
+    canvas.scrollBy({ top: by, behavior: reduce ? "auto" : "smooth" })
+}
+/** The room added for the keyboard goes when the editor closes. */
+function dropKeyboardRoom() {
+    document.querySelectorAll("#main-canvas > .keyboard-room").forEach((r) => r.remove())
 }
 
 function fieldFor(ed: HTMLElement | null, f: FocusTarget): HTMLElement | null {
@@ -613,6 +663,7 @@ const closingTimers = new Map<string, ReturnType<typeof setTimeout>>()
 // opened). false only where the caller replaces the cards itself at once
 // (leaving the page, deleting or hiding the card, editing the collection).
 export function finishEditing(save: boolean, animate = true) {
+    dropKeyboardRoom()
     const ed = currentEditor()
     const edits = save && ed ? readEdits(ed) : null
     const id = app.editingCardId

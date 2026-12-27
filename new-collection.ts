@@ -57,16 +57,22 @@ function collectionsFor(q: string): { name: string; n: number; archived: boolean
 const tile = (attrs: string, title: string, sub: string, cls = "") =>
     `<button type="button" class="nc-tile${cls}" ${attrs}><b>${title}</b><span>${sub}</span></button>`
 
+// Where Add New is: the main bar is on top on a computer, at the bottom on a
+// phone (index.html BARS); CSS shows the words for the bar's place.
+const ADD_NEW_AT = `<strong>Add New</strong> <span class="nc-at-top">at the top right</span><span class="nc-at-bottom">in the bar at the bottom</span>.`
+const emptyHtml = (title: string, lead: string) =>
+    `<div class="nc-none"><p class="nc-none-title">${title}</p><p class="nc-none-hint">${lead} ${ADD_NEW_AT}</p></div>`
+
 function rowsHtml(): string {
     const q = typed()
     const found0 = collectionsFor(q)
-    const cols = !found0.length ? `<p class="nc-none">${q ? `No collection matches “${esc(q)}”: Add New makes it.` : "No collections yet."}</p>` : found0
+    const cols = !found0.length ? emptyHtml(q ? `No collection is called “${esc(q)}” yet` : "No collections yet", q ? "To make it, press" : "Type a name above, then press") : found0
         .map((c) => tile(`data-nc="${c.archived ? "archived" : "open"}" data-name="${esc(c.name)}"`, esc(c.name), `${c.n} ${c.n === 1 ? "card" : "cards"}${c.archived ? " · archived" : ""}`))
         .join("")
     const found = presetsFor(q)
     const presets = found.length
         ? found.map((t) => tile(`data-nc="preset" data-topic="${t.id}" aria-pressed="${preset?.id === t.id}"`, esc(t.title), `${span(t)} · ${t.cards.length} words`)).join("")
-        : `<p class="nc-none">No preset matches “${esc(q)}”.</p>`
+        : `<div class="nc-none"><p class="nc-none-title">No preset matches “${esc(q)}”</p></div>`
     return `<p class="nc-label" id="nc-cols">Existing Collections</p>
         <div class="nc-row" role="group" aria-labelledby="nc-cols">${cols}</div>
         <p class="nc-label" id="nc-presets">Presets</p>
