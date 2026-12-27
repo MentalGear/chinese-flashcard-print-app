@@ -12,6 +12,9 @@ export const app = {
     /** Name of the open collection, or "" on the start and archive pages. */
     currentCollection: "",
     currentView: "start" as "start" | "collection" | "archive" | "progress",
+    // The page being shown, set as soon as showView is called: its change
+    // waits inside a transition, and currentView changes only then.
+    nextView: "start" as "start" | "collection" | "archive" | "progress",
     searchTerm: "",
     currentFilterHsk: "all" as number | "all",
     /** Card being edited in place, if any. */
@@ -25,6 +28,7 @@ export const app = {
     /** What Study and Quiz draw from: the open collection, or every one. */
     studyScope: "collection" as "collection" | "all",
     studying: false, // Study (study.ts) covers the page it was opened from
+    creating: false, // New collection (new-collection.ts): the home page with its search
     /** Every card of the collection and its name are being edited. */
     editingCollection: false,
     /** Cards or list, on every page. */

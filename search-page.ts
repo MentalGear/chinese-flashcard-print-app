@@ -1,12 +1,13 @@
-// ── Adding cards: the collection page becomes the search ──────────────────
-// Add turns the page into a search instead of opening a dialog: the main bar
-// holds the search field, the HSK filter and Done, and the cards area shows
-// the words found, as the collection's own cards or rows. A word in the
-// collection is drawn as usual; one that isn't is drawn dashed, with Add on
-// its edge. Add puts it in the collection at once (it turns solid); every
-// word in the collection has Remove (red), which takes it out, and Add puts
-// back the same card, edits and all; Done, Escape or leaving the page ends
-// the search.
+// ── Adding cards: the collection in its edit mode, with a search ───────────
+// Add slides a search in above the collection's first row (the field and the
+// HSK filter, outside the grid so a redraw keeps the caret). The words found
+// come first, as the collection's own cards or rows: one in the collection
+// drawn as usual, one that isn't drawn dashed with Add on its edge. Then the
+// collection's other cards, a step back, each with Remove, as in edit mode.
+// Add and Remove happen at once; a card removed stays where it was, dashed,
+// with Add, which puts back the very card, edits and all. Done keeps it all;
+// Cancel undoes this session's adds and removes; Escape or leaving the page
+// is Done.
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import { esc } from "./ui.ts"
@@ -83,23 +84,54 @@ function resultHtml(e: any): string {
 
 const note = (title: string, text: string) => `<div class="search-empty sr-note-block"><p class="search-empty-title">${title}</p><p>${text}</p></div>`
 
-/** The cards area while searching (render.ts draws it in place of the cards). */
-export function searchPageHtml(): string {
-    if (!app.searchTerm.trim()) return note("Find words to add", "Search by English, pinyin or characters, then press Add on a word to put it in this collection.")
+// The words found (or what stands in for them), and which of the
+// collection's cards they showed.
+function foundHtml(): { html: string; ids: Set<string> } {
+    const ids = new Set<string>()
+    shown.clear()
+    if (!app.searchTerm.trim()) return { html: "", ids }
     const w = wanted()
     if (results?.key !== w.key) ask()
     if (!results) {
-        if (searchFailed) return note("The dictionary didn't load", "Check the connection, then search again.")
-        return note(dictionaryReady() ? "Searching…" : "Getting the dictionary…", "One moment.")
+        if (searchFailed) return { html: note("The dictionary didn't load", "Check the connection, then search again."), ids }
+        return { html: note(dictionaryReady() ? "Searching…" : "Getting the dictionary…", "One moment."), ids }
     }
-    const list = results.list
-    shown.clear()
-    if (!list.length) {
+    if (!results.list.length) {
         const where = app.currentFilterHsk === "all" ? "" : ` in HSK ${app.currentFilterHsk}`
-        return note(`No words found for “${esc(app.searchTerm.trim())}”${where}`, "Try English, pinyin without tones, or fewer letters.")
+        return { html: note(`No words found for “${esc(app.searchTerm.trim())}”${where}`, "Try English, pinyin without tones, or fewer letters."), ids }
     }
-    const rows = list.map(resultHtml).join("")
-    return listShown() ? `<div class="list-table sr-list">${rows}</div>` : rows
+    for (const e of results.list) {
+        const mine = inCollection(e)
+        if (mine) ids.add(mine.id)
+    }
+    return { html: results.list.map(resultHtml).join(""), ids }
+}
+// The collection's own cards, after the words found (those not among them),
+// each with Remove; one removed this session stays where it was, dashed,
+// with Add to put it back.
+function ownCardHtml(card: any, state: "in" | "ghost"): string {
+    const result: SearchResult = { state, key: `id:${card.id}`, own: true }
+    return listShown() ? cardListHtml(card, result) : cardHtml(card, "both", { result })
+}
+function ownHtml(found: Set<string>): string {
+    const live = getMyCards().filter((c: any) => inUse(c) && !found.has(c.id))
+    const here = new Set(getMyCards().map((c: any) => wordKey(c)))
+    const gone = [...removedHere.entries()].filter(([k, r]) => k.startsWith("id:") && !here.has(wordKey(r.card)))
+    // in the collection's order, the removed ones where they were
+    const all: { card: any; state: "in" | "ghost"; at: number }[] = [
+        ...live.map((c: any) => ({ card: c, state: "in" as const, at: getMyCards().indexOf(c) })),
+        ...gone.map(([, r]) => ({ card: r.card, state: "ghost" as const, at: r.at - 0.5 })),
+    ].sort((a, b) => a.at - b.at)
+    return all.map((x) => ownCardHtml(x.card, x.state)).join("")
+}
+
+/** The cards area while adding (render.ts draws it in place of the cards). */
+export function searchPageHtml(): string {
+    const found = foundHtml()
+    const own = ownHtml(found.ids)
+    const head = (t: string) => (found.html && own ? `<p class="sr-divider">${t}</p>` : "")
+    if (listShown()) return `${found.html ? `<div class="list-table sr-list">${found.html}</div>` : ""}${head("In this collection")}${own ? `<div class="list-table sr-list sr-own-list">${own}</div>` : ""}`
+    return `${found.html}${head("In this collection")}${own}`
 }
 
 // Only the one result changes after Add or Remove, so the others stay put
@@ -107,9 +139,16 @@ export function searchPageHtml(): string {
 function redrawResult(key: string, cls: string) {
     const old = document.querySelector<HTMLElement>(`#my-cards-grid [data-sr-key="${CSS.escape(key)}"]`)
     const e = shown.get(key)
-    if (!old || !e) return renderMyCards()
+    let html = ""
+    if (key.startsWith("id:")) {
+        const id = key.slice(3)
+        const live = getMyCards().find((c: any) => c.id === id)
+        const card = live ?? removedHere.get(key)?.card
+        if (card) html = ownCardHtml(card, live ? "in" : "ghost")
+    } else if (e) html = resultHtml(e)
+    if (!old || !html) return renderMyCards()
     const t = document.createElement("template")
-    t.innerHTML = resultHtml(e).trim()
+    t.innerHTML = html.trim()
     const next = t.content.firstElementChild as HTMLElement | null
     if (!next) return
     next.classList.add(cls)
@@ -123,18 +162,23 @@ function redrawResult(key: string, cls: string) {
 // Cards Remove took out during this search (key → the card and its place),
 // so Add puts back the very card, its edits and notes with it, where it was.
 const removedHere = new Map<string, { card: any; at: number }>()
+// The collection's cards as the search began, in their order: what Cancel
+// goes back to.
+let startCards: any[] = []
 function addWord(key: string) {
     const name = app.currentCollection
     const e = shown.get(key)
-    if (!name || !Object.hasOwn(app.collections, name) || !e || inCollection(e)) return
-    const col = app.collections[name]!
     const back = removedHere.get(key)
+    if (!name || !Object.hasOwn(app.collections, name)) return
+    // a word found (not in the collection), or one of its own cards removed
+    if (back ? getMyCards().some((c: any) => wordKey(c) === wordKey(back.card)) : !e || inCollection(e)) return
+    const col = app.collections[name]!
     if (back) {
         removedHere.delete(key)
         restoreOwn(app.memory, back.card) // (the same card: just no longer kept apart)
         col.cards.splice(Math.min(back.at, col.cards.length), 0, back.card)
     } else {
-        const card = cardFor(e)
+        const card = cardFor(e!)
         restoreOwn(app.memory, card) // what the word kept when it last left a collection
         col.cards = [card, ...col.cards]
         app.searchAdded.add(card.id)
@@ -146,7 +190,8 @@ function addWord(key: string) {
 function removeWord(key: string) {
     const name = app.currentCollection
     const e = shown.get(key)
-    const mine = e && inCollection(e)
+    // a word found that is in the collection, or one of its own cards
+    const mine = key.startsWith("id:") ? getMyCards().find((c: any) => c.id === key.slice(3)) : e && inCollection(e)
     if (!name || !mine || !Object.hasOwn(app.collections, name)) return
     const col = app.collections[name]!
     const at = col.cards.findIndex((c: any) => c.id === mine.id)
@@ -179,15 +224,53 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
         removedHere.clear()
+        startCards = [...getMyCards()]
         // A phone shows one card a screen but about seven rows: results are
         // rows there, whatever the collection shows (its switch says so).
         app.searchView = document.documentElement.dataset.vp === "narrow" ? "list" : null
+        showAddSearch(true)
         renderMyCards()
     }, "swap")
     // An entry of its own, so Back ends the search and stays on the
     // collection (without one, Back left the collection too).
     pushDialogEntry("add")
-    setTimeout(() => document.getElementById("search-page-input")?.focus(), 60)
+    setTimeout(() => document.getElementById("search-page-input")?.focus({ preventScroll: true }), 60)
+}
+/** The search above the first row: slides in (and out), empty each time. */
+function showAddSearch(on: boolean) {
+    const view = document.getElementById("collection-view")
+    const box = document.getElementById("add-search")
+    const input = document.getElementById("search-page-input") as HTMLInputElement | null
+    const hsk = document.getElementById("search-page-hsk") as HTMLSelectElement | null
+    if (on) {
+        if (input) input.value = ""
+        if (hsk) hsk.value = "all"
+    }
+    box?.toggleAttribute("inert", !on)
+    view?.classList.toggle("is-adding", on)
+    if (!on && box?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+}
+/** Cancel: this session's adds and removes undone, then the search ends. */
+;(window as any).cancelSearch = () => {
+    const name = app.currentCollection
+    if (!app.searching || !name || !Object.hasOwn(app.collections, name)) return endSearch()
+    const col = app.collections[name]!
+    const added = new Set(app.searchAdded)
+    if (added.size || removedHere.size) {
+        // back to the cards as the search began, in their order; any that
+        // came in meanwhile from elsewhere (another window) stay, after them
+        const now = new Map(col.cards.map((c: any) => [c.id, c]))
+        for (const c of col.cards) if (added.has(c.id)) keepOwn(app.memory, c) // what it had stays with the word
+        for (const c of startCards) if (!now.has(c.id)) restoreOwn(app.memory, c)
+        const before = new Set(startCards.map((c) => c.id))
+        col.cards = [...startCards.map((c) => now.get(c.id) ?? c), ...col.cards.filter((c: any) => !before.has(c.id) && !added.has(c.id))]
+        col.lastModified = Date.now()
+        saveState()
+    }
+    removedHere.clear()
+    startCards = []
+    app.searchAdded = new Set()
+    endSearch()
 }
 // The old name, from places that still say "open the add dialog".
 ;(window as any).openAddModal = () => (window as any).startSearch()
@@ -206,6 +289,7 @@ export function endSearch(animate = true) {
         app.searchView = null // the collection's own view again
         results = null
         asking = ""
+        showAddSearch(false)
         if (app.currentView === "collection") renderMyCards()
     }
     popDialogEntry("add") // its history entry, if it is still the current one

@@ -35,6 +35,15 @@ const check = (name, ok, extra = "") => {
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-proxy-server"] })
 const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true })
 const page = await context.newPage()
+// Safari's swipe back, played in Chrome: with window.__swipeNext set, the
+// next popstate reaches the app as one Safari marks as animated already.
+// Added before the app loads, so this listener runs ahead of the app's.
+await page.addInitScript(() => window.addEventListener("popstate", function swap(e) {
+    if (!window.__swipeNext || e.hasUAVisualTransition) return
+    window.__swipeNext = false
+    e.stopImmediatePropagation()
+    window.dispatchEvent(new PopStateEvent("popstate", { state: e.state, hasUAVisualTransition: true }))
+}))
 const errors = []
 const dialogs = []
 page.on("pageerror", (e) => errors.push(String(e)))
@@ -150,14 +159,17 @@ await page.evaluate(() => window.showStartView()); await page.waitForTimeout(400
 dialogs.length = 0
 await page.evaluate(() => window.newCollection())
 await page.waitForTimeout(200)
-const createOpen = await page.evaluate(() => document.getElementById("collection-name-modal").classList.contains("open"))
+// New collection is a mode of the home page, not a dialog: the search
+// field names it, and Create refuses a name an archived collection has.
+const createOpen = await page.evaluate(() => document.getElementById("start-view").classList.contains("is-creating"))
 if (createOpen) {
     await page.fill("#col-name-input", "Dup")
     await page.click("#btn-save-collection"); await page.waitForTimeout(300)
-    check("creating a name used by an archived collection is refused", dialogs.some((d) => d.includes("archived collection is already called")), dialogs.join(" | "))
-    await page.evaluate(() => window.closeCollectionNameModal())
+    const note = await page.textContent("#nc-note")
+    check("creating a name used by an archived collection is refused, in the page", note.includes("archived collection is called") && !dialogs.length, note + " | " + dialogs.join(" | "))
+    await page.evaluate(() => window.endNewCollection())
 } else {
-    check("new-collection dialog opened", false)
+    check("new-collection mode opened", false)
 }
 
 // 8. A history entry for a collection that is gone leads to the collections
@@ -540,6 +552,21 @@ await page.click("#btn-settings"); await page.waitForTimeout(900)
 const vtWithDialog = await page.evaluate(() => window.__vt.filter(Boolean).length)
 await page.keyboard.press("Escape"); await page.waitForTimeout(500)
 check("transitions: none while a dialog opens over the editor", vtWithDialog === 0, `${vtWithDialog} transition(s) with a dialog open`)
+
+// 32b. Safari's swipe back animates the page itself and says so on the
+// event (hasUAVisualTransition): the app then changes the view at once, with
+// no transition of its own on top. An ordinary Back still slides.
+await page.keyboard.press("Escape"); await page.waitForTimeout(400)
+const backTransitions = async (swipe) => {
+    await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
+    await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(700)
+    await page.evaluate((swipe) => { window.__vt = []; window.__swipeNext = swipe }, swipe)
+    await page.evaluate(() => history.back()); await page.waitForTimeout(800)
+    return page.evaluate(() => ({ vt: window.__vt.length, home: getComputedStyle(document.getElementById("start-view")).display !== "none" }))
+}
+const plainBack = await backTransitions(false), swipeBack = await backTransitions(true)
+check("iOS swipe back: no transition of the app's own; ordinary Back still has one", plainBack.home && swipeBack.home && plainBack.vt > 0 && swipeBack.vt === 0, JSON.stringify({ plainBack, swipeBack }))
+await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(700)
 
 // 33. ↺ sits beside its field (pinyin and meanings), in cards and in rows.
 const besideCheck = async () => page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-restorable")].map((row) => {
@@ -981,34 +1008,40 @@ await page.click(`[data-sr-key="${own.key}"] [data-sr=add]`); await page.waitFor
 const ownBack = await page.evaluate((k) => document.querySelector(`[data-sr-key="${CSS.escape(k)}"]`)?.className.match(/sr-(in|added|ghost)/)?.[1], own.key)
 check("search: a word already in the collection has a red Remove; Add puts back the same card", own.btn === "remove" && /rgb\(161, 57, 43\)/.test(own.bg) && ownOut.ghost && ownBack === "in", JSON.stringify({ own, ownOut, ownBack }))
 await page.keyboard.press("Escape"); await page.waitForTimeout(800)
-const ended = await page.evaluate(() => !document.getElementById("search-page-input") && !!document.querySelector("#my-cards-grid [data-action=edit-card]"))
+const ended = await page.evaluate(() => !document.getElementById("collection-view").classList.contains("is-adding") && document.getElementById("add-search").inert && !!document.querySelector("#my-cards-grid [data-action=edit-card]"))
 check("search in the page: own cards, dashed others, Add and Remove in place, Escape ends",
     opened.focus === "search-page-input" && !opened.dialog && s0.inCol.includes("一") && s0.ghosts > 0 &&
     s1.added === 1 && s1.ghosts === s0.ghosts - 1 && /1 added/.test(s1.done) && parseInt(s1.count) === parseInt(s0.count) + 1 && othersKept &&
     s2.added === 0 && s2.ghosts === s0.ghosts && parseInt(s2.count) === parseInt(s0.count) && ended,
     JSON.stringify({ opened, s0, s1, s2, othersKept, ended }))
 
-// New collection from a topic: the name suggests it, a level chip leaves
-// those words out, and Create makes the collection with the words chosen.
+// New collection: typing filters the Collections and Presets rows; a
+// preset asks the HSK range, then opens in Add mode with those words.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
 await page.click("#btn-new-collection"); await page.waitForTimeout(500)
-await page.fill("#col-name-input", "Doctor visit"); await page.waitForTimeout(300)
-const firstTopic = await page.evaluate(() => document.querySelector(".tp-topic")?.dataset.topic + ":" + document.querySelector(".tp-topic")?.classList.contains("is-suggested"))
-await page.click('[data-topic="doctor"]'); await page.waitForTimeout(300)
-const all = await page.evaluate(() => document.querySelectorAll(".tp-word input:checked").length)
-const lastChipN = parseInt(await page.locator(".tp-chip .tp-chip-n").last().textContent())
-await page.locator(".tp-chip").last().click(); await page.waitForTimeout(300)
-const chosen = await page.evaluate(() => document.querySelectorAll(".tp-word input:checked").length)
-await page.click("#btn-save-collection"); await page.waitForTimeout(150)
-// A new collection takes first place on the home page, at the top, ringed
-// for a moment so it is seen; then it opens with the words chosen.
-const placed = await page.evaluate(() => { const first = document.querySelector("#collections-grid [data-name]"); return { view: !document.getElementById("start-view").hidden && getComputedStyle(document.getElementById("start-view")).display !== "none", first: first?.dataset.name, ring: first?.classList.contains("is-just-made"), top: document.getElementById("main-canvas").scrollTop } })
+await page.fill("#col-name-input", "doctor"); await page.waitForTimeout(300)
+const rows = await page.evaluate(() => ({ create: document.querySelector(".bar #btn-save-collection")?.textContent.trim(), label: document.querySelector("#nc-cols")?.textContent, tile: !!document.querySelector('#new-rows [data-nc="create"]'), presets: [...document.querySelectorAll('#new-rows [data-nc="preset"]')].map((b) => b.dataset.topic), home: getComputedStyle(document.getElementById("collections-grid")).display }))
+await page.click('#new-rows [data-nc="preset"][data-topic="doctor"]'); await page.waitForTimeout(300)
+const all = parseInt((await page.textContent("#nc-create")).match(/\d+/)[0])
+const lastChipN = parseInt(await page.locator("#new-rows .tp-chip .tp-chip-n").last().textContent())
+await page.locator("#new-rows .tp-chip").last().click(); await page.waitForTimeout(300)
+const chosen = parseInt((await page.textContent("#nc-create")).match(/\d+/)[0])
+await page.click("#nc-create"); await page.waitForTimeout(1400)
+const made = await page.evaluate(() => ({ title: document.getElementById("collection-title-text")?.textContent, count: document.getElementById("card-count")?.textContent, adding: document.getElementById("collection-view").classList.contains("is-adding") }))
+check("new collection from a preset: filtered by name, levels, opens in Add with the words chosen", rows.create === "Add New" && rows.label === "Existing Collections" && !rows.tile && rows.presets.includes("doctor") && rows.home === "none" && chosen === all - lastChipN && made.adding && made.count.startsWith(chosen + " cards"), JSON.stringify({ rows, all, lastChipN, chosen, made }))
+// Cancel in Add mode on a just-made collection keeps it as made.
+await page.click("#search-page-cancel"); await page.waitForTimeout(600)
+const keptAfterCancel = await page.evaluate(() => ({ adding: document.getElementById("collection-view").classList.contains("is-adding"), count: document.getElementById("card-count")?.textContent }))
+check("Cancel leaves Add mode and keeps the collection's cards", !keptAfterCancel.adding && keptAfterCancel.count.startsWith(chosen + " cards"), JSON.stringify(keptAfterCancel))
+
+// An empty one: Enter creates it; it shows first on the home page, ringed.
+await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
+await page.click("#btn-new-collection"); await page.waitForTimeout(500)
+await page.fill("#col-name-input", "Doctor visit"); await page.press("#col-name-input", "Enter"); await page.waitForTimeout(150)
+const placed = await page.evaluate(() => { const first = document.querySelector("#collections-grid [data-name]"); return { first: first?.dataset.name, ring: first?.classList.contains("is-just-made"), top: document.getElementById("main-canvas").scrollTop, creating: document.getElementById("start-view").classList.contains("is-creating") } })
 await page.waitForTimeout(2200)
 const ringGone = await page.evaluate(() => !document.querySelector("#collections-grid .is-just-made"))
-check("a new collection shows first on the home page, at the top, ringed for a moment", placed.view && placed.first === "Doctor visit" && placed.ring && placed.top === 0 && ringGone, JSON.stringify({ placed, ringGone }))
-await page.evaluate(() => window.openCollection("Doctor visit")); await page.waitForTimeout(700)
-const made = await page.evaluate(() => [document.getElementById("collection-title-text")?.textContent, parseInt(document.getElementById("card-count")?.textContent ?? "0")])
-check("new collection from a topic: suggested by name, levels, words chosen", firstTopic === "doctor:true" && chosen === all - lastChipN && made[0] === "Doctor visit" && made[1] === chosen, JSON.stringify({ firstTopic, all, lastChipN, chosen, made }))
+check("a new collection shows first on the home page, at the top, ringed for a moment", placed.first === "Doctor visit" && placed.ring && placed.top === 0 && !placed.creating && ringGone, JSON.stringify({ placed, ringGone }))
 
 // Clicks: only a field starts editing (not the characters); the "…" chip
 // opens the rest of the meanings in place, and the editor keeps them open;
@@ -1153,9 +1186,9 @@ const ringSteps = await page.evaluate(() => new Promise((res) => {
 }))
 await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(600)
 await page.click("#btn-add-cards"); await page.waitForTimeout(500)
-const hsk = await page.evaluate(() => { const s = document.getElementById("search-page-hsk"), f = document.querySelector(".bar-search"); return { fits: s.scrollWidth <= s.clientWidth, h: Math.round(s.getBoundingClientRect().height), fieldH: Math.round(f.getBoundingClientRect().height) } })
+const hsk = await page.evaluate(() => { const s = document.getElementById("search-page-hsk"), f = document.querySelector("#add-search .add-search-field"); return { fits: s.scrollWidth <= s.clientWidth, h: Math.round(s.getBoundingClientRect().height), fieldH: Math.round(f.getBoundingClientRect().height) } })
 await page.click("#search-page-done"); await page.waitForTimeout(600)
-check("editing ring fades in; the HSK choice fits the bar", ringSteps.some((x) => x > 0.2 && x < 1.8) && ringSteps[ringSteps.length - 1] === 2 && hsk.fits && hsk.h === hsk.fieldH, JSON.stringify({ ringSteps: [...new Set(ringSteps.map((x) => Math.round(x * 10) / 10))], hsk }))
+check("editing ring fades in; the HSK choice fits beside the search field", ringSteps.some((x) => x > 0.2 && x < 1.8) && ringSteps[ringSteps.length - 1] === 2 && hsk.fits && hsk.h === hsk.fieldH, JSON.stringify({ ringSteps: [...new Set(ringSteps.map((x) => Math.round(x * 10) / 10))], hsk }))
 
 // Phone: the collection header's paper covers the gutters (cards scrolled
 // under it showed beside it), and an on-screen keyboard keeps the phone
@@ -2105,7 +2138,7 @@ check("holding a meaning on a phone opens the editor; the release ticks nothing 
     await p.evaluate(() => window.startSearch()); await p.waitForSelector("#search-page-input")
     await p.fill("#search-page-input", "tea"); await p.waitForTimeout(1500)
     await p.goBack(); await p.waitForTimeout(800)
-    const first = await p.evaluate(() => ({ searching: !!document.getElementById("search-page-input"), coll: document.getElementById("collection-view").style.display !== "none" }))
+    const first = await p.evaluate(() => ({ searching: document.getElementById("collection-view").classList.contains("is-adding"), coll: document.getElementById("collection-view").style.display !== "none" }))
     await p.goBack(); await p.waitForTimeout(800)
     const second = await p.evaluate(() => document.getElementById("start-view").style.display !== "none")
     await ctx.close()

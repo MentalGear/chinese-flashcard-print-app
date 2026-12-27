@@ -21,7 +21,7 @@ import { sayAttrs, scopeAttrs } from "./say-target.ts"
 // transitions, so their names never clash with the real card's.
 /** A word found while searching (search-page.ts): in the collection
  *  already, added during this search, or not in it (drawn dashed). */
-export type SearchResult = { state: "in" | "added" | "ghost"; key: string }
+export type SearchResult = { state: "in" | "added" | "ghost"; key: string; own?: boolean } // own: the collection's, after the words found
 // Its button, on the card's bottom edge like the editor's: Add on a word
 // not in the collection, Remove (red) on one in it, there before the search
 // or added during it, so every result says where it stands and toggles.
@@ -132,7 +132,7 @@ export function cardHtml(
         const deleting = !preview && isPendingDelete(c.id)
         const editing = !preview && !deleting && (c.id === app.editingCardId || app.editingCollection)
         return `
-        <div class="card-wrapper mode-both${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${preview ? "" : ` --vt-name: card-${cardId}`}">
+        <div class="card-wrapper mode-both${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}${result.own ? " sr-own" : ""}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${preview ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
@@ -140,7 +140,7 @@ export function cardHtml(
             ${deleting ? pendingDeleteHtml(c) : ""}
             ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined" ${scopeAttrs(c.simp)} ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
                 ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
-                <div lang="zh-Hans" class="big-char-ui" ${editable && !deleting ? sayAttrs(c.simp) : ""} style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+                <div lang="zh-Hans" class="big-char-ui" ${editable && !deleting ? sayAttrs(c.simp) : ""} style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))"><span class="hz-ink">${esc(c.simp)}</span></div>
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
@@ -326,7 +326,7 @@ export function memoryMeterHtml(c: any): string {
 // A search result as a list row: the same cells as the collection's rows.
 function resultRowHtml(c: any, r: SearchResult): string {
     return `
-    <div class="list-row cl-row sr-card sr-${r.state}" data-sr-key="${esc(r.key)}">
+    <div class="list-row cl-row sr-card sr-${r.state}${r.own ? " sr-own" : ""}" data-sr-key="${esc(r.key)}">
         <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
         <div class="cl-english">${formatEnglish(c, true)}</div>
@@ -438,7 +438,7 @@ export function cardCountText(): string {
     const total = raw.filter((c) => !isPendingDelete(c.id)).length
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
     if (app.showStruggling) return `${plural(raw.filter((c) => !isPendingDelete(c.id) && isStruggling(c)).length, "word", "words")} to work on`
-    return plural(total, "card", "cards")
+    return plural(total, "card", "cards") + (app.searching ? " · adding" : "")
 }
 
 // The page's head, drawn in the top bar (bars.ts): its way back (always on

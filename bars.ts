@@ -10,7 +10,7 @@ import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { pageHead, viewSwitchHtml } from "./render.ts"
-import { ICON_ARROW_LEFT, esc } from "./ui.ts"
+import { ICON_ARROW_LEFT } from "./ui.ts"
 import { addedCount } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
@@ -30,7 +30,6 @@ const ICON_STRUGGLE = svg(`<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>`)
 const ICON_CHART = svg(`<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`)
 // A tile with its strength bar under it (progress on each collection).
 const ICON_STRENGTH = svg(`<rect x="3" y="4" width="18" height="11" rx="2"/><path d="M3 19.5h10M15 19.5h2M19 19.5h2"/>`)
-const ICON_SEARCH = svg(`<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>`)
 const ICON_COPY = svg(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>`)
 
 interface Btn {
@@ -74,15 +73,12 @@ function hanziToggleHtml(): string {
 
 const settingsButton = () => button({ id: "btn-settings", label: "Settings", icon: ICON_GEAR, onclick: "window.toggleSettingsModal()", attrs: 'aria-haspopup="dialog"' })
 
-// While searching: the field, the HSK filter and Done.
+// While adding: Cancel and Done, as in edit mode (the search itself is in
+// the page, above the first row: search-page.ts).
 function searchBarHtml(): string {
     const n = addedCount()
-    const levels = ["all", 1, 2, 3, 4, 5, 6]
-        .map((l) => `<option value="${l}"${app.currentFilterHsk === l ? " selected" : ""}>${l === "all" ? "Any HSK" : `HSK ${l}`}</option>`)
-        .join("")
-    return `<label class="field bar-search"><span class="sr-only">Search words to add</span>${ICON_SEARCH}<input id="search-page-input" class="field-bare search-input" type="search" placeholder="Search words" title="English, pinyin or characters" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(app.searchTerm)}"></label>
-        <span class="bar-search-end"><select id="search-page-hsk" class="field search-hsk" aria-label="HSK level">${levels}</select>
-        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()" aria-label="${doneName(n)}" title="${doneName(n)}">${doneLabel(n)}</button></span>`
+    return `<button type="button" class="btn btn-secondary bar-btn" id="search-page-cancel" onclick="window.cancelSearch()" title="Undo what was added and removed">Cancel</button>
+        <button type="button" class="btn btn-primary bar-btn" id="search-page-done" onclick="window.endSearch()" aria-label="${doneName(n)}" title="${doneName(n)}">${doneLabel(n)}</button>`
 }
 // Done, with what was added as a badge on its corner: the button keeps its
 // width, so the count never takes room from the search field.
@@ -123,6 +119,10 @@ function mainActions(edit = "", back = ""): string {
         const any = Object.values(app.collections).some((c: any) => c.cards.length)
         const study = button({ id: "btn-quiz-all", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.quizAll()", title: studyTitle(studyPool("all"), "Study the words of every collection"), extra: quizAllBadge(), attrs: any ? "" : "disabled" })
         if (v === "progress") return back + study
+        // New collection open (new-collection.ts): Cancel leaves it
+        // New collection: Cancel, and the main action, Add New (an empty one by the typed name)
+        if (app.creating) return `<button type="button" class="btn btn-secondary bar-btn" id="btn-new-cancel" onclick="window.endNewCollection()">Cancel</button>`
+            + button({ id: "btn-save-collection", label: "Add New", icon: ICON_PLUS, kind: "create", onclick: "window.createNewCollection()" })
         return study + button({ id: "btn-new-collection", label: "New collection", icon: ICON_PLUS, kind: "create", onclick: "window.newCollection()" })
     }
     return back
@@ -236,7 +236,6 @@ export function renderBars() {
     if (!main || !start || !end || !barMain || !barSec || !menu || slots.some((s) => !s)) return
     const [navM, headM, navS, headS] = slots as [HTMLElement, HTMLElement, HTMLElement, HTMLElement]
     const searching = app.currentView === "collection" && app.searching
-    barMain.classList.toggle("is-search", searching)
     // One top bar: the page's way back, its title and its actions. On top
     // is the main bar, on a phone the secondary one (data-vp="narrow"), whose
     // own buttons then go in its ⋯ menu.
@@ -257,7 +256,7 @@ export function renderBars() {
     // Searching with the field already there: only Done's count changes, so
     // the field keeps its text, caret and keyboard.
     const done = document.getElementById("search-page-done")
-    if (searching && document.getElementById("search-page-input") && done) {
+    if (searching && done) {
         done.innerHTML = doneLabel(addedCount())
         done.setAttribute("aria-label", doneName(addedCount()))
         done.title = doneName(addedCount())

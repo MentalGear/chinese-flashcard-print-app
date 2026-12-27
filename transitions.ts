@@ -77,6 +77,19 @@ function markLift(lift: Set<string>) {
     }
 }
 
+// While the browser has already animated a navigation itself (Safari's
+// swipe back or forward: popstate's hasUAVisualTransition), the page's own
+// transition would play the move a second time: inside instantly(), every
+// change is made at once.
+let instant = 0
+export function instantly<T>(f: () => T): T {
+    instant++
+    try {
+        return f()
+    } finally {
+        instant--
+    }
+}
 export function runTransition(update: () => void, kind: TransitionKind, hero?: Hero) {
     const root = document.documentElement
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
@@ -85,7 +98,7 @@ export function runTransition(update: () => void, kind: TransitionKind, hero?: H
     // and going.
     const covered = anyOverlayOpen() || (app.studying && kind !== "study-in" && kind !== "study-out")
     const blocked = overlayFading() || (covered && kind !== "theme")
-    if (!(document as any).startViewTransition || reduce || blocked) {
+    if (!(document as any).startViewTransition || reduce || blocked || instant > 0) {
         update()
         return
     }
