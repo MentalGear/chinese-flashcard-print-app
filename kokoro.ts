@@ -56,7 +56,13 @@ function load() {
     engine ??= (async () => {
         const lib = new URL(__KOKORO__, location.href).href
         const [mod, table] = await Promise.all([import(/* @vite-ignore */ lib), fetch(__KOKORO_TABLE__).then((r) => r.json())])
-        const [tts] = await Promise.all([mod.KokoroTTS.from_pretrained(MODEL, { dtype: "fp16", device: "wasm" }), stageVoice()])
+        // 16-bit where the browser runs it, else the 8-bit model
+        const open = (dtype: string) => mod.KokoroTTS.from_pretrained(MODEL, { dtype, device: "wasm" })
+        const model = open("fp16").catch((err: unknown) => {
+            console.warn("Kokoro: the 16-bit model didn't open, trying the 8-bit one:", err)
+            return open("q8")
+        })
+        const [tts] = await Promise.all([model, stageVoice()])
         return { tts, table }
     })()
     engine.catch(() => (engine = null)) // a failed load can be tried again
@@ -114,7 +120,10 @@ export async function sayWithKokoro(word: string, pinyin: string, btn?: HTMLElem
         src.start()
     } catch (err) {
         console.warn("Kokoro couldn't say it:", err)
-        btn?.setAttribute("title", "Kokoro couldn't load. Check the connection and try again.")
+        // the reason, in the button's own words (read out, and shown on hover)
+        const why = `Kokoro couldn't load (${err instanceof Error ? err.message : String(err)}). Try again.`
+        btn?.setAttribute("title", why)
+        btn?.setAttribute("aria-label", why)
     } finally {
         btn?.classList.remove("is-loading")
         btn?.removeAttribute("aria-busy")
