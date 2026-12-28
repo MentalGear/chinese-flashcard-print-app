@@ -839,6 +839,15 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 :root .ce-defs .definition-item.ce-more { flex-wrap: wrap; row-gap: 0; }
 .ce-more-reveal { flex-basis: 100%; }
 .is-editing.is-open .ce-defs:not(.is-more) .ce-more-reveal { grid-template-rows: 0fr; opacity: 0; }
+/* Open from the first frame when the card's chip was open (the editor is
+   drawn with .is-more): they were on the card already, so they stay, rather
+   than wait shut for the editor's slide and grow back (the card shrank by
+   their height for a frame, then grew). Opened by the editor (revealHidden,
+   .is-more added with .is-open) they slide, with its other parts.
+   A card's editor only: a list row shows its meanings as one line of text,
+   which the row's editor lists a line each, so there they slide open with
+   the editor's other parts, as they always have. */
+.ui-card-combined.is-editing .ce-defs.is-more .ce-more-reveal { grid-template-rows: 1fr; opacity: 1; }
 .is-editing.is-open .ce-defs.is-more .ce-more-reveal { grid-template-rows: 1fr; opacity: 1; }
 /* A card that shows no chip: the editor's chip row (the meanings switched
    off) opens with the "Add a meaning" line, once the editor is settled, and
@@ -3031,13 +3040,13 @@ back already landscape */
             </div>
           </div>
         </div>
+        <div class="ap-group" data-size-group="print"></div>
         <div class="ap-group">
           <p class="ap-label">On the cards</p>
-          <label class="pd-check"><input type="checkbox" id="pd-notes" onchange="window.togglePrintNotes(this.checked)" aria-describedby="pd-notes-moot"> Your notes, on the back</label>
+          <label class="pd-check"><input type="checkbox" id="pd-notes" onchange="window.togglePrintNotes(this.checked)" aria-describedby="pd-notes-moot"> Add card notes</label>
           <p class="pd-moot" id="pd-notes-moot" hidden>None of these cards has a note.</p>
           <label class="pd-check"><input type="checkbox" id="pd-cuts" onchange="window.toggleCutLines(this.checked)"> Cut lines between cards</label>
         </div>
-        <div class="ap-group" data-size-group="print"></div>
       </div>
     </div>
     <div class="modal-footer pd-footer">

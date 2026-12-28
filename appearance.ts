@@ -11,7 +11,7 @@ import { cardHtml, rerenderCurrentView, updateToggles } from "./render.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
-import { copyFit, fitPrintArea } from "./print-fit.ts"
+import { fitBacks, fitPrintArea } from "./print-fit.ts"
 
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
@@ -508,7 +508,10 @@ export function renderPrintPreview() {
             `<span class="pp-card"><span class="ap-scale"><div class="print-${s} ${layout} ${orient}"><div class="print-card-outer">${cardHtml(card, s, { preview: true })}</div></div></span></span>`
         print.innerHTML = `<span class="pp-pair">${side("front")}${side("back")}</span>`
     }
-    draw(previewCard())
+    // (its note shown as the cards' would print: not when none of them has
+    // one, where "Add card notes" is off and can't be turned on)
+    const anyNote = getMyCards().some((c: any) => inUse(c) && String(c.notes ?? "").trim())
+    draw(anyNote ? SAMPLE_CARD : { ...SAMPLE_CARD, notes: "" })
     const carryOver = () =>
         print.querySelectorAll<HTMLElement>(".pp-card").forEach((c, i) => {
             const w = was[i]
@@ -518,9 +521,12 @@ export function renderPrintPreview() {
             const sc = c.querySelector<HTMLElement>(".ap-scale")
             if (sc) sc.style.transform = w.t
         })
-    // Words that reach the card's width stop growing there (index.html,
-    // --hz-card-w). If any card to print does, the preview shows the longest
-    // one, so what happens to it is in view, and says which ones.
+    // The preview is always the same sample card (several meanings and a
+    // note), so an option's effect is all that changes in it. What happens to
+    // the cards to print is said under it: words that reach the card's width
+    // stop growing there (index.html, --hz-card-w), and backs with more text
+    // than room print smaller or end early (print-fit.ts, measured on the
+    // print layout itself).
     const held = cardsAtCardWidth()
     // Backs with more text than room (print-fit.ts), measured on the print
     // layout itself. The preview shows the one most affected.
@@ -528,10 +534,6 @@ export function renderPrintPreview() {
     const byId = new Map(getMyCards().map((c: any) => [String(c.id), c]))
     const cut = fit.cut.map((id) => byId.get(id)).filter(Boolean)
     const smaller = fit.smaller.map((id) => byId.get(id)).filter(Boolean)
-    // None: the back with the least room left, so the preview shows the
-    // card that needs the most (not just the first).
-    const shown = cut[0] ?? held[0] ?? smaller[0] ?? (fit.fullest ? byId.get(fit.fullest) : undefined)
-    if (shown) draw(shown)
     carryOver()
     void print.offsetWidth // the old size is drawn before the new one is set
     const cap = document.getElementById("preview-print-caption")
@@ -554,14 +556,9 @@ export function renderPrintPreview() {
         note.innerHTML = parts.map((t) => `<span class="pp-fit-line">${t}</span>`).join(" ")
     }
     fitPrintPreview()
-    // The preview shows the back as it will print: the fit measured on the
-    // print area (the preview itself is drawn scaled and turned).
-    const measured = shown && document.querySelector<HTMLElement>(`#print-area .print-back .print-card-outer[data-card="${CSS.escape(String(shown.id))}"]`)
-    const back = print.querySelector<HTMLElement>(".print-back .print-card-outer")
-    if (back) {
-        if (measured) copyFit(measured, back)
-        else copyFit(document.createElement("div"), back)
-    }
+    // The sample's back fitted as a printed one would be (smaller text, or
+    // ending early, at large sizes), measured on the preview itself.
+    fitBacks(print)
 }
 // The cards to print whose hanzi are held at the card's width, longest first.
 // Measured in the preview card itself, so it follows the print CSS exactly.
@@ -602,7 +599,13 @@ export function fitScreenPreview() {
 }
 export function fitPrintPreview() {
     const print = document.getElementById("preview-print")
-    const room = (print?.parentElement?.clientWidth ?? 0) - 24
+    // The room inside the stage's padding (24px a side beside the options,
+    // 16px above them): clientWidth counts the padding, and less was taken
+    // off it, so in landscape (where the width, not the height, decides) the
+    // two cards reached into the padding and the stage scrolled sideways.
+    const box = print?.parentElement
+    const pad = box ? parseFloat(getComputedStyle(box).paddingLeft) + parseFloat(getComputedStyle(box).paddingRight) : 0
+    const room = (box?.clientWidth ?? 0) - pad
     if (!print || room <= 0) return
     const pxPerMm = 96 / 25.4
     const size = PRINT_SIZES[app.printSize]

@@ -2250,6 +2250,47 @@ for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, t
     await ctx.close()
     check(`New collection, no match (${width}px): says where Add New is`, text === `No collection is called “Trip to Xi'an” yet To make it, press Add New ${where}.`, text)
 }
+// A card with its "…" meanings open keeps them open as its editor opens:
+// it never shrinks by their height for a frame and grows back, and each
+// meaning stays where it was.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(1200)
+    const id = await p.evaluate(() => document.querySelector("#my-cards-grid .def-more-chip")?.closest("[data-id]")?.dataset.id)
+    await p.click(`#my-cards-grid [data-id="${id}"] .def-more-chip`); await p.waitForTimeout(700)
+    const r = await p.evaluate(async (id) => {
+        const card = () => document.querySelector(`#my-cards-grid [data-id="${id}"]`)
+        const rows = () => [...card().querySelectorAll(".definition-item:not(.def-more):not(.ce-more)")].map((e) => Math.round(e.getBoundingClientRect().top))
+        const start = Math.round(card().getBoundingClientRect().height), before = rows()
+        const heights = []; let on = true
+        const f = () => { heights.push(Math.round(card()?.getBoundingClientRect().height ?? 0)); if (on) requestAnimationFrame(f) }
+        window.openEditModal(id); requestAnimationFrame(f)
+        await new Promise((r) => setTimeout(r, 700)); on = false
+        return { start, min: Math.min(...heights), moved: ((after) => before.filter((t, i) => t !== after[i]).length)(rows()) } // (the editor adds its "Add a meaning" line after them)
+    }, id)
+    await ctx.close()
+    check("a card with its … meanings open: opening its editor doesn't shrink and regrow it, and no meaning moves", !!id && r.min >= r.start && r.moved === 0, JSON.stringify({ id, ...r }))
+}
+// Print: the preview is always the same sample card; the text sizes come
+// before the checkboxes; nothing in the dialog scrolls sideways, in either
+// orientation, at any width.
+for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [390, 844, true]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(1000)
+    await p.evaluate(() => window.openPrintDialog()); await p.waitForTimeout(700)
+    const r = {}
+    for (const o of ["portrait", "landscape"]) {
+        await p.evaluate((o) => window.togglePrintOrientation(o), o); await p.waitForTimeout(800)
+        r[o] = await p.evaluate(() => ({ word: document.querySelector("#preview-print .big-char")?.textContent, sideways: [...document.querySelectorAll("#print-modal, #print-modal *")].filter((e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(getComputedStyle(e).overflowX)).map((e) => e.className.toString().slice(0, 20)) }))
+    }
+    const layout = await p.evaluate(() => { const g = [...document.querySelectorAll("#print-modal .ap-controls > .ap-group")]; const n = document.querySelector("#pd-notes"); return { slidersFirst: g.findIndex((x) => x.dataset.sizeGroup === "print") < g.findIndex((x) => x.querySelector("#pd-notes")), label: n.parentElement.textContent.trim(), notesOffWhenUnusable: n.disabled && !n.checked, sampleNote: !!document.querySelector("#preview-print .print-back .card-sig:not([style*='none'])") } })
+    await ctx.close()
+    check(`print dialog (${width}px): sample card preview, sliders before the checkboxes, "Add card notes" (off when no card has a note), no sideways scroll`, r.portrait.word === "学习" && r.landscape.word === "学习" && !r.portrait.sideways.length && !r.landscape.sideways.length && layout.slidersFirst && layout.label === "Add card notes" && layout.notesOffWhenUnusable && !layout.sampleNote, JSON.stringify({ r, layout }))
+}
 // Navigation is a hierarchy: the way back goes up (Back itself when the page
 // below is the parent), so the history never grows by going in and out, the
 // system Back does what the on-screen one does, and a page opened by a link

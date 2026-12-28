@@ -134,24 +134,3 @@ export function fitPrintArea(): FitReport {
         if (!had) root.classList.remove("print-measuring")
     }
 }
-
-/** Gives a copy of a card's back (the print preview) the fit measured on the
- *  print area: the same text size, and the same areas ending early. */
-export function copyFit(from: HTMLElement, to: HTMLElement) {
-    const fit = from.style.getPropertyValue("--fit")
-    if (fit) to.style.setProperty("--fit", fit)
-    else to.style.removeProperty("--fit")
-    for (const el of to.querySelectorAll<HTMLElement>(".is-cut")) {
-        el.classList.remove("is-cut")
-        el.style.removeProperty("max-height")
-    }
-    for (const cut of from.querySelectorAll<HTMLElement>(".is-cut")) {
-        const cls = [...cut.classList].find((c) => c !== "is-cut")
-        if (!cls) continue
-        const i = [...from.getElementsByClassName(cls)].indexOf(cut)
-        const twin = to.getElementsByClassName(cls)[i] as HTMLElement | undefined
-        if (!twin) continue
-        twin.classList.add("is-cut")
-        twin.style.maxHeight = cut.style.maxHeight
-    }
-}
