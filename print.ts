@@ -107,7 +107,9 @@ export function updatePrintDialog() {
     document.querySelectorAll<HTMLElement>("[data-print-orientation]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.printOrientation === app.printOrientation)))
     const notes = document.getElementById("pd-notes") as HTMLInputElement | null
     const cuts = document.getElementById("pd-cuts") as HTMLInputElement | null
-    if (notes) notes.checked = app.includeNotesInPrint
+    // (switched off when no card has a note, below: then shown off too, not
+    // ticked and unusable; the saved choice is kept for cards that have notes)
+    if (notes) notes.checked = app.includeNotesInPrint && getMyCards().filter(inUse).some((c: any) => String(c.notes ?? "").trim())
     if (cuts) cuts.checked = app.showCutLines
     const printed = getMyCards().filter(inUse)
     const n = printed.length
