@@ -27,7 +27,7 @@ let inputTimer: ReturnType<typeof setTimeout> | undefined
 /** A word as a card: its main meanings on its face, chosen (so editing it
  *  later never brings in one that wasn't showing), and the dictionary's
  *  minor ones behind its "…" chip (meanings.ts newCardMeanings). */
-function cardFor(e: Entry): any {
+export function cardFor(e: Entry): any {
     const { ownMeanings, ...meanings } = newCardMeanings(e.definitions)
     return { id: crypto.randomUUID(), simp: e.simp, pinyin: e.pinyin, ...meanings, hsk: e.hsk, addedAt: Date.now() }
 }

@@ -77,3 +77,18 @@ export const openMeanings = new Set<string>()
 
 /** A speaker: say the word (study mode, cards). */
 export const ICON_SPEAKER = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`
+
+/** The ✕ at the end of a search field (index.html .field-clear): empties it,
+ *  tells its listeners (an input event, as typing would), and keeps the
+ *  keyboard there. */
+export function setupFieldClear() {
+    document.addEventListener("click", (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>(".field-clear")
+        const input = b?.closest(".field")?.querySelector<HTMLInputElement>("input")
+        if (!b || !input) return
+        e.preventDefault()
+        input.value = ""
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        input.focus({ preventScroll: true })
+    })
+}

@@ -1078,9 +1078,10 @@ const all = parseInt((await page.textContent("#nc-create")).match(/\d+/)[0])
 const lastChipN = parseInt(await page.locator("#new-rows .tp-chip .tp-chip-n").last().textContent())
 await page.locator("#new-rows .tp-chip").last().click(); await page.waitForTimeout(300)
 const chosen = parseInt((await page.textContent("#nc-create")).match(/\d+/)[0])
+const toggle = await page.evaluate(() => { const t = [...document.querySelectorAll("#new-rows .tp-chip")]; const last = t.at(-1); return { role: last.getAttribute("role"), lastOff: last.getAttribute("aria-checked") === "false", othersOn: t.slice(0, -1).every((x) => x.getAttribute("aria-checked") === "true"), tickOn: getComputedStyle(t[0].querySelector(".tp-box svg")).opacity === "1", tickOff: getComputedStyle(last.querySelector(".tp-box svg")).opacity === "0", createBelow: document.getElementById("nc-create").getBoundingClientRect().top > last.getBoundingClientRect().bottom } })
 await page.click("#nc-create"); await page.waitForTimeout(1400)
 const made = await page.evaluate(() => ({ title: document.getElementById("collection-title-text")?.textContent, count: document.getElementById("card-count")?.textContent, adding: document.getElementById("collection-view").classList.contains("is-adding") }))
-check("new collection from a preset: filtered by name, levels, opens in Add with the words chosen", rows.create === "Add New" && rows.label === "Existing Collections" && !rows.tile && rows.presets.includes("doctor") && rows.home === "none" && chosen === all - lastChipN && made.adding && made.count.startsWith(chosen + " cards"), JSON.stringify({ rows, all, lastChipN, chosen, made }))
+check("new collection from a preset: filtered by name, levels, opens in Add with the words chosen", rows.create === "Add New" && rows.label === "My Collections" && toggle.role === "checkbox" && toggle.lastOff && toggle.othersOn && toggle.tickOn && toggle.tickOff && toggle.createBelow && !rows.tile && rows.presets.includes("doctor") && rows.home === "none" && chosen === all - lastChipN && made.adding && made.count.startsWith(chosen + " cards"), JSON.stringify({ rows, toggle, all, lastChipN, chosen, made }))
 // Cancel in Add mode on a just-made collection keeps it as made.
 await page.click("#search-page-cancel"); await page.waitForTimeout(600)
 const keptAfterCancel = await page.evaluate(() => ({ adding: document.getElementById("collection-view").classList.contains("is-adding"), count: document.getElementById("card-count")?.textContent }))
@@ -2252,6 +2253,46 @@ for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, t
     const text = await p.evaluate(() => document.querySelector("#new-rows .nc-none")?.innerText.replace(/\s+/g, " ").trim())
     await ctx.close()
     check(`New collection, no match (${width}px): says where Add New is`, text === `No collection is called “Trip to Xi'an” yet To make it, press Add New ${where}.`, text)
+}
+// New collection: only the Example Collections (the HSK levels first) until
+// a name is typed, then My Collections slides in; the search's ✕ is there
+// only with text, a 44px target, and clears the field keeping the keyboard.
+// An HSK example makes that level's words and opens them in Add.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
+    await p.evaluate(() => window.newCollection()); await p.waitForSelector("#start-view.is-creating #col-name-input:not([inert] *)"); await p.waitForTimeout(500)
+    const state = () => p.evaluate(() => { const m = document.getElementById("nc-mine"), x = document.querySelector("#new-search .field-clear"), r = x.getBoundingClientRect(); return { mine: m.classList.contains("is-shown") && m.getBoundingClientRect().height > 20, mineGone: !m.classList.contains("is-shown") && m.getBoundingClientRect().height < 1, label: document.getElementById("nc-presets").textContent, first: [...document.querySelectorAll("#nc-examples-row [data-topic]")].slice(0, 6).map((b) => b.dataset.topic).join(","), clear: getComputedStyle(x).visibility === "visible" && r.width >= 44 && r.height >= 44 } })
+    const empty = await state()
+    await p.fill("#col-name-input", "Trip"); await p.waitForTimeout(500)
+    const typed = await state()
+    await p.click("#new-search .field-clear"); await p.waitForTimeout(500)
+    const cleared = { ...(await state()), value: await p.inputValue("#col-name-input"), focus: await p.evaluate(() => document.activeElement?.id) }
+    await p.click('[data-nc="preset"][data-topic="hsk1"]'); await p.waitForTimeout(400)
+    await p.click("#nc-create")
+    await p.waitForFunction(() => document.getElementById("collection-view")?.classList.contains("is-adding"), null, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(600)
+    const made = await p.evaluate(() => ({ title: document.getElementById("collection-title-text")?.textContent, count: document.getElementById("card-count")?.textContent }))
+    await ctx.close()
+    check("New collection: examples only (HSK first) until a name is typed, then My Collections; a big ✕ that clears; an HSK example makes its words", !empty.mine && empty.mineGone && empty.label === "Example Collections" && empty.first === "hsk1,hsk2,hsk3,hsk4,hsk5,hsk6" && !empty.clear && typed.mine && typed.clear && cleared.value === "" && cleared.mineGone && !cleared.clear && cleared.focus === "col-name-input" && made.title === "HSK 1" && /^150 cards/.test(made.count ?? ""), JSON.stringify({ empty, typed, cleared, made }))
+}
+// The largest example, HSK 6 (2,497 words): made and open in Add in a few
+// seconds, the page never frozen long (a card measured, then marked, made
+// the browser lay the page out once per card: 17 seconds).
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 } })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
+    await p.evaluate(() => window.newCollection()); await p.waitForSelector("#start-view.is-creating #col-name-input:not([inert] *)"); await p.waitForTimeout(400)
+    await p.click('[data-nc="preset"][data-topic="hsk6"]'); await p.waitForTimeout(300)
+    await p.evaluate(() => { window.__long = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: "longtask" }) })
+    const t0 = Date.now(); await p.click("#nc-create")
+    await p.waitForFunction(() => document.getElementById("collection-view")?.classList.contains("is-adding"), null, { timeout: 60000 }).catch(() => {})
+    const took = Date.now() - t0; await p.waitForTimeout(1000)
+    const r = await p.evaluate(() => ({ count: document.getElementById("card-count")?.textContent, worst: Math.max(0, ...window.__long) }))
+    await ctx.close()
+    check("HSK 6 example (2,497 words): made and in Add within seconds, no long freeze", /^2,?497 cards/.test(r.count ?? "") && took < 12000 && r.worst < 2500, JSON.stringify({ took, ...r }))
 }
 // A card with its "…" meanings open keeps them open as its editor opens:
 // it never shrinks by their height for a frame and grows back, and each
