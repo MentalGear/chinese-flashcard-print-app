@@ -4,13 +4,14 @@
 // dictionary-worker.js (scripts/build.ts).
 import raw from "chinese-lexicon/dictionary"
 import { getStatistics } from "chinese-lexicon/statistics"
-import { lookup, makeDict, pool, search } from "./dictionary-core.ts"
+import { levelWords, lookup, makeDict, pool, search } from "./dictionary-core.ts"
 
 export type Request =
     | { op: "ready" }
     | { op: "lookup"; words: { simp: string; pinyin: string }[] }
     | { op: "search"; term: string; hsk: number | "all"; limit: number }
     | { op: "pool"; simp: string; hsk?: number; n: number }
+    | { op: "level"; level: number }
 
 const dict = makeDict(raw as any[], (e) => getStatistics(e) as any)
 
@@ -26,6 +27,8 @@ const answer = (r: Request) => {
             return search(dict, r.term, r.hsk, r.limit).map((e) => ({ id: e.id, group: lookup(dict, e.simp, e.pinyin) }))
         case "pool":
             return pool(dict, r.simp, r.hsk, r.n)
+        case "level":
+            return levelWords(dict, r.level)
     }
 }
 

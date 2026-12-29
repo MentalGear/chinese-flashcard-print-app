@@ -108,3 +108,7 @@ export async function searchDictionary(term: string, hsk: number | "all", limit:
 
 /** Words for a quiz's wrong answers (dictionary-core.ts pool). */
 export const quizPool = (simp: string, hsk: number | undefined, n: number) => ask<Entry[]>({ op: "pool", simp, hsk, n })
+
+/** One HSK level's words, each in its common reading (dictionary-core.ts
+ *  levelWords): an example collection of that level (new-collection.ts). */
+export const hskLevelWords = (level: number) => ask<Entry[]>({ op: "level", level })

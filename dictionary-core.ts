@@ -3,13 +3,15 @@
 // parsed and searched off the page's main thread; the unit tests run it
 // directly. Nothing here touches the DOM.
 import { officialHsk } from "./hsk.ts"
+import { HSK_LEVELS } from "./hsk-words.ts"
+import { isMinorMeaning } from "./meanings.ts"
 
 /** An entry as the app uses it. `id` is the entry's place in this build of
  *  the dictionary: good for telling entries apart during a session, never
  *  stored (it changes when the dictionary does). */
 export type Entry = { id: number; simp: string; trad: string; pinyin: string; definitions: string[]; hsk?: number }
 type Raw = { simp: string; trad: string; pinyin: string; definitions: string[]; searchablePinyin?: string; pinyinTones?: string; [k: string]: any }
-type Stats = { hskLevel?: number; movieWordCount?: number } | undefined
+type Stats = { hskLevel?: number; movieWordCount?: number; pinyinFrequency?: number } | undefined
 
 export const spellingKey = (simp: string, pinyin: string) => `${simp}|${pinyin}`
 
@@ -17,6 +19,7 @@ export interface Dict {
     raw: Raw[]
     stats: Stats[]
     bySpelling: Map<string, number[]>
+    bySimp?: Map<string, number[]> // made the first time a level is asked for
 }
 
 export function makeDict(raw: Raw[], statsOf: (e: Raw) => Stats): Dict {
@@ -139,4 +142,33 @@ export function pool(d: Dict, simp: string, hsk: number | undefined, n: number):
         ;[out[k], out[j]] = [out[j]!, out[k]!]
     }
     return out.slice(0, n).map((i) => entryOf(d, i))
+}
+
+/** One HSK level's words (the official list, hsk-words.ts), in its order,
+ *  each as its common reading: as the topic lists choose (scripts/
+ *  make-topics.ts pick), a word before a name (lowercase pinyin), a real
+ *  meaning before a note ("variant of …"), the lowest level, and then the
+ *  reading heard most. (A few phrases on the lists, 打篮球, aren't entries.) */
+export function levelWords(d: Dict, level: number): Entry[] {
+    if (!d.bySimp) {
+        d.bySimp = new Map()
+        d.raw.forEach((e, i) => {
+            const list = d.bySimp!.get(e.simp)
+            if (list) list.push(i)
+            else d.bySimp!.set(e.simp, [i])
+        })
+    }
+    const words = (HSK_LEVELS[level - 1] ?? "").split(" ").filter(Boolean)
+    return words.flatMap((w) => {
+        const best = [...(d.bySimp!.get(w) ?? [])].sort(
+            (a, b) =>
+                Number(/^[A-Z]/.test(d.raw[a]!.pinyin)) - Number(/^[A-Z]/.test(d.raw[b]!.pinyin)) ||
+                Number(isMinorMeaning(d.raw[a]!.definitions[0] ?? "")) - Number(isMinorMeaning(d.raw[b]!.definitions[0] ?? "")) ||
+                (d.stats[a]?.hskLevel ?? 99) - (d.stats[b]?.hskLevel ?? 99) ||
+                // then the reading used more (要 yào before yāo; a word's own
+                // counts are the same for each of its readings)
+                (d.stats[b]?.pinyinFrequency ?? 0) - (d.stats[a]?.pinyinFrequency ?? 0),
+        )[0]
+        return best === undefined ? [] : [entryOf(d, best)]
+    })
 }

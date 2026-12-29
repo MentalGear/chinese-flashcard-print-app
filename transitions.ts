@@ -42,20 +42,25 @@ onOverlayOpen(() => running?.skipTransition?.())
 // The cards (and rows) that carry a transition name, and which of them the
 // page's edge cuts (or that were cut in the state before): marked .vt-cut,
 // which takes their name away (index.html).
+// Every card is measured first, then marked: a mark between two measures
+// made the browser lay the page out again for the next one, once a card
+// (a 2,497-card collection took 17 seconds to open Add).
 function markCut(cut: Set<string>) {
     const page = document.getElementById("main-canvas")?.getBoundingClientRect()
     if (!page) return
+    const named: [HTMLElement, string][] = []
     for (const el of document.querySelectorAll<HTMLElement>("#my-cards-grid :is(.card-wrapper, .cl-row, .cl-editor)")) {
         const name = el.style.getPropertyValue("--vt-name").trim()
         if (!name) continue
+        named.push([el, name])
         // its pill can reach past its edge; a hidden one has no box
         const r = el.getBoundingClientRect()
         if (!r.height) continue
         const pill = el.querySelector(".ce-pill")?.getBoundingClientRect()
         const top = Math.min(r.top, pill?.top ?? r.top), bottom = Math.max(r.bottom, pill?.height ? pill.bottom : r.bottom)
         if (top < page.top - 0.5 || bottom > page.bottom + 0.5) cut.add(name)
-        if (cut.has(name)) el.classList.add("vt-cut")
     }
+    for (const [el, name] of named) if (cut.has(name)) el.classList.add("vt-cut")
 }
 
 // A card with an edit bar, before or after the change, lifts above its
