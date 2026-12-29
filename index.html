@@ -1362,7 +1362,7 @@ dialog.overlay::backdrop { background: transparent; }
 .quiz-option::after { content: ""; margin-left: auto; transform: scale(.4); opacity: 0; transition: transform .25s var(--vt-ease, ease-out), opacity .2s; }
 .quiz-option:is(.is-right, .is-wrong)::after { transform: none; opacity: 1; }
 .quiz-option.is-right { animation: quiz-pop .3s var(--vt-ease, ease-out); }
-.quiz-option:hover { background: var(--card-hover-bg); border-color: var(--border); }
+.quiz-option:not([aria-disabled="true"]):hover { background: var(--card-hover-bg); border-color: var(--border); }
 .quiz-option.is-hanzi .quiz-text { font-family: var(--font-chinese), var(--font-head); font-size: 1.5rem; }
 /* Larger choices for a finger, and where a window is tall enough for them
    to fit with the question (a laptop window keeps the compact ones). */
@@ -1381,6 +1381,10 @@ dialog.overlay::backdrop { background: transparent; }
 .quiz-option.is-wrong { border-color: var(--danger-ink); background: color-mix(in srgb, var(--danger-ink) 10%, var(--card-bg)); animation: quiz-shake .3s; }
 .quiz-option.is-wrong::after { content: "✕"; margin-left: auto; color: var(--danger-ink); font-weight: 700; }
 .quiz-option[aria-disabled="true"] { cursor: default; }
+/* the right answer, after a wrong one, goes on as Next does (quiz.ts goesOn):
+   under the pointer its edge thickens, its colours stay */
+.quiz-option.goes-on { transition: background-color .2s, border-color .2s, opacity .25s, transform .12s ease-out, box-shadow .15s ease; }
+@media (hover: hover) { .quiz-option.goes-on:hover { box-shadow: 0 0 0 1px var(--focus); } }
 .quiz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Words to look at (render.ts wordRowsHtml): the list view's own rows. Their
    table is narrow where they sit (the quiz's end), so its container query

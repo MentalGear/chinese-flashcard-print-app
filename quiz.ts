@@ -206,7 +206,7 @@ function draw() {
             // characters, or pinyin with tones, are marked as such (screen
             // readers, glyph forms); a meaning is English
             const lang = cls ? ' lang="zh-Hans"' : item.kind === "tones" ? ' lang="zh-Latn-pinyin"' : ""
-            return `<button type="button" class="quiz-option${cls}${answered ? optionState(i) : ""}" data-quiz="pick" data-i="${i}" ${answered ? 'aria-disabled="true"' : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text"${lang}>${esc(o)}</span></button>`
+            return `<button type="button" class="quiz-option${cls}${answered ? optionState(i) + (goesOn(i) ? " goes-on" : "") : ""}" data-quiz="pick" data-i="${i}" ${answered ? answeredAttrs(i) : ""}><span class="quiz-key" aria-hidden="true">${i + 1}</span><span class="quiz-text"${lang}>${esc(o)}</span></button>`
         })
         .join("")
     stage.innerHTML = `<div class="quiz${answered ? " is-answered" : ""}">
@@ -269,6 +269,10 @@ function solutionHtml(): string {
 }
 /** Next shows after a wrong answer; a right one moves on by itself. */
 const nextShown = () => quiz!.chosen !== current().answer
+/** After a wrong answer the right one, now shown, is a way on too, as Next
+ *  is: the answer you'd look at is where you'd tap. The others are done. */
+const goesOn = (i: number) => nextShown() && i === current().answer
+const answeredAttrs = (i: number) => (goesOn(i) ? `title="Next" aria-description="Goes on to the next question"` : `aria-disabled="true"`)
 
 // Plain text: escaped where it goes into HTML, set as text in reveal().
 const liveText = () => (quiz!.chosen === current().answer ? "Right." : `Not quite: ${current().options[current().answer]!}.`)
@@ -278,7 +282,11 @@ function reveal() {
     root.classList.add("is-answered")
     root.querySelectorAll<HTMLElement>(".quiz-option").forEach((b, i) => {
         b.classList.add(optionState(i).trim())
-        b.setAttribute("aria-disabled", "true")
+        if (goesOn(i)) {
+            b.classList.add("goes-on")
+            b.title = "Next"
+            b.setAttribute("aria-description", "Goes on to the next question")
+        } else b.setAttribute("aria-disabled", "true")
     })
     const sol = root.querySelector<HTMLElement>(".quiz-solution")
     if (sol) {
@@ -389,7 +397,12 @@ document.getElementById("study-page")?.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-quiz]")
     if (!b) return
     const what = b.dataset.quiz
-    if (what === "pick") choose(Number(b.dataset.i))
+    if (what === "pick") {
+        const i = Number(b.dataset.i)
+        // the right answer, shown after a wrong one: Next
+        if (quiz.chosen !== null && quiz.at < quiz.questions.length && goesOn(i)) next()
+        else choose(i)
+    }
     else if (what === "next") next()
     else if (what === "speak") {
         const item = quiz.questions[quiz.at]

@@ -2025,11 +2025,14 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
         await p.waitForSelector(`#my-cards-grid [data-id="${id}"] .is-editing.is-open`, { timeout: 10000 }).catch(() => {})
         await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 }).catch(() => {})
         await p.waitForTimeout(200)
-        out.push(await card.evaluate((e, h0) => ({ open: !!e.querySelector(".is-editing.is-open"), offShown: e.querySelectorAll('[data-field=translation] > .ce-defs > .ce-def > .ce-def-check[aria-checked="false"]').length, settled: !!e.querySelector(".is-settled"), grew: +(e.getBoundingClientRect().height - h0 - (e.querySelector(".is-editing .ce-defs.is-more > .ce-more:not(.ce-more-late) .ce-more-reveal")?.getBoundingClientRect().height ?? 0)).toFixed(1) }), h0))
+        out.push(await card.evaluate((e, h0) => ({ open: !!e.querySelector(".is-editing.is-open"), offShown: e.querySelectorAll('[data-field=translation] > .ce-defs > .ce-def > .ce-def-check[aria-checked="false"]').length, settled: !!e.querySelector(".is-settled"), late: !!e.querySelector(".ce-more-late"), grew: +(e.getBoundingClientRect().height - h0 - (e.querySelector(".is-editing .ce-defs.is-more > .ce-more .ce-more-reveal")?.getBoundingClientRect().height ?? 0)).toFixed(1) }), h0))
         await p.keyboard.press("Escape"); await p.waitForTimeout(600)
     }
     await ctx.close()
-    // (besides the meanings behind the chip, which editing shows: not counted)
+    // (besides the meanings behind the chip, which editing shows: not counted,
+    // whether the word's dictionary entry was in when the editor opened or
+    // came a moment later (.ce-more-late, they slide in then), which depends
+    // on how busy the page is, not on the hold)
 check("holding a meaning on a phone opens the editor; the release ticks nothing off and grows nothing", out.every((r) => r.open && r.offShown === 0 && !r.settled && Math.abs(r.grew) < 0.5), JSON.stringify(out))
 }
 // A card saved with a meaning switched off and one changed (↺) enters edit
@@ -2290,6 +2293,31 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const layout = await p.evaluate(() => { const g = [...document.querySelectorAll("#print-modal .ap-controls > .ap-group")]; const n = document.querySelector("#pd-notes"); return { slidersFirst: g.findIndex((x) => x.dataset.sizeGroup === "print") < g.findIndex((x) => x.querySelector("#pd-notes")), label: n.parentElement.textContent.trim(), notesOffWhenUnusable: n.disabled && !n.checked, sampleNote: !!document.querySelector("#preview-print .print-back .card-sig:not([style*='none'])") } })
     await ctx.close()
     check(`print dialog (${width}px): sample card preview, sliders before the checkboxes, "Add card notes" (off when no card has a note), no sideways scroll`, r.portrait.word === "学习" && r.landscape.word === "学习" && !r.portrait.sideways.length && !r.landscape.sideways.length && layout.slidersFirst && layout.label === "Add card notes" && layout.notesOffWhenUnusable && !layout.sampleNote, JSON.stringify({ r, layout }))
+}
+// Quiz: after a wrong answer, the right one (shown) goes on as Next does;
+// the other options are done.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.evaluate(() => localStorage.setItem("chinese-cards-quiz-set-up", "1")); await p.goto(BASE)
+    await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(900)
+    await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy() }); await p.waitForSelector("#study-stage .quiz .quiz-option"); await p.waitForTimeout(500)
+    let r = null
+    for (let tries = 0; tries < 8 && !r; tries++) {
+        await p.locator("#study-stage .quiz-option").first().click(); await p.waitForTimeout(400)
+        if (await p.$("#study-stage .quiz-option.is-right.goes-on")) {
+            const before = await p.evaluate(() => ({ q: document.querySelector("#study-stage .quiz-prompt, #study-stage .quiz-q")?.textContent, opts: [...document.querySelectorAll("#study-stage .quiz-option")].map((b) => [b.classList.contains("goes-on"), b.getAttribute("aria-disabled")]) }))
+            await p.locator("#study-stage .quiz-option.is-wrong").click({ force: true }); await p.waitForTimeout(400)
+            const stillAnswered = await p.evaluate(() => !!document.querySelector("#study-stage .quiz.is-answered"))
+            await p.locator("#study-stage .quiz-option.goes-on").click(); await p.waitForTimeout(900)
+            const after = await p.evaluate(() => ({ answered: !!document.querySelector("#study-stage .quiz.is-answered"), options: document.querySelectorAll("#study-stage .quiz-option").length, goesOn: document.querySelectorAll("#study-stage .goes-on").length }))
+            r = { before, stillAnswered, after }
+        } else await p.waitForTimeout(3300) // right: it moves on by itself
+    }
+    await ctx.close()
+    const one = r && r.before.opts.filter(([g]) => g).length === 1 && r.before.opts.every(([g, d]) => g ? d === null : d === "true")
+    check("quiz: after a wrong answer, tapping the right one goes on as Next does; the others are done", !!one && r.stillAnswered && !r.after.answered && r.after.options > 0 && r.after.goesOn === 0, JSON.stringify(r))
 }
 // Navigation is a hierarchy: the way back goes up (Back itself when the page
 // below is the parent), so the history never grows by going in and out, the
