@@ -188,12 +188,11 @@ export function homeProgressHtml(now = new Date()): string {
     const p = progressData(now)
     if (!p.everStudied) return ""
     const today = p.days[p.days.length - 1]!.total
-    const { toStudy, due, dueToday } = studyOutlook(studyPool("all"), now)
-    const later = dueToday - due
+    const { toStudy } = studyOutlook(studyPool("all"), now)
     const stat = (n: number, label: string) => `<span class="hp-stat"><b>${n}</b> ${label}</span>`
     const w = p.words
     return `<button type="button" class="hp" onclick="window.showProgressView()" aria-label="Progress: ${p.streak} ${p.streak === 1 ? "day" : "days"} in a row, ${toStudy} to study, ${today} answered today. Open Progress">
-        <span class="hp-stats">${stat(p.streak, p.streak === 1 ? "day in a row" : "days in a row")}${stat(toStudy, "to study")}${later ? stat(later, "more later today") : ""}${stat(today, "answered today")}</span>
+        <span class="hp-stats">${stat(p.streak, p.streak === 1 ? "day in a row" : "days in a row")}${stat(toStudy, "to study")}${stat(today, "answered today")}</span>
         ${strengthBar(w, "hp-bar")}
         <span class="hp-foot"><span>${w.known} known · ${w.learning} learning · ${w.struggling} struggling · ${w.fresh} new</span><span class="hp-open">Progress ›</span></span>
     </button>`

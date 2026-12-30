@@ -41,12 +41,12 @@ test("forgotten twice after learning: struggling, even right after a review", ()
 })
 
 test("the forecast counts studied words due now, by tomorrow and within a week; new words are left out", () => {
-    answerCard(water, "again", at(0)) // due again within minutes
+    answerCard(water, "again", at(0)) // due again tomorrow (no steps of minutes)
     const teaDue = answerCard(tea, "easy", at(0)).getTime() // straight to review, days away
     const fresh = { id: "n", simp: "新", pinyin: "xīn" }
     // Three days before tea is due: water is due now, tea within the week.
     const f = dueForecast([water, tea, fresh], new Date(teaDue - 3 * 864e5))
     expect(f).toEqual({ dueNow: 1, tomorrow: 0, week: 1 })
-    // Twelve hours before: tea is due by tomorrow too.
-    expect(dueForecast([water, tea, fresh], new Date(teaDue - 12 * 36e5))).toEqual({ dueNow: 1, tomorrow: 1, week: 1 })
+    // A day before: tea is due by tomorrow too (by study day, not the hour).
+    expect(dueForecast([water, tea, fresh], new Date(teaDue - 24 * 36e5))).toEqual({ dueNow: 1, tomorrow: 1, week: 1 })
 })

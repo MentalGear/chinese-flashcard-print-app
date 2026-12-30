@@ -36,9 +36,11 @@ export function deviceId(): string {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0")
-/** The local day: month "YYYY-MM" and day "DD". */
+/** The local study day (from 04:00): month "YYYY-MM" and day "DD". */
 export function dayOf(d: Date): { month: string; day: string } {
-    return { month: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, day: pad(d.getDate()) }
+    // the study day (review.ts DAY_STARTS_AT): before 04:00 is still yesterday
+    const s = new Date(d.getTime() - 4 * 3600e3)
+    return { month: `${s.getFullYear()}-${pad(s.getMonth() + 1)}`, day: pad(s.getDate()) }
 }
 
 const count = (v: any) => (typeof v === "number" && isFinite(v) && v >= 0 ? Math.floor(v) : 0)
