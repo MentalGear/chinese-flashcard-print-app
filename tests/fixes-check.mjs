@@ -1822,7 +1822,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     check("phone chrome: 44px, quiet icon buttons in their surface's ink, switch boxed, speak 44px, … chip 24px", chrome.barH.every((h) => h === 44) && chrome.headH.every((h) => h === 44) && chrome.quiet && chrome.barInk && chrome.headInk && chrome.switchBoxed && chrome.speak.every((h) => h === 44) && !!chip && chip.up && chip.down && !chip.onPrev, JSON.stringify({ chrome, chip }))
 }
 // ── Design round 2 ──────────────────────────────────────────────────────────
-const r2Page = async ({ width = 1280, height = 800, list = false, mobile = false } = {}) => {
+const r2Page = async ({ width = 1024, height = 800, list = false, mobile = false } = {}) => {
     const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
     const p = await ctx.newPage()
     p.on("pageerror", (e) => errors.push("round 2: " + String(e)))
@@ -2482,6 +2482,22 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await ctx.close()
     check("three panes: sidebar with the collections and the open one marked; no way back, no bottom bar", shell.panes && shell.side[0] === "Home" && shell.side.includes("Greetings") && shell.side.slice(-3).join() === "Progress,Archive,Settings" && shell.current === "Greetings" && shell.arrow && !shell.back && shell.bottom === "none", JSON.stringify(shell))
     check("three panes: the card floats over the list (which never moves), level with the first row; a row brings its card; Esc closes it", tops[0] === tops[1] && picked.current === "true" && picked.inView && closed.hidden && closed.memVisible && JSON.stringify(open) === JSON.stringify(after), JSON.stringify({ tops, picked, closed, open: open[0], after: after[0] }))
+    // the search in the bar: two groups, an addition at once with Undo
+    const ctx2 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const q = await ctx2.newPage()
+    q.on("pageerror", (e) => errors.push("panes search: " + String(e)))
+    await q.goto(BASE); await q.waitForSelector(".collection-card"); await q.waitForTimeout(800)
+    await q.evaluate(() => window.openCollection("Greetings")); await q.waitForTimeout(800)
+    await q.keyboard.press("/"); await q.keyboard.type("xie"); await q.waitForSelector(".sr-row [data-sr=add]", { timeout: 30000 }); await q.waitForTimeout(400)
+    const found = await q.evaluate(() => ({ focused: document.activeElement?.id, heads: [...document.querySelectorAll(".sr-group-head h2")].map((h) => h.textContent), onList: document.querySelectorAll(".sr-onlist").length, adds: document.querySelectorAll(".sr-row [data-sr=add]").length, preview: !!document.querySelector("#ld-slider [data-sr=add]"), count: document.getElementById("card-count").textContent }))
+    await q.locator(".sr-row [data-sr=add]").first().click(); await q.waitForTimeout(800)
+    const added = await q.evaluate(() => ({ count: document.getElementById("card-count").textContent, onList: document.querySelectorAll(".sr-onlist").length, toast: document.querySelector("#toast.is-on")?.textContent }))
+    await q.click("[data-toast-undo]"); await q.waitForTimeout(800)
+    const undone = await q.evaluate(() => document.getElementById("card-count").textContent)
+    await q.keyboard.press("Escape"); await q.waitForTimeout(700)
+    const ended = await q.evaluate(() => ({ searching: !!document.querySelector(".sr-groups"), field: document.getElementById("bar-search-input").value }))
+    await ctx2.close()
+    check("three panes: search in the bar; In this list, then the dictionary; + Add at once, with Undo; Escape ends it", found.focused === "bar-search-input" && found.heads.join() === "In this list,Add from the dictionary" && found.onList >= 1 && found.adds > 3 && found.preview && added.count !== found.count && added.onList === found.onList + 1 && /Added .+ to Greetings/.test(added.toast ?? "") && undone === found.count && !ended.searching && ended.field === "", JSON.stringify({ found, added, undone, ended }))
     check("three panes: the collection's ⋯ menu", menu.join("|") === "Print or save as PDF|Export collection|Duplicate collection|Archive collection|Delete collection", JSON.stringify(menu))
 }
 

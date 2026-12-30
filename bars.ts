@@ -11,7 +11,7 @@ import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { pageHead, viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT } from "./ui.ts"
-import { addedCount } from "./search-page.ts"
+import { addedCount, barSearch } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
 import { allCards, dueForecast, isStruggling, nextDue, nextDueAfter, studyOutlook, studyPool } from "./review.ts"
@@ -123,7 +123,7 @@ export const viewButton = (inHeader = false) =>
  *  the way back, when it is the bottom one (a phone: under the thumb). */
 function mainActions(edit = "", back = ""): string {
     const v = app.currentView
-    if (v === "collection" && app.searching) return searchBarHtml()
+    if (v === "collection" && app.searching && !barSearch()) return searchBarHtml()
     if (v === "collection" && app.printSelectionMode)
         return (
             button({ label: "Cancel", onclick: "window.cancelPrintSelection()" }) +
@@ -136,12 +136,13 @@ function mainActions(edit = "", back = ""): string {
     if (v === "collection") {
         const studyBtn = button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() })
         const addBtn = button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" })
-        const use = studyBtn + addBtn
+        // wider than a phone, adding is the search in the bar
+        const use = barSearch() ? studyBtn : studyBtn + addBtn
         const tools =
             button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
             button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" })
         // Three panes: Edit list, the collection's ⋯ menu, Add, Study.
-        if (isPanes() && edit) return app.editingCollection ? edit + SEP + tools : viewButton() + edit + collMenuButton() + addBtn + studyBtn
+        if (isPanes() && edit) return app.editingCollection ? edit + SEP + tools : viewButton() + edit + collMenuButton() + studyBtn
         if (edit) return edit + SEP + actionFaces(app.editingCollection ? "edit" : "use", use, tools)
         return back + (app.editingCollection ? tools : use)
     }

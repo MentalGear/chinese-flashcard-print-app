@@ -290,6 +290,7 @@ export function endSearch(animate = true) {
         results = null
         asking = ""
         showAddSearch(false)
+        clearBarField()
         if (app.currentView === "collection") renderMyCards()
     }
     popDialogEntry("add") // its history entry, if it is still the current one
@@ -327,5 +328,219 @@ export function setupSearchPage() {
         if (e.key !== "Escape" || !app.searching || app.studying || e.defaultPrevented || document.querySelector(".overlay.open")) return
         e.preventDefault()
         endSearch()
+    })
+}
+
+// ── Three panes: the search in the top bar ────────────────────────────────
+// The field is always in the bar (index.html #bar-search). Typing searches;
+// the list area shows two groups: the collection's own words that match ("In
+// this list", each marked On list), then the dictionary's other words ("Add
+// from the dictionary", with + Add and the HSK levels to look in). A row
+// shows its word on the card floating over the list (list-detail.ts); a
+// dictionary word's card has "Add to <collection>". Adding is at once, with
+// Undo in a note at the bottom. Emptying the field, Escape or Back ends it.
+import { hskLabel, officialHsk } from "./hsk.ts"
+import { cardFace } from "./meanings.ts"
+import { readable } from "./pinyin.ts"
+import { showUndo } from "./toast.ts"
+
+/** The search is in the bar with the three panes; narrower screens keep Add
+ *  (its field slides in above the first row). */
+export const barSearch = () => document.documentElement.hasAttribute("data-panes")
+const LEVELS = [1, 2, 3, 4, 5, 6]
+const LEVELS_PREF = "cc-search-levels"
+function levels(): Set<number> {
+    try {
+        const v = JSON.parse(localStorage.getItem(LEVELS_PREF) || "null")
+        if (Array.isArray(v) && v.every((n) => LEVELS.includes(n))) return new Set(v)
+    } catch (err) { console.warn("Search levels unreadable:", err) }
+    return new Set(LEVELS)
+}
+/** A dictionary word passes the levels chosen: all six chosen, every word
+ *  (those on no list too); else only words on a chosen list. */
+function levelOk(e: any): boolean {
+    const on = levels()
+    if (on.size === LEVELS.length) return true
+    const n = officialHsk(e.simp)
+    return !!n && on.has(n)
+}
+let previewKey: string | null = null
+let previewPicked = false // chosen by the person, not the first result
+/** What the floating card shows while searching (a result's key). */
+export const searchPreview = () => previewKey
+
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f\u200b\s']/g, "").toLowerCase()
+function ownMatches(term: string): any[] {
+    const q = norm(term)
+    if (!q) return []
+    return getMyCards().filter((c: any) => inUse(c) && (c.simp.includes(term.trim()) || norm(readable(c.customPinyin || c.pinyin || "")).includes(q) || cardFace(c).face.some((m) => m.toLowerCase().includes(term.trim().toLowerCase()))))
+}
+function srRow(card: any, key: string, own: boolean, entry?: Entry): string {
+    const on = previewKey === key
+    const meanings = entry ? entry.definitions.slice(0, 4).join("; ") : cardFace(card).face.join("; ") || (card.customEnglish ?? "")
+    const status = own
+        ? `<span class="sr-onlist"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On list</span>`
+        : `<button type="button" class="sr-add" data-sr="add" data-key="${esc(key)}" aria-label="Add ${esc(card.simp)} to ${esc(app.currentCollection ?? "")}">+ Add</button>`
+    return `<div class="list-row ld-row sr-row" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}">
+        <div lang="zh-Hans" class="ld-hanzi">${esc(card.simp)}</div>
+        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(card.customPinyin || card.pinyin || ""))}</span><span class="ld-level">${hskLabel(card) || "No level"}</span></div>
+        <div class="sr-status">${status}</div>
+        <div class="ld-mean">${esc(meanings)}</div>
+    </div>`
+}
+const levelBoxes = () => {
+    const on = levels()
+    return `<span class="sr-levels" role="group" aria-label="Look in HSK levels">${LEVELS.map((n) => `<label class="sr-level"><input type="checkbox" data-sr-level="${n}"${on.has(n) ? " checked" : ""}><span class="sr-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>HSK ${n}</label>`).join("")}</span>`
+}
+/** The list area while searching in the bar, and the card to float over it. */
+export function searchPanesHtml(): { list: string; card: string } {
+    shown.clear()
+    const term = app.searchTerm.trim()
+    const own = ownMatches(term)
+    const ownKeys = new Set(own.map((c: any) => `id:${c.id}`))
+    let dict = ""
+    const w = wanted()
+    if (term) {
+        if (results?.key !== w.key) ask()
+        if (!results) dict = note(searchFailed ? "The dictionary didn't load" : dictionaryReady() ? "Searching…" : "Getting the dictionary…", searchFailed ? "Check the connection, then search again." : "One moment.")
+        else {
+            const others = results.list.filter((e) => !inCollection(e) && levelOk(e))
+            for (const e of others) shown.set(keyOf(e), e)
+            dict = others.length
+                ? others.map((e) => srRow({ ...cardFor(e), id: `sr-${keyOf(e)}` }, keyOf(e), false, e)).join("")
+                : note(`No other words found for “${esc(term)}”`, levels().size < LEVELS.length ? "Try more HSK levels, or English, or pinyin without tones." : "Try English, pinyin without tones, or fewer letters.")
+        }
+    }
+    for (const c of own) shown.set(`id:${c.id}`, c)
+    // the card shown: the one picked, else the first result
+    const keys = [...ownKeys, ...[...shown.keys()].filter((k) => !ownKeys.has(k))]
+    // until one is picked: the first dictionary word (what there is to add), else the first of the list's own
+    if (!previewKey || !shown.has(previewKey) || !previewPicked) previewKey = keys.find((k) => !k.startsWith("id:")) ?? keys[0] ?? null
+    const head = (t: string, extra = "") => `<div class="sr-group-head"><h2>${t}</h2>${extra}</div>`
+    const list = `<div class="sr-groups">
+        ${own.length ? head("In this list") + `<div class="ld-rows">${own.map((c: any) => srRow(c, `id:${c.id}`, true)).join("")}</div>` : ""}
+        ${head("Add from the dictionary", levelBoxes())}<div class="ld-rows">${dict}</div>
+    </div>`
+    return { list, card: previewCardHtml() }
+}
+function previewCardHtml(): string {
+    if (!previewKey) return ""
+    const e = shown.get(previewKey)
+    if (!e) return ""
+    const own = previewKey.startsWith("id:")
+    const card = own ? e : { ...cardFor(e), id: `sr-${previewKey}` }
+    // (its actions go on its bottom edge: list-detail.ts addFooters)
+    return cardHtml(card, "both", { preview: !own })
+}
+/** A dictionary word added from the bar's search: at once, with Undo. */
+function addFromBar(key: string) {
+    const e = shown.get(key)
+    const name = app.currentCollection
+    if (!e || key.startsWith("id:") || !name || !Object.hasOwn(app.collections, name) || inCollection(e)) return
+    const col = app.collections[name]!
+    const card = cardFor(e)
+    restoreOwn(app.memory, card)
+    col.cards = [card, ...col.cards]
+    col.lastModified = Date.now()
+    saveState()
+    previewKey = `id:${card.id}`
+    previewPicked = true
+    runTransition(() => renderMyCards(), "cards")
+    showUndo(`Added ${card.simp} to ${name}`, () => {
+        const c = app.collections[name]
+        if (!c) return
+        const at = c.cards.findIndex((x: any) => x.id === card.id)
+        if (at === -1) return
+        c.cards.splice(at, 1)
+        keepOwn(app.memory, card)
+        c.lastModified = Date.now()
+        saveState()
+        runTransition(() => renderMyCards(), "cards")
+    })
+}
+/** Starts the bar's search quietly: the field keeps its focus and caret. */
+function startBarSearch() {
+    if (!app.currentCollection || app.searching) return
+    loadDictionary().catch(() => {})
+    ensureEntriesFor(getMyCards()).catch((err) => console.warn("Dictionary lookup failed:", err))
+    results = null
+    searchFailed = false
+    previewKey = null
+    app.searching = true
+    app.searchTerm = ""
+    app.currentFilterHsk = "all"
+    app.searchAdded = new Set()
+    removedHere.clear()
+    startCards = [...getMyCards()]
+    app.searchView = null
+    pushDialogEntry("add")
+}
+/** Empties the bar's field (the search ended some other way). */
+export function clearBarField() {
+    const f = document.getElementById("bar-search-input") as HTMLInputElement | null
+    if (f && f.value) f.value = ""
+    previewKey = null
+}
+export function setupBarSearch() {
+    const field = () => document.getElementById("bar-search-input") as HTMLInputElement | null
+    document.addEventListener("input", (e) => {
+        if ((e.target as HTMLElement).id !== "bar-search-input") return
+        const value = (e.target as HTMLInputElement).value
+        clearTimeout(inputTimer)
+        if (!value.trim()) {
+            if (app.searching) endSearch()
+            return
+        }
+        if (!app.searching) startBarSearch()
+        inputTimer = setTimeout(() => {
+            app.searchTerm = value
+            previewKey = null
+            previewPicked = false
+            renderMyCards()
+        }, SEARCH_DELAY_MS)
+    })
+    document.addEventListener("change", (e) => {
+        const t = e.target as HTMLInputElement
+        const n = Number(t.dataset?.srLevel)
+        if (!n) return
+        const on = levels()
+        if (t.checked) on.add(n)
+        else if (on.size > 1) on.delete(n)
+        else t.checked = true // one level stays on
+        try { localStorage.setItem(LEVELS_PREF, JSON.stringify([...on].sort())) } catch (err) { console.warn("Search levels not saved:", err) }
+        renderMyCards()
+    })
+    // a result row shows its word on the card; + Add adds it
+    document.addEventListener("click", (e) => {
+        if (!app.searching || !barSearch()) return
+        const t = e.target as HTMLElement
+        const add = t.closest<HTMLElement>("[data-sr='add']")
+        if (add) {
+            e.stopImmediatePropagation()
+            return addFromBar(add.dataset.key || "")
+        }
+        const row = t.closest<HTMLElement>("[data-sr-pick]")
+        if (row?.dataset.srPick && row.dataset.srPick !== previewKey) {
+            previewKey = row.dataset.srPick
+            previewPicked = true
+            renderMyCards()
+        }
+    }, true)
+    // "/" goes to the field, from anywhere but another field
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || !barSearch() || app.currentView !== "collection") return
+        const a = document.activeElement as HTMLElement | null
+        if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return
+        if (document.querySelector(".overlay.open")) return
+        e.preventDefault()
+        field()?.focus()
+    })
+    // Escape in the field empties it and ends the search
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || (e.target as HTMLElement).id !== "bar-search-input") return
+        e.preventDefault()
+        clearBarField()
+        if (app.searching) endSearch()
+        field()?.blur()
     })
 }

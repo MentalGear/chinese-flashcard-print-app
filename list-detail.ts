@@ -111,8 +111,10 @@ function scrollToPicked(smooth: boolean) {
 }
 
 /** After the list has been drawn: the slider on the picked card, its row marked. */
+/** The card floats over the results of the bar's search too (search-page.ts). */
+const detailShown = () => listDetailShown() || (app.searching && document.documentElement.hasAttribute("data-panes"))
 export function afterListDetail() {
-    if (!listDetailShown()) return closePage(false)
+    if (!detailShown()) return closePage(false)
     addFooters()
     markPicked(false)
     scrollToPicked(false)
@@ -126,6 +128,9 @@ function addFooters() {
         const card = w.querySelector<HTMLElement>(".card")
         if (!card || card.querySelector(":scope > .ld-foot")) return
         const id = esc(w.dataset.id ?? "")
+        // a dictionary word, previewed while searching: Add to the collection
+        if (id.startsWith("sr-"))
+            return card.insertAdjacentHTML("beforeend", `<div class="ld-foot"><button type="button" class="btn btn-primary" data-sr="add" data-key="${id.slice(3)}">+ Add to ${esc(app.currentCollection ?? "")}</button></div>`)
         card.insertAdjacentHTML(
             "beforeend",
             `<div class="ld-foot"><button type="button" class="btn btn-secondary ld-foot-edit" data-ld="edit" data-for="${id}">${ICON_EDIT}<span>Edit word</span></button><button type="button" class="btn-link ld-remove" data-ld="remove" data-for="${id}">Remove from list</button></div>`,
@@ -143,7 +148,7 @@ function setPaneClosed(closed: boolean) {
     runTransition(apply, "swap")
     if (!closed) scrollToPicked(false)
 }
-export const cardPaneOpen = () => panes() && listDetailShown() && !paneClosed
+export const cardPaneOpen = () => panes() && detailShown() && !paneClosed
 
 export function pickWord(id: string) {
     picked = id

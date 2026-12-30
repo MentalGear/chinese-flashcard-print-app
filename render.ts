@@ -3,7 +3,7 @@ import { collectionProgressHtml, homeProgressHtml } from "./progress.ts"
 import { readable } from "./pinyin.ts"
 import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
-import { searchPageHtml } from "./search-page.ts"
+import { barSearch, searchPageHtml, searchPanesHtml } from "./search-page.ts"
 import { renderBars, viewButton } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
@@ -513,7 +513,7 @@ export function cardCountText(): string {
     const total = raw.filter((c) => !isPendingDelete(c.id)).length
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
     if (app.showStruggling) return `${plural(raw.filter((c) => !isPendingDelete(c.id) && isStruggling(c)).length, "word", "words")} to work on`
-    return plural(total, "card", "cards") + (app.searching ? " · adding" : "")
+    return plural(total, "card", "cards") + (app.searching && !barSearch() ? " · adding" : "")
 }
 
 // The page's head, drawn in the top bar (bars.ts): its way back (always on
@@ -566,6 +566,13 @@ function drawMyCards() {
     if (!grid) return
     // Searching for words to add: the results take the cards' place.
     if (app.searching) {
+        // Wider than a phone: the bar's search, its card floating over the results.
+        if (barSearch()) {
+            const { list, card } = searchPanesHtml()
+            grid.innerHTML = listDetailHtml([], list, card)
+            afterListDetail()
+            return
+        }
         grid.innerHTML = searchPageHtml()
         return
     }

@@ -23,7 +23,7 @@ import { leaveStudy } from "./study.ts"
 import { setStudyMode } from "./study-prefs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
-import { endSearch, setupSearchPage } from "./search-page.ts"
+import { endSearch, setupSearchPage, setupBarSearch } from "./search-page.ts"
 import { setupUpdates } from "./update.ts"
 import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
@@ -505,6 +505,7 @@ export function setupEventListeners() {
     setupHoldToEdit()
     setupThemePicker()
     setupSearchPage()
+    setupBarSearch()
     setupUpdates()
     setupSayTargets()
     setupNewCollection()
