@@ -365,6 +365,41 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 }
 /* A collection's page is the list's ground, from the bar down. */
 :root[data-panes] body:has(#collection-view:not([style*="none"])) .canvas { background: var(--list-ground); }
+.side-study, .side-custom { display: flex; align-items: center; gap: 10px; width: 100%; border-radius: var(--radius); font: inherit; text-align: left; cursor: pointer; }
+.side-study { height: 44px; padding: 0 12px 0 14px; border: 0; background: var(--study-fill); color: var(--on-study); font-size: .94rem; font-weight: 700; }
+.side-study > span:first-of-type, .side-custom > span { flex: 1; }
+.side-badge { min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; background: var(--on-study); color: var(--study-fill); font-size: .82rem; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.side-custom { height: 40px; margin-top: 4px; padding: 0 14px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: .94rem; font-weight: 600; }
+.side-study:hover { filter: brightness(1.06); }
+.side-custom:hover { background: var(--fill-subtle-hover); }
+.side-study:focus-visible, .side-custom:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.side-note { margin: 4px 2px 0; font-size: .75rem; color: var(--label); }
+/* Custom Study (custom-study.ts) */
+.cs-dialog { margin: auto; max-height: calc(100dvh - 32px); overflow: auto; width: min(560px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 0; border-radius: 14px; background: var(--card-bg); color: var(--ink); box-shadow: var(--el-over); }
+.cs-dialog::backdrop { background: var(--overlay); }
+.cs-dialog[open] { display: flex; flex-direction: column; gap: 16px; }
+.cs-head { display: flex; align-items: center; justify-content: space-between; }
+.cs-head h2 { font: 700 1.35rem var(--font-head); }
+.cs-close { width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.cs-lead { font-size: .94rem; color: var(--secondary); }
+.cs-opts { display: flex; flex-direction: column; gap: 8px; }
+.cs-opt { position: relative; display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 10px; cursor: pointer; background: color-mix(in srgb, var(--bg) 50%, var(--card-bg)); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.cs-opt:has(input:checked) { background: var(--wash); box-shadow: inset 0 0 0 2px var(--action); }
+.cs-opt:has(input:disabled) { opacity: .5; cursor: default; }
+.cs-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cs-dot { margin-top: 2px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--border); }
+.cs-opt input:checked + .cs-dot { box-shadow: inset 0 0 0 2px var(--action), inset 0 0 0 5px var(--card-bg); background: var(--action); }
+.cs-opt input:focus-visible + .cs-dot { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cs-text { display: flex; flex-direction: column; gap: 2px; }
+.cs-text b { font-size: 1rem; }
+.cs-text span, .cs-n { font-size: .82rem; color: var(--secondary); }
+.cs-n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cs-from { display: flex; align-items: baseline; gap: 16px; }
+.cs-from > span { font: 600 .82rem var(--font-body); color: var(--label); }
+.cs-from > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.cs-chip { height: 34px; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--card-bg); color: var(--ink); font: 600 .875rem var(--font-body); cursor: pointer; }
+.cs-chip[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.cs-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .menu-sep { height: 1px; background: var(--line-soft); margin: 4px 6px; }
 .more-menu .menu-danger { color: var(--danger-ink) !important; }
 
@@ -3030,7 +3065,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-qnjwgqtk.js"></script></head>
+<script type="module" crossorigin src="./index-pbydtf3p.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

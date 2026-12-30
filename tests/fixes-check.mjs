@@ -2468,6 +2468,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const shell = await p.evaluate(() => ({
         panes: document.documentElement.hasAttribute("data-panes"),
         side: [...document.querySelectorAll("#side-nav .side-item")].map((b) => b.querySelector(".side-label").textContent),
+        study: [...document.querySelectorAll("#side-nav .side-scroll > button")].slice(0, 2).map((b) => b.textContent.trim().replace(/\d+$/, "")).join() === "Study,Custom Study",
         current: document.querySelector('#side-nav [aria-current="page"] .side-label')?.textContent,
         arrow: document.getElementById("side-nav").classList.contains("has-arrow"),
         back: !!document.querySelector(".bar .ch-back"),
@@ -2484,7 +2485,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await p.click("#btn-coll-menu"); await p.waitForTimeout(400)
     const menu = await p.evaluate(() => [...document.querySelectorAll("#coll-menu [data-coll-menu]")].map((b) => b.textContent.trim()))
     await ctx.close()
-    check("three panes: sidebar with the collections and the open one marked; no way back, no bottom bar", shell.panes && shell.side[0] === "Home" && shell.side.includes("Greetings") && shell.side.slice(-3).join() === "Progress,Archive,Settings" && shell.current === "Greetings" && shell.arrow && !shell.back && shell.bottom === "none", JSON.stringify(shell))
+    check("three panes: sidebar with Study and Custom Study on top, the collections (the open one marked), Progress and All my cards at the foot; no way back, no bottom bar", shell.panes && shell.study && shell.side.includes("Greetings") && shell.side.slice(-4).join() === "Progress,All my cards,Archive,Settings" && shell.current === "Greetings" && shell.arrow && !shell.back && shell.bottom === "none", JSON.stringify(shell))
     check("three panes: the card floats over the list (which never moves), level with the first row; a row brings its card; Esc closes it", tops[0] === tops[1] && picked.current === "true" && picked.inView && closed.hidden && closed.memVisible && JSON.stringify(open) === JSON.stringify(after), JSON.stringify({ tops, picked, closed, open: open[0], after: after[0] }))
     // the search in the bar: two groups, an addition at once with Undo
     const ctx2 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
@@ -2525,6 +2526,27 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const restored = await r.evaluate((id) => !document.querySelector(`.ld-row[data-row="${id}"].is-pending-delete`), rid)
     await ctx3.close()
     check("three panes: Edit list; Done alone in the bar; ticks bring the bar (Move to…, Copy to…, Print, Remove); Move with Undo; Remove from the card puts Undo over its row", bar0.length === 1 && sel.n === "2 selected" && sel.all === "mixed" && sel.acts.slice(0, 4).join() === "Move to…,Copy to…,Print,Remove from list" && moved.count === "6 cards" && Number(moved.numbers) === Number(back.numbers) + 2 && back.count === "8 cards" && gone.pane && gone.undo && restored, JSON.stringify({ bar0, sel, moved, back, gone, restored }))
+    // Custom Study: collections on top, the choice kept; free practice leaves the schedule as it is
+    const ctx4 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const u = await ctx4.newPage()
+    u.on("pageerror", (e) => errors.push("custom study: " + String(e)))
+    await u.goto(BASE); await u.waitForSelector(".collection-card"); await u.waitForTimeout(800)
+    await u.click("#side-nav .side-custom"); await u.waitForTimeout(400)
+    await u.click('[data-cs-from="Greetings"]'); await u.waitForTimeout(200)
+    const cs1 = await u.evaluate(() => ({ first: document.querySelector("#custom-study .cs-from")?.compareDocumentPosition(document.querySelector("#custom-study .cs-opts")) & Node.DOCUMENT_POSITION_FOLLOWING ? "collections first" : "options first", free: document.querySelectorAll("#custom-study .cs-n")[3]?.textContent }))
+    await u.click('#custom-study [data-cs="close"]'); await u.waitForTimeout(200)
+    await u.click("#side-nav .side-custom"); await u.waitForTimeout(400)
+    const kept = await u.evaluate(() => document.querySelector('[data-cs-from="Greetings"]')?.getAttribute("aria-pressed"))
+    await u.click('#custom-study input[value="free"]', { force: true }); await u.waitForTimeout(200)
+    // what there is to study across every collection: unchanged by free practice
+    const due = () => u.evaluate(() => (window.renderBars?.(), document.querySelector("#side-nav .side-badge")?.textContent ?? "0"))
+    const mem0 = await due()
+    await u.click('#custom-study [data-cs="start"]'); await u.waitForSelector("#study-page:not([hidden])", { timeout: 10000 }); await u.waitForTimeout(1200)
+    await u.keyboard.press("ArrowUp").catch(() => {}); await u.keyboard.press("1").catch(() => {}); await u.waitForTimeout(800)
+    await u.evaluate(() => window.closeStudy?.()); await u.waitForTimeout(800)
+    const mem1 = await due()
+    await ctx4.close()
+    check("three panes: Custom Study; collections on top, the choice kept; practising freely leaves the schedule as it is", cs1.first === "collections first" && cs1.free === "8 words" && kept === "true" && mem0 === mem1, JSON.stringify({ cs1, kept, mem0, mem1 }))
     check("three panes: the collection's ⋯ menu", menu.join("|") === "Print or save as PDF|Export collection|Duplicate collection|Archive collection|Delete collection", JSON.stringify(menu))
 }
 

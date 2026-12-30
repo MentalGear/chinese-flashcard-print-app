@@ -1,5 +1,6 @@
 import { closePage, setupListDetail, wordPageOpen } from "./list-detail.ts"
 import { setupEditList } from "./edit-list.ts"
+import "./custom-study.ts"
 import { mergeStates } from "./merge.ts"
 import { endNewCollection, setupNewCollection } from "./new-collection.ts"
 import { completedMeanings } from "./meanings.ts"
