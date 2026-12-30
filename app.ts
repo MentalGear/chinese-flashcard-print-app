@@ -1,4 +1,5 @@
 import { closePage, setupListDetail, wordPageOpen } from "./list-detail.ts"
+import { setupEditList } from "./edit-list.ts"
 import { mergeStates } from "./merge.ts"
 import { endNewCollection, setupNewCollection } from "./new-collection.ts"
 import { completedMeanings } from "./meanings.ts"
@@ -461,7 +462,8 @@ export function setupDelegatedActions() {
             if (id) open ? openMeanings.add(id) : openMeanings.delete(id)
         },
         "undo-delete": (el) => {
-            const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
+            const at = el.closest<HTMLElement>("[data-id], [data-row]")
+            const id = at?.dataset.id ?? at?.dataset.row
             if (id) (window as any).undoDelete(id)
         },
         speak: (el) => {
@@ -506,6 +508,7 @@ export function setupEventListeners() {
     setupThemePicker()
     setupSearchPage()
     setupBarSearch()
+    setupEditList()
     setupUpdates()
     setupSayTargets()
     setupNewCollection()

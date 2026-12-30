@@ -5,6 +5,7 @@ import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { barSearch, searchPageHtml, searchPanesHtml } from "./search-page.ts"
 import { renderBars, viewButton } from "./bars.ts"
+import { clearSelection, editHeadHtml, editListShown, editRowHtml, selectionBarHtml } from "./edit-list.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
@@ -281,11 +282,24 @@ function dueShort(c: any): string {
 /** A row beside the floating card (three panes): it only picks its word.
  *  Word, pinyin over its level, the meanings on one line, memory and when
  *  it is next due (the "Fit A" columns). */
+function pickCells(c: any): string {
+    const level = hskLabel(c) || "No level"
+    const meanings = cardFace(c).face.join("; ") || (c.customEnglish ?? "")
+    return `<div lang="zh-Hans" class="ld-hanzi">${esc(c.simp)}</div>
+        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</span><span class="ld-level">${level}</span></div>
+        <div class="ld-mean">${esc(meanings)}</div>
+        <div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span>${dueShort(c)}</span></div>`
+}
+/** A word waiting to go (Remove from list): faded, outlined, Undo over its row. */
+const rowUndoHtml = (c: any) =>
+    `<div class="ld-undo" role="status"><span>Removed from ${esc(app.currentCollection ?? "")}</span><button type="button" class="ld-undo-btn" data-action="undo-delete" aria-label="Undo removing ${esc(c.simp)}">Undo</button></div>`
 function pickRowHtml(c: any): string {
     const id = esc(c.id || "")
     const level = hskLabel(c) || "No level"
     const meanings = cardFace(c).face.join("; ") || (c.customEnglish ?? "")
-    return `<div class="list-row ld-row${isPendingDelete(c.id) ? " is-pending-delete" : ""}" data-row="${id}" role="button" tabindex="0" data-action="pick-word" aria-current="${c.id === pickedWord()}" aria-label="${esc(c.simp)}" style="--vt-name: row-${id}">
+    const gone = isPendingDelete(c.id)
+    if (gone) return `<div class="list-row ld-row is-pending-delete" data-row="${id}" aria-label="${esc(c.simp)}, removed" style="--vt-name: row-${id}">${pickCells(c)}${rowUndoHtml(c)}</div>`
+    return `<div class="list-row ld-row" data-row="${id}" role="button" tabindex="0" data-action="pick-word" aria-current="${c.id === pickedWord()}" aria-label="${esc(c.simp)}" style="--vt-name: row-${id}">
         <div lang="zh-Hans" class="ld-hanzi">${esc(c.simp)}</div>
         <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</span><span class="ld-level">${level}</span></div>
         <div class="ld-mean">${esc(meanings)}</div>
@@ -324,6 +338,7 @@ function pickHeadHtml(): string {
     const arrow = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${dir === 1 ? "M12 6l7 10H5z" : "M12 18l7-10H5z"}"/></svg>`
     const col = (k: SortKey, label: string) =>
         `<button type="button" class="ld-sort" onclick="window.sortListBy('${k}')"${key === k ? ` aria-sort="${dir === 1 ? "ascending" : "descending"}"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", A to Z" : ", Z to A") : ""}">${label}${key === k ? arrow : ""}</button>`
+    if (editListShown()) return editHeadHtml(getMyCards(), `${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}${col("memory", "Memory")}`)
     return `<div class="ld-head">${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}<span class="ld-head-end">${col("memory", "Memory")}${viewButton(true)}</span></div>`
 }
 
@@ -596,6 +611,14 @@ function drawMyCards() {
     }
 
     if (app.collectionListView) {
+        // Three panes, Edit list: a checkbox and a handle on each row, the bar for the ticked (edit-list.ts).
+        if (editListShown()) {
+            const sorted = sortCards(myCards)
+            const movable = listSort().key === "added"
+            grid.innerHTML = `<div class="list-detail el-list">${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => (isPendingDelete(c.id) ? pickRowHtml(c) : editRowHtml(c, pickCells(c), movable))).join("")}</div></div>${selectionBarHtml()}`
+            return
+        }
+        clearSelection()
         // Three panes: the rows only pick, the card floats over them.
         if (listDetailShown() && panes()) {
             const sorted = sortCards(myCards)

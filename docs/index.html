@@ -417,6 +417,50 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .toast-undo:focus-visible { outline: 2px solid var(--card-bg); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 
+
+/* ── EDIT LIST (edit-list.ts) ─────────────────────────────
+   A checkbox in front of each row, a handle at its end; the ticked rows in
+   the light wash; their bar at the page's foot, dark, as the Undo note. */
+:root[data-vp="wide"] .el-list { padding-bottom: 96px; }
+.ld-head.el-head, .ld-row.el-row { grid-template-columns: 24px 88px 128px minmax(0, 1fr) 140px 24px; }
+.ld-row.el-row { padding: 6px 12px 6px 20px; cursor: pointer; }
+.ld-head.el-head { padding: 0 12px 0 20px; }
+.el-row[aria-selected="true"] { background: var(--wash); }
+.el-row.is-dragging { position: relative; z-index: 5; box-shadow: var(--el-over); transition: none; }
+.el-check { position: relative; display: grid; place-items: center; width: 24px; height: 44px; cursor: pointer; }
+.el-check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.el-box { width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; display: grid; place-items: center; color: var(--on-action); background: var(--card-bg); box-shadow: inset 0 0 0 2px var(--border); }
+.el-box svg { visibility: hidden; }
+.el-box:is([data-on="true"], [data-on="mixed"]) { background: var(--action); box-shadow: none; }
+.el-box:is([data-on="true"], [data-on="mixed"]) svg { visibility: visible; }
+.el-check input:focus-visible + .el-box { outline: 2px solid var(--focus); outline-offset: 2px; }
+.el-grip { width: 24px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--border); cursor: grab; display: grid; place-items: center; touch-action: none; border-radius: 4px; }
+.el-grip:hover { color: var(--ink); }
+.el-grip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.el-bar {
+  position: fixed; z-index: 40; bottom: calc(24px + env(safe-area-inset-bottom)); left: calc(248px + (100vw - 248px) / 2); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border-radius: 12px; white-space: nowrap;
+  background: var(--primary); color: var(--card-bg); box-shadow: var(--el-over);
+}
+@starting-style { .el-bar { opacity: 0; transform: translate(-50%, 12px); } }
+.el-bar { transition: opacity .18s ease, transform .18s ease; }
+.el-n { font-weight: 600; margin-right: 8px; }
+.el-act { height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--card-bg) 12%, var(--primary)); color: var(--card-bg); font: 600 .94rem var(--font-body); cursor: pointer; }
+.el-act:hover { background: color-mix(in srgb, var(--card-bg) 20%, var(--primary)); }
+.el-danger { color: color-mix(in srgb, var(--danger-ink) 45%, var(--card-bg)); }
+.el-sep { width: 1px; height: 24px; background: color-mix(in srgb, var(--card-bg) 25%, var(--primary)); margin: 0 4px; }
+.el-clear { width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--card-bg); display: grid; place-items: center; cursor: pointer; }
+.el-bar :focus-visible { outline: 2px solid var(--card-bg); outline-offset: 2px; }
+/* A word removed: faded under a red outline, "Removed from …" and Undo over its row. */
+.ld-row.is-pending-delete { position: relative; cursor: default; box-shadow: inset 0 0 0 2px var(--danger-ink); }
+.ld-row.is-pending-delete > :not(.ld-undo) { opacity: .3; }
+.ld-row.is-pending-delete > .ld-mem { visibility: hidden; }
+:root:not([data-vp="narrow"]) .ld-row.is-pending-delete { background: var(--card-bg); }
+:root[data-panes] .toast { left: calc(248px + (100vw - 248px) / 2); }
+.ld-undo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-size: .9rem; font-weight: 600; color: var(--danger-ink); }
+.ld-undo-btn { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--danger-ink); color: var(--on-danger); font: 700 .875rem var(--font-body); cursor: pointer; }
+.ld-undo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* ── BARS (bars.ts) ─────────────────────────────
    Two bars in the page's column, around the canvas: the main bar (the
    screen's main actions) and the secondary bar (Settings, Print, view
@@ -2979,7 +3023,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-r49m74yz.js"></script></head>
+<script type="module" crossorigin src="./index-gs5nbbs1.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
@@ -3061,6 +3105,7 @@ back already landscape */
   <!-- Three panes: the collection's ⋯ menu and the view options (bars.ts) -->
   <div class="more-menu" id="coll-menu" popover role="menu" aria-label="This collection"></div>
   <div class="more-menu" id="view-menu" popover aria-label="View"></div>
+  <div class="more-menu" id="el-dest" popover role="menu" aria-label="To which collection"></div>
 
   <style>
 
