@@ -205,7 +205,11 @@ export function setupListDetail() {
         if (act === "close") return closePage()
         if (act === "close-pane") return setPaneClosed(true)
         if (act === "edit") return (window as any).openEditModal?.(id)
-        if (act === "remove") return (window as any).removeCard?.(id)
+        if (act === "remove") {
+            // the card closes; its row says it was removed, with Undo over it
+            if (panes()) setPaneClosed(true)
+            return (window as any).removeCard?.(id)
+        }
     })
     // Esc closes the floating card (three panes), unless a dialog or editor has it
     document.addEventListener("keydown", (e) => {

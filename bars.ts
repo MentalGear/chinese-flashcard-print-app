@@ -142,7 +142,8 @@ function mainActions(edit = "", back = ""): string {
             button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
             button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" })
         // Three panes: Edit list, the collection's ⋯ menu, Add, Study.
-        if (isPanes() && edit) return app.editingCollection ? edit + SEP + tools : viewButton() + edit + collMenuButton() + studyBtn
+        // (editing: Done alone; the collection's actions are in ⋯ again after)
+        if (isPanes() && edit) return app.editingCollection ? edit : viewButton() + edit + collMenuButton() + studyBtn
         if (edit) return edit + SEP + actionFaces(app.editingCollection ? "edit" : "use", use, tools)
         return back + (app.editingCollection ? tools : use)
     }
@@ -278,7 +279,7 @@ export function renderBars() {
     // words show); the way back goes (Done ends the search).
     const mainHead = !narrow
     // Three panes: the sidebar is the way back.
-    swapContent(navM, mainHead && !searching && !(panes && !app.editingCollection) ? head.nav : "")
+    swapContent(navM, mainHead && !searching && !panes ? head.nav : "")
     setHead(headM, mainHead ? head.head : "")
     // On a phone the way back is in the bottom bar, with the main actions,
     // under the thumb; the top keeps the title (and the app's name at home).
@@ -336,6 +337,12 @@ if (typeof document !== "undefined") {
             by?.setAttribute("aria-expanded", "true")
         })
         menu.addEventListener("toggle", (e: any) => {
+            // no room below its button (the selection bar at the page's foot): above it
+            if (e.newState === "open") {
+                const by = [...document.querySelectorAll<HTMLElement>(`[popovertarget="${menu.id}"]`)].find((b) => b.offsetParent)
+                const r = by?.getBoundingClientRect(), h = menu.getBoundingClientRect().height
+                if (r && r.bottom + 6 + h > innerHeight - 8) menu.style.top = `${Math.max(8, r.top - 6 - h)}px`
+            }
             if (e.newState === "closed") document.querySelectorAll(`[popovertarget="${menu.id}"]`).forEach((b) => b.setAttribute("aria-expanded", "false"))
         })
         menu.addEventListener("click", (e) => {
