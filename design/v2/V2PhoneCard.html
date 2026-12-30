@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390"><title>Phone v2, 3 of 3: the card, with its actions at the bottom</title></head>
+<body style="margin:0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&amp;family=Noto+Sans+SC:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+.zh{font-family:'Noto Sans SC','Noto Sans CJK SC',sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible{outline:2px solid #4a6f73;outline-offset:2px}
+.hov{transition:filter .12s ease}
+.hov:hover{filter:brightness(.97)}
+</style>
+
+<div style="width:390px;height:844px;box-sizing:border-box;background:#f1ebe2;color:#221d19;font-family:'Source Sans 3',sans-serif;display:flex;flex-direction:column">
+  <header style="height:56px;flex:none;box-sizing:border-box;display:grid;grid-template-columns:88px minmax(0,1fr) 88px;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid #ddd5c9">
+    <button type="button" class="hov" aria-label="Back to Greetings" style="width:44px;height:44px;border:0;border-radius:8px;background:#f1ebe2;color:#221d19;display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+    <div style="display:flex;flex-direction:column;align-items:center;min-width:0">
+      <h1 style="margin:0;font-size:17px;font-weight:700;line-height:1.2">Greetings</h1>
+      <span style="font-size:13px;color:#675e55;line-height:1.2">2 of 8</span>
+    </div>
+    <span></span>
+  </header>
+  <main aria-label="Cards in Greetings, swipe up for the next word" style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y proximity;scroll-padding-top:28px;padding:28px 16px 16px;display:flex;flex-direction:column;gap:32px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 64px),transparent)">
+    <article aria-label="谢谢" style="flex:none;display:flex;flex-direction:column;min-height:calc(100% - 56px);scroll-snap-align:start;position:relative;background:#fbf9f5;border-radius:8px;box-shadow:1px 2px 8px rgba(42,36,32,.07);padding:30px;box-sizing:border-box">
+      <button type="button" class="hov" aria-label="Hear 谢谢" style="position:absolute;top:10px;left:10px;width:44px;height:44px;border:0;border-radius:50%;background:#ece9e5;color:#675e55;display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg></button>
+      <span style="position:absolute;top:16px;right:16px;padding:3px 8px;border-radius:4px;background:#e5ded3;color:#3f3731;font-size:12px;font-weight:700">HSK 1</span>
+      <div class="zh" lang="zh-Hans" style="font-size:96px;font-weight:400;line-height:1.2;color:#2a2420;text-align:center;margin:0 0 10px">谢谢</div>
+      <div style="height:1px;background:#ddd5c9;margin:0 0 20px"></div>
+      <div style="font-size:13px;font-weight:600;color:#675e55;margin-bottom:2px">Pinyin</div>
+      <div lang="zh-Latn-pinyin" style="font-size:32px;font-weight:700;line-height:1.2;color:#2a2420;padding:2px 0">xiè xie</div>
+      <div style="margin-top:10px">
+        <div style="font-size:13px;font-weight:600;color:#675e55;margin-bottom:2px">Translation</div>
+        <ul style="margin:0;padding:0;list-style:none;font-size:19px;font-weight:500;line-height:1.4;color:#2a2420"><li style="display:flex;gap:18px;padding:2px 0"><span aria-hidden="true" style="color:#675e55">—</span>to thank</li><li style="display:flex;gap:18px;padding:2px 0"><span aria-hidden="true" style="color:#675e55">—</span>thanks</li><li style="display:flex;gap:18px;padding:2px 0"><span aria-hidden="true" style="color:#675e55">—</span>thank you</li></ul>
+      </div>
+      <div style="margin-top:10px">
+        <div style="font-size:13px;font-weight:600;color:#675e55;margin-bottom:2px">Note</div>
+        <p style="margin:0;font-size:16px;line-height:1.4;color:#5c534b">Said back: <span class="zh" lang="zh-Hans">不客气</span> (bú kè qi), you're welcome.</p>
+      </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid #ddd5c9">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+          <span style="font-size:13px;font-weight:600;color:#675e55">Progress</span>
+          <span style="font-size:15px;color:#2a2420">Known well · review in 6 days</span>
+        </div>
+        <div aria-hidden="true" style="display:flex;gap:4px;margin-top:8px"><span style="flex:1;height:6px;border-radius:3px;background:#4a6f73"></span><span style="flex:1;height:6px;border-radius:3px;background:#4a6f73"></span><span style="flex:1;height:6px;border-radius:3px;background:#4a6f73"></span><span style="flex:1;height:6px;border-radius:3px;background:#4a6f73"></span><span style="flex:1;height:6px;border-radius:3px;background:#ddd5c9"></span></div>
+      </div>
+    <div style="display:flex;align-items:center;gap:8px;margin:auto -30px -30px;padding:14px 30px 18px;border-top:1px solid #ddd5c9;background:#f6f2ea;border-radius:0 0 8px 8px">
+        <button type="button" class="hov" style="height:44px;padding:0 14px;border:1px solid #968c80;border-radius:8px;background:#fbf9f5;color:#221d19;font-weight:600;display:inline-flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit word</button>
+        <button type="button" class="hov" style="margin-left:auto;height:44px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#5c534b;font-weight:600;text-decoration:underline;text-underline-offset:3px">Remove from list</button>
+      </div>
+    </article>
+    <article aria-label="Next word: 不客气" style="flex:none;min-height:calc(100% - 56px);scroll-snap-align:start;position:relative;background:#fbf9f5;border-radius:8px;box-shadow:1px 2px 8px rgba(42,36,32,.07);padding:30px;box-sizing:border-box">
+      <span style="position:absolute;top:16px;right:16px;padding:3px 8px;border-radius:4px;background:#e5ded3;color:#3f3731;font-size:12px;font-weight:700">HSK 1</span>
+      <div class="zh" lang="zh-Hans" style="font-size:96px;font-weight:400;line-height:1.2;color:#2a2420;text-align:center;margin:0 0 10px">不客气</div>
+    </article>
+  </main>
+</div>
+</body></html>
