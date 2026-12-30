@@ -1,0 +1,230 @@
+// ── List view: the list and a word's card beside it ───────────────────────
+// In List view the rows only pick a word; the word itself is shown, and
+// edited, on its real card (render.ts cardHtml) in a pane beside the list:
+// a vertical slider of the collection's cards, one at a time, the next one
+// peeking below. Picking a row scrolls the slider to its card; scrolling the
+// slider picks the card in view, and its row turns teal. On a phone the
+// pane is a page of its own, sliding in over the list (Back closes it).
+//
+// The cards live in #my-cards-grid with the rows, so the editor, delete
+// with Undo and the card transitions find them as in Cards view; the rows
+// carry data-row (not data-id) for that reason.
+//
+// Choosing cards to print, editing the whole collection and searching keep
+// the plain list (render.ts), which needs the whole width.
+
+import { app } from "./state.ts"
+import { runTransition } from "./transitions.ts"
+import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { esc } from "./ui.ts"
+
+let picked: string | null = null
+// Three panes: the card floats over the words until closed (✕ or Esc); picking
+// a word opens it again.
+let paneClosed = false
+/** The card floats over the words: any screen wider than a phone. */
+const panes = () => document.documentElement.dataset.vp === "wide"
+export const pickedWord = () => picked
+
+/** The list and its pane are shown (List view, not printing or editing all). */
+export function listDetailShown(): boolean {
+    return app.collectionListView && !app.printSelectionMode && !app.editingCollection && !app.searching
+}
+
+const ICON_BACK = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`
+const ICON_EDIT = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`
+
+/** The list (rows as given) and the pane with every card, in order. */
+export function listDetailHtml(cards: any[], list: string, cardsHtml: string): string {
+    if (!picked || !cards.some((c) => c.id === picked)) picked = cards[0]?.id ?? null
+    const at = Math.max(0, cards.findIndex((c) => c.id === picked))
+    return `<div class="list-detail">
+        <div class="ld-list">${list}</div>
+        <aside class="ld-pane" id="ld-pane" aria-label="Cards in ${esc(app.currentCollection ?? "")}"${paneClosed ? " hidden" : ""}>
+            <button type="button" class="ld-close" data-ld="close-pane" aria-label="Close the card" title="Close (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <div class="ld-phone-head">
+                <button type="button" class="ld-icon" data-ld="close" aria-label="Back to the list">${ICON_BACK}</button>
+                <div class="ld-phone-title"><b>${esc(app.currentCollection ?? "")}</b><span id="ld-count">${at + 1} of ${cards.length}</span></div>
+                <span aria-hidden="true"></span>
+            </div>
+            <div class="ld-tools">
+                <button type="button" class="btn btn-secondary" data-ld="edit">Edit word</button>
+                <button type="button" class="btn-link ld-remove" data-ld="remove">Remove from list</button>
+            </div>
+            <div class="ld-slider" id="ld-slider" tabindex="-1">${cardsHtml}</div>
+        </aside>
+    </div>`
+}
+
+const slider = () => document.getElementById("ld-slider")
+const cardEl = (id: string) => slider()?.querySelector<HTMLElement>(`:scope > [data-id="${CSS.escape(id)}"]`) ?? null
+const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+
+// Rows and the count follow the picked word (no redraw: just their marks).
+function markPicked(scrollRow: boolean) {
+    const rows = document.querySelectorAll<HTMLElement>("#my-cards-grid .ld-list [data-row]")
+    let n = 0, at = 0
+    rows.forEach((r) => {
+        n++
+        const on = r.dataset.row === picked
+        if (on) at = n
+        r.setAttribute("aria-current", String(on))
+        if (on && scrollRow) r.scrollIntoView({ block: "nearest", behavior: reduce() ? "auto" : "smooth" })
+    })
+    const count = document.getElementById("ld-count")
+    if (count) count.textContent = `${at} of ${n}`
+}
+
+// Scrolling the slider picks the card in view; a pick's own scroll doesn't
+// pick the cards it passes on the way.
+let steering = false
+let observer: IntersectionObserver | null = null
+function watch() {
+    observer?.disconnect()
+    const s = slider()
+    if (!s) return
+    observer = new IntersectionObserver(
+        (entries) => {
+            if (steering) return
+            const best = entries.filter((e) => e.isIntersecting && e.intersectionRatio > 0.55).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
+            const id = (best?.target as HTMLElement | undefined)?.dataset.id
+            if (id && id !== picked) {
+                picked = id
+                markPicked(true)
+            }
+        },
+        { root: s, threshold: [0.55] },
+    )
+    s.querySelectorAll<HTMLElement>(":scope > [data-id]").forEach((c) => observer!.observe(c))
+}
+function scrollToPicked(smooth: boolean) {
+    const s = slider(), c = picked ? cardEl(picked) : null
+    if (!s || !c) return
+    steering = true
+    s.scrollTo({ top: c.offsetTop - s.offsetTop - 2, behavior: smooth && !reduce() ? "smooth" : "auto" })
+    const done = () => {
+        steering = false
+        s.removeEventListener("scrollend", done)
+    }
+    s.addEventListener("scrollend", done)
+    setTimeout(done, smooth ? 700 : 50)
+}
+
+/** After the list has been drawn: the slider on the picked card, its row marked. */
+export function afterListDetail() {
+    if (!listDetailShown()) return closePage(false)
+    addFooters()
+    markPicked(false)
+    scrollToPicked(false)
+    watch()
+}
+
+/** Each card's own actions on a strip along its bottom edge: Edit word and
+ *  Remove from list act on that card, whichever is in view. */
+function addFooters() {
+    slider()?.querySelectorAll<HTMLElement>(":scope > [data-id]").forEach((w) => {
+        const card = w.querySelector<HTMLElement>(".card")
+        if (!card || card.querySelector(":scope > .ld-foot")) return
+        const id = esc(w.dataset.id ?? "")
+        card.insertAdjacentHTML(
+            "beforeend",
+            `<div class="ld-foot"><button type="button" class="btn btn-secondary ld-foot-edit" data-ld="edit" data-for="${id}">${ICON_EDIT}<span>Edit word</span></button><button type="button" class="btn-link ld-remove" data-ld="remove" data-for="${id}">Remove from list</button></div>`,
+        )
+    })
+}
+function setPaneClosed(closed: boolean) {
+    if (paneClosed === closed) return
+    const pane = document.getElementById("ld-pane")
+    const apply = () => {
+        paneClosed = closed
+        pane?.toggleAttribute("hidden", closed)
+        document.documentElement.toggleAttribute("data-card-closed", closed)
+    }
+    runTransition(apply, "swap")
+    if (!closed) scrollToPicked(false)
+}
+export const cardPaneOpen = () => panes() && listDetailShown() && !paneClosed
+
+export function pickWord(id: string) {
+    picked = id
+    markPicked(false)
+    if (panes() && paneClosed) {
+        setPaneClosed(false)
+        return
+    }
+    if (document.documentElement.dataset.vp === "narrow") return openPage()
+    scrollToPicked(true)
+}
+
+// ── On a phone: the cards as a page of their own ─────────────────────────
+export let wordPageOpen = false
+function openPage() {
+    if (wordPageOpen) return scrollToPicked(true)
+    runTransition(() => {
+        wordPageOpen = true
+        document.body.classList.add("word-open")
+        scrollToPicked(false)
+    }, "forward")
+    pushDialogEntry("word")
+    setTimeout(() => slider()?.focus({ preventScroll: true }), 50)
+}
+/** Leaves the phone's word page (Back, or its back button). */
+export function closePage(animate = true, fromHistory = false) {
+    if (!wordPageOpen) return
+    const shut = () => {
+        wordPageOpen = false
+        document.body.classList.remove("word-open")
+    }
+    if (animate) runTransition(shut, "back")
+    else shut()
+    if (!fromHistory) popDialogEntry("word")
+    // its row, back on the list
+    const row = picked ? document.querySelector<HTMLElement>(`#my-cards-grid .ld-list [data-row="${CSS.escape(picked)}"]`) : null
+    row?.focus({ preventScroll: true })
+}
+
+export function setupListDetail() {
+    document.addEventListener("click", (e) => {
+        const t = e.target as HTMLElement
+        const row = t.closest<HTMLElement>("#my-cards-grid [data-action='pick-word']")
+        if (row?.dataset.row) {
+            // the row's own buttons (the … chip) keep their jobs
+            if (t.closest("button, a, input") && t.closest("button, a, input") !== row) return
+            e.preventDefault()
+            return pickWord(row.dataset.row)
+        }
+        const btn = t.closest<HTMLElement>("[data-ld]")
+        const act = btn?.dataset.ld
+        const id = btn?.dataset.for || picked
+        if (!act || !id) return
+        if (act === "close") return closePage()
+        if (act === "close-pane") return setPaneClosed(true)
+        if (act === "edit") return (window as any).openEditModal?.(id)
+        if (act === "remove") return (window as any).removeCard?.(id)
+    })
+    // Esc closes the floating card (three panes), unless a dialog or editor has it
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || !cardPaneOpen()) return
+        if (document.querySelector(".overlay.open, dialog[open], [contenteditable]:focus, :popover-open")) return
+        setPaneClosed(true)
+    })
+    // ↑ ↓ on a row move between words, as in a list
+    document.addEventListener("keydown", (e) => {
+        const row = (e.target as HTMLElement).closest?.<HTMLElement>("#my-cards-grid [data-action='pick-word']")
+        if (!row) return
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            return pickWord(row.dataset.row!)
+        }
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+        const rows = [...document.querySelectorAll<HTMLElement>("#my-cards-grid .ld-list [data-row]")]
+        const next = rows[rows.indexOf(row) + (e.key === "ArrowDown" ? 1 : -1)]
+        if (!next) return
+        e.preventDefault()
+        next.focus()
+        pickWord(next.dataset.row!)
+    })
+    // the pane is as tall as the page's room (the canvas scrolls under it)
+    const canvas = document.getElementById("main-canvas")
+    if (canvas) new ResizeObserver(() => canvas.style.setProperty("--canvas-h", `${canvas.clientHeight}px`)).observe(canvas)
+}

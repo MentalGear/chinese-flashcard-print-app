@@ -1,3 +1,4 @@
+import { closePage, setupListDetail, wordPageOpen } from "./list-detail.ts"
 import { mergeStates } from "./merge.ts"
 import { endNewCollection, setupNewCollection } from "./new-collection.ts"
 import { completedMeanings } from "./meanings.ts"
@@ -232,6 +233,11 @@ export async function init() {
             // A dialog the editor opened (Hide or Delete) closes with it.
             document.querySelectorAll<HTMLElement>(".overlay.open").forEach((el) => closeOverlay(el.id))
             finishEditing(true)
+            return
+        }
+        // Back from a word's page (List view on a phone): the list.
+        if (wordPageOpen) {
+            closePage(true, true)
             return
         }
         // Close all modals first
@@ -503,6 +509,7 @@ export function setupEventListeners() {
     setupSayTargets()
     setupNewCollection()
     setupFieldClear()
+    setupListDetail()
     forgetKokoro()
 
     // Escape closes the top dialog: the same way Back does when the dialog

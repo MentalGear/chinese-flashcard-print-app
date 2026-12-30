@@ -5,6 +5,7 @@ import { isIOS } from "./ui.ts"
 import { adoptState, currentState, ensureIds, saveState } from "./persist.ts"
 import { mergeStates } from "./merge.ts"
 import { showView } from "./app.ts"
+import { wordKey } from "./memory.ts"
 
 // ── Backup (export / import) ────────────────────────────────────────────────
 
@@ -21,6 +22,18 @@ export async function updateStorageStatus() {
         : `${where} The browser may clear them when disk space runs low, so export a backup now and then.`
 }
 
+/** One collection as a backup file (the ⋯ menu): its cards and their words'
+ *  study progress. Importing it adds the collection, as any backup does. */
+;(window as any).exportCollection = async (name: string) => {
+    const col = app.collections[name]
+    if (!col) return
+    const keys = new Set(col.cards.map((c: any) => wordKey(c)))
+    const memory = Object.fromEntries(Object.entries(app.memory).filter(([k]) => keys.has(k)))
+    const json = storage.buildBackup({ collections: { [name]: col }, archivedCollections: {}, currentCollection: name, memory } as any, currentLog())
+    const safe = name.replace(/[^\p{L}\p{N} _.-]+/gu, "").trim() || "collection"
+    await saveFile(new File([json], `${safe}.json`, { type: "application/json" }), name)
+}
+
 ;(window as any).exportBackup = async () => {
     // Everything that can't be rebuilt: the cards, the study progress (it
     // was left out before), and the review log.
@@ -34,12 +47,14 @@ export async function updateStorageStatus() {
         currentLog(),
     )
     const date = new Date().toISOString().slice(0, 10)
-    const filename = `chinese-cards-backup-${date}.json`
-    const file = new File([json], filename, { type: "application/json" })
-
+    await saveFile(new File([json], `chinese-cards-backup-${date}.json`, { type: "application/json" }), "Chinese Cards backup")
+}
+/** Saves a file: the share sheet on iOS (a web app there can't download),
+ *  a download elsewhere. */
+async function saveFile(file: File, title: string) {
     if (isIOS() && navigator.canShare?.({ files: [file] })) {
         try {
-            await navigator.share({ files: [file], title: "Chinese Cards backup" })
+            await navigator.share({ files: [file], title })
             return
         } catch (err) {
             if ((err as Error).name === "AbortError") return
@@ -49,7 +64,7 @@ export async function updateStorageStatus() {
     const url = URL.createObjectURL(file)
     const a = document.createElement("a")
     a.href = url
-    a.download = filename
+    a.download = file.name
     document.body.appendChild(a)
     a.click()
     a.remove()

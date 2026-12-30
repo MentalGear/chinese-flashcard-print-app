@@ -1,9 +1,10 @@
+import { afterListDetail, listDetailHtml, listDetailShown, pickedWord } from "./list-detail.ts"
 import { collectionProgressHtml, homeProgressHtml } from "./progress.ts"
 import { readable } from "./pinyin.ts"
 import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { searchPageHtml } from "./search-page.ts"
-import { renderBars } from "./bars.ts"
+import { renderBars, viewButton } from "./bars.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
@@ -252,6 +253,9 @@ export function renderCollections() {
 
 export function cardListHtml(c: any, result?: SearchResult): string {
     if (result) return resultRowHtml(c, result)
+    // Beside the cards' pane (list-detail.ts) a row only picks its word: the
+    // word is shown and edited on its card there.
+    if (listDetailShown()) return rowHtml(c, false, true)
     const cardId = esc(c.id || "")
     // The row being edited opens the same card editor as the grid. One row:
     // the editor lies over the rows below (a card does the same over the
@@ -264,15 +268,77 @@ export function cardListHtml(c: any, result?: SearchResult): string {
     }
     return rowHtml(c)
 }
+/** The card floats over the words: any screen wider than a phone. */
+const panes = () => document.documentElement.dataset.vp === "wide"
+/** When a word is next due, short: "today", "tomorrow", "in 3 days". */
+function dueShort(c: any): string {
+    if (recallNow(c) === null) return "not studied"
+    const d = dueAt(c), now = new Date()
+    const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    const days = Math.round((day(d) - day(now)) / 86400000)
+    return days <= 0 ? "today" : days === 1 ? "tomorrow" : days < 60 ? `in ${days} days` : `in ${Math.round(days / 30)} months`
+}
+/** A row beside the floating card (three panes): it only picks its word.
+ *  Word, pinyin over its level, the meanings on one line, memory and when
+ *  it is next due (the "Fit A" columns). */
+function pickRowHtml(c: any): string {
+    const id = esc(c.id || "")
+    const level = hskLabel(c) || "No level"
+    const meanings = cardFace(c).face.join("; ") || (c.customEnglish ?? "")
+    return `<div class="list-row ld-row${isPendingDelete(c.id) ? " is-pending-delete" : ""}" data-row="${id}" role="button" tabindex="0" data-action="pick-word" aria-current="${c.id === pickedWord()}" aria-label="${esc(c.simp)}" style="--vt-name: row-${id}">
+        <div lang="zh-Hans" class="ld-hanzi">${esc(c.simp)}</div>
+        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</span><span class="ld-level">${level}</span></div>
+        <div class="ld-mean">${esc(meanings)}</div>
+        <div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span>${dueShort(c)}</span></div>
+    </div>`
+}
+type SortKey = "added" | "word" | "pinyin" | "meaning" | "memory"
+const SORT_PREF = "cc-list-sort"
+export function listSort(): { key: SortKey; dir: 1 | -1 } {
+    try {
+        const v = JSON.parse(localStorage.getItem(SORT_PREF) || "null")
+        if (v && ["added", "word", "pinyin", "meaning", "memory"].includes(v.key)) return { key: v.key, dir: v.dir === -1 ? -1 : 1 }
+    } catch (err) { console.warn("List sort preference unreadable:", err) }
+    return { key: "added", dir: 1 }
+}
+/** A column's header: sorts by it, then the other way; a third press goes
+ *  back to newest first. */
+;(window as any).sortListBy = (key: SortKey) => {
+    const now = listSort()
+    const next = now.key !== key ? { key, dir: 1 } : now.dir === 1 ? { key, dir: -1 } : { key: "added", dir: 1 }
+    try { localStorage.setItem(SORT_PREF, JSON.stringify(next)) } catch (err) { console.warn("List sort preference not saved:", err) }
+    runTransition(() => renderMyCards(), "swap")
+}
+function sortCards(cards: any[]): any[] {
+    const { key, dir } = listSort()
+    if (key === "added") return cards
+    const val = (c: any): string | number =>
+        key === "word" ? c.simp : key === "pinyin" ? readable(c.customPinyin || c.pinyin || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : key === "meaning" ? (cardFace(c).face[0] ?? "").toLowerCase() : (memoryStrength(c) ?? -1)
+    return [...cards].sort((a, b) => {
+        const x = val(a), y = val(b)
+        return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh")) * dir
+    })
+}
+function pickHeadHtml(): string {
+    const { key, dir } = listSort()
+    const arrow = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${dir === 1 ? "M12 6l7 10H5z" : "M12 18l7-10H5z"}"/></svg>`
+    const col = (k: SortKey, label: string) =>
+        `<button type="button" class="ld-sort" onclick="window.sortListBy('${k}')"${key === k ? ` aria-sort="${dir === 1 ? "ascending" : "descending"}"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", A to Z" : ", Z to A") : ""}">${label}${key === k ? arrow : ""}</button>`
+    return `<div class="ld-head">${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}<span class="ld-head-end">${col("memory", "Memory")}${viewButton(true)}</span></div>`
+}
+
 /** A card's row; `spacer`: the copy under its editor, unseen and inert. */
-function rowHtml(c: any, spacer = false): string {
+function rowHtml(c: any, spacer = false, picks = false): string {
+    if (picks && panes()) return pickRowHtml(c)
     const cardId = esc(c.id || "")
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = app.printSelectionMode
     const deleting = isPendingDelete(c.id)
     const attrs = spacer
         ? 'aria-hidden="true" inert'
-        : `data-id="${cardId}" ${deleting ? "" : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
+        : picks
+          ? `data-row="${cardId}" role="button" tabindex="0" data-action="pick-word" aria-current="${c.id === pickedWord()}" aria-label="${esc(c.simp)}"`
+          : `data-id="${cardId}" ${deleting ? "" : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}"` : `role="button" tabindex="0" data-action="edit-card"`}
          style="--vt-name: card-${cardId}"`
     return `
     <div class="list-row cl-row${spacer ? " cl-spacer" : ""}${checkboxMode ? " in-selection" : ""}${deleting ? " is-pending-delete" : ""}"
@@ -286,7 +352,7 @@ function rowHtml(c: any, spacer = false): string {
         <div class="cl-note" data-field="note">${c.notes ? `<span>${esc(c.notes)}</span>` : ""}</div>
         <div class="cl-mem">${memoryMeterHtml(c)}</div>
         <div class="cl-hsk">${hskLabel(c) ? `<span class="hsk-tag">${hskLabel(c)}</span>` : ""}</div>
-        ${deleting ? pendingDeleteHtml(c) : ""}
+        ${deleting && !picks ? pendingDeleteHtml(c) : ""}
     </div>`
 }
 /** Words to look at, not to edit, as the list view's rows (the quiz's "to
@@ -402,15 +468,24 @@ export function redrawCard(id: string) {
     const el = grid?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
     const c = getMyCards().find((x) => x.id === id)
     if (!el || !c) return renderMyCards()
+    // Beside the cards' pane (list-detail.ts) the word is a card there, and
+    // its row in the list follows what the card now says.
+    const rows = app.collectionListView && !listDetailShown()
     const t = document.createElement("template")
-    t.innerHTML = (app.collectionListView ? cardListHtml(c) : cardHtml(c)).trim()
+    t.innerHTML = (rows ? cardListHtml(c) : cardHtml(c)).trim()
     const next = t.content.firstElementChild as HTMLElement | null
     if (!next) return
+    if (!rows && app.collectionListView) {
+        const row = grid!.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
+        const r = document.createElement("template")
+        r.innerHTML = cardListHtml(c).trim()
+        if (row && r.content.firstElementChild) row.replaceWith(r.content.firstElementChild)
+    }
     // A list row becoming its editor grows to its height instead of jumping:
     // the editor over the row grows from the row's height (nothing below
     // moves); a row in the flow (the whole collection edited) grows itself,
     // and the rows below glide.
-    const before = app.collectionListView ? el.getBoundingClientRect().height : 0
+    const before = rows ? el.getBoundingClientRect().height : 0
     el.replaceWith(next)
     if (before) growFrom(next.querySelector<HTMLElement>(":scope.cl-editor-over > .ce-row") ?? next, before)
 }
@@ -455,7 +530,7 @@ export function pageHead(): { nav: string; head: string; edit: string } {
         return {
             nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" onclick="${ed ? "window.finishCollectionEditing(false)" : "window.showStartView()"}" title="${ed ? "Cancel changes" : "Back to collections"}" aria-label="${ed ? "Cancel changes" : "Back to collections"}">${ed ? ICON_X : ICON_ARROW_LEFT}${swapLabels(!ed, "Collections", "Cancel")}</button>`,
             head: `<div class="ch-mid">${ed ? `<h1 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h1>` : `<h1 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h1>`}<div class="ch-count" id="card-count">${cardCountText()}</div></div>`,
-            edit: `<button type="button" class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} bar-btn ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}" aria-label="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swapLabels(!ed, "Edit", "Done")}</button>`,
+            edit: `<button type="button" class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} bar-btn ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}" aria-label="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swapLabels(!ed, document.documentElement.hasAttribute("data-panes") ? "Edit list" : "Edit", "Done")}</button>`,
         }
     }
     if (v === "progress" || v === "archive")
@@ -514,7 +589,18 @@ function drawMyCards() {
     }
 
     if (app.collectionListView) {
-        grid.innerHTML = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showStruggling ? "" : LIST_ADD}</div>`
+        // Three panes: the rows only pick, the card floats over them.
+        if (listDetailShown() && panes()) {
+            const sorted = sortCards(myCards)
+            grid.innerHTML = listDetailHtml(sorted, `${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => cardListHtml(c)).join("")}</div>`, sorted.map((c) => cardHtml(c)).join(""))
+            afterListDetail()
+            return
+        }
+        const list = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showStruggling ? "" : LIST_ADD}</div>`
+        if (listDetailShown()) {
+            grid.innerHTML = listDetailHtml(myCards, list, myCards.map((c) => cardHtml(c)).join(""))
+            afterListDetail()
+        } else grid.innerHTML = list
     } else {
         grid.innerHTML =
             myCards.map((c) => cardHtml(c)).join("") +

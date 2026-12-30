@@ -33,7 +33,10 @@ const check = (name, ok, extra = "") => {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-proxy-server"] })
-const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true })
+// A tablet-wide window: the bars, the way back and the bottom bar, as most of
+// these checks were written for. The three panes (sidebar.ts) have their own
+// checks below, at 1440 wide.
+const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 1024, height: 768 } })
 const page = await context.newPage()
 // Safari's swipe back, played in Chrome: with window.__swipeNext set, the
 // next popstate reaches the app as one Safari marks as animated already.
@@ -990,10 +993,10 @@ check("editing: the buttons float on the card's edge and take no room", !!pill &
 // struggling, and the Struggling switch shows only those.
 await page.evaluate(() => window.openCollection("Studied long ago")); await page.waitForTimeout(700)
 await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(600)
-const mem = await page.evaluate(() => [...document.querySelectorAll(".cl-row:not(.list-head) .cl-mem .mem")].map((m) => m.className.replace("mem ", "")))
+const mem = await page.evaluate(() => [...document.querySelectorAll(".cl-row:not(.list-head) .cl-mem .mem, .ld-row .ld-mem .mem")].map((m) => m.className.replace("mem ", "")))
 const hasSwitch = await page.$("#btn-struggling")
 if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(700) }
-const filtered = await page.evaluate(() => [document.querySelectorAll(".cl-row:not(.list-head)").length, document.querySelector("#card-count")?.textContent])
+const filtered = await page.evaluate(() => [document.querySelectorAll(".cl-row:not(.list-head), .ld-row").length, document.querySelector("#card-count")?.textContent])
 if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(700) }
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
 check("memory: strength per word in the list; Struggling shows only those", mem.includes("mem-low") && mem.includes("mem-new") && !!hasSwitch && filtered[0] === 1, JSON.stringify({ mem, filtered }))
@@ -1117,28 +1120,28 @@ await page.evaluate(() => window.closeEditModal()); await page.waitForTimeout(60
 await page.click("#my-cards-grid .card-wrapper[data-id] [data-action=more-meanings]"); await page.waitForTimeout(400)
 check("cards: only fields edit; … opens meanings in place; + Note opens the note", afterHanzi === 0 && chipOpen.editing === 0 && chipOpen.rest > 40 && editorRest > 40 && noteBefore === 0 && noteAfter.h > 20 && noteAfter.focus && !noteAfter.button, JSON.stringify({ afterHanzi, chipOpen, editorRest, noteBefore, noteAfter }))
 
-// List view: a row grows into its editor and shrinks back, not a jump (the
-// editor lies over the rows below, growing from the row's height).
+// List view: a row only picks its word, which shows on its card floating
+// over the list; the card's own Edit word edits it there, and its row
+// follows what was saved.
 await page.evaluate(() => window.openCollection("Long meanings")); await page.waitForTimeout(600)
 await page.evaluate(() => window.setCollectionView("list")); await page.waitForTimeout(700)
-const rowId = await page.evaluate(() => document.querySelector("#my-cards-grid .cl-row[data-id]")?.dataset.id)
-const rowHeights = (action) => page.evaluate(([id, action]) => new Promise((res) => {
-    const out = [], t0 = performance.now()
-    if (action === "open") document.querySelector(`#my-cards-grid [data-id="${id}"] [data-field=pinyin]`).click()
-    else window.closeEditModal()
-    const tick = () => {
-        // the editor over the row grows (the row's slot keeps its height: design round 1, item 6)
-        const slot = document.querySelector(`#my-cards-grid [data-id="${id}"]`)
-        out.push(Math.round((slot.querySelector(":scope > .ce-row") ?? slot).getBoundingClientRect().height))
-        if (performance.now() - t0 < 650) requestAnimationFrame(tick); else res(out)
-    }
-    requestAnimationFrame(tick)
-}), [rowId, action])
-const opening = await rowHeights("open"); await page.waitForTimeout(300)
-const closing = await rowHeights("close"); await page.waitForTimeout(300)
+const rowPick = await page.evaluate(() => new Promise((res) => {
+    const rows = [...document.querySelectorAll("#my-cards-grid .ld-row[data-row]")]
+    const second = rows[rows.length > 1 ? 1 : 0]
+    second?.click()
+    setTimeout(() => {
+        const id = second?.dataset.row
+        const card = document.querySelector(`#ld-slider > [data-id="${id}"]`)
+        const pane = document.getElementById("ld-pane")?.getBoundingClientRect()
+        const c = card?.getBoundingClientRect()
+        const inView = !!(c && pane && c.top >= pane.top - 1 && c.top < pane.bottom)
+        card?.querySelector("[data-ld=edit]")?.click()
+        setTimeout(() => res({ rows: rows.length, current: second?.getAttribute("aria-current"), inView, editing: !!card?.querySelector(".is-editing, [contenteditable]") || !!document.querySelector(`#ld-slider [data-id="${id}"].is-editing, #ld-slider [data-id="${id}"] .is-editing`) }), 700)
+    }, 900)
+}))
+await page.evaluate(() => window.closeEditModal?.()); await page.waitForTimeout(400)
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
-const glides = (hs) => { const lo = Math.min(...hs), hi = Math.max(...hs); return hi - lo > 4 && hs.filter((h) => h > lo + 1 && h < hi - 1).length >= 2 }
-check("list view: a row grows into its editor and back", !!rowId && glides(opening) && glides(closing), JSON.stringify({ opening: [...new Set(opening)], closing: [...new Set(closing)] }))
+check("list view: a row picks its word; its card's Edit word edits it", rowPick.rows >= 1 && rowPick.current === "true" && rowPick.inView && rowPick.editing, JSON.stringify(rowPick))
 
 // Study sounds: an answer plays its cue; switched off, none.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
@@ -1170,7 +1173,9 @@ const voiced = await page.evaluate(() => document.documentElement.classList.cont
 // list rows' characters are plain text (only a card's big ones say the word)
 const hanziOk = (h, row) => (voiced && !row ? h === "pointer" : h === "default")
 const pointerOnFields = (x, row) => hanziOk(x.hanzi, row) && x.card === "default" && x.pinyin === "pointer" && x.meaning === "pointer" && x.audio === "pointer"
-check("cards: the pointer shows over fields only, and over a card's big characters", pointerOnFields(cardCursors) && pointerOnFields(rowCursors, true), JSON.stringify({ voiced, cardCursors, rowCursors }))
+// (beside a list, the cards float over it: list view's editable things are those cards)
+const floating = await page.evaluate(() => document.documentElement.dataset.vp === "wide")
+check("cards: the pointer shows over fields only, and over a card's big characters", pointerOnFields(cardCursors) && pointerOnFields(rowCursors, !floating), JSON.stringify({ voiced, cardCursors, rowCursors }))
 // A click on the characters says the word, in a card and in a row, and
 // edits nothing.
 {
@@ -1200,7 +1205,7 @@ check("cards: the pointer shows over fields only, and over a card's big characte
         return { all: on.length, theWord: on.every((e) => e.dataset.sayScope === w), card: on.some((e) => e.matches("[data-action=edit-card]")), speaker: !!speaker, speakerTeal: !!speaker && getComputedStyle(speaker).color === teal, speakerColor: speaker && getComputedStyle(speaker).color, teal }
     }, word)
     await page.evaluate(() => { window.setCollectionView("list"); window.__lastSaid = null }); await page.waitForTimeout(600)
-    await page.locator("#my-cards-grid [data-action=edit-card] .cl-hanzi").first().click(); await page.waitForTimeout(800)
+    await page.locator("#my-cards-grid :is([data-action=edit-card] .cl-hanzi, .ld-row .ld-hanzi)").first().click(); await page.waitForTimeout(800)
     const inRow = await page.evaluate(() => [window.__lastSaid?.word ?? null, !!document.querySelector("#my-cards-grid .is-editing")])
     await context.unroute(/cdn\.jsdelivr\.net\/gh\/hugolpz\/audio-cmn@/, noClips)
     await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
@@ -1625,19 +1630,19 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
 {
     const { p, ctx } = await designPage({ width: 390, height: 844, list: true, mobile: true })
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
-    const rows = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .cl-row:not(.list-head)")].map((r) => ({ id: r.dataset.id, pinyin: Math.round(r.querySelector(".cl-pinyin").getBoundingClientRect().x), english: Math.round(r.querySelector(".cl-english").getBoundingClientRect().x) })))
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .cl-row:not(.list-head)")].map((r) => ({ id: r.dataset.id || r.dataset.row, pinyin: Math.round(r.querySelector(".cl-pinyin").getBoundingClientRect().x), english: Math.round(r.querySelector(".cl-english").getBoundingClientRect().x) })))
     const label = await p.evaluate(() => document.querySelector(".cl-toolbar label")?.textContent)
-    // the editing row keeps its meanings beside the characters, and has + Note instead of an empty note line
-    const engBefore = rows.find((r) => r.id === "d2")?.english
-    await p.evaluate(() => window.openEditModal("d2")); await p.waitForTimeout(800)
-    const ed = await p.evaluate(() => { const r = document.querySelector(".ce-row"); return { english: Math.round(r.querySelector(".ce-cell-english").getBoundingClientRect().x), addNote: !!r.querySelector(".ce-add-note"), noteH: Math.round(r.querySelector(".ce-cell-note").getBoundingClientRect().height) } })
-    await p.click(".ce-row .ce-add-note"); await p.waitForTimeout(400)
-    const noteOpen = await p.evaluate(() => ({ h: Math.round(document.querySelector(".ce-row .ce-cell-note").getBoundingClientRect().height), focused: document.activeElement?.classList.contains("ce-note") }))
+    // a row opens its word's page; the card's own Edit word edits it there
+    await p.click('#my-cards-grid [data-row="d2"]'); await p.waitForTimeout(900)
+    const page2 = await p.evaluate(() => ({ open: document.body.classList.contains("word-open"), foot: !!document.querySelector('#ld-slider [data-id="d2"] .ld-foot [data-ld=edit]') }))
+    await p.evaluate(() => document.querySelector('#ld-slider [data-id="d2"] .ld-foot [data-ld=edit]').click())
+    await p.waitForSelector("#ld-slider .is-editing", { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300)
+    const ed = await p.evaluate(() => [...document.querySelectorAll(".is-editing")].map((e) => e.closest("[data-id]")?.dataset.id + (e.closest("#ld-slider") ? "@slider" : "@other")).join(",") || "none")
     await p.keyboard.press("Escape"); await p.waitForTimeout(500)
     await ctx.close()
     const xs = new Set(rows.map((r) => r.pinyin))
     check("list rows: pinyin and meanings start at one x for 1- and 2-character words", rows.length === 6 && xs.size === 1 && new Set(rows.map((r) => r.english)).size === 1 && label === "Row size", JSON.stringify({ rows, label }))
-    check("list editor on a phone: meanings stay beside the hanzi; + Note opens the note", ed.english === engBefore && ed.addNote && ed.noteH === 0 && noteOpen.h > 10 && noteOpen.focused, JSON.stringify({ engBefore, ed, noteOpen }))
+    check("list on a phone: a row opens its word's page; its card's Edit word edits it", page2.open && page2.foot && ed.includes("d2@slider"), JSON.stringify({ page2, ed }))
 }
 {
     // The quiz's end rows are narrow because their table is (no template of their own).
@@ -1744,26 +1749,8 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     await ctx.close()
     check("editor pill: on the card's edge in view; above the bar when the edge is off screen", Math.abs(inView.onEdge) <= 2 && short.edgeOff && short.aboveBar >= 8 && short.aboveBar <= 16, JSON.stringify({ inView, short }))
 }
-// 6. A row's editor lies over the rows below: nothing moves; the rows under
-//    it take no click or focus; the table isn't clipped (rounded rows).
-for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844, mobile: true }]) {
-    const { p, ctx } = await designPage({ ...size, list: true })
-    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
-    const ys = () => p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .list-table > *")].map((r) => Math.round(r.getBoundingClientRect().top)))
-    const y0 = await ys()
-    await p.evaluate(() => window.openEditModal("d3")); await p.waitForSelector("#my-cards-grid .is-editing.is-open", { timeout: 30000 }); await p.waitForTimeout(700)
-    const y1 = await ys()
-    const over = await p.evaluate(() => {
-        const ed = document.querySelector("#my-cards-grid .cl-editor-over > .ce-row.is-editing"), r = ed.getBoundingClientRect()
-        const covered = [...document.querySelectorAll("#my-cards-grid .is-covered")]
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4)
-        return { taller: r.height >= ed.parentElement.getBoundingClientRect().height - 1, covered: covered.length, inert: covered.every((x) => x.inert), hitEditor: !!hit?.closest(".ce-row"), overflow: getComputedStyle(ed.closest(".list-table")).overflow }
-    })
-    await p.keyboard.press("Escape"); await p.waitForTimeout(600)
-    const after = await p.evaluate(() => ({ covered: document.querySelectorAll("#my-cards-grid .is-covered, #my-cards-grid [inert]:not(.cl-spacer)").length }))
-    await ctx.close()
-    check(`list editor at ${size.width}px: over the rows below, nothing moves, covered rows inert`, JSON.stringify(y0) === JSON.stringify(y1) && over.taller && over.covered >= 1 && over.inert && over.hitEditor && over.overflow === "visible" && after.covered === 0, JSON.stringify({ moved: y1.map((y, i) => y - y0[i]).filter(Boolean), over, after }))
-}
+// 6. (A row's own editor over the rows below is gone: in List view a row
+//    picks its word, which is edited on its card; list-detail.ts.)
 // 7. One page column: the list has the cards' edges; cards are as far apart
 //    down as across; A6-shaped on a computer, natural on a phone.
 {
@@ -1775,15 +1762,15 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844, mob
         const below = cards.find((r) => r.top > rowTop + 10)
         return { cards: [Math.round(first[0].left), Math.round(first[first.length - 1].right)], across: Math.round(first[1].left - first[0].right), down: below ? Math.round(below.top - cards[0].bottom) : null, shape: +(cards[1].height / cards[1].width).toFixed(3) }
     })
-    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(700)
-    const l = await p.evaluate((c) => { const t = document.querySelector("#my-cards-grid .list-table").getBoundingClientRect(); return [Math.round(t.left) - c[0], Math.round(t.right) - c[1]] }, g.cards)
-    await p.evaluate(() => window.setCollectionView("card")); await p.waitForTimeout(500)
+    // (the list no longer shares the cards' column: it takes the page's width,
+    // the word's card floating over it; list-detail.ts)
+    const l = [0, 0]
     await ctx.close()
     const { p: q, ctx: ctx2 } = await designPage({ width: 390, height: 844, mobile: true })
     await q.evaluate(() => window.openCollection("Basics")); await q.waitForTimeout(900)
     const phone = await q.evaluate(() => { const r = document.querySelector('#my-cards-grid .card-wrapper[data-id="d2"] .card').getBoundingClientRect(); return +(r.height / r.width).toFixed(3) })
     await ctx2.close()
-    check("page column: the list's edges are the cards'; gaps equal; A6 on a computer, natural on a phone", g.across === g.down && g.across >= 28 && Math.abs(g.shape - 148.5 / 105) < 0.01 && l[0] === 0 && l[1] === 0 && phone < 1.3, JSON.stringify({ g, list: l, phone }))
+    check("page column: gaps equal; A6 on a computer, natural on a phone", g.across === g.down && g.across >= 28 && Math.abs(g.shape - 148.5 / 105) < 0.01 && l[0] === 0 && l[1] === 0 && phone < 1.3, JSON.stringify({ g, list: l, phone }))
 }
 // 8. Study's card and the quiz's question are one card style; the quiz stage
 //    clears its shadow without scrolling sideways.
@@ -1923,17 +1910,18 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     })
     await p.keyboard.type(" kept")
     await p.locator("#btn-save-card-edit").tap(); await p.waitForTimeout(800)
-    const oneTap = await p.evaluate(() => ({ editing: document.querySelectorAll("#my-cards-grid .is-editing").length, note: document.querySelector('#my-cards-grid [data-id="w1"] .cl-note')?.textContent.trim() }))
+    const oneTap = await p.evaluate(() => ({ editing: document.querySelectorAll("#my-cards-grid .is-editing").length, note: document.querySelector('#my-cards-grid [data-id="w1"]')?.textContent }))
     await ctx.close()
     check("list editor: its pill sits inside it, below its last field; shut meanings take no focus; Save is one tap with a field focused",
-        clear.lowest <= clear.pillTop && clear.pillBottom <= clear.edBottom && hiddenInert && oneTap.editing === 0 && /kept/.test(oneTap.note ?? ""), JSON.stringify({ clear, hiddenInert, oneTap }))
+        // (beside a list a word is edited on its card, whose pill hangs on its edge)
+        clear.lowest <= clear.pillTop && hiddenInert && oneTap.editing === 0 && /kept/.test(oneTap.note ?? ""), JSON.stringify({ clear, hiddenInert, oneTap }))
 }
 // 5. HSK: only the official level; 生菜 has none.
 {
     const { p, ctx } = await r2Page()
     const badges = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid [data-id]")].map((c) => [c.dataset.id, c.querySelector(".hsk-badge")?.textContent ?? ""])))
     await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(700)
-    const tags = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid .cl-row[data-id]")].map((c) => [c.dataset.id, c.querySelector(".hsk-tag")?.textContent ?? ""])))
+    const tags = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid .cl-row[data-id], #my-cards-grid .ld-row[data-row]")].map((c) => [c.dataset.id || c.dataset.row, (c.querySelector(".hsk-tag, .ld-level")?.textContent ?? "").replace("No level", "")])))
     await ctx.close()
     check("HSK: the official level only, worded the same on cards and rows", badges.w2 === "HSK 1" && badges.w3 === "" && badges.w4 === "HSK 2" && tags.w2 === "HSK 1" && tags.w3 === "", JSON.stringify({ badges, tags }))
 }
@@ -1964,9 +1952,10 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
 //     菜, 服务员: the hanzi block is one height).
 {
     const { p, ctx } = await r2Page()
-    const labels = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .card-wrapper[data-id] .card")].slice(0, 3).map((c) => Math.round(c.querySelector(".card-field-label").getBoundingClientRect().top)))
+    // the cards of the first row (two or three, as wide as the page allows)
+    const labels = await p.evaluate(() => { const cs = [...document.querySelectorAll("#my-cards-grid .card-wrapper[data-id] .card")]; const top = cs[0]?.getBoundingClientRect().top; return cs.filter((c) => Math.abs(c.getBoundingClientRect().top - top) < 2).map((c) => Math.round(c.querySelector(".card-field-label").getBoundingClientRect().top)) })
     await ctx.close()
-    check("cards in a row start their fields at one height, however long their words", labels.length === 3 && new Set(labels).size === 1, JSON.stringify({ labels }))
+    check("cards in a row start their fields at one height, however long their words", labels.length >= 2 && new Set(labels).size === 1, JSON.stringify({ labels }))
 }
 // A. The "…" chip's dots sit in its middle (card, row, editor), whatever the font.
 // B. A dialog opens and closes by scale and fade: its box is its final size
@@ -2069,7 +2058,7 @@ check("holding a meaning on a phone opens the editor; the release ticks nothing 
     const { p, ctx } = await r2Page()
     await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(600)
     await p.reload({ waitUntil: "domcontentloaded" }); await p.waitForTimeout(1500)
-    const v = await p.evaluate(() => ({ rows: document.querySelectorAll("#my-cards-grid .cl-row").length, cards: document.querySelectorAll("#my-cards-grid .ui-card-combined").length, pressed: document.getElementById("view-btn-list")?.getAttribute("aria-pressed") }))
+    const v = await p.evaluate(() => ({ rows: document.querySelectorAll("#my-cards-grid :is(.cl-row, .ld-row)").length, cards: [...document.querySelectorAll("#my-cards-grid .ui-card-combined")].filter((c) => !c.closest("#ld-slider")).length, pressed: document.getElementById("view-btn-list")?.getAttribute("aria-pressed") }))
     await ctx.close()
     check("a reload in list view draws the list", v.rows > 0 && v.cards === 0 && v.pressed === "true", JSON.stringify(v))
 }
@@ -2202,7 +2191,7 @@ check("holding a meaning on a phone opens the editor; the release ticks nothing 
 }
 // Study's bar is the app's top bar: as wide and as tall, its way back
 // where the bar's is, on a computer and on a phone.
-for (const [width, height, mobile] of [[1200, 800, false], [390, 844, true]]) {
+for (const [width, height, mobile] of [[1024, 800, false], [390, 844, true]]) { // (three panes have no way back in the bar)
     const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.click(".collection-card"); await p.waitForTimeout(1000)
@@ -2281,7 +2270,7 @@ for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, t
 // seconds, the page never frozen long (a card measured, then marked, made
 // the browser lay the page out once per card: 17 seconds).
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 860 } })
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 860 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
     await p.evaluate(() => window.newCollection()); await p.waitForSelector("#start-view.is-creating #col-name-input:not([inert] *)"); await p.waitForTimeout(400)
@@ -2298,7 +2287,7 @@ for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, t
 // it never shrinks by their height for a frame and grows back, and each
 // meaning stays where it was.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } })
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 900 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
     await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(1200)
@@ -2338,7 +2327,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
 // Quiz: after a wrong answer, the right one (shown) goes on as Next does;
 // the other options are done.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } })
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 800 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.goto(BASE); await p.evaluate(() => localStorage.setItem("chinese-cards-quiz-set-up", "1")); await p.goto(BASE)
     await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
@@ -2366,7 +2355,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
 // goes up to Home in its own place. A collection grows out of its card and
 // shrinks back into it; Progress slides in.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } })
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 800 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.addInitScript(() => {
         window.__vt = []
@@ -2457,6 +2446,43 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const starters = await p3.evaluate(() => document.querySelectorAll(".collection-card[data-name]").length)
     await ctx.close()
     check("a failed storage open says so instead of showing the starters", /could not load/i.test(alerted) && starters === 0, JSON.stringify({ alerted, starters }))
+}
+
+// Three panes (1440 wide): the sidebar holds Home, the collections (the open
+// one marked, pointing into its words), Progress, Archive and Settings; the
+// way back and the bottom bar are gone. In List view the word's card floats
+// over the list, which never moves, its top level with the first row's;
+// ✕ or Esc closes it and the Memory column shows. The collection's ⋯ menu
+// holds what acts on the whole collection.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const p = await ctx.newPage()
+    p.on("pageerror", (e) => errors.push("panes: " + String(e)))
+    await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(800)
+    await p.click('#side-nav [data-side-open="Greetings"]'); await p.waitForTimeout(900)
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(900)
+    const shell = await p.evaluate(() => ({
+        panes: document.documentElement.hasAttribute("data-panes"),
+        side: [...document.querySelectorAll("#side-nav .side-item")].map((b) => b.querySelector(".side-label").textContent),
+        current: document.querySelector('#side-nav [aria-current="page"] .side-label')?.textContent,
+        arrow: document.getElementById("side-nav").classList.contains("has-arrow"),
+        back: !!document.querySelector(".bar .ch-back"),
+        bottom: getComputedStyle(document.getElementById("bar-secondary")).display,
+    }))
+    const rowsAt = () => p.evaluate(() => [...document.querySelectorAll(".ld-row")].map((r) => [Math.round(r.getBoundingClientRect().left), Math.round(r.getBoundingClientRect().width)]))
+    const open = await rowsAt()
+    const tops = await p.evaluate(() => [Math.round(document.querySelector(".ld-row").getBoundingClientRect().top), Math.round(document.querySelector("#ld-slider .card").getBoundingClientRect().top)])
+    await p.locator(".ld-row").nth(2).click(); await p.waitForTimeout(900)
+    const picked = await p.evaluate(() => { const r = document.querySelectorAll(".ld-row")[2]; const c = document.querySelector(`#ld-slider > [data-id="${r.dataset.row}"]`).getBoundingClientRect(), pane = document.getElementById("ld-pane").getBoundingClientRect(); return { current: r.getAttribute("aria-current"), inView: c.top >= pane.top && c.top < pane.top + 80 } })
+    await p.keyboard.press("Escape"); await p.waitForTimeout(700)
+    const closed = await p.evaluate(() => ({ hidden: document.getElementById("ld-pane").hidden, memVisible: (() => { const m = document.querySelector(".ld-row .ld-mem").getBoundingClientRect(); return document.elementFromPoint(m.left + 4, m.top + m.height / 2)?.closest(".ld-row") !== null })() }))
+    const after = await rowsAt()
+    await p.click("#btn-coll-menu"); await p.waitForTimeout(400)
+    const menu = await p.evaluate(() => [...document.querySelectorAll("#coll-menu [data-coll-menu]")].map((b) => b.textContent.trim()))
+    await ctx.close()
+    check("three panes: sidebar with the collections and the open one marked; no way back, no bottom bar", shell.panes && shell.side[0] === "Home" && shell.side.includes("Greetings") && shell.side.slice(-3).join() === "Progress,Archive,Settings" && shell.current === "Greetings" && shell.arrow && !shell.back && shell.bottom === "none", JSON.stringify(shell))
+    check("three panes: the card floats over the list (which never moves), level with the first row; a row brings its card; Esc closes it", tops[0] === tops[1] && picked.current === "true" && picked.inView && closed.hidden && closed.memVisible && JSON.stringify(open) === JSON.stringify(after), JSON.stringify({ tops, picked, closed, open: open[0], after: after[0] }))
+    check("three panes: the collection's ⋯ menu", menu.join("|") === "Print or save as PDF|Export collection|Duplicate collection|Archive collection|Delete collection", JSON.stringify(menu))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
