@@ -602,6 +602,16 @@ function drawMyCards() {
     `
 
     if (myCards.length === 0) {
+        // Three panes: what an empty collection is for, and the two ways to fill it.
+        if (panes() && document.documentElement.hasAttribute("data-panes")) {
+            grid.innerHTML = `<div class="empty-coll" role="status">
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="13" height="15" rx="2"/><path d="M8 3h11a1 1 0 0 1 1 1v13"/><path d="M10.5 11v5M8 13.5h5"/></svg>
+                <h2>${esc(app.currentCollection ?? "")} has no words yet</h2>
+                <p>Find a word in the dictionary and add it, or start from an example collection.</p>
+                <div class="empty-coll-acts"><button type="button" class="btn btn-primary" onclick="document.getElementById('bar-search-input')?.focus()">Find or add a word</button><button type="button" class="btn btn-secondary" onclick="window.newCollection()">Choose an example collection</button></div>
+            </div>`
+            return
+        }
         if (app.collectionListView) {
             grid.innerHTML = `<div class="list-table">${LIST_ADD}</div>`
         } else {

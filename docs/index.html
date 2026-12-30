@@ -461,6 +461,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ld-undo-btn { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--danger-ink); color: var(--on-danger); font: 700 .875rem var(--font-body); cursor: pointer; }
 .ld-undo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
+/* An empty collection (three panes): what it is for, and its two ways in. */
+:root[data-panes] .cards-grid:has(> .empty-coll) { display: block; }
+.empty-coll { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 520px; margin: 18vh auto 0; text-align: center; color: var(--label); }
+.empty-coll svg { color: var(--border); margin-bottom: 8px; }
+.empty-coll h2 { font: 700 1.15rem var(--font-head); color: var(--ink); }
+.empty-coll p { font-size: .94rem; line-height: 1.45; }
+.empty-coll-acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
 /* ── BARS (bars.ts) ─────────────────────────────
    Two bars in the page's column, around the canvas: the main bar (the
    screen's main actions) and the secondary bar (Settings, Print, view
@@ -3023,7 +3030,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-gs5nbbs1.js"></script></head>
+<script type="module" crossorigin src="./index-2a94bsxc.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
