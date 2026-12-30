@@ -1622,8 +1622,12 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(600)
     const progress = await p.evaluate(() => document.querySelector("#btn-quiz-all .study-badge")?.textContent)
     await ctx.close()
-    // Basics: 好 overdue, 朋友 due later (not now) → 1 due now + 3 new = 4; Food 1 + 1; Long 1 new: 7 in all
-    check("one count to study: badge, home strip, Progress and tiles agree", home.badge === "7" && home.strip === "7" && progress === "7" && home.tiles.Basics === "4 to study" && basics === "4" && home.tiles.Food === "2 to study", JSON.stringify({ home, basics, progress }))
+    // Basics: 好 overdue, 朋友 due in 0.2 days: due now if that is still this
+    // study day (they begin at 04:00) → 1 or 2 + 3 new; Food 1 + 1; Long 1 new
+    const sd = (t) => { const d = new Date(t - 4 * 3600e3); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
+    const extra = sd(Date.now() + 0.2 * 864e5) === sd(Date.now()) ? 1 : 0
+    const all = String(7 + extra), b = String(4 + extra)
+    check("one count to study: badge, home strip, Progress and tiles agree", home.badge === all && home.strip === all && progress === all && home.tiles.Basics === `${b} to study` && basics === b && home.tiles.Food === "2 to study", JSON.stringify({ home, basics, progress }))
 }
 // 2. List rows align by construction: one hanzi column for every row, chosen
 //    by the table's width (a container), on a phone and at the quiz's end.

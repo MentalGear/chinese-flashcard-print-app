@@ -32,12 +32,26 @@ export const EASY_WITHIN_MS = 4000
  * that revealed something, or to the answer if nothing was revealed.
  */
 export function gradeKnown(thinkMs: number, revealed: boolean): Answer {
+    // (recordAnswer keeps Easy for a word's first sight only: R2)
     if (thinkMs >= HARD_AFTER_MS) return "hard"
     if (!revealed && thinkMs < EASY_WITHIN_MS) return "easy"
     return "good"
 }
 
-const fsrs = new FSRS(generatorParameters({ enable_fuzz: true }))
+// Days, not minutes (SRS design F2, step 2): no learning steps of minutes,
+// which a session that ends could never honour; the shortest interval is a
+// day, and a word is due by study day (studyDay), not by the minute.
+const fsrs = new FSRS(generatorParameters({ enable_fuzz: true, enable_short_term: false }))
+
+/** The hour a study day begins: a late session (23:50 to 00:10) is one day,
+ *  and a day's answers end when most people are asleep (as Anki does). */
+export const DAY_STARTS_AT = 4
+/** A study day's number: the local date of the moment DAY_STARTS_AT hours
+ *  earlier, counted in days. Equal numbers, one study day. */
+export function studyDay(d: Date): number {
+    const shifted = new Date(d.getTime() - DAY_STARTS_AT * 3600e3)
+    return Math.round(Date.UTC(shifted.getFullYear(), shifted.getMonth(), shifted.getDate()) / 864e5)
+}
 
 /** How many never-studied cards one session brings in, besides those due. */
 export const NEW_PER_SESSION = 15
@@ -73,7 +87,13 @@ export const isNew = (c: any) => !progress(c) || toCard(progress(c), new Date())
 export function dueAt(c: any, now = new Date()): Date {
     return toCard(progress(c), now).due
 }
-export const isDue = (c: any, now = new Date()) => !isNew(c) && dueAt(c, now).getTime() <= now.getTime()
+/** Due: studied, and its due date's study day has come (any hour of it). */
+export const isDue = (c: any, now = new Date()) => !isNew(c) && studyDay(dueAt(c, now)) <= studyDay(now)
+/** Already given its one rated answer this study day (R1). */
+export function ratedToday(c: any, now = new Date()): boolean {
+    const last = progress(c)?.last_review
+    return !!last && studyDay(new Date(last)) === studyDay(now)
+}
 
 /** Records an answer for the card's word; returns when it is due next.
  *  The change time (`at`) is stamped when saved (changes.ts). */
@@ -109,11 +129,27 @@ export function studyPool(scope = app.studyScope): any[] {
 }
 export const findCard = (id: string) => allCards().find((c) => c.id === id)
 /** An answer: the word's progress (every card of it shares it), saved. */
+/**
+ * Two rules keep practice from bending the schedule (SRS design F4, F5):
+ *  R1: only a word's first answer of the study day moves its schedule; a
+ *      retry, a second pass or "study all again" is practice, counted in the
+ *      day's answers but not in the word's memory;
+ *  R2: Easy only at first sight; a review answered fast is Good (a word just
+ *      seen is fast because it was just seen).
+ */
+/** The rules alone, on the word's memory (no saving): returns whether the
+ *  schedule moved, and the answer as counted. */
+export function applyAnswer(card: any, answer: Answer, now = new Date()): { moved: boolean; answer: Answer } {
+    if (answer === "easy" && !isNew(card)) answer = "good"
+    if (ratedToday(card, now)) return { moved: false, answer }
+    answerCard(card, answer, now)
+    return { moved: true, answer }
+}
 export function recordAnswer(card: any, answer: Answer, now = new Date()) {
     const fresh = isNew(card)
-    answerCard(card, answer, now)
-    saveState()
-    void logAnswer(answer, fresh, now) // the day's counts (reviewlog.ts)
+    const r = applyAnswer(card, answer, now)
+    if (r.moved) saveState()
+    void logAnswer(r.answer, fresh, now) // the day's counts (reviewlog.ts)
 }
 
 /**
@@ -134,27 +170,25 @@ export function sessionCards(cards: any[], all = false, now = new Date()): any[]
  *    NEW_PER_SESSION), so the Study badge, the home strip, Progress and a
  *    collection's tile all say the number Study then brings;
  *  - due: of those, the words already studied (reviews);
- *  - dueToday: studied words due by the end of today (overdue too), for
- *    "more later today" — never mixed into toStudy;
+ *  - dueToday: the same as due, now that a word is due by study day
+ *    (kept for the screens that read it);
  *  - fresh: words never studied, however many (a session takes some).
  * Counting it twice, a different way on each screen, showed "3 due today"
  * on the home strip beside a Study badge of 8.
  */
 export function studyOutlook(cards: any[], now = new Date()) {
     const visible = cards.filter(inUse)
-    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
     let due = 0
-    let dueToday = 0
     let fresh = 0
     for (const c of visible) {
         if (isNew(c)) {
             fresh++
             continue
         }
-        const t = dueAt(c, now).getTime()
-        if (t <= now.getTime()) due++
-        if (t < end) dueToday++
+        if (isDue(c, now)) due++
     }
+    // by study day, all that is due today is due now: nothing "later today"
+    const dueToday = due
     const freshInSession = Math.min(NEW_PER_SESSION, fresh)
     return { toStudy: due + freshInSession, due, freshInSession, dueToday, fresh }
 }
@@ -200,18 +234,16 @@ export function isStruggling(c: any, now = new Date()): boolean {
 }
 /** Words due now, by the end of tomorrow, and within the next 7 days. */
 export function dueForecast(cards: any[], now = new Date()) {
-    const endOfTomorrow = new Date(now)
-    endOfTomorrow.setHours(24 * 2, 0, 0, 0)
-    const inAWeek = now.getTime() + 7 * 864e5
     let dueNow = 0
     let tomorrow = 0
     let week = 0
+    const today = studyDay(now)
     for (const c of cards.filter((x) => inUse(x) && !isNew(x))) {
-        const t = dueAt(c, now).getTime()
-        if (t <= now.getTime()) dueNow++
+        const d = studyDay(dueAt(c, now))
+        if (d <= today) dueNow++
         else {
-            if (t <= endOfTomorrow.getTime()) tomorrow++
-            if (t <= inAWeek) week++
+            if (d <= today + 1) tomorrow++
+            if (d <= today + 7) week++
         }
     }
     return { dueNow, tomorrow, week }

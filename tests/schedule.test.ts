@@ -1,0 +1,67 @@
+import { beforeEach, expect, test } from "bun:test"
+
+// The schedule's rules (SRS design, steps 1 and 2): one rated answer per word
+// per study day (R1), Easy at first sight only (R2), days not minutes, and a
+// study day that begins at 04:00.
+const g = globalThis as any
+g.window ??= g
+g.__appearance ??= new Proxy({}, { get: (_t, k) => (typeof k === "string" ? `test-${k}` : undefined) })
+g.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} }
+const { app } = await import("../state.ts")
+const { answerCard, applyAnswer: recordAnswer, dueAt, isDue, studyDay, ratedToday, stabilityOf } = await import("../review.ts")
+
+const word = { id: "w", simp: "水", pinyin: "shuǐ" }
+const local = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min)
+beforeEach(() => {
+    app.memory = {}
+})
+
+test("03:59 and 04:01 are different study days; 23:50 and 00:10 are one", () => {
+    expect(studyDay(local(2026, 3, 5, 3, 59))).toBe(studyDay(local(2026, 3, 4, 12)))
+    expect(studyDay(local(2026, 3, 5, 4, 1))).toBe(studyDay(local(2026, 3, 4, 12)) + 1)
+    expect(studyDay(local(2026, 3, 4, 23, 50))).toBe(studyDay(local(2026, 3, 5, 0, 10)))
+})
+
+test("a word is never due again on the day it was answered, whatever the answer", () => {
+    for (const a of ["again", "hard", "good"] as const) {
+        app.memory = {}
+        const t = local(2026, 3, 4, 9)
+        answerCard(word, a, t)
+        expect(isDue(word, local(2026, 3, 4, 23, 59))).toBe(false)
+        expect(studyDay(dueAt(word, t))).toBeGreaterThan(studyDay(t))
+    }
+})
+
+test("R1: answers after the first of the day move nothing (the cram case)", () => {
+    // a mature word: reviewed over weeks
+    let t = local(2026, 1, 1, 9)
+    answerCard(word, "good", t)
+    for (let i = 0; i < 6; i++) {
+        t = new Date(dueAt(word, t).getTime() + 3600e3)
+        answerCard(word, "good", t)
+    }
+    const review = new Date(dueAt(word, t).getTime() + 3600e3)
+    recordAnswer(word, "good", review)
+    const due = dueAt(word, review).getTime(), s = stabilityOf(word)
+    expect(ratedToday(word, review)).toBe(true)
+    // six fast passes in the next twelve minutes
+    for (let i = 1; i <= 6; i++) recordAnswer(word, "easy", new Date(review.getTime() + i * 120e3))
+    expect(dueAt(word, review).getTime()).toBe(due)
+    expect(stabilityOf(word)).toBe(s)
+})
+
+test("R2: Easy counts as Good on a review, and stays Easy at first sight", () => {
+    const t0 = local(2026, 3, 4, 9)
+    recordAnswer(word, "easy", t0)
+    const firstEasy = stabilityOf(word)
+    app.memory = {}
+    recordAnswer(word, "good", t0)
+    expect(firstEasy).toBeGreaterThan(stabilityOf(word)) // first sight: Easy kept
+    const t1 = new Date(dueAt(word, t0).getTime() + 3600e3)
+    const asGood = structuredClone(app.memory)
+    recordAnswer(word, "easy", t1)
+    const easyThen = stabilityOf(word)
+    app.memory = asGood
+    recordAnswer(word, "good", t1)
+    expect(easyThen).toBe(stabilityOf(word)) // a review: Easy is Good
+})
