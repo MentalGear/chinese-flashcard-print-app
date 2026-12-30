@@ -145,8 +145,15 @@ export function applyAnswer(card: any, answer: Answer, now = new Date()): { move
     answerCard(card, answer, now)
     return { moved: true, answer }
 }
+/** Custom Study's "Practise freely": answers count in the day, not in the schedule. */
+let practising = false
+export const setPractising = (on: boolean) => (practising = on)
+// Custom Study's chosen words, taken by the next session (study or quiz).
+let nextSession: any[] | null = null
+export const setNextSession = (cards: any[] | null) => (nextSession = cards)
 export function recordAnswer(card: any, answer: Answer, now = new Date()) {
     const fresh = isNew(card)
+    if (practising) return void logAnswer(answer === "easy" && !fresh ? "good" : answer, fresh, now)
     const r = applyAnswer(card, answer, now)
     if (r.moved) saveState()
     void logAnswer(r.answer, fresh, now) // the day's counts (reviewlog.ts)
@@ -158,6 +165,11 @@ export function recordAnswer(card: any, answer: Answer, now = new Date()) {
  * schedule and takes every card, shuffled.
  */
 export function sessionCards(cards: any[], all = false, now = new Date()): any[] {
+    if (nextSession) {
+        const chosen = nextSession
+        nextSession = null
+        return chosen.filter(inUse)
+    }
     const visible = cards.filter(inUse)
     if (all) return shuffle([...visible])
     const due = visible.filter((c) => isDue(c, now)).sort((a, b) => dueAt(a, now).getTime() - dueAt(b, now).getTime())
@@ -279,4 +291,14 @@ export function whenText(d: Date): string {
     if (days === 1) return "tomorrow"
     if (days < 7) return `on ${d.toLocaleDateString([], { weekday: "long" })}`
     return `on ${d.toLocaleDateString([], { day: "numeric", month: "short" })}`
+}
+
+/** Custom Study's choices, over `cards` (one per word): what each would bring. */
+export function customChoices(cards: any[], now = new Date()) {
+    const visible = oneCardPerWord(cards, now)
+    const today = studyDay(now)
+    const overdue = visible.filter((c) => !isNew(c) && studyDay(dueAt(c, now)) < today).sort((a, b) => dueAt(a, now).getTime() - dueAt(b, now).getTime())
+    const ahead = visible.filter((c) => !isNew(c) && studyDay(dueAt(c, now)) === today + 1)
+    const fresh = visible.filter(isNew)
+    return { more: fresh.slice(0, 5), overdue, ahead, free: shuffle([...visible]) }
 }

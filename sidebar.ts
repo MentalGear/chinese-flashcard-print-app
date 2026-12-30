@@ -1,10 +1,11 @@
 // ── The sidebar (three panes) ───────────────────────────────────────────────
 // On a wide screen (:root[data-panes], appearance.ts trackViewport) the app is
-// three panes: this sidebar with the app's name, Home and every collection;
+// three panes: this sidebar with the app's name, Study (the words due across
+// every collection) and Custom Study (custom-study.ts), then every collection;
 // the page (a collection's words, Home, Progress, Archive); and a word's card
 // floating over the words (list-detail.ts). The sidebar replaces the way
-// back and the bottom bar there: Progress, Archive and Settings live at its
-// foot. Drawn from app state alone, like the bars, whenever they are.
+// back and the bottom bar there: Progress, All my cards (Home), Archive and
+// Settings live at its foot. Drawn from app state alone, like the bars, whenever they are.
 import { app } from "./state.ts"
 import { esc } from "./ui.ts"
 import { allCards, studyOutlook } from "./review.ts"
@@ -19,6 +20,8 @@ const ICON_ARCHIVE = icon(`<rect x="3" y="4" width="18" height="5" rx="1"/><path
 const ICON_GEAR = icon(
     `<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>`,
 )
+const ICON_STUDY_S = icon(`<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2"/>`)
+const ICON_SLIDERS = icon(`<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>`)
 const ICON_PROGRESS = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="var(--line-soft)"/><path d="M12 3a9 9 0 1 1 -5.29 16.28" stroke="var(--action)"/></svg>`
 
 const item = (o: { label: string; icon: string; on: boolean; onclick: string; count?: string; title?: string; attrs?: string }) =>
@@ -42,12 +45,15 @@ export function renderSidebar() {
     const toStudy = studyOutlook(allCards()).toStudy
     const html = `<div class="side-brand"><span class="side-logo zh" lang="zh-Hans" aria-hidden="true">字</span><span class="side-name">Chinese Cards</span></div>
         <div class="side-scroll">
-            ${item({ label: "Home", icon: ICON_HOME, on: v === "start", onclick: "window.showStartView()", count: String(allCards().length) })}
+            <button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection">${ICON_STUDY_S}<span>Study</span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}</button>
+            <button type="button" class="side-custom" onclick="window.openCustomStudy()" aria-haspopup="dialog">${ICON_SLIDERS}<span>Custom Study</span></button>
+            <p class="side-note">${toStudy ? `${toStudy} to study` : "Nothing due"} · every collection</p>
             <div class="side-head"><h2>Collections</h2><button type="button" class="side-add" onclick="window.newCollection()" aria-label="New collection" title="New collection">${ICON_PLUS}</button></div>
             ${cols.map((k) => item({ label: k, icon: ICON_LIST, on: v === "collection" && app.currentCollection === k, onclick: "", attrs: `data-side-open="${esc(k)}"`, count: String(app.collections[k]!.cards.length) })).join("")}
         </div>
         <div class="side-foot">
-            ${item({ label: "Progress", icon: ICON_PROGRESS, on: v === "progress", onclick: "window.showProgressView()", count: toStudy ? `${toStudy} to study` : "" })}
+            ${item({ label: "Progress", icon: ICON_PROGRESS, on: v === "progress", onclick: "window.showProgressView()" })}
+            ${item({ label: "All my cards", icon: ICON_HOME, on: v === "start", onclick: "window.showStartView()", count: String(allCards().length) })}
             ${item({ label: "Archive", icon: ICON_ARCHIVE, on: v === "archive", onclick: "window.showArchiveView()" })}
             ${item({ label: "Settings", icon: ICON_GEAR, on: false, onclick: "window.toggleSettingsModal()" })}
         </div>`

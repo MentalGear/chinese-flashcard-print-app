@@ -15,6 +15,7 @@
 
 ## Backlog
 - **Match, a Mahjong-style pairing game** (after the three-pane redesign; design on the canvas's Study page): a third Study mode next to Flashcards and Quiz, playing the open collection.
+  - Plain cards, not Mahjong tiles (the "simple" style on the design canvas).
   - A flat board (Shisen-sho): two tiles match when a path with at most two turns joins them through empty space. No stacks.
   - Characters pair with pinyin, sound (a speaker tile) or the first meaning, never pinyin with meaning.
   - Exactly one right partner per tile: no two words on a board share a pinyin, and no two meanings both fit.

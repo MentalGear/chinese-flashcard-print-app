@@ -25,7 +25,7 @@ import { ICON_SPEAKER, esc } from "./ui.ts"
 import { beforeCovering, pageState, popDialogEntry, pushHistory, replaceHistory } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
+import { setPractising, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
@@ -291,6 +291,7 @@ function hideStudy(animate: boolean) {
     const page = $("study-page")
     if (!page || !app.studying) return
     app.studying = false
+    setPractising(false) // Custom Study's free practice ends with the session
     drawWhenShown = null
     const update = () => {
         page.hidden = true
