@@ -273,9 +273,12 @@
   --line-soft: color-mix(in srgb, var(--border) 45%, transparent);   /* dividers */
   --line-faint: color-mix(in srgb, var(--border) 35%, transparent);  /* hairlines */
   --fill-hover: color-mix(in srgb, var(--ink) 4%, transparent);      /* hovered rows */
+  --list-ground: color-mix(in srgb, var(--accent) 60%, var(--bg));   /* a list's own ground, under its rows */
   --fill-subtle: color-mix(in srgb, var(--ink) 7%, var(--card-bg));  /* quiet buttons */
   --fill-subtle-hover: color-mix(in srgb, var(--ink) 12%, var(--card-bg));
   --tint-action: color-mix(in srgb, var(--action) 10%, var(--card-bg));
+  /* The selection: a light wash of the action colour, dark text on it (22%: the A/B test's default). */
+  --wash: color-mix(in srgb, var(--action) var(--wash-mix, 22%), var(--card-bg));
   --tint-action-strong: color-mix(in srgb, var(--action) 18%, var(--card-bg));
   --edge-action: color-mix(in srgb, var(--action) 42%, transparent);
   --glow-action: color-mix(in srgb, var(--action) 22%, transparent);
@@ -315,6 +318,55 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* With the on-screen keyboard open the app fits the part still visible
    (appearance.ts trackViewport), so the bar sits just above the keyboard. */
 :root[data-kb="open"] .app { bottom: auto; height: var(--vvh); transform: translateY(var(--vv-top)); }
+
+
+/* ── PANES (sidebar.ts) ──────────────────────────
+   Wide screens: the sidebar down the left, the top bar and the page beside
+   it. The sidebar is the way back and holds Progress, Archive and Settings,
+   so the bottom bar goes; the page's view options are in a menu (bars.ts). */
+.side-nav { display: none; }
+:root[data-panes] .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+:root[data-panes] .side-nav {
+  display: flex; flex-direction: column; grid-row: 1 / -1; grid-column: 1; min-height: 0;
+  border-right: 1px solid var(--bar-border); background: var(--bar-bg); color: var(--on-bar);
+  padding-bottom: max(16px, env(safe-area-inset-bottom)); view-transition-name: side-nav;
+}
+:root[data-panes] .bar-main { grid-column: 2; grid-row: 1; padding-left: 24px; }
+:root[data-panes] .canvas { grid-column: 2; grid-row: 2; }
+:root[data-panes] .bar-secondary { display: none; }
+.side-brand { height: 60px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--bar-border); }
+.side-logo { width: 30px; height: 30px; border-radius: var(--radius); background: var(--action); color: var(--on-action); display: grid; place-items: center; font-size: 17px; font-weight: 700; font-family: var(--hanzi-clean); }
+.side-name { font-family: var(--font-head); font-weight: 700; font-size: 1.06rem; }
+.side-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px 16px; }
+.side-foot { display: flex; flex-direction: column; gap: 4px; margin: 0 12px 0 16px; padding-top: 12px; border-top: 1px solid var(--bar-border); }
+.side-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 4px; padding: 0 2px 0 10px; }
+.side-head h2 { font: 600 .82rem var(--font-body); color: var(--label); }
+.side-add { width: 32px; height: 32px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.side-item {
+  position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--ink); font: inherit; font-size: .94rem; text-align: left; cursor: pointer;
+  transition: background-color .12s ease;
+}
+.side-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-count { font-size: .82rem; color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.side-item:hover, .side-add:hover { background: var(--fill-hover); }
+.side-item:focus-visible, .side-add:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The page in view: the selection's light wash, dark text (HIGHLIGHT). */
+.side-item[aria-current="page"] { background: var(--wash); font-weight: 600; }
+.side-item[aria-current="page"] .side-count { color: var(--tag-ink); }
+/* The open collection points into its words: a corner of the list's ground,
+   at the item's height (sidebar.ts sets --arrow-y). */
+:root[data-panes] .side-nav { position: relative; }
+:root[data-panes] .side-nav.has-arrow::after {
+  content: ""; position: absolute; right: -10px; top: var(--arrow-y); width: 18px; height: 18px; margin-top: -9px;
+  background: var(--list-ground); border-left: 1px solid var(--bar-border); border-bottom: 1px solid var(--bar-border);
+  transform: rotate(45deg); z-index: 3; pointer-events: none;
+}
+/* A collection's page is the list's ground, from the bar down. */
+:root[data-panes] body:has(#collection-view:not([style*="none"])) .canvas { background: var(--list-ground); }
+.menu-sep { height: 1px; background: var(--line-soft); margin: 4px 6px; }
+.more-menu .menu-danger { color: var(--danger-ink) !important; }
 
 /* ── BARS (bars.ts) ─────────────────────────────
    Two bars in the page's column, around the canvas: the main bar (the
@@ -2159,22 +2211,29 @@ dialog.overlay::backdrop { background: transparent; }
 /* The table is a container: its rows choose their layout from the table's
    width, not the screen's, so a narrow table anywhere (the quiz's end, a
    sheet) gets the two-line rows without a template of its own. */
+/* Every list is separate rounded rows (paper) on the list's own ground, a
+   shade between the page and its accent, 12px apart (8px when narrow); the
+   heading row sits on the ground. */
 .list-table {
-  container-type: inline-size;
-  max-width: var(--page-max); margin: 0 auto 40px; background: var(--card-bg); text-align: left;
-  border: 1px solid var(--border); border-radius: 12px;
+  container-type: inline-size; --list-gap: 12px;
+  max-width: var(--page-max); margin: 0 auto 40px; text-align: left;
+  display: flex; flex-direction: column; gap: var(--list-gap); padding: var(--list-gap);
+  background: var(--list-ground); border-radius: 12px; box-sizing: border-box;
 }
-/* Not clipped (a row's editor reaches past the table's end): the first and
-   last rows round their own corners, so a hover or tint stays inside. */
-.list-table > :first-child { border-radius: 11px 11px 0 0; }
-.list-table > :last-child { border-radius: 0 0 11px 11px; }
-.list-table > :only-child { border-radius: 11px; }
+@container (max-width: 700px) { .list-table > * { --list-gap: 8px; } }
+:root[data-vp="narrow"] .list-table { --list-gap: 8px; }
 .list-row {
   display: grid; align-items: center; gap: 18px; padding: 12px 20px; position: relative;
-  border-top: 1px solid var(--line-faint); cursor: pointer;
+  background: var(--card-bg); border-radius: var(--radius); box-shadow: 0 1px 2px var(--shadow); cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
 }
-.list-row:first-child { border-top: none; }
-.list-row:hover { background: var(--fill-hover); }
+@media (hover: hover) { .list-row:not(.list-head):hover { background: color-mix(in srgb, var(--ink) 3%, var(--card-bg)); } }
+/* The word picked beside its card (list-detail.ts): the selection's light
+   wash, dark text on it. (A phone has no pane beside the list, so marks none.) */
+:root:not([data-vp="narrow"]) .list-row[aria-current="true"], :root:not([data-vp="narrow"]) .list-row[aria-current="true"]:hover { background: var(--wash); }
+:root:not([data-vp="narrow"]) .list-row[aria-current="true"] .hsk-tag { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+:root:not([data-vp="narrow"]) .list-row[aria-current="true"] .mem-bar { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.list-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* A card or row: only its fields start editing (app.ts onField), so only
    they show the pointer. The whole thing does while choosing cards to
    print, where a click anywhere picks it. */
@@ -2183,11 +2242,112 @@ dialog.overlay::backdrop { background: transparent; }
 /* Every control on a card shows it can be pressed (a button's own cursor
    is the arrow): the audio button, the print checkbox, Undo, the chips. */
 :is(.card-wrapper, .cl-row) :is(button, input[type="checkbox"]) { cursor: pointer; }
-.list-head { cursor: default; background: var(--tint-accent); font-size: .85rem; font-weight: 600; color: var(--label); padding-top: 8px; padding-bottom: 8px; }
-.list-head:hover { background: var(--tint-accent); }
+.list-head { cursor: default; background: none; box-shadow: none; font-size: .85rem; font-weight: 600; color: var(--label); padding-top: 0; padding-bottom: 0; margin-bottom: calc(var(--list-gap) * -.5); }
 .list-head > * { font-family: inherit !important; font-size: inherit !important; color: inherit !important; font-weight: inherit !important; }
-.list-add { display: block; width: 100%; padding: 12px; border: none; border-top: 1px solid var(--line-faint); background: none; font: inherit; font-weight: 600; color: var(--focus); cursor: pointer; }
+.list-add { display: block; width: 100%; padding: 12px; border: 1.5px dashed var(--border); border-radius: var(--radius); background: none; font: inherit; font-weight: 600; color: var(--focus); cursor: pointer; }
 .list-add:hover { background: var(--fill-hover); }
+
+/* ── LIST AND DETAIL (list-detail.ts) ──────────────────
+   The list, and beside it a pane of the collection's real cards: a slider
+   that shows one at a time, the next peeking below, the bottom fading. Even
+   24px inside the pane, as the list's ground has. On a phone the pane is a
+   page of its own over the list. */
+.cards-grid > .list-detail { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+.list-detail { max-width: var(--page-max); margin: 0 auto 40px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); gap: 24px; align-items: start; }
+.list-detail .list-table { margin: 0; max-width: none; }
+.ld-pane {
+  position: sticky; top: 0; height: calc(var(--canvas-h, 80vh) - 48px); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px; padding: 18px 24px 0; border-radius: 12px; background: var(--list-ground);
+}
+.ld-tools { flex: none; display: flex; align-items: center; gap: 8px; }
+.ld-remove { margin-left: auto; min-height: 40px; padding: 0 4px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.ld-phone-head { display: none; }
+.ld-slider {
+  flex: 1; min-height: 0; container-type: size; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+  scroll-snap-type: y proximity; display: flex; flex-direction: column; gap: 32px; margin: 0 -8px; padding: 2px 8px 24px;
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 64px), transparent);
+}
+.ld-slider::-webkit-scrollbar { display: none; }
+.ld-slider:focus { outline: none; }
+.ld-slider > .card-wrapper { flex: none; scroll-snap-align: start; margin: 0; }
+/* each card fills the slider but for a strip, where the next one peeks */
+.ld-slider .card.ui-card-combined { width: 100%; max-width: none; aspect-ratio: auto; min-height: calc(100cqh - 56px); }
+:root[data-vp="narrow"] .list-detail { grid-template-columns: minmax(0, 1fr); }
+:root[data-vp="narrow"] .ld-pane { display: none; position: fixed; inset: 0; z-index: 240; height: auto; padding: 0; border-radius: 0; background: var(--bg); }
+:root[data-vp="narrow"] body.word-open .ld-pane { display: flex; }
+/* (the cards' grid is a layer of its own, z-index 0, under the bars: while
+   the page is open it goes above them, so the page covers the screen) */
+:root[data-vp="narrow"] body.word-open #my-cards-grid { z-index: 245; }
+
+:root[data-vp="narrow"] .ld-tools { display: none; }
+:root[data-vp="narrow"] .ld-phone-head {
+  flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px;
+  height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; box-sizing: border-box;
+  background: var(--bar-bg); border-bottom: 1px solid var(--bar-border);
+}
+.ld-phone-title { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.2; }
+.ld-phone-title b { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ld-phone-title span { font-size: .82rem; color: var(--label); font-variant-numeric: tabular-nums; }
+.ld-icon { width: 44px; height: 44px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.ld-icon:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+:root[data-vp="narrow"] .ld-slider { margin: 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+
+/* ── THE WORDS, THE CARD FLOATING OVER THEM (list-detail.ts) ──────────
+   Any screen wider than a phone, with or without the sidebar.
+   The list keeps the whole width and never moves; the card floats over its
+   right side, 12px in from the page's edges, and its top lines up with the
+   first row's (12px + 52px = 16px + 36px header + 12px). Rows: word,
+   pinyin over level, meaning, memory ("Fit A"). */
+:root[data-vp="wide"] body:has(.list-detail) .canvas { padding: 16px 12px 16px 24px; }
+:root[data-vp="wide"] .cards-grid:has(> .list-detail) { display: block; }
+:root[data-vp="wide"] #collection-view:has(.list-detail) { padding-top: 0; }
+:root[data-vp="wide"] #collection-view:has(.list-detail) > .add-search:not(.open) { height: 0; margin: 0; overflow: hidden; }
+/* The page's title at the bar's start, its count beside it. */
+:root[data-panes] .bar-main.has-head { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+:root[data-panes] .bar-main.has-head > .bar-head { justify-self: start; }
+:root[data-panes] .bar-main .ch-mid { display: flex; align-items: baseline; gap: 8px; text-align: left; }
+:root[data-panes] .bar-main .ch-count { font-size: .88rem; }
+:root[data-vp="wide"] .list-detail { display: block; max-width: none; margin: 0; }
+.ld-head, .ld-row { display: grid; grid-template-columns: 88px 128px minmax(0, 1fr) 140px; gap: 16px; align-items: center; }
+.ld-head { height: 36px; padding: 0 20px; color: var(--label); }
+.ld-head-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ld-sort { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0; border: 0; background: none; font: 600 .82rem var(--font-body); color: var(--label); cursor: pointer; justify-self: start; }
+.ld-sort[aria-sort] { color: var(--ink); }
+.ld-sort:hover { color: var(--ink); }
+.ld-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.ld-head .view-btn { width: 36px; height: 32px; min-height: 0; padding: 0 !important; justify-content: center; background: transparent; box-shadow: none; border-color: transparent; }
+.ld-rows { display: flex; flex-direction: column; gap: 12px; padding: 12px 0 8px; }
+.ld-row { min-height: 52px; padding: 6px 20px; }
+.ld-hanzi { font-family: var(--font-chinese); font-size: 1.375rem; font-weight: 500; color: var(--primary); white-space: nowrap; }
+.ld-py { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.ld-py > span:first-child { font-size: .94rem; color: var(--tag-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-level { font-size: .75rem; color: var(--secondary); }
+.ld-mean { font-size: .94rem; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ld-mem { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--secondary); white-space: nowrap; }
+.ld-mem .mem { flex: none; }
+.ld-close { display: none; }
+/* The floating card: fixed over the page's right side, under the top bar. */
+:root[data-vp="wide"] .ld-pane {
+  position: fixed; z-index: 30; top: calc(60px + env(safe-area-inset-top) + 12px); right: 12px; bottom: 12px; width: 468px; height: auto;
+  padding: 52px 24px 24px; border-radius: 14px; background: var(--accent); box-shadow: var(--el-over);
+}
+:root[data-vp="wide"] .ld-pane[hidden] { display: none; }
+:root[data-vp="wide"] .ld-close {
+  display: grid; place-items: center; position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer;
+}
+.ld-close:hover { background: var(--fill-hover); }
+.ld-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ld-tools { display: none !important; }
+/* A card's own actions, on a strip along its bottom edge. */
+.ld-foot {
+  display: flex; align-items: center; gap: 8px; margin: auto -30px -30px; padding: 14px 30px 18px;
+  border-top: 1px solid var(--line-faint); background: color-mix(in srgb, var(--bg) 45%, var(--card-bg)); border-radius: 0 0 var(--radius) var(--radius);
+}
+.ld-foot .ld-remove { margin-left: auto; }
+.ld-foot-edit { display: inline-flex; align-items: center; gap: 6px; }
+.ld-slider .card.ui-card-combined > .ld-foot ~ * { display: none; }
+:root[data-vp="wide"]:not([data-panes]) .ld-pane { width: 400px; bottom: calc(54px + env(safe-area-inset-bottom) + 12px); }
 .list-empty { padding: 48px 20px; text-align: center; color: var(--label); }
 
 /* Card rows. --list-scale comes from the "Row size" slider; --ui-* from Appearance.
@@ -2775,6 +2935,8 @@ back already landscape */
   <p class="splash-title">Chinese Cards</p>
 </div>
 <div class="app">
+  <!-- SIDEBAR: Home, the collections, Progress, Archive, Settings (sidebar.ts). Three panes only. -->
+  <nav class="side-nav" id="side-nav" aria-label="Collections"></nav>
   <!-- MAIN BAR: the screen's main actions (bars.ts). Top on desktop, bottom on phones. -->
   <header class="bar bar-main" id="bar-main">
     <div class="bar-nav" id="bar-main-nav"></div>
@@ -2838,6 +3000,9 @@ back already landscape */
   </nav>
   <!-- The secondary bar's buttons on a phone, under ⋯ (bars.ts) -->
   <div class="more-menu" id="bar-more-menu" popover aria-label="More"></div>
+  <!-- Three panes: the collection's ⋯ menu and the view options (bars.ts) -->
+  <div class="more-menu" id="coll-menu" popover role="menu" aria-label="This collection"></div>
+  <div class="more-menu" id="view-menu" popover aria-label="View"></div>
 
   <style>
 

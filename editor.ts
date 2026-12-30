@@ -9,6 +9,7 @@ import { saveState } from "./persist.ts"
 import { onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { memoryMeterHtml, redrawCard, renderMyCards } from "./render.ts"
 import { markForDelete, undoDelete } from "./pending-delete.ts"
+import { listDetailShown, pickWord, pickedWord, wordPageOpen } from "./list-detail.ts"
 
 ;(window as any).removeCard = (cardId: string) => {
     const colName = app.currentCollection
@@ -527,6 +528,9 @@ export async function startEditing(cardId: string, focus?: FocusTarget) {
     // without Save leaves the first one as it was: its edits are discarded.
     if (app.editingCardId) finishEditing(false)
     if (!getMyCards().some((c) => c.id === cardId)) return
+    // Beside the list, a word is edited on its card: brought into view first
+    // (the floating card opened, or on a phone the word's page).
+    if (listDetailShown() && (pickedWord() !== cardId || (document.documentElement.dataset.vp === "narrow" && !wordPageOpen))) pickWord(cardId)
     revealed.delete(cardId) // opened fresh: its hidden meanings slide open again
     // The editor lists the word's dictionary meanings; usually fetched already
     // (when the collection opened), else fetched now from the dictionary worker.

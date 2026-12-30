@@ -16,6 +16,7 @@ import { updatePrintSelectionButton } from "./print.ts"
 import { isPendingDelete } from "./pending-delete.ts"
 import { allCards, dueForecast, isStruggling, nextDue, nextDueAfter, studyOutlook, studyPool } from "./review.ts"
 import { whenText } from "./study.ts"
+import { renderSidebar } from "./sidebar.ts"
 
 const svg = (paths: string, size = 18) =>
     `<svg class="bar-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
@@ -91,6 +92,33 @@ const SEP = `<span class="bar-sep" aria-hidden="true"></span>`
 // it becomes Done and Study and Add become Duplicate and Archive.
 const actionFaces = (shown: "use" | "edit", use: string, edit: string) =>
     `<span class="act-swap"><span class="act-face"${shown === "use" ? "" : " inert"}>${use}</span><span class="act-face"${shown === "edit" ? "" : " inert"}>${edit}</span></span>`
+const isPanes = () => document.documentElement.hasAttribute("data-panes")
+const ICON_SLIDERS = svg(`<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>`)
+const ICON_DOWNLOAD = svg(`<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>`)
+const ICON_TRASH = svg(`<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>`)
+/** The collection's ⋯ (three panes): what acts on the whole collection. */
+const collMenuButton = () =>
+    `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn" id="btn-coll-menu" popovertarget="coll-menu" title="More for this collection" aria-label="More for ${(app.currentCollection ?? "").replace(/"/g, "&quot;")}">${ICON_MORE}</button>`
+const menuItem = (label: string, icon: string, act: string, cls = "") =>
+    `<button type="button" class="btn btn-secondary bar-btn${cls}" role="menuitem" data-coll-menu="${act}">${icon}<span class="bar-label">${label}</span></button>`
+function collMenuHtml(): string {
+    return (
+        menuItem("Print or save as PDF", ICON_PRINT, "print") +
+        menuItem("Export collection", ICON_DOWNLOAD, "export") +
+        menuItem("Duplicate collection", ICON_COPY, "duplicate") +
+        `<span class="menu-sep" role="separator"></span>` +
+        menuItem("Archive collection", ICON_ARCHIVE, "archive") +
+        menuItem("Delete collection", ICON_TRASH, "delete", " menu-danger")
+    )
+}
+/** How the words are shown (three panes): Cards or List, only the words you
+ *  struggle with, the hanzi style. In the list's header (render.ts), or in
+ *  the bar in Cards view, which has no header. */
+export const viewButton = (inHeader = false) =>
+    !isPanes() || (app.collectionListView && !inHeader) || (inHeader && !app.collectionListView)
+        ? ""
+        : `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn view-btn" id="${inHeader ? "btn-view-head" : "btn-view"}" popovertarget="view-menu" title="View: cards or list, struggling words, hanzi style" aria-label="View options">${ICON_SLIDERS}</button>`
+
 /** `edit`: Edit / Done, when this bar is the top one (a computer); `back`:
  *  the way back, when it is the bottom one (a phone: under the thumb). */
 function mainActions(edit = "", back = ""): string {
@@ -106,12 +134,14 @@ function mainActions(edit = "", back = ""): string {
     // (the bar's end; on a phone, in the top bar); the rest of the bar holds
     // what can be done to the collection.
     if (v === "collection") {
-        const use =
-            button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() }) +
-            button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" })
+        const studyBtn = button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() })
+        const addBtn = button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" })
+        const use = studyBtn + addBtn
         const tools =
             button({ label: "Duplicate", icon: ICON_COPY, attrs: 'data-col-action="duplicate"', title: "Duplicate this collection" }) +
             button({ label: "Archive", icon: ICON_ARCHIVE, attrs: 'data-col-action="archive"', title: "Archive this collection" })
+        // Three panes: Edit list, the collection's ⋯ menu, Add, Study.
+        if (isPanes() && edit) return app.editingCollection ? edit + SEP + tools : viewButton() + edit + collMenuButton() + addBtn + studyBtn
         if (edit) return edit + SEP + actionFaces(app.editingCollection ? "edit" : "use", use, tools)
         return back + (app.editingCollection ? tools : use)
     }
@@ -240,11 +270,14 @@ export function renderBars() {
     // is the main bar, on a phone the secondary one (data-vp="narrow"), whose
     // own buttons then go in its ⋯ menu.
     const narrow = isNarrow()
+    const panes = isPanes()
+    renderSidebar()
     const head = pageHead()
     // While searching, the title and its count stay (the count is how added
     // words show); the way back goes (Done ends the search).
     const mainHead = !narrow
-    swapContent(navM, mainHead && !searching ? head.nav : "")
+    // Three panes: the sidebar is the way back.
+    swapContent(navM, mainHead && !searching && !(panes && !app.editingCollection) ? head.nav : "")
     setHead(headM, mainHead ? head.head : "")
     // On a phone the way back is in the bottom bar, with the main actions,
     // under the thumb; the top keeps the title (and the app's name at home).
@@ -269,9 +302,20 @@ export function renderBars() {
         const items = normal(sec.start + sec.end)
         if (menu.innerHTML !== items) menu.innerHTML = items
     } else {
-        swapContent(start, sec.start)
-        swapContent(end, sec.end)
+        swapContent(start, panes ? "" : sec.start)
+        swapContent(end, panes ? "" : sec.end)
         if (menu.innerHTML) { menu.innerHTML = ""; (menu as any).hidePopover?.() }
+    }
+    // Three panes: the collection's ⋯ menu, and the view options (what the
+    // bottom bar held besides Settings and Print, which the sidebar and ⋯ hold).
+    const collMenu = document.getElementById("coll-menu"), viewMenu = document.getElementById("view-menu")
+    if (collMenu) {
+        const html = normal(panes && app.currentView === "collection" ? collMenuHtml() : "")
+        if (collMenu.innerHTML !== html) collMenu.innerHTML = html
+    }
+    if (viewMenu) {
+        const html = normal(panes && app.currentView === "collection" ? sec.end : "")
+        if (viewMenu.innerHTML !== html) viewMenu.innerHTML = html
     }
     if (app.printSelectionMode) updatePrintSelectionButton()
     refreshOutlookWhenDue()
@@ -280,17 +324,39 @@ export function renderBars() {
 // The ⋯ menu (phones): opens under its button, and closes once something in
 // it is chosen.
 if (typeof document !== "undefined") {
-    const menu = document.getElementById("bar-more-menu")
-    menu?.addEventListener("beforetoggle", (e: any) => {
-        if (e.newState !== "open") return
-        const r = document.getElementById("btn-more")?.getBoundingClientRect()
-        if (r) Object.assign(menu.style, { top: `${r.bottom + 6}px`, right: `${Math.max(8, innerWidth - r.right)}px` })
-    })
-    menu?.addEventListener("click", (e) => {
-        if ((e.target as HTMLElement).closest("button")) setTimeout(() => (menu as any).hidePopover?.(), 0)
+    // Every menu opens under the button that opened it, right edges lined up,
+    // and closes once something in it is chosen.
+    for (const menu of document.querySelectorAll<HTMLElement>(".more-menu")) {
+        menu.addEventListener("beforetoggle", (e: any) => {
+            if (e.newState !== "open") return
+            const by = [...document.querySelectorAll<HTMLElement>(`[popovertarget="${menu.id}"]`)].find((b) => b.offsetParent)
+            const r = by?.getBoundingClientRect()
+            if (r) Object.assign(menu.style, { top: `${r.bottom + 6}px`, right: `${Math.max(8, innerWidth - r.right)}px` })
+            by?.setAttribute("aria-expanded", "true")
+        })
+        menu.addEventListener("toggle", (e: any) => {
+            if (e.newState === "closed") document.querySelectorAll(`[popovertarget="${menu.id}"]`).forEach((b) => b.setAttribute("aria-expanded", "false"))
+        })
+        menu.addEventListener("click", (e) => {
+            // a switch in the view menu stays open; anything else closes it
+            const b = (e.target as HTMLElement).closest("button")
+            if (b && !(menu.id === "view-menu" && b.closest(".view-switch, [aria-pressed]"))) setTimeout(() => (menu as any).hidePopover?.(), 0)
+        })
+    }
+    // The collection's ⋯ menu (three panes)
+    document.addEventListener("click", (e) => {
+        const act = (e.target as HTMLElement).closest<HTMLElement>("#coll-menu [data-coll-menu]")?.dataset.collMenu
+        const name = app.currentCollection
+        if (!act || !name) return
+        const w = window as any
+        if (act === "print") w.openPrintDialog()
+        else if (act === "export") w.exportCollection(name)
+        else if (act === "duplicate") w.duplicateCollection(name)
+        else if (act === "archive") w.archiveCollection(name)
+        else if (act === "delete") w.deleteCollection(name)
     })
     // The layout changed between phone and wider: the top bar is the other one.
-    new MutationObserver(() => renderBars()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-vp"] })
+    new MutationObserver(() => renderBars()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-vp", "data-panes"] })
 }
 ;(window as any).renderBars = renderBars
 

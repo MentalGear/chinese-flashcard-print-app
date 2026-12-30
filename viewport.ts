@@ -4,6 +4,10 @@
 export const VIEWPORT_SHORT_PX = 520
 export const VIEWPORT_NARROW_PX = 600
 
+/** Wide enough for the three panes: collections, words, and the card over them. */
+export const VIEWPORT_PANES_PX = 1100
+export const panesFit = (w: number, h: number) => h >= VIEWPORT_SHORT_PX && w >= VIEWPORT_PANES_PX
+
 export const viewportClass = (w: number, h: number) => (h < VIEWPORT_SHORT_PX ? "short" : w < VIEWPORT_NARROW_PX ? "narrow" : "wide")
 
 /** The keyboard is open when a text field has focus and the visible part is

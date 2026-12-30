@@ -14,6 +14,13 @@
 - iOS: safe areas on every edge, keyboard-aware layout, swipes drawn on the GPU
 
 ## Backlog
+- **Match, a Mahjong-style pairing game** (after the three-pane redesign; design on the canvas's Study page): a third Study mode next to Flashcards and Quiz, playing the open collection.
+  - A flat board (Shisen-sho): two tiles match when a path with at most two turns joins them through empty space. No stacks.
+  - Characters pair with pinyin, sound (a speaker tile) or the first meaning, never pinyin with meaning.
+  - Exactly one right partner per tile: no two words on a board share a pinyin, and no two meanings both fit.
+  - Only words already studied; about 15% of tiles are deliberate look-alikes (similar characters, the same syllable in another tone, near meanings).
+  - Boards of 12, 18 or 24 pairs, built in reverse removal order so they can always be cleared; tiles at least 54 × 62 px on a phone.
+  - It records nothing on the schedule and nothing toward the daily goal. Slips are explained on the spot and listed at the end under "Worth another look", with a button to study those words.
 - **Start over with a new pairing**: a "Reset sync" that makes a new pairing secret and asks every device to pair again; the way to shut out a lost device.
 - **Passkey pairing**: switched off (passkey.ts `PASSKEYS_ENABLED`) until it works on the browsers and password managers people use.
 - **Per-field sync merging**: merge a card's pinyin, meanings and note separately (see the sync notes in the README).

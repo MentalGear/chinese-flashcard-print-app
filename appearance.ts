@@ -192,7 +192,7 @@ export function applyTheme(preview?: string) {
 // visualViewport is used because on iOS the keyboard does not change the
 // layout viewport, so CSS media queries cannot see it.
 export { VIEWPORT_SHORT_PX, VIEWPORT_NARROW_PX } from "./viewport.ts"
-import { viewportClass, keyboardOpen } from "./viewport.ts"
+import { viewportClass, keyboardOpen, panesFit } from "./viewport.ts"
 const isTyping = () => {
     const a = document.activeElement as HTMLElement | null
     if (!a) return false
@@ -215,6 +215,9 @@ export function trackViewport() {
         if (kb) root.dataset.kb = "open"
         else delete root.dataset.kb
         root.dataset.vp = viewportClass(w, kb ? Math.max(h, restH) : h)
+        // Three panes (sidebar.ts, index.html PANES): wide and tall enough.
+        if (panesFit(w, kb ? Math.max(h, restH) : h)) root.dataset.panes = ""
+        else delete root.dataset.panes
         if (document.getElementById("settings-modal")?.classList.contains("open")) fitPreviewFrames()
     }
     update()
