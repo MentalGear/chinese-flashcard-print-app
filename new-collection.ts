@@ -1,6 +1,6 @@
 // ── New collection: the home page, with a search ───────────────────────────
 // New collection slides a search in above the home page, which shows the
-// Example Collections in a row that scrolls sideways: one for each HSK level
+// Example Collections in a grid (every one in view): one for each HSK level
 // (the official words, from the dictionary) and the topic lists (topics.ts).
 // Typing a name filters them, and slides in My Collections above them: the
 // collections (archived ones too) whose names match, or, with none, where

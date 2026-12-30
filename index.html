@@ -368,6 +368,55 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .menu-sep { height: 1px; background: var(--line-soft); margin: 4px 6px; }
 .more-menu .menu-danger { color: var(--danger-ink) !important; }
 
+
+/* ── SEARCH IN THE BAR (search-page.ts) ─────────────────
+   Wider than a phone, a collection's bar has the field: the title at the
+   start, the field before the actions. Results: two groups, the card
+   floating over them; an addition says so at the bottom, with Undo. */
+#bar-search { display: none; }
+:root[data-panes] body:has(#collection-view:not([style*="none"])) .bar-main { display: flex; align-items: center; gap: 16px; }
+:root[data-panes] body:has(#collection-view:not([style*="none"])) .bar-main > .bar-head { flex: 1 1 auto; min-width: 0; }
+:root[data-panes] body:has(#collection-view:not([style*="none"])) .bar-main > .bar-actions { flex: none; margin-left: 8px; }
+:root[data-panes] body:has(#collection-view:not([style*="none"])) #bar-search {
+  display: flex; align-items: center; gap: 8px; flex: 0 1 360px; min-width: 200px; height: 40px; box-sizing: border-box;
+  padding: 0 10px 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); color: var(--label);
+}
+.bar-search:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.bar-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: .94rem; color: var(--ink); outline: none; }
+.bar-search input::placeholder { color: var(--label); opacity: 1; }
+.bar-search-key { width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 4px; display: grid; place-items: center; font: 600 .8rem var(--font-body); color: var(--label); }
+.bar-search:focus-within .bar-search-key { visibility: hidden; }
+:root[data-panes] #add-search { display: none; }
+.sr-groups { display: flex; flex-direction: column; padding-top: 8px; }
+.sr-group-head { display: flex; align-items: center; gap: 24px; margin: 14px 12px 0 4px; min-height: 32px; }
+.sr-group-head h2 { font: 600 .82rem var(--font-body); color: var(--label); white-space: nowrap; }
+.sr-groups .ld-rows { padding-top: 8px; }
+.ld-row.sr-row { grid-template-columns: 88px 128px 92px minmax(0, 1fr); }
+.sr-status { display: flex; align-items: center; }
+/* On list: a status, not a button (outlined, with its tick) */
+.sr-onlist { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 10px; box-sizing: border-box; border: 1.5px solid var(--action); border-radius: var(--radius); color: var(--action); font-weight: 700; font-size: .875rem; white-space: nowrap; }
+.sr-add { height: 34px; padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--accent); color: var(--ink); font: 600 .875rem var(--font-body); cursor: pointer; white-space: nowrap; }
+.sr-add:hover { background: color-mix(in srgb, var(--ink) 8%, var(--accent)); }
+.sr-add:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-levels { display: flex; gap: 12px; flex-wrap: wrap; }
+.sr-level { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font: 600 .82rem var(--font-body); color: var(--ink); cursor: pointer; position: relative; }
+.sr-level input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sr-box { width: 18px; height: 18px; box-sizing: border-box; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--border); display: grid; place-items: center; color: var(--on-action); }
+.sr-box svg { visibility: hidden; }
+.sr-level input:checked + .sr-box { background: var(--action); box-shadow: none; }
+.sr-level input:checked + .sr-box svg { visibility: visible; }
+.sr-level input:focus-visible + .sr-box { outline: 2px solid var(--focus); outline-offset: 2px; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 400; transform: translate(-50%, 12px);
+  display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 18px; border-radius: 12px;
+  background: var(--primary); color: var(--card-bg); box-shadow: var(--el-over); white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+}
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast-undo { height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius); background: var(--card-bg); color: var(--primary); font: 700 .94rem var(--font-body); cursor: pointer; }
+.toast-undo:focus-visible { outline: 2px solid var(--card-bg); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
 /* ── BARS (bars.ts) ─────────────────────────────
    Two bars in the page's column, around the canvas: the main bar (the
    screen's main actions) and the secondary bar (Settings, Print, view
@@ -745,6 +794,9 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 .nc-rows { transition: opacity .22s ease, transform .22s var(--vt-ease, ease); }
 .nc-label { margin: 8px 0 2px; font-size: .9rem; font-weight: 600; color: var(--label); }
 .nc-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 12px; scrollbar-width: thin; }
+/* The Example Collections as a grid: every one in view at once, as many a row as fit. */
+#nc-examples-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); overflow: visible; scroll-snap-type: none; }
+:root[data-vp="narrow"] #nc-examples-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .nc-tile {
   flex: 0 0 200px; scroll-snap-align: start; display: grid; gap: 4px; align-content: start; min-height: 92px; padding: 14px 16px; text-align: left; cursor: pointer;
   font: inherit; color: var(--ink); background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color .18s ease, background-color .18s ease;
@@ -2941,6 +2993,12 @@ back already landscape */
   <header class="bar bar-main" id="bar-main">
     <div class="bar-nav" id="bar-main-nav"></div>
     <div class="bar-head" id="bar-main-head"></div>
+    <!-- Find or add a word (search-page.ts setupBarSearch): wider than a phone, on a collection -->
+    <label class="field bar-search" id="bar-search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
+      <input id="bar-search-input" class="field-bare" type="search" placeholder="Find or add a word" aria-label="Find a word in this collection, or add one from the dictionary" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <kbd class="bar-search-key" aria-hidden="true">/</kbd>
+    </label>
     <div class="bar-actions thumb-bar" id="bar-main-actions"></div>
   </header>
 
