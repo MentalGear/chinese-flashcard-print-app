@@ -53,6 +53,8 @@ import { applyPendingDeletes, isPendingDelete } from "./pending-delete.ts"
 export const HOME = "https://chinese-cards.netlify.app/"
 function showMovedNotice() {
     if (!location.hostname.endsWith("github.io")) return
+    // a preview build on GitHub Pages (preview-build) isn't the old copy
+    if (location.pathname.includes("/preview-build/")) return
     const note = document.createElement("div")
     note.className = "moved-notice"
     note.setAttribute("role", "note")
