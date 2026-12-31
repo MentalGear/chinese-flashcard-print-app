@@ -33,6 +33,17 @@ const ordered = (map: Record<string, Collection>) =>
     Object.keys(map).sort((a, b) => (map[b]!.createdAt || 0) - (map[a]!.createdAt || 0) || a.localeCompare(b))
 
 let drawn = ""
+/** Study (every collection), with the day's goal in it: "3 of 10 today"
+ *  under the word and a thin bar along its foot that fills as the day's
+ *  words are done ("Today's goal done" and a full bar after). */
+function studyButton(toStudy: number, goal: ReturnType<typeof goalToday>): string {
+    const share = goal.rest ? 1 : Math.min(1, goal.counted / Math.max(1, goal.target))
+    const line = goal.rest ? "Nothing due today" : goal.done ? "Today's goal done ✓" : `${goal.counted} of ${goal.target} today`
+    return `<button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection" aria-describedby="side-goal">
+        ${ICON_STUDY_S}<span class="side-study-text"><span>Study</span><small id="side-goal">${line}</small></span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}
+        <span class="side-study-bar" aria-hidden="true" style="--goal:${(share * 100).toFixed(1)}%"></span>
+    </button>`
+}
 export function renderSidebar() {
     const nav = document.getElementById("side-nav")
     if (!nav) return
@@ -50,9 +61,8 @@ export function renderSidebar() {
     // the logo and the Collections heading both go to the collections page
     const html = `<button type="button" class="side-brand" onclick="window.showStartView()" title="All collections"><span class="side-logo zh" lang="zh-Hans" aria-hidden="true">字</span><span class="side-name">Chinese Cards</span></button>
         <div class="side-scroll">
-            <button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection">${ICON_STUDY_S}<span>Study</span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}</button>
+            ${studyButton(toStudy, goal)}
             <button type="button" class="side-custom" onclick="window.openCustomStudy()" aria-current="${v === "custom" ? "page" : "false"}">${ICON_SLIDERS}<span>Custom Study</span></button>
-            <p class="side-note">${goal.rest ? "Nothing due today" : `${goal.counted} of ${goal.target} today${goal.done ? ": done" : ""}`} · every collection</p>
             <div class="side-head"><h2><button type="button" class="side-head-btn" onclick="window.showStartView()" aria-current="${v === "start" ? "page" : "false"}" title="All collections">Collections</button></h2><button type="button" class="side-add" onclick="window.newCollection()" aria-label="New collection" title="New collection">${ICON_PLUS}</button></div>
             ${cols.map((k) => item({ label: k, icon: ICON_LIST, on: v === "collection" && app.currentCollection === k, onclick: "", attrs: `data-side-open="${esc(k)}"`, count: String(app.collections[k]!.cards.length) })).join("")}
         </div>

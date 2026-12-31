@@ -161,9 +161,11 @@ function refreshAppearanceControls() {
 // Closed without Done (✕, Escape, Back): the draft is dropped.
 settingsDialog()?.addEventListener("close", () => {
     if (!draft) return
+    const accentTried = draft.accent !== undefined || draft.highlight !== undefined
     draft = null
     applyDraftTo(settingsDialog())
     refreshAppearanceControls()
+    if (accentTried) applyTheme() // the page's accent back to the saved one
 })
 
 ;(window as any).setTheme = (pref: string) => {
@@ -233,8 +235,11 @@ export function trackViewport() {
         else delete root.dataset.kb
         root.dataset.vp = viewportClass(w, kb ? Math.max(h, restH) : h)
         // Three panes (sidebar.ts, index.html PANES): wide and tall enough.
+        const hadPanes = root.hasAttribute("data-panes")
         if (panesFit(w, kb ? Math.max(h, restH) : h)) root.dataset.panes = ""
         else delete root.dataset.panes
+        // a search under way moves to the form this width uses (search-page.ts)
+        if (hadPanes !== root.hasAttribute("data-panes")) queueMicrotask(() => (window as any).searchFormChanged?.())
         if (document.getElementById("settings-modal")?.classList.contains("open")) fitPreviewFrames()
     }
     update()
@@ -723,6 +728,12 @@ document.getElementById("settings-modal")?.addEventListener("close", () => {
 })
 
 // ── Accent colour and highlight (accent.ts) ─────────────────────────────────
+/** The accent and highlight being tried show on the whole page at once (the
+ *  sidebar, buttons, the list): Done keeps them, ✕ puts the saved ones back. */
+function accentLive() {
+    const root = document.documentElement
+    applyAccentTo(root, root.dataset.theme!, shown.accent(), shown.highlight())
+}
 function renderAccentControls() {
     const box = document.getElementById("accent-swatches")
     if (!box) return
@@ -742,13 +753,13 @@ function renderAccentControls() {
     if (out) out.textContent = highlightLabel(step, /^#[0-9a-f]{6}$/i.test(action) ? action : t.action, t.card, t.ink)
 }
 ;(window as any).setAccent = (hex: string) => {
-    if (inSettings()) return changeDraft({ accent: hex })
+    if (inSettings()) return changeDraft({ accent: hex }), accentLive()
     saveAccent(hex || null, highlightPref())
     applyTheme()
 }
 ;(window as any).setHighlight = (v: string) => {
     const n = Math.max(0, Math.min(9, Math.round(Number(v))))
-    if (inSettings()) return changeDraft({ highlight: n })
+    if (inSettings()) return changeDraft({ highlight: n }), accentLive()
     saveAccent(accentPref(), n)
     applyTheme()
 }

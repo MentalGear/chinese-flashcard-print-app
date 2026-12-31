@@ -373,15 +373,19 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 /* A collection's page is the list's ground, from the bar down. */
 :root[data-panes] body:has(#collection-view:not([style*="none"])) .canvas { background: var(--list-ground); }
 .side-study, .side-custom { display: flex; align-items: center; gap: 10px; width: 100%; border-radius: var(--radius); font: inherit; text-align: left; cursor: pointer; }
-.side-study { height: 44px; padding: 0 12px 0 14px; border: 0; background: var(--study-fill); color: var(--on-study); font-size: .94rem; font-weight: 700; }
-.side-study > span:first-of-type, .side-custom > span { flex: 1; }
+.side-study { position: relative; overflow: hidden; min-height: 52px; padding: 6px 12px 8px 14px; border: 0; background: var(--study-fill); color: var(--on-study); font-size: .94rem; font-weight: 700; }
+/* the day's goal, in the button: a line under "Study", a bar along its foot */
+.side-study-text { display: grid; line-height: 1.2; }
+.side-study-text small { font-size: .76rem; font-weight: 500; opacity: .9; }
+.side-study-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--on-study) 22%, transparent); }
+.side-study-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--goal, 0%); background: var(--on-study); opacity: .85; transition: width .4s cubic-bezier(.2,.8,.2,1); }
+.side-study > .side-study-text, .side-custom > span { flex: 1; }
 .side-badge { min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; background: var(--on-study); color: var(--study-fill); font-size: .82rem; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
 .side-custom { height: 40px; margin-top: 4px; padding: 0 14px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: .94rem; font-weight: 600; }
 .side-study:hover { filter: brightness(1.06); }
 .side-custom:hover { background: var(--fill-subtle-hover); }
 .side-custom[aria-current="page"] { background: var(--wash); border: 2px solid var(--action); }
 .side-study:focus-visible, .side-custom:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.side-note { margin: 4px 2px 0; font-size: .75rem; color: var(--label); }
 /* Autoplay running: the card on top lifts a little, on a soft curve, so it
    is plain that the cards are moving by themselves (study.ts toggleAutoplay). */
 .study-page.is-autoplay #study-top:not(.is-dragging):not(.is-passing):not([data-leaving]) {
@@ -2117,10 +2121,13 @@ dialog.overlay::backdrop { background: transparent; }
 /* Solid highlight: the selection takes the accent itself, its text the
    accent's own text colour (dark or light, whichever reads). */
 [data-highlight="solid"][data-highlight] { --wash: var(--action); }
+/* on a solid selection the skills' pills turn round: light pills, dark-on-light */
+[data-highlight="solid"] .pg-opt[aria-checked="true"] .pg-skill { color: var(--on-action); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-action) 45%, transparent); }
+[data-highlight="solid"] .pg-opt[aria-checked="true"] .pg-skill.is-on { background: var(--on-action); color: var(--action); box-shadow: none; }
 :is(:root[data-highlight="solid"]:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"],
-    [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked), .study-auto[aria-pressed="true"])) { color: var(--on-action); }
+    [data-highlight="solid"] :is(.side-item[aria-current="page"], .side-custom[aria-current="page"], .pg-opt[aria-checked="true"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked), .study-auto[aria-pressed="true"])) { color: var(--on-action); }
 :is(:root[data-highlight="solid"]:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"],
-    [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked))) :not(.hsk-tag, .hsk-tag *, .ui-check-box, .ui-check-box *, .mem, .mem *) { color: inherit; }
+    [data-highlight="solid"] :is(.side-item[aria-current="page"], .side-custom[aria-current="page"], .pg-opt[aria-checked="true"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked))) :not(.pg-skill, .hsk-tag, .hsk-tag *, .ui-check-box, .ui-check-box *, .mem, .mem *) { color: inherit; }
 /* ── PRINT DIALOG ──────────────────────────────── */
 .print-dialog .modal-header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px 12px 25px; }
 .print-dialog .modal-title { margin: 0; }
@@ -3137,7 +3144,7 @@ back already landscape */
 :root:is([data-nav="back"], [data-nav="study-out"])::view-transition-new(root) { animation-name: vt-pop-under; }
 /* Study slides in over the whole screen: the bars go with the page under
    it instead of staying put. */
-:root:is([data-nav="study-in"], [data-nav="study-out"]) :is(.bar-main, .bar-secondary, .btn-cta) { view-transition-name: none; }
+:root:is([data-nav="study-in"], [data-nav="study-out"]) :is(.bar-main, .bar-secondary, .btn-cta, #side-nav, .toast) { view-transition-name: none; } /* Study slides over the whole page, sidebar included (named, it stayed a layer above Study) */
 /* Into a collection: its card grows into the page (one layer, coll-hero,
    on a page-coloured ground), its name glides to the top bar's title, and
    Home fades away under it; out, it shrinks back into its card. */

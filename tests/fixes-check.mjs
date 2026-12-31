@@ -2414,7 +2414,8 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const shell = await p.evaluate(() => ({
         panes: document.documentElement.hasAttribute("data-panes"),
         side: [...document.querySelectorAll("#side-nav .side-item")].map((b) => b.querySelector(".side-label").textContent),
-        study: [...document.querySelectorAll("#side-nav .side-scroll > button")].slice(0, 2).map((b) => b.textContent.trim().replace(/\d+$/, "")).join() === "Study,Custom Study",
+        // (Study's own label, apart from the day's goal line inside it)
+        study: [...document.querySelectorAll("#side-nav .side-scroll > button")].slice(0, 2).map((b) => (b.querySelector(".side-study-text > span") ?? b).textContent.trim().replace(/\d+$/, "")).join() === "Study,Custom Study",
         current: document.querySelector('#side-nav [aria-current="page"] .side-label')?.textContent,
         arrow: document.getElementById("side-nav").classList.contains("has-arrow"),
         back: !!document.querySelector(".bar .ch-back"),
@@ -2622,7 +2623,31 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await ctx.close()
     check("All my cards sorts by its headers", before !== after && after.length === before.length, JSON.stringify({ before, after }))
     check("View menu: Cards / List once each, the hanzi style as two buttons, row size", !/Cards Cards|List List/.test(menu.text) && menu.seg === 2 && menu.rows, JSON.stringify(menu))
-    check("settings: accent colours and Highlight, previewed until Done, then the page's (Solid: light text on the accent)", sw === 9 && pageBefore !== "#6e4a6a" && saved.action === "#6e4a6a" && saved.hl === "solid" && saved.side === "rgb(255, 255, 255)", JSON.stringify({ sw, pageBefore, saved }))
+    check("settings: accent colours and Highlight, live on the whole page while tried, kept with Done (Solid: light text on the accent)", sw === 9 && pageBefore === "#6e4a6a" && saved.action === "#6e4a6a" && saved.hl === "solid" && saved.side === "rgb(255, 255, 255)", JSON.stringify({ sw, pageBefore, saved }))
+}
+
+// The sidebar's Study carries the day's goal; the collections list sorts by
+// its headers; a menu's button closes its open menu.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const w = await ctx.newPage()
+    w.on("pageerror", (e) => errors.push("side: " + String(e)))
+    await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
+    const study = await w.evaluate(() => ({ line: document.querySelector(".side-study small")?.textContent, bar: !!document.querySelector(".side-study .side-study-bar"), note: !!document.querySelector(".side-note") }))
+    await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(800)
+    const names = () => w.evaluate(() => [...document.querySelectorAll("#collections-grid .ld-row.coll-row .coll-name")].map((n) => n.firstChild.textContent.trim()).join("|"))
+    const before = await names()
+    await w.click("#collections-grid .ld-sort >> text=Collection"); await w.waitForTimeout(400)
+    const az = await names()
+    await w.click('#side-nav [data-side-open="Greetings"]'); await w.waitForTimeout(900)
+    await w.locator('[popovertarget="coll-menu"]:visible').first().click(); await w.waitForTimeout(400)
+    await w.locator('[popovertarget="coll-menu"]:visible').first().click(); await w.waitForTimeout(500)
+    const shut = await w.evaluate(() => !document.getElementById("coll-menu").matches(":popover-open"))
+    await w.evaluate(() => localStorage.removeItem("cc-collections-sort"))
+    await ctx.close()
+    check("sidebar: Study carries the day's goal (a line and a bar), no separate note", /today|done|Nothing due/.test(study.line ?? "") && study.bar && !study.note, JSON.stringify(study))
+    check("collections list: its headers sort it (Collection: A to Z)", az === az.split("|").sort((a, b) => a.localeCompare(b, "zh")).join("|") && az !== "" , JSON.stringify({ before, az }))
+    check("a menu's button closes its open menu (not closes and reopens it)", shut, String(shut))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

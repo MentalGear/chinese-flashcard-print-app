@@ -366,6 +366,23 @@ if (typeof document !== "undefined") {
             if (b && !(menu.id === "view-menu" && b.closest(".view-switch, [aria-pressed]"))) setTimeout(() => (menu as any).hidePopover?.(), 0)
         })
     }
+    // A menu's button closes its open menu (with its fade), not closes and
+    // opens it again: the press closes it as a click outside would, so the
+    // click that follows must not open it anew.
+    let closedBy: Element | null = null
+    document.addEventListener("pointerdown", (e) => {
+        const b = (e.target as HTMLElement).closest("[popovertarget]")
+        const m = b && document.getElementById(b.getAttribute("popovertarget")!)
+        closedBy = m?.matches(":popover-open") ? b : null
+    }, true)
+    document.addEventListener("click", (e) => {
+        const b = (e.target as HTMLElement).closest("[popovertarget]")
+        if (b && b === closedBy) {
+            e.preventDefault()
+            document.getElementById(b.getAttribute("popovertarget")!)?.hidePopover?.()
+        }
+        closedBy = null
+    }, true)
     // The collection's ⋯ menu (three panes)
     document.addEventListener("click", (e) => {
         const act = (e.target as HTMLElement).closest<HTMLElement>("#coll-menu [data-coll-menu]")?.dataset.collMenu

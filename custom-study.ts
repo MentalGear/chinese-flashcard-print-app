@@ -52,7 +52,7 @@ function html(): string {
     const start: Record<Choice, string> = { more: `Start: ${c.more.length} new words`, overdue: `Start: ${c.overdue.length} words`, ahead: `Start: ${c.ahead.length} words`, free: "Start practising" }
     return `<h2 class="cs-title" id="cs-title">Custom Study</h2>
         <p class="cs-lead">Study beyond the day's set: anything here is up to you.</p>
-        <div class="cs-from"><span>From</span><div>${chip(null, "Every collection")}${names.map((n) => chip(n, esc(n))).join("")}</div></div>
+        <div class="cs-from"><span>Collections to use:</span><div>${chip(null, "Every collection")}${names.map((n) => chip(n, esc(n))).join("")}</div></div>
         <div class="cs-opts" role="radiogroup" aria-label="What to study">${(["more", "overdue", "ahead", "free"] as Choice[]).map(opt).join("")}</div>
 
         <div class="cs-foot"><button type="button" class="btn btn-secondary" data-cs="close">Done for today</button><button type="button" class="btn btn-primary" data-cs="start"${size[choice] ? "" : " disabled"}>${start[choice]}</button></div>`

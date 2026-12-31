@@ -412,7 +412,7 @@ export function startCollectionEditing() {
         .catch((err) => console.warn("Dictionary not loaded for editing:", err))
         .then(() => {
             if (!app.editingCollection) return
-            runTransition(renderMyCards, "edit")
+            runTransition(renderMyCards, listEditKind())
             requestAnimationFrame(() => requestAnimationFrame(() => app.editingCollection && open()))
         })
 }
@@ -453,11 +453,17 @@ export function finishCollectionEditing(save: boolean, rerender = true): boolean
                 ed.classList.add("is-closing")
             }
             setTimeout(() => {
-                if (!app.editingCollection) runTransition(renderMyCards, "edit")
+                if (!app.editingCollection) runTransition(renderMyCards, listEditKind())
             }, REVEAL_MS)
-        } else runTransition(renderMyCards, "edit")
+        } else runTransition(renderMyCards, listEditKind())
     }
     return true
+}
+/** Into or out of Edit list (List view): the page crossfades in place, its
+ *  rows staying where they are as the boxes come and go; the card grid's
+ *  edit mode keeps its own transition (cards growing into editors). */
+function listEditKind(): "pane" | "edit" {
+    return app.collectionListView ? "pane" : "edit"
 }
 ;(window as any).startCollectionEditing = startCollectionEditing
 ;(window as any).finishCollectionEditing = (save: boolean) => finishCollectionEditing(save)

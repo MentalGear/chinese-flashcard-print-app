@@ -180,7 +180,7 @@ export function renderCollectionGrid(
     })
 
     if (app.collectionListView) {
-        grid.innerHTML = collectionListHtml(keys, map, isArchive)
+        grid.innerHTML = collectionListHtml(sortColls(keys, map), map, isArchive)
         return
     }
 
@@ -230,6 +230,33 @@ export function formatChanged(ts: number): string {
         ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
     })
 }
+type CollSortKey = "made" | "name" | "cards" | "changed"
+const COLL_SORT_PREF = "cc-collections-sort"
+function collSort(): { key: CollSortKey; dir: 1 | -1 } {
+    try {
+        const v = JSON.parse(localStorage.getItem(COLL_SORT_PREF) || "null")
+        if (v && ["made", "name", "cards", "changed"].includes(v.key)) return { key: v.key, dir: v.dir === -1 ? -1 : 1 }
+    } catch (err) { console.warn("Collections sort unreadable:", err) }
+    return { key: "made", dir: 1 }
+}
+/** By name A–Z, by cards or last change most first; again the other way; a
+ *  third press back to newest made first. */
+function sortColls(keys: string[], map: Record<string, Collection>): string[] {
+    const { key, dir } = collSort()
+    if (key === "made") return keys
+    const val = (k: string): string | number => key === "name" ? k : key === "cards" ? -map[k]!.cards.length : -(map[k]!.lastModified || map[k]!.createdAt || 0)
+    return [...keys].sort((a, b) => {
+        const x = val(a), y = val(b)
+        return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh")) * dir
+    })
+}
+;(window as any).sortCollsBy = (key: CollSortKey) => {
+    const now = collSort()
+    const next = now.key !== key ? { key, dir: 1 } : now.dir === 1 ? { key, dir: -1 } : { key: "made", dir: 1 }
+    try { localStorage.setItem(COLL_SORT_PREF, JSON.stringify(next)) } catch (err) { console.warn("Collections sort not saved:", err) }
+    if (app.currentView === "archive") renderCollectionGrid("archived-collections-grid", app.archivedCollections, true)
+    else renderCollectionGrid("collections-grid", app.collections, false)
+}
 export function collectionListHtml(keys: string[], map: Record<string, Collection>, isArchive: boolean): string {
     const rows = keys
         .map((k) => {
@@ -243,7 +270,12 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         })
         .join("")
     // the same list as a collection's words (its rows, header and ground)
-    const head = `<div class="ld-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`
+    // its headers sort it, as a collection's words' do
+    const { key, dir } = collSort()
+    const arrow = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${dir === 1 ? "M12 6l7 10H5z" : "M12 18l7-10H5z"}"/></svg>`
+    const col = (k: CollSortKey, label: string) =>
+        `<button type="button" class="ld-sort" onclick="window.sortCollsBy('${k}')"${key === k ? ` aria-pressed="true"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", ascending" : ", descending") : ""}">${label}${key === k ? arrow : ""}</button>`
+    const head = `<div class="ld-head coll-row">${col("name", "Collection")}${col("cards", "Cards")}${col("changed", "Last changed")}</div>`
     if (isArchive && keys.length === 0) return ARCHIVE_EMPTY
     const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New collection</button>`
     return `<div class="ld-list coll-list">${keys.length ? head : ""}<div class="ld-rows">${rows}</div>${add}</div>`

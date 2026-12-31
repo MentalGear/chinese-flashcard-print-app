@@ -490,11 +490,36 @@ function startBarSearch() {
     pushDialogEntry("add")
 }
 /** Empties the bar's field (the search ended some other way). */
+/** The window crossed the three-panes width while searching: the search
+ *  moves to the other form (the bar's, or the slide-in field's) with what
+ *  was typed, rather than one form's state showing in the other's layout. */
+export function searchFormChanged() {
+    if (!app.searching || app.currentView !== "collection") return
+    const term = app.searchTerm
+    endSearch(false)
+    if (barSearch()) {
+        startBarSearch()
+        const f = document.getElementById("bar-search-input") as HTMLInputElement | null
+        if (f) f.value = term
+        app.searchTerm = term
+        renderMyCards()
+    } else {
+        ;(window as any).startSearch()
+        // (its field is cleared as it opens: the words go in once it is shown)
+        setTimeout(() => {
+            const input = document.getElementById("search-page-input") as HTMLInputElement | null
+            if (input) input.value = term
+            app.searchTerm = term
+            renderMyCards()
+        }, 400)
+    }
+}
 export function clearBarField() {
     const f = document.getElementById("bar-search-input") as HTMLInputElement | null
     if (f && f.value) f.value = ""
     previewKey = null
 }
+;(window as any).searchFormChanged = searchFormChanged
 export function setupBarSearch() {
     const field = () => document.getElementById("bar-search-input") as HTMLInputElement | null
     document.addEventListener("input", (e) => {
