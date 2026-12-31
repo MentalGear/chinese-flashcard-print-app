@@ -47,12 +47,13 @@ export function renderSidebar() {
     const cols = ordered(app.collections)
     const toStudy = studyOutlook(allCards()).toStudy
     const goal = goalToday()
-    const html = `<div class="side-brand"><span class="side-logo zh" lang="zh-Hans" aria-hidden="true">字</span><span class="side-name">Chinese Cards</span></div>
+    // the logo and the Collections heading both go to the collections page
+    const html = `<button type="button" class="side-brand" onclick="window.showStartView()" title="All collections"><span class="side-logo zh" lang="zh-Hans" aria-hidden="true">字</span><span class="side-name">Chinese Cards</span></button>
         <div class="side-scroll">
             <button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection">${ICON_STUDY_S}<span>Study</span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}</button>
             <button type="button" class="side-custom" onclick="window.openCustomStudy()" aria-current="${v === "custom" ? "page" : "false"}">${ICON_SLIDERS}<span>Custom Study</span></button>
             <p class="side-note">${goal.rest ? "Nothing due today" : `${goal.counted} of ${goal.target} today${goal.done ? ": done" : ""}`} · every collection</p>
-            <div class="side-head"><h2>Collections</h2><button type="button" class="side-add" onclick="window.newCollection()" aria-label="New collection" title="New collection">${ICON_PLUS}</button></div>
+            <div class="side-head"><h2><button type="button" class="side-head-btn" onclick="window.showStartView()" aria-current="${v === "start" ? "page" : "false"}" title="All collections">Collections</button></h2><button type="button" class="side-add" onclick="window.newCollection()" aria-label="New collection" title="New collection">${ICON_PLUS}</button></div>
             ${cols.map((k) => item({ label: k, icon: ICON_LIST, on: v === "collection" && app.currentCollection === k, onclick: "", attrs: `data-side-open="${esc(k)}"`, count: String(app.collections[k]!.cards.length) })).join("")}
         </div>
         <div class="side-foot">

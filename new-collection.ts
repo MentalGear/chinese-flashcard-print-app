@@ -90,7 +90,7 @@ const emptyHtml = (title: string, lead: string) =>
 // what is typed or chosen redraws their contents.
 const SHELL = `<div class="nc-mine" id="nc-mine" aria-hidden="true">
         <div class="nc-mine-inner">
-            <p class="nc-label" id="nc-cols">My Collections</p>
+            <p class="nc-label" id="nc-cols">Collections</p>
             <div class="nc-row" role="group" aria-labelledby="nc-cols" id="nc-mine-row"></div>
         </div>
     </div>
