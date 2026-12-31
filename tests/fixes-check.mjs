@@ -2614,7 +2614,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
     await w.evaluate(() => window.openCollection("Greetings")); await w.waitForTimeout(600)
     await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(900)
-    const geo = () => w.evaluate(() => { const pane = document.getElementById("ld-pane"); const r = pane.getBoundingClientRect(); const rows = document.querySelector(".ld-rows").getBoundingClientRect(); const cur = document.querySelector(".ld-row[aria-current=true]"); return { hidden: pane.hidden, vis: getComputedStyle(pane).visibility, gap: Math.round(r.left - rows.right), rowsRight: Math.round(rows.right), marked: !!cur && getComputedStyle(cur).backgroundColor !== getComputedStyle(document.querySelectorAll(".ld-row")[1]).backgroundColor } })
+    const geo = () => w.evaluate(() => { const pane = document.getElementById("ld-pane"); const r = pane.getBoundingClientRect(); const l = document.querySelector(".ld-list"), lr = l.getBoundingClientRect(), rows = { right: lr.right - parseFloat(getComputedStyle(l).paddingRight) }; /* the scroller's content edge (its rows may scroll on under the card) */ const cur = document.querySelector(".ld-row[aria-current=true]"); return { hidden: pane.hidden, vis: getComputedStyle(pane).visibility, gap: Math.round(r.left - rows.right), rowsRight: Math.round(rows.right), marked: !!cur && getComputedStyle(cur).backgroundColor !== getComputedStyle(document.querySelectorAll(".ld-row")[1]).backgroundColor } })
     const open1 = await geo()
     await w.mouse.click(500, 860); await w.waitForTimeout(700)
     const shut = await geo()
@@ -2627,6 +2627,29 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const left = await w.evaluate(() => ({ open: document.getElementById("settings-modal").open, title: document.querySelector(".bar .ch-title")?.textContent }))
     await ctx.close()
     check("settings: a page beside the sidebar, marked there, left by it", !sp.modal && sp.left === 248 && sp.cur === "Settings" && !left.open && left.title === "Numbers", JSON.stringify({ sp, left }))
+}
+
+// 1100 wide with the card open: the list scrolls sideways rather than
+// squeezing its columns; the View menu holds the hanzi size. A finished
+// Flashcards session offers practising the missed words (or all again),
+// quizzing them, or Custom Study, and counts each word once.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1100, height: 900 } })
+    const w = await ctx.newPage()
+    w.on("pageerror", (e) => errors.push("end: " + String(e)))
+    await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
+    await w.click('#side-nav [data-side-open="Greetings"]'); await w.waitForTimeout(900)
+    await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(700)
+    const xs = await w.evaluate(() => { const l = document.querySelector(".ld-list"); return { sw: l.scrollWidth, cw: l.clientWidth, minRow: Math.round(document.querySelector(".ld-row").getBoundingClientRect().width) } })
+    const slider = await w.evaluate(() => !!document.querySelector("#view-menu #vm-hanzi"))
+    await w.evaluate(() => { localStorage.setItem("cc-study-mode", "cards"); window.studyCollection() }); await w.waitForSelector("#study-top"); await w.waitForTimeout(600)
+    for (let i = 0; i < 30; i++) { if (await w.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await w.keyboard.press(i === 1 ? "ArrowDown" : "ArrowUp"); await w.waitForTimeout(450) }
+    const end = await w.evaluate(() => ({ acts: [...document.querySelectorAll(".study-end-actions button")].map((b) => b.textContent.trim()), tally: document.querySelector(".study-tally")?.textContent }))
+    await w.locator(".study-end-actions .btn-cta").click(); await w.waitForTimeout(900)
+    const replay = await w.evaluate(() => document.getElementById("study-count")?.textContent)
+    await ctx.close()
+    check("list: scrolls sideways beside the open card; the View menu has the hanzi size", xs.sw > xs.cw && xs.minRow >= 550 && slider, JSON.stringify({ xs, slider }))
+    check("study end: practise the missed, quiz these, Custom Study; each word counted once", end.acts.join("|") === "Practise the 1 you missed|Quiz these words|Custom Study" && /7 easy/.test(end.tally) && /1 again/.test(end.tally) && replay === "1 / 1", JSON.stringify({ end, replay }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

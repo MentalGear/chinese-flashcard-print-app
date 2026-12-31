@@ -25,7 +25,7 @@ import { ICON_SPEAKER, esc } from "./ui.ts"
 import { beforeCovering, pageState, popDialogEntry, pushHistory, replaceHistory } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { dirOf, itemId, goalToday, setPractising, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
+import { dirOf, itemId, goalToday, setPractising, setNextSession, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
@@ -186,6 +186,9 @@ type Session = {
     tally: Record<Answer, number>
     streak: number
     all: boolean
+    items: string[] // what the session started with, for its replay
+    missed: Set<string> // swiped "again" at least once
+    answered: Set<string> // tallied: a word counts once, by its first answer
 }
 let session: Session | null = null
 let reveal = 0 // 0 hanzi, 1 + pinyin, 2 + meaning
@@ -228,6 +231,9 @@ const cardById = (id: string) => findCard(id)
         tally: { again: 0, hard: 0, good: 0, easy: 0 },
         streak: 0,
         all,
+        items: cards.map((c) => itemId(c)),
+        missed: new Set(),
+        answered: new Set(),
     }
     showStudy(how, render)
 }
@@ -422,12 +428,42 @@ function goalLine(): string {
     if (g.rest) return `<p class="study-goal">Nothing was due today: a rest day.</p>`
     return `<p class="study-goal"><b>${g.counted} of ${g.target}</b> today${g.done ? ": the day's goal is done." : "."}</p>`
 }
-/** After the goal: done for today, or Custom Study's choices (none pressed on you). */
+/** Nothing due: practise every word anyway, or Custom Study's choices. */
 const afterGoal = () =>
     `<div class="study-end-actions">
         <button type="button" class="btn btn-secondary" onclick="window.closeStudy(); window.openCustomStudy()">Custom Study</button>
-        <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done for today</button>
+        <button type="button" class="btn btn-primary btn-cta" onclick="window.replayStudy('every')">Practise every word</button>
     </div>`
+/** A session done: go through it again while it is fresh — the missed words
+ *  first if there were any — or quiz the same words, or Custom Study. A replay
+ *  is practice: it changes no schedule (only a word's first answer of the day
+ *  does) and Back still leaves. */
+function endActions(s: Session): string {
+    const n = s.missed.size
+    const main = n ? `Practise the ${n} you missed` : "Go through them again"
+    return `<div class="study-end-actions is-stacked">
+        <button type="button" class="btn btn-primary btn-cta" onclick="window.replayStudy('${n ? "missed" : "all"}')">${main}</button>
+        <div class="study-end-more">
+            <button type="button" class="btn btn-secondary" onclick="window.replayStudy('quiz')">Quiz these words</button>
+            <button type="button" class="btn btn-secondary" onclick="window.closeStudy(); window.openCustomStudy()">Custom Study</button>
+        </div>
+    </div>`
+}
+let lastItems: string[] = []
+let lastMissed: string[] = []
+;(window as any).replayStudy = (which: "missed" | "all" | "quiz" | "every") => {
+    if (which === "every") {
+        setPractising(true)
+        return (window as any).openStudy(true, "history") // every word, shuffled, in place
+    }
+    const ids = which === "missed" ? lastMissed : lastItems
+    const cards = [...new Set(ids)].map((id) => cardById(id)).filter(Boolean)
+    if (!cards.length) return
+    setPractising(true)
+    setNextSession(cards)
+    if (which === "quiz") return (window as any).setStudyMode("quiz")
+    ;(window as any).openStudy(lastAll, "history")
+}
 function emptyHtml(): string {
     const next = nextDue(studyPool())
     const all = studyPool().filter(inUse).length
@@ -442,6 +478,8 @@ function emptyHtml(): string {
 
 function resultsHtml(): string {
     const s = session!
+    lastItems = s.items
+    lastMissed = [...s.missed]
     const known = s.tally.easy + s.tally.good + s.tally.hard
     const share = s.total ? s.done.size / s.total : 0
     const r = 34
@@ -459,7 +497,7 @@ function resultsHtml(): string {
             .join("")}</p>
         ${goalLine()}
         <p>${known === s.total && s.tally.again === 0 ? "Every one on the first try." : "Cards you missed come back another day."}${next ? ` Next review ${whenText(next)}.` : ""}</p>
-        ${afterGoal()}
+        ${endActions(s)}
     </div>`
 }
 
@@ -565,11 +603,15 @@ function answer(swipe: Swipe, from?: { x: number; y: number; vx: number; vy: num
     recordAnswer(card, a)
     playCue(a === "again" ? "again" : "known")
 
-    s.tally[a] += 1
+    // the session's tally: each word once, by how it was first answered (a
+    // missed word got right later stays "again", not also "easy")
+    if (!s.answered.has(id)) s.tally[a] += 1
+    s.answered.add(id)
     s.queue.shift()
     if (a === "again") {
         // Back into the deck a few cards later, so it comes round again.
         s.queue.splice(Math.min(3, s.queue.length), 0, id)
+        s.missed.add(id)
         s.streak = 0
     } else {
         s.done.add(id)

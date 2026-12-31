@@ -441,6 +441,9 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .cs-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .menu-sep { height: 1px; background: var(--line-soft); margin: 4px 6px; }
 .more-menu .menu-danger { color: var(--danger-ink) !important; }
+/* The View menu's hanzi size: a label over a slider, the menu's width */
+.vm-size { display: grid; gap: 6px; padding: 10px 12px 6px; border-top: 1px solid var(--line-soft); margin-top: 4px; font: 600 .82rem var(--font-body); color: var(--label); }
+.vm-size input { width: 100%; accent-color: var(--action); }
 
 
 /* ── SEARCH IN THE BAR (search-page.ts) ─────────────────
@@ -1893,6 +1896,9 @@ dialog.overlay::backdrop { background: transparent; }
 .study-tally { display: flex; gap: 14px; justify-content: center; font-weight: 600; }
 .study-end-actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
 .study-end-actions .btn { min-height: 44px; }
+/* A finished session: the replay on its own line, the other ways on below */
+.study-end-actions.is-stacked { flex-direction: column; align-items: center; }
+.study-end-more { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 .study-done-icon { color: var(--focus); }
 .study-ring { transform: rotate(-90deg); }
 .study-ring circle { fill: none; stroke-width: 8; }
@@ -2630,6 +2636,13 @@ dialog.overlay::backdrop { background: transparent; }
    (memory to its bar, then gone) — chosen from the open state's width, not
    the width in flight, so they change as the sheet starts to move and morph
    with it: every tier has the same four tracks, which interpolate. */
+/* The words never squeeze past reading: below a width the list scrolls
+   sideways (with the card open too), its header with it. A little padding
+   keeps the rows' shadows and focus rings inside the scroller. */
+:root:not([data-vp="narrow"]) .ld-list { overflow-x: auto; overscroll-behavior-x: contain; margin: -4px; padding: 4px; }
+:root:not([data-vp="narrow"]) .ld-list > :is(.ld-head, .ld-rows) { min-width: 560px; }
+:root:not([data-vp="narrow"]) .el-list > :is(.ld-head, .ld-rows) { min-width: 620px; }
+:root:not([data-vp="narrow"]) .el-list { overflow-x: auto; }
 .ld-head, .ld-row { transition: grid-template-columns .32s cubic-bezier(.2,.8,.2,1), gap .32s cubic-bezier(.2,.8,.2,1), background-color .2s ease, color .2s ease; }
 .ld-head { position: relative; }
 .ld-head .ld-head-end .view-btn { position: absolute; right: 12px; top: 2px; }
@@ -2642,14 +2655,8 @@ dialog.overlay::backdrop { background: transparent; }
 }
 :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px minmax(0, 1fr) 64px; gap: 12px; }
 :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) .ld-mem > :not(.mem) { opacity: 0; }
-@media (max-width: 1223px) {
-  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 104px minmax(0, 1fr) 0px; }
-  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-mem, .ld-head-end > .ld-sort) { opacity: 0; }
-}
-@media (max-width: 907px) {
-  :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 104px minmax(0, 1fr) 0px; }
-  :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-mem, .ld-head-end > .ld-sort) { opacity: 0; }
-}
+
+
 .list-detail:has(> #ld-pane[hidden]) :is(.ld-head, .ld-row:not(.sr-row)) { transition-duration: .26s, .26s, .2s, .2s; transition-timing-function: cubic-bezier(.4,0,.6,1), cubic-bezier(.4,0,.6,1), ease, ease; }
 :root[data-vp="wide"] .ld-close {
   display: grid; place-items: center; position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;

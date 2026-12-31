@@ -6,6 +6,7 @@
 // :root[data-vp="narrow"], index.html BARS). Both are drawn here from app
 // state alone: every screen gets the same bars, and no part of a bar can be
 // left showing what the previous screen needed.
+import { textSizes } from "./appearance.ts"
 import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
@@ -317,13 +318,19 @@ export function renderBars() {
         if (collMenu.innerHTML !== html) collMenu.innerHTML = html
     }
     if (viewMenu) {
-        const html = normal(panes && app.currentView === "collection" ? sec.end : "")
+        // and the characters' size on screen (Settings → Text size → Hanzi),
+        // applied as it slides; its value is set after drawing, so the
+        // markup stays the same while it moves and is never redrawn under it
+        const html = normal(panes && app.currentView === "collection" ? sec.end + HANZI_SIZE : "")
         if (viewMenu.innerHTML !== html) viewMenu.innerHTML = html
+        const r = viewMenu.querySelector<HTMLInputElement>("#vm-hanzi")
+        if (r && document.activeElement !== r) r.value = String(textSizes.screen.hanzi)
     }
     if (app.printSelectionMode) updatePrintSelectionButton()
     refreshOutlookWhenDue()
 }
 
+const HANZI_SIZE = `<label class="vm-size" for="vm-hanzi"><span>Hanzi size</span><input type="range" id="vm-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('screen', 'hanzi', this.value)"></label>`
 // The ⋯ menu (phones): opens under its button, and closes once something in
 // it is chosen.
 if (typeof document !== "undefined") {

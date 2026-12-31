@@ -321,16 +321,12 @@ export function listSort(): { key: SortKey; dir: 1 | -1 } {
     const now = listSort()
     const next = now.key !== key ? { key, dir: 1 } : now.dir === 1 ? { key, dir: -1 } : { key: "added", dir: 1 }
     try { localStorage.setItem(SORT_PREF, JSON.stringify(next)) } catch (err) { console.warn("List sort preference not saved:", err) }
-    // Only the rows move: each slides from where it was to its new place
-    // (no page transition, which faded the whole page out and in).
-    const rows = () => document.querySelectorAll<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) .ld-rows > [data-row]")
-    const was = new Map([...rows()].map((r) => [r.dataset.row, r.getBoundingClientRect().top]))
+    // Calm: the rows take their new order in place and fade up from half,
+    // nothing moves (rows sliding past each other read as hectic; a page
+    // transition faded the whole page).
     renderMyCards()
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
-    rows().forEach((r) => {
-        const dy = (was.get(r.dataset.row) ?? NaN) - r.getBoundingClientRect().top
-        if (dy && Number.isFinite(dy)) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" })
-    })
+    document.querySelector<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) .ld-rows")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240, easing: "ease-out" })
 }
 function sortCards(cards: any[]): any[] {
     const { key, dir } = listSort()
