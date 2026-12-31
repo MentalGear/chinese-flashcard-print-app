@@ -115,7 +115,8 @@ function collMenuHtml(): string {
  *  struggle with, the hanzi style. In the list's header (render.ts), or in
  *  the bar in Cards view, which has no header. */
 export const viewButton = (inHeader = false) =>
-    !isPanes() || (app.collectionListView && !inHeader) || (inHeader && !app.collectionListView)
+    // in the bar, Cards or List: the floating card would cover it at the list header's end
+    !isPanes() || inHeader
         ? ""
         : `<button type="button" class="btn btn-secondary bar-btn bar-icon-btn view-btn" id="${inHeader ? "btn-view-head" : "btn-view"}" popovertarget="view-menu" title="View: cards or list, struggling words, hanzi style" aria-label="View options">${ICON_SLIDERS}</button>`
 

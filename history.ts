@@ -25,7 +25,8 @@ export function historyByWord(log = currentLog()): Map<string, Entry[]> {
 /** The progress a word's answers give, from its first sight; null if its
  *  history doesn't start there (it was studied before the history began). */
 export function replay(entries: Entry[]): any | null {
-    if (!entries.length || entries[0]![3] !== 1) return null
+    // a direction's history starts at its first answer (listening, speaking); a word's at its first sight
+    if (!entries.length || (entries[0]![3] !== 1 && !entries[0]![1].includes("#"))) return null
     const k = entries[0]![1]
     const saved = app.memory[k]
     try {
@@ -73,7 +74,7 @@ export const CALIBRATION_MIN = 200
 export function calibration(): { n: number; predicted: number; actual: number } {
     let n = 0, pred = 0, kept = 0
     for (const [k, entries] of historyByWord()) {
-        if (!entries.length || entries[0]![3] !== 1) continue
+        if (!entries.length || (entries[0]![3] !== 1 && !k.includes("#"))) continue
         const saved = app.memory[k]
         try {
             delete app.memory[k]

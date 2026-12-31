@@ -467,7 +467,11 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .bar-search-key { width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 4px; display: grid; place-items: center; font: 600 .8rem var(--font-body); color: var(--label); }
 .bar-search:focus-within .bar-search-key { visibility: hidden; }
 :root[data-panes] #add-search { display: none; }
-.sr-groups { display: flex; flex-direction: column; padding-top: 8px; }
+.sr-groups { display: flex; flex-direction: column; padding-top: 8px; transition: padding-top .14s ease; }
+/* the tone strip, under the focused field, never covers the results' first line */
+:root[data-panes] body:has(#bar-search:focus-within) .sr-groups { padding-top: 68px; }
+/* the HSK levels wrap clear of the floating card */
+:root[data-panes] body:has(#ld-pane:not([hidden])) .sr-group-head { flex-wrap: wrap; max-width: calc(100% - 480px); row-gap: 4px; }
 .sr-group-head { display: flex; align-items: center; gap: 24px; margin: 14px 12px 0 4px; min-height: 32px; }
 .sr-group-head h2 { font: 600 .82rem var(--font-body); color: var(--label); white-space: nowrap; }
 .sr-groups .ld-rows { padding-top: 8px; }
@@ -527,7 +531,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .el-n { font-weight: 600; margin-right: 8px; }
 .el-act { height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--card-bg) 12%, var(--primary)); color: var(--card-bg); font: 600 .94rem var(--font-body); cursor: pointer; }
 .el-act:hover { background: color-mix(in srgb, var(--card-bg) 20%, var(--primary)); }
-.el-danger { color: color-mix(in srgb, var(--danger-ink) 45%, var(--card-bg)); }
+.el-danger { color: color-mix(in srgb, var(--danger-ink) 30%, var(--card-bg)); }
 .el-sep { width: 1px; height: 24px; background: color-mix(in srgb, var(--card-bg) 25%, var(--primary)); margin: 0 4px; }
 .el-clear { width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--card-bg); display: grid; place-items: center; cursor: pointer; }
 .el-bar :focus-visible { outline: 2px solid var(--card-bg); outline-offset: 2px; }
@@ -537,7 +541,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ld-row.is-pending-delete > .ld-mem { visibility: hidden; }
 :root:not([data-vp="narrow"]) .ld-row.is-pending-delete { background: var(--card-bg); }
 :root[data-panes] .toast { left: calc(248px + (100vw - 248px) / 2); }
-.ld-undo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-size: .9rem; font-weight: 600; color: var(--danger-ink); }
+.ld-undo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-size: .9rem; font-weight: 600; color: color-mix(in srgb, var(--danger-ink) 70%, var(--ink)); }
 .ld-undo-btn { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--danger-ink); color: var(--on-danger); font: 700 .875rem var(--font-body); cursor: pointer; }
 .ld-undo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -2501,7 +2505,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-head { height: 36px; padding: 0 20px; color: var(--label); }
 .ld-head-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ld-sort { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0; border: 0; background: none; font: 600 .82rem var(--font-body); color: var(--label); cursor: pointer; justify-self: start; }
-.ld-sort[aria-sort] { color: var(--ink); }
+.ld-sort[aria-pressed="true"] { color: var(--ink); }
 .ld-sort:hover { color: var(--ink); }
 .ld-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ld-head .view-btn { width: 36px; height: 32px; min-height: 0; padding: 0 !important; justify-content: center; background: transparent; box-shadow: none; border-color: transparent; }
@@ -3120,7 +3124,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-5mkx9fyh.js"></script></head>
+<script type="module" crossorigin src="./index-yazabhw9.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

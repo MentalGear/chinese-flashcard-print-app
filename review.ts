@@ -80,8 +80,9 @@ type DaySet = { day: number; target: number; newAllow: number; g: number }
 /** The words rated today, across devices, and how many of them were new. */
 export function ratedToday(now = new Date()): { words: Set<string>; fresh: Set<string> } {
     const today = studyDay(now), words = new Set<string>(), fresh = new Set<string>()
-    for (const part of Object.values(currentLog())) for (const [sec, k, , f] of part.ans ?? []) {
+    for (const part of Object.values(currentLog())) for (const [sec, key, , f] of part.ans ?? []) {
         if (studyDay(new Date(sec * 1000)) !== today) continue
+        const k = key.split("#")[0]! // a word, whichever direction
         words.add(k)
         if (f) fresh.add(k)
     }
@@ -102,11 +103,20 @@ export function todaysSet(now = new Date()): DaySet {
     if (!words.length) return { day, g, newAllow: 0, target: 0 }
     const rated = ratedToday(now)
     // due as the day began: due now, or rated already today (it was due, or new, then)
-    const due = words.filter((c) => !isNew(c) && (isDue(c, now) || rated.words.has(wordKey(c)))).length
+    // each word once: due in a direction open to it (or answered today, not as a new word), else new
+    const { due: dueItems, opened } = dirItems(words, now)
+    const dueWords = new Set([...dueItems, ...opened].map((c) => wordKey(c)))
+    for (const k of rated.words) if (!rated.fresh.has(k)) dueWords.add(k)
+    const due = dueWords.size
     const fresh = words.filter((c) => isNew(c) || rated.fresh.has(wordKey(c))).length
     const newAllow = Math.min(Math.floor(g / 2), Math.max(0, g - due), fresh)
     const set = { day, g, newAllow, target: Math.min(g, due + newAllow) }
-    try { localStorage.setItem(DAY_PREF, JSON.stringify(set)) } catch (err) { console.warn("Today's set not kept:", err) }
+    try {
+        localStorage.setItem(DAY_PREF, JSON.stringify(set))
+        const past = JSON.parse(localStorage.getItem("cc-goal-days") || "{}")
+        past[day] = set.target
+        localStorage.setItem("cc-goal-days", JSON.stringify(past))
+    } catch (err) { console.warn("Today's set not kept:", err) }
     return set
 }
 /** How the day stands: words counted, the set, whether it is done. */
@@ -186,7 +196,14 @@ export function openDirs(c: any): Dir[] {
     if (p === "all" && out.includes("listen") && held("listen")) out.push("speak")
     return out
 }
-export const asDir = (c: any, d: Dir) => (d === "read" ? c : { ...c, _dir: d })
+export const asDir = (c: any, d: Dir) => {
+    if (d === "read") {
+        if (!c?._dir) return c
+        const { _dir, ...rest } = c
+        return rest
+    }
+    return { ...c, _dir: d }
+}
 
 /** The progress of the card's word, in its direction (undefined: never studied). */
 const progress = (c: any): StoredReview | undefined => app.memory[memKey(c)]?.review
@@ -268,8 +285,10 @@ export const setNextSession = (cards: any[] | null) => (nextSession = cards)
 export function recordAnswer(card: any, answer: Answer, now = new Date()) {
     // to the second, as the history keeps it, so a replay gives the same progress
     now = new Date(Math.floor(now.getTime() / 1000) * 1000)
-    const fresh = isNew(card)
-    if (practising) return void logAnswer(answer === "easy" && !fresh ? "good" : answer, fresh, now)
+    // a new word is one never studied in any direction: opening listening isn't one
+    const fresh = isNew(asDir(card, "read")) && dirOf(card) === "read"
+    // practice: in the day's answers, never as a new word, never in the schedule
+    if (practising) return void logAnswer(answer === "easy" && !isNew(card) ? "good" : answer, false, now)
     const r = applyAnswer(card, answer, now)
     if (r.moved) saveState()
     // the day's counts, and for a rated answer the history (reviewlog.ts)
@@ -433,7 +452,15 @@ export function customChoices(cards: any[], now = new Date()) {
     const visible = oneCardPerWord(cards, now)
     const today = studyDay(now)
     const overdue = visible.filter((c) => !isNew(c) && studyDay(dueAt(c, now)) < today).sort((a, b) => dueAt(a, now).getTime() - dueAt(b, now).getTime())
-    const ahead = visible.filter((c) => !isNew(c) && studyDay(dueAt(c, now)) === today + 1)
+    const ahead = visible.filter((c) => !isNew(c) && !answeredToday(c, now) && studyDay(dueAt(c, now)) === today + 1)
     const fresh = visible.filter(isNew)
     return { more: fresh.slice(0, 5), overdue, ahead, free: shuffle([...visible]) }
+}
+
+/** A past study day's target, as it was fixed (undefined: not known here). */
+export function targetOf(day: number): number | undefined {
+    try {
+        const v = JSON.parse(localStorage.getItem("cc-goal-days") || "{}")[day]
+        return Number.isFinite(v) ? v : undefined
+    } catch { return undefined }
 }

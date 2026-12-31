@@ -5,7 +5,7 @@ import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { barSearch, searchPageHtml, searchPanesHtml } from "./search-page.ts"
 import { renderBars, viewButton } from "./bars.ts"
-import { clearSelection, editHeadHtml, editListShown, editRowHtml, selectionBarHtml } from "./edit-list.ts"
+import { clearSelection, editHeadHtml, editListShown, editRowHtml, markMixed, selectionBarHtml } from "./edit-list.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { oneCardPerWord, dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
@@ -337,7 +337,7 @@ function pickHeadHtml(): string {
     const { key, dir } = listSort()
     const arrow = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${dir === 1 ? "M12 6l7 10H5z" : "M12 18l7-10H5z"}"/></svg>`
     const col = (k: SortKey, label: string) =>
-        `<button type="button" class="ld-sort" onclick="window.sortListBy('${k}')"${key === k ? ` aria-sort="${dir === 1 ? "ascending" : "descending"}"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", A to Z" : ", Z to A") : ""}">${label}${key === k ? arrow : ""}</button>`
+        `<button type="button" class="ld-sort" onclick="window.sortListBy('${k}')"${key === k ? ` aria-pressed="true"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", A to Z" : ", Z to A") : ""}">${label}${key === k ? arrow : ""}</button>`
     if (editListShown()) return editHeadHtml(getMyCards(), `${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}${col("memory", "Memory")}`)
     return `<div class="ld-head">${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}<span class="ld-head-end">${col("memory", "Memory")}${viewButton(true)}</span></div>`
 }
@@ -632,6 +632,7 @@ function drawMyCards() {
             const sorted = sortCards(myCards)
             const movable = listSort().key === "added"
             grid.innerHTML = `<div class="list-detail el-list">${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => (isPendingDelete(c.id) ? pickRowHtml(c) : editRowHtml(c, pickCells(c), movable))).join("")}</div></div>${selectionBarHtml()}`
+            markMixed()
             return
         }
         clearSelection()

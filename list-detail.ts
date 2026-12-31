@@ -154,6 +154,8 @@ function setPaneClosed(closed: boolean) {
     }
     runTransition(apply, "swap")
     if (!closed) scrollToPicked(false)
+    // closed: focus back on the word's row, where it was opened from
+    else setTimeout(() => (picked ? document.querySelector<HTMLElement>(`:is(#my-cards-grid, #all-cards-grid) [data-row="${CSS.escape(picked)}"]`) : null)?.focus({ preventScroll: true }), 50)
 }
 export const cardPaneOpen = () => panes() && detailShown() && !paneClosed
 

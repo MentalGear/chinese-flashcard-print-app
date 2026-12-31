@@ -3,7 +3,7 @@ import { CALIBRATION_MIN, calibration } from "./history.ts"
 // Drawn from the review log (reviewlog.ts: answers per day, every device)
 // and the words' progress (review.ts: how well each is known now).
 import { currentLog, type Counts } from "./reviewlog.ts"
-import { allCards, dueAt, isKnown, isNew, isStruggling, oneCardPerWord, studyOutlook, studyPool, GOALS, dailyGoal, goalToday, setDailyGoal, studyDay, practise, setPractise, type Practise } from "./review.ts"
+import { allCards, dueAt, isKnown, isNew, isStruggling, oneCardPerWord, studyOutlook, studyPool, GOALS, dailyGoal, goalToday, targetOf, setDailyGoal, studyDay, practise, setPractise, type Practise } from "./review.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -222,13 +222,15 @@ function weekDots(): string {
     const byDay = new Map<number, Set<string>>()
     for (const part of Object.values(currentLog())) for (const [sec, k] of part.ans ?? []) {
         const d = studyDay(new Date(sec * 1000))
-        ;(byDay.get(d) ?? byDay.set(d, new Set()).get(d)!).add(k)
+        ;(byDay.get(d) ?? byDay.set(d, new Set()).get(d)!).add(k.split("#")[0]!)
     }
     const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     return names.map((n, i) => {
         const d = today - dow + i
         const words = byDay.get(d)?.size ?? 0
-        const state = d > today ? "future" : d === today ? (g.rest ? "rest" : g.done ? "done" : words ? "part" : "none") : words >= dailyGoal() ? "done" : words ? "part" : "none"
+        // a past day against its own target, as it was fixed (else the goal now)
+        const target = targetOf(d) ?? dailyGoal()
+        const state = d > today ? "future" : d === today ? (g.rest ? "rest" : g.done ? "done" : words ? "part" : "none") : target === 0 ? "rest" : words >= target ? "done" : words ? "part" : "none"
         return `<span class="wk-day" data-state="${state}" title="${n}: ${state === "done" ? "goal done" : state === "part" ? `${words} words` : state === "rest" ? "rest day" : state === "future" ? "" : "nothing"}"><i aria-hidden="true"></i>${n.slice(0, 2)}</span>`
     }).join("")
 }
@@ -257,7 +259,7 @@ function goalHtml(): string {
         <div><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> words${g.done ? ": the day's goal is done." : "."}`}</p></div>
         <div class="wk" aria-label="This week">${weekDots()}</div>
         <div class="pg-goal-set"><span>Practise</span><div>${practiseChip("read", "Reading")}${practiseChip("read-listen", "Reading and listening")}${practiseChip("all", "Reading, listening and speaking")}</div><small>${PRACTISE_NOTE[practise()]}</small></div>
-        <div class="pg-goal-set"><span>Daily goal</span><div>${GOALS.map(chip).join("")}</div><small>${now === g.g ? "A new goal starts tomorrow." : `From tomorrow: ${now} words a day.`} About ${Math.max(1, Math.round(now / 7))} new words a day at first, fewer as reviews grow.</small></div>
+        <div class="pg-goal-set"><span>Daily goal</span><div>${GOALS.map(chip).join("")}</div><small>${now === g.g ? "A new goal starts tomorrow." : `From tomorrow: ${now} words a day.`} Up to ${Math.floor(now / 2)} new words a day while little is due, fewer as reviews grow.</small></div>
         ${calibrationHtml()}
     </section>`
 }

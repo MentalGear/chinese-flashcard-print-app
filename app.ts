@@ -163,6 +163,9 @@ export async function init() {
     const name = collectionFromHash(window.location.hash)
     const studyAt = studyFromHash(window.location.hash)
     const entryBefore = history.state // a reload keeps it: was Study opened from its page?
+    // a reload stays on the page its address names
+    const PAGES: Record<string, "progress" | "archive" | "custom" | "allcards"> = { "#progress": "progress", "#archive": "archive", "#custom-study": "custom", "#all-cards": "allcards" }
+    const page = PAGES[window.location.hash.split("&")[0]!]
     if (name !== null) {
         if (Object.hasOwn(app.collections, name)) {
             app.currentCollection = name
@@ -170,6 +173,8 @@ export async function init() {
         } else {
             showView("start")
         }
+    } else if (page) {
+        showView(page)
     } else {
         showView("start")
     }

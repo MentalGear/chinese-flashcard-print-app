@@ -150,7 +150,19 @@ function moveTo(id: string, to: number) {
     col.lastModified = Date.now()
     saveState()
     redraw()
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-el-move="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }))
+    refocus(`[data-el-move="${CSS.escape(id)}"]`)
+}
+/** Focus back on the control the redraw replaced (now, and after the transition's own redraw). */
+function refocus(sel: string) {
+    const go = () => document.querySelector<HTMLElement>(`#my-cards-grid ${sel}`)?.focus({ preventScroll: true })
+    go()
+    setTimeout(go, 60)
+    setTimeout(go, 420)
+}
+/** The header box: a native "mixed" state, so it is announced as such. */
+export function markMixed() {
+    const all = document.querySelector<HTMLInputElement>("#my-cards-grid [data-el-all]")
+    if (all) all.indeterminate = all.getAttribute("aria-checked") === "mixed"
 }
 const rowIndex = (id: string) => [...document.querySelectorAll<HTMLElement>("#my-cards-grid .el-row")].findIndex((r) => r.dataset.row === id)
 
@@ -158,15 +170,18 @@ export function setupEditList() {
     document.addEventListener("change", (e) => {
         const t = e.target as HTMLInputElement
         if (t.dataset.elPick) {
-            if (t.checked) selected.add(t.dataset.elPick)
-            else selected.delete(t.dataset.elPick)
+            const id = t.dataset.elPick
+            if (t.checked) selected.add(id)
+            else selected.delete(id)
             renderMyCards()
+            refocus(`[data-el-pick="${CSS.escape(id)}"]`)
         } else if (t.hasAttribute("data-el-all")) {
             const live = getMyCards().filter(inUse)
             const all = live.every((c) => selected.has(c.id))
             if (all) selected.clear()
             else live.forEach((c) => selected.add(c.id))
             renderMyCards()
+            refocus("[data-el-all]")
         }
     })
     document.addEventListener("click", (e) => {
@@ -194,6 +209,13 @@ export function setupEditList() {
     // the destinations, when Move to… or Copy to… opens them
     document.getElementById("el-dest")?.addEventListener("beforetoggle", (e: any) => {
         if (e.newState === "open") (e.target as HTMLElement).innerHTML = destMenuHtml()
+    })
+    // Esc leaves Edit list, keeping what was done (a menu or dialog takes it first)
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || !editListShown()) return
+        if (document.querySelector(".overlay.open, dialog[open], :popover-open")) return
+        e.preventDefault()
+        ;(window as any).finishCollectionEditing(true)
     })
     // ↑ ↓ on a handle move its word
     document.addEventListener("keydown", (e) => {
