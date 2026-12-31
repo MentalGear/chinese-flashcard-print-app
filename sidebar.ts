@@ -41,7 +41,9 @@ export function renderSidebar() {
         if (drawn) nav.innerHTML = drawn = ""
         return
     }
-    const v = app.currentView
+    // Settings open (a page beside the sidebar): it is the one marked
+    const settings = document.documentElement.hasAttribute("data-settings-open")
+    const v = settings ? "settings" : app.currentView
     const cols = ordered(app.collections)
     const toStudy = studyOutlook(allCards()).toStudy
     const goal = goalToday()
@@ -57,7 +59,7 @@ export function renderSidebar() {
             ${item({ label: "Progress", icon: ICON_PROGRESS, on: v === "progress", onclick: "window.showProgressView()" })}
             ${item({ label: "All my cards", icon: ICON_HOME, on: v === "allcards", onclick: "window.showAllCards()", count: String(allWords()) })}
             ${item({ label: "Archive", icon: ICON_ARCHIVE, on: v === "archive", onclick: "window.showArchiveView()" })}
-            ${item({ label: "Settings", icon: ICON_GEAR, on: false, onclick: "window.toggleSettingsModal()" })}
+            ${item({ label: "Settings", icon: ICON_GEAR, on: settings, onclick: "window.toggleSettingsModal()" })}
         </div>`
     if (html !== drawn) {
         drawn = html
@@ -80,12 +82,27 @@ function placeArrow() {
 }
 if (typeof window !== "undefined") window.addEventListener("resize", () => requestAnimationFrame(placeArrow))
 
+// Leaving the Settings page by the sidebar closes it first (unsaved changes
+// dropped, as ✕ does); Settings' own item toggles it as before.
+if (typeof document !== "undefined")
+    document.addEventListener(
+        "click",
+        (e) => {
+            if (!document.documentElement.hasAttribute("data-settings-open")) return
+            const b = (e.target as HTMLElement).closest<HTMLElement>("#side-nav button")
+            if (!b || b.getAttribute("onclick") === "window.toggleSettingsModal()" || b.classList.contains("side-add")) return
+            ;(window as any).toggleSettingsModal()
+        },
+        true,
+    )
 // A collection in the sidebar: opened, unless it is the one open.
 if (typeof document !== "undefined")
     document.addEventListener("click", (e) => {
         const b = (e.target as HTMLElement).closest<HTMLElement>("#side-nav [data-side-open]")
         const name = b?.dataset.sideOpen
         if (!name) return
-        if (app.currentView === "collection" && app.currentCollection === name) return
+        if (app.currentView === "collection" && app.currentCollection === name) return renderSidebar()
         ;(window as any).openCollection(name)
     })
+
+if (typeof window !== "undefined") (window as any).renderSidebar = renderSidebar

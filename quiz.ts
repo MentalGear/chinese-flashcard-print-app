@@ -122,6 +122,7 @@ export async function startQuiz(all = false) {
     const stage = $("study-stage")
     if (!stage) return
     stopQuiz()
+    $("study-page")?.classList.remove("keys-done")
     const mine = ++round
     stage.innerHTML = `<p class="quiz-loading">Getting the questions ready…</p>`
     const cards = studyPool().filter(inUse)
@@ -309,6 +310,8 @@ function choose(i: number) {
     const item = q.questions[q.at]!
     if (i < 0 || i >= item.options.length) return
     q.chosen = i
+    // the keys line has been read by now: it fades out once the game is under way
+    $("study-page")?.classList.add("keys-done")
     const right = i === item.answer
     if (!item.retry) {
         q.asked++
