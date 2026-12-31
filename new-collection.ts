@@ -149,10 +149,32 @@ function draw(what: "all" | "panel" = "all") {
         mine.setAttribute("aria-hidden", String(!q))
         mine.toggleAttribute("inert", !q)
         if (q) $("nc-mine-row")!.innerHTML = mineHtml(q)
-        $("nc-examples-row")!.innerHTML = examplesHtml(q)
+        const grid = $("nc-examples-row")!, pnl = $("nc-panel")
+        if (pnl && pnl.parentElement === grid) grid.after(pnl) // kept out of the redraw
+        grid.innerHTML = examplesHtml(q)
     }
-    $("nc-panel")!.innerHTML = preset ? presetHtml(preset) : ""
+    const panel = $("nc-panel")!
+    panel.innerHTML = preset ? presetHtml(preset) : ""
+    placePanel()
 }
+/** The chosen example's panel right under its row of the grid (after the
+ *  row's last tile, across the whole row), so it opens where the eye is. */
+function placePanel() {
+    const panel = $("nc-panel"), grid = $("nc-examples-row")
+    if (!panel || !grid) return
+    const tile = preset ? grid.querySelector<HTMLElement>(`[data-topic="${CSS.escape(preset.id)}"]`) : null
+    if (!tile) {
+        if (panel.parentElement === grid) grid.after(panel) // its home, under the grid
+        return
+    }
+    let last = tile
+    for (let n = tile.nextElementSibling as HTMLElement | null; n && n !== panel; n = n.nextElementSibling as HTMLElement | null) {
+        if (n.offsetTop !== tile.offsetTop) break
+        last = n
+    }
+    if (last.nextElementSibling !== panel) last.after(panel)
+}
+if (typeof window !== "undefined") window.addEventListener("resize", () => preset && placePanel())
 const say = (text: string) => {
     const n = $("nc-note")
     if (n) n.textContent = text
@@ -177,6 +199,8 @@ const say = (text: string) => {
     levelsOff = new Set()
     const f = field()
     if (f) f.value = ""
+    // beside the sidebar: the page's own calm crossfade (transitions: "pane")
+    const kind = document.documentElement.hasAttribute("data-panes") ? "pane" : "swap"
     runTransition(() => {
         app.creating = true
         $("new-search")?.removeAttribute("inert")
@@ -185,7 +209,7 @@ const say = (text: string) => {
         if (rows) rows.hidden = false
         draw()
         renderBars()
-    }, "swap")
+    }, kind)
     // its own entry, so Back leaves it and stays on the home page
     pushDialogEntry("new")
     setTimeout(() => field()?.focus({ preventScroll: true }), 60)
@@ -207,7 +231,7 @@ export function endNewCollection(animate = true) {
         renderCollections()
     }
     popDialogEntry("new")
-    if (animate) runTransition(end, "swap")
+    if (animate) runTransition(end, document.documentElement.hasAttribute("data-panes") ? "pane" : "swap")
     else end()
 }
 ;(window as any).endNewCollection = () => endNewCollection()
@@ -308,7 +332,8 @@ export function setupNewCollection() {
             preset = preset?.id === t?.id ? null : t
             levelsOff = new Set()
             draw()
-            document.querySelector(".nc-preset")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+            // in view, the tile and its panel (it may open below the fold)
+            requestAnimationFrame(() => document.querySelector(".nc-preset")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }))
         } else if (act === "make") makeFromPreset()
     })
 }

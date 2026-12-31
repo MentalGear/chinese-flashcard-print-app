@@ -46,7 +46,20 @@ import { inUse } from "./pending-delete.ts"
 }
 let lastAll = false // the session open is every word (Study all), not the day's
 const SPEAKER = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`
+/** Options' button counts the options changed from their defaults in this
+ *  mode (sounds, saying the word, and in Quiz the kinds asked), so a changed
+ *  setup is seen without opening it; none: no number. */
+function updateOptionsBadge() {
+    const b = $("study-options-btn")
+    if (!b) return
+    const defKinds = QUIZ_KINDS.filter((k) => k.on).map((k) => k.id).join()
+    const n = (soundsOn() ? 0 : 1) + (sayOnPinyin() ? 0 : 1) + (studyMode() === "quiz" && quizKinds().join() !== defKinds ? 1 : 0)
+    const html = `Options${n ? `<span class="opt-badge" aria-hidden="true">${n}</span>` : ""}`
+    if (b.innerHTML !== html) b.innerHTML = html
+    b.setAttribute("aria-label", n ? `Options, ${n} changed` : "Options")
+}
 function renderStudyOptions() {
+    queueMicrotask(updateOptionsBadge)
     const quizMode = studyMode() === "quiz"
     const sounds = $("opt-sounds") as HTMLInputElement | null
     if (sounds) sounds.checked = soundsOn()
@@ -84,6 +97,7 @@ function pressKind(box: HTMLElement, e: Event, note: HTMLElement | null): boolea
     }
     tile.setAttribute("aria-pressed", String(!turningOff))
     setQuizKinds([...box.querySelectorAll<HTMLElement>('.so-kind[aria-pressed="true"]')].map((t) => t.dataset.kind!) as any)
+    updateOptionsBadge()
     if (note) note.textContent = ""
     return true
 }
@@ -100,9 +114,13 @@ function closeStudyOptions() {
     $("study-options-btn")?.setAttribute("aria-expanded", "false")
 }
 const optionsOpen = () => $("study-options")?.hidden === false
-;(window as any).setSayOption = (on: boolean) => setSayOnPinyin(on)
+;(window as any).setSayOption = (on: boolean) => {
+    setSayOnPinyin(on)
+    updateOptionsBadge()
+}
 ;(window as any).setSoundsOption = (on: boolean) => {
     setSoundsOn(on)
+    updateOptionsBadge()
     if (on) playCue("known") // a sample, so you know what it sounds like
 }
 document.getElementById("opt-kinds")?.addEventListener("click", (e) => {
@@ -211,6 +229,7 @@ const cardById = (id: string) => findCard(id)
     $("study-mode-cards")?.setAttribute("aria-pressed", String(mode === "cards"))
     $("study-mode-quiz")?.setAttribute("aria-pressed", String(mode === "quiz"))
     page0?.classList.toggle("is-quiz", mode === "quiz")
+    updateOptionsBadge()
     canSay().then((v) => $("study-page")?.classList.toggle("has-voice", v))
     if (mode === "quiz") {
         session = null
@@ -536,24 +555,42 @@ function autoNext() {
             autoStepping = false
             return autoNext()
         }
-        // the card goes by unanswered: once to the end, then out
-        const id = $("study-top")?.dataset.id || ""
-        session.queue.shift()
-        if (!autoSkipped.has(id)) {
-            autoSkipped.add(id)
-            session.queue.push(id)
+        // the card goes by unanswered: once to the end, then out. It leaves
+        // its own way, shrinking a little as it fades where it is (not up or
+        // down, which are answers): no score was given.
+        const top = $("study-top")
+        const id = top?.dataset.id || ""
+        const next = () => {
+            if (!autoplay || !session || $("study-top") !== top) return
+            session.queue.shift()
+            if (!autoSkipped.has(id)) {
+                autoSkipped.add(id)
+                session.queue.push(id)
+            }
+            render()
         }
-        render()
+        if (!top || reduceMotion()) return next()
+        busy = true
+        top.classList.add("is-passing")
+        $("study-stage")?.classList.add("is-advancing")
+        setTimeout(() => {
+            $("study-stage")?.classList.remove("is-advancing")
+            busy = false
+            next()
+        }, 300)
     }, AUTO_STEP_MS)
 }
 export function stopAutoplay() {
     autoplay = false
+    $("study-page")?.classList.remove("is-autoplay")
     clearTimeout(autoTimer)
     autoSkipped.clear()
     autoRing(false)
 }
 ;(window as any).toggleAutoplay = () => {
     autoplay = !autoplay
+    // the card on top lifts a little while the cards run by themselves
+    $("study-page")?.classList.toggle("is-autoplay", autoplay)
     if (autoplay) autoNext()
     else stopAutoplay()
 }

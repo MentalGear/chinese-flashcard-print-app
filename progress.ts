@@ -236,10 +236,22 @@ function weekDots(): string {
 }
 // What each choice of directions costs, at a goal of 20 (SRS design D5, lab/sim3.ts)
 const PRACTISE_NOTE: Record<Practise, string> = {
-    read: "About 620 new words a year at a goal of 20.",
-    "read-listen": "Listening opens for a word once reading holds 21 days. About 380 new words a year at a goal of 20.",
-    all: "Each direction opens once the one before holds 21 days. About 270 new words a year at a goal of 20. Speaking is graded by you.",
+    read: "About 620 new words a year at 20 a day.",
+    "read-listen": "A word adds listening once you have read it well for 3 weeks. About 380 new words a year at 20 a day.",
+    all: "A word adds listening once you read it well for 3 weeks, then speaking once you hear it well; you grade your own speaking. About 270 new words a year at 20 a day.",
 }
+// The three choices, each adding a way of knowing a word to the one before.
+const SKILL = { read: ["Read", "see the characters"], listen: ["Listen", "hear the word"], speak: ["Speak", "say it from its meaning"] } as const
+const PRACTISE_OPTS: [Practise, string, (keyof typeof SKILL)[]][] = [
+    ["read", "Reading", ["read"]],
+    ["read-listen", "Reading and listening", ["read", "listen"]],
+    ["all", "All three", ["read", "listen", "speak"]],
+]
+const practiseOpt = ([v, title, skills]: [Practise, string, (keyof typeof SKILL)[]]) =>
+    `<button type="button" role="radio" class="pg-opt" aria-checked="${practise() === v}" onclick="window.setPractiseDirs('${v}')">
+        <b>${title}</b>
+        <span class="pg-skills">${(["read", "listen", "speak"] as const).map((k) => `<span class="pg-skill${skills.includes(k) ? " is-on" : ""}" title="${SKILL[k][1]}">${SKILL[k][0]}</span>`).join("")}</span>
+    </button>`
 const practiseChip = (v: Practise, label: string) => `<button type="button" class="cs-chip" aria-pressed="${practise() === v}" onclick="window.setPractiseDirs('${v}')">${label}</button>`
 ;(window as any).setPractiseDirs = (v: Practise) => {
     setPractise(v) // turning a direction off pauses its words; nothing is lost
@@ -254,12 +266,22 @@ function calibrationHtml(): string {
 function goalHtml(): string {
     const g = goalToday()
     const now = dailyGoal()
-    const chip = (n: number) => `<button type="button" class="cs-chip" aria-pressed="${n === now}" onclick="window.setGoal(${n})">${n}</button>`
+    const chip = (n: number) => `<button type="button" role="radio" aria-checked="${n === now}" aria-pressed="${n === now}" onclick="window.setGoal(${n})">${n}</button>`
+    // Today, then the two choices, each a question with its answers and what
+    // the chosen one means; how well the schedule fits, quietly, at the foot.
     return `<section class="pg-goal" aria-label="Daily goal">
-        <div><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> words${g.done ? ": the day's goal is done." : "."}`}</p></div>
+        <div class="pg-today"><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> words${g.done ? " · the day's goal is done" : ""}`}</p></div>
         <div class="wk" aria-label="This week">${weekDots()}</div>
-        <div class="pg-goal-set"><span>Practise</span><div>${practiseChip("read", "Reading")}${practiseChip("read-listen", "Reading and listening")}${practiseChip("all", "Reading, listening and speaking")}</div><small>${PRACTISE_NOTE[practise()]}</small></div>
-        <div class="pg-goal-set"><span>Daily goal</span><div>${GOALS.map(chip).join("")}</div><small>${now === g.g ? "A new goal starts tomorrow." : `From tomorrow: ${now} words a day.`} Up to ${Math.floor(now / 2)} new words a day while little is due, fewer as reviews grow.</small></div>
+        <div class="pg-q">
+            <h3 id="pg-practise">What do you practise?</h3>
+            <div class="pg-opts" role="radiogroup" aria-labelledby="pg-practise">${PRACTISE_OPTS.map(practiseOpt).join("")}</div>
+            <p class="pg-note">${PRACTISE_NOTE[practise()]}</p>
+        </div>
+        <div class="pg-q">
+            <h3 id="pg-goal-q">Words a day</h3>
+            <div class="pg-q-row"><div class="seg-control pg-goals" role="radiogroup" aria-labelledby="pg-goal-q">${GOALS.map(chip).join("")}</div>
+            <p class="pg-note">Reviews come first; new words fill the rest, up to ${Math.floor(now / 2)} a day.${now === g.g ? "" : ` <b>From tomorrow: ${now} a day.</b>`}</p></div>
+        </div>
         ${calibrationHtml()}
     </section>`
 }

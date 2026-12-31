@@ -1742,7 +1742,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     await ctx.close()
     const equal = (l) => l.length === 2 && Math.abs(l[0][0] - l[1][0]) <= 1 && l.every((b) => b[1] === 52)
     check("thumb bar on a phone: main bar and Again / Knew it are equal 52px buttons", equal(bar) && equal(answers), JSON.stringify({ bar, answers }))
-    check("quiz: Next, Another round and Done in the sheet's footer; the stage never resizes", sawNext && heights.size === 1 && end.length === 2 && end.every((b) => b.inView && b.h === 52) && Math.abs(end[0].w - end[1].w) <= 1, JSON.stringify({ sawNext, heights: [...heights], end }))
+    check("quiz: Next, then the end's buttons (Done, Another round, Practise the missed) in the sheet's footer; the stage never resizes", sawNext && heights.size === 1 && end.length >= 2 && end.every((b) => b.inView && b.h === 52 && Math.abs(b.w - end[0].w) <= 1), JSON.stringify({ sawNext, heights: [...heights], end }))
 }
 // The card editor's pill stays in reach when the card's lower edge is off screen.
 {

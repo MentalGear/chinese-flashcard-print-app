@@ -17,7 +17,7 @@
 //
 // Keys: 1–4 choose, Enter or Space goes on, S says the word.
 import { sayAttrs, scopeAttrs } from "./say-target.ts"
-import { wordRowsHtml } from "./render.ts"
+import { cardFace } from "./meanings.ts"
 import { recordedWords, recordingsOn, sayWord } from "./audio.ts"
 import { cardMainMeanings } from "./meanings.ts"
 import { officialHsk } from "./hsk.ts"
@@ -25,7 +25,7 @@ import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
-import { chineseVoice, dirOf, findCard, itemId, recordAnswer, sessionCards, speak, studyPool } from "./review.ts"
+import { chineseVoice, dirOf, findCard, itemId, recordAnswer, sessionCards, setNextSession, setPractising, speak, studyPool } from "./review.ts"
 import { quizPool, type Entry } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
 import { readable, syllables, toneVariants } from "./pinyin.ts"
@@ -358,17 +358,21 @@ const QUIZ_LEAVE_MS = 160 // matches .quiz.is-leaving in index.html
 const QUIZ_NEXT_MS = 2000 // after a right answer
 let leaveTimer: ReturnType<typeof setTimeout> | null = null
 
+// An end screen's buttons sit with its text on a wide screen (endActs, in
+// the page); a phone has them in the bar under the thumb (the foot) instead.
+const endActs = (html: string) => `<div class="study-end-actions quiz-end-acts">${html}</div>`
 function emptyHtml(): string {
     const visible = studyPool().filter(inUse).length
     return `<div class="study-end">
         <h3>${visible < 2 ? "A quiz needs at least two cards" : "Nothing due for a quiz"}</h3>
         <p>${visible < 2 ? "Add a few more cards to this collection." : "Every card is up to date."}</p>
+        ${endActs(emptyFootHtml())}
     </div>`
 }
 function emptyFootHtml(): string {
     const visible = studyPool().filter(inUse).length
     return `<button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
-            ${visible >= 2 && !quiz?.all ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="all">Quiz all anyway</button>` : ""}`
+            ${visible >= 2 && !quiz?.all ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="all">Quiz every word anyway</button>` : ""}`
 }
 
 function resultsHtml(): string {
@@ -383,15 +387,24 @@ function resultsHtml(): string {
             <circle cx="46" cy="46" r="${r}" class="ring-fill" style="--len:${len.toFixed(1)}; --off:${(len * (1 - share)).toFixed(1)}"/>
         </svg>
         <h3>${q.right} of ${q.asked} right</h3>
-        ${
-            missed.length
-                ? `<p>To look at again:</p>${wordRowsHtml(missed)}`
-                : `<p>Every one right on the first try.</p>`
-        }
+        <p>${missed.length ? `${missed.length === 1 ? "One word" : `${missed.length} words`} to look at again.` : "Every one right on the first try."}</p>
+        ${endActs(resultsFootHtml())}
+        ${missed.length ? `<ul class="qe-words" aria-label="To look at again">${missed.map(missedRow).join("")}</ul>` : ""}
     </div>`
 }
-const resultsFootHtml = () => `<button type="button" class="btn btn-secondary" data-quiz="again">Another round</button>
-            <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button>`
+/** A missed word: its characters, then its pinyin over its meanings. */
+const missedRow = (c: any) => `<li class="qe-word">
+        <span class="qe-hanzi" lang="zh-Hans">${esc(c.simp)}</span>
+        <span class="qe-text"><b lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</b><span>${esc(cardFace(c).face.join("; ") || c.customEnglish || "")}</span></span>
+    </li>`
+/** After a round: practise the missed words now (practice, no schedule
+ *  change), else another round; Done. */
+const resultsFootHtml = () => {
+    const n = quiz?.missed.size ?? 0
+    return `<button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
+            ${n ? `<button type="button" class="btn btn-secondary" data-quiz="again">Another round</button>` : ""}
+            <button type="button" class="btn btn-primary btn-cta" data-quiz="${n ? "missed" : "again"}">${n ? `Practise the ${n === 1 ? "one" : n} missed` : "Another round"}</button>`
+}
 
 const speakerIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`
 
@@ -413,6 +426,12 @@ document.getElementById("study-page")?.addEventListener("click", (e) => {
         const item = quiz.questions[quiz.at]
         if (item) sayWord(item.card.simp)
     } else if (what === "again") startQuiz(quiz.all)
+    else if (what === "missed") {
+        const cards = [...quiz.missed.values()]
+        setPractising(true)
+        setNextSession(cards)
+        startQuiz(quiz.all)
+    }
     else if (what === "all") startQuiz(true)
 })
 

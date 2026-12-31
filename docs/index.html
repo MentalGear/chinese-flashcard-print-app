@@ -375,6 +375,16 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .side-custom[aria-current="page"] { background: var(--wash); border: 2px solid var(--action); }
 .side-study:focus-visible, .side-custom:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .side-note { margin: 4px 2px 0; font-size: .75rem; color: var(--label); }
+/* Autoplay running: the card on top lifts a little, on a soft curve, so it
+   is plain that the cards are moving by themselves (study.ts toggleAutoplay). */
+.study-page.is-autoplay #study-top:not(.is-dragging):not(.is-passing):not([data-leaving]) {
+  transform: translateY(-6px) scale(1.02); box-shadow: 0 14px 34px var(--shadow), 0 2px 6px var(--shadow);
+  transition: transform .7s cubic-bezier(.2,.9,.25,1), box-shadow .7s cubic-bezier(.2,.9,.25,1);
+}
+@media (prefers-reduced-motion: reduce) { .study-page.is-autoplay #study-top { transform: none; transition: none; } }
+/* Autoplay: a card that goes by unanswered shrinks a little and fades in
+   place, unlike an answer's flight up or down (study.ts autoNext). */
+.study-card.is-passing { transition: transform .3s cubic-bezier(.4,0,.6,1), opacity .3s ease-in !important; transform: scale(.9) !important; opacity: 0; }
 /* Autoplay: a round button; a ring fills over each step (study.ts) */
 #study-auto { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 #study-auto > svg { grid-area: 1 / 1; }
@@ -391,13 +401,28 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .study-mode.seg-control > button { min-width: 120px; font-weight: 700; }
 :root[data-vp="narrow"] .study-mode.seg-control > button { min-width: 0; padding: 0 14px; }
 /* The daily goal (progress.ts, study.ts) */
-.pg-goal { display: grid; grid-template-columns: 1fr auto; gap: 12px 24px; align-items: center; padding: 18px 20px; margin-bottom: 20px; border-radius: 12px; background: var(--card-bg); box-shadow: var(--el-rest); }
-.pg-goal h2 { font: 700 1.1rem var(--font-head); }
-.pg-goal p { color: var(--secondary); }
-.pg-goal-set { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-faint); }
-.pg-goal-set > span { font: 600 .82rem var(--font-body); color: var(--label); }
-.pg-goal-set > div { display: flex; gap: 6px; }
-.pg-goal-set small { font-size: .8rem; color: var(--label); }
+.pg-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 24px; align-items: start; padding: 22px 24px 18px; margin-bottom: 20px; border-radius: 12px; background: var(--card-bg); box-shadow: var(--el-rest); }
+.pg-goal h2 { font: 700 1.2rem var(--font-head); margin: 0; }
+.pg-today p { margin: 4px 0 0; color: var(--secondary); font-size: 1.05rem; }
+.pg-today b { color: var(--primary); }
+/* each choice: its question, its answers, what the chosen one means */
+.pg-q { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-faint); }
+.pg-q h3 { margin: 0; font: 600 .95rem var(--font-body); color: var(--primary); }
+.pg-note { margin: 0; font-size: .88rem; color: var(--label); max-width: 70ch; }
+.pg-note b { color: var(--primary); font-weight: 600; }
+.pg-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 720px; }
+:root[data-vp="narrow"] .pg-opts { grid-template-columns: minmax(0, 1fr); }
+.pg-opt { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card-bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.pg-opt b { font-size: .98rem; }
+@media (hover: hover) { .pg-opt:hover { border-color: var(--border); } }
+.pg-opt[aria-checked="true"] { border-color: var(--action); background: var(--wash); box-shadow: inset 0 0 0 1px var(--action); }
+.pg-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pg-skills { display: flex; gap: 4px; flex-wrap: wrap; }
+.pg-skill { padding: 2px 8px; border-radius: 999px; font-size: .78rem; font-weight: 600; color: var(--label); background: transparent; box-shadow: inset 0 0 0 1px var(--line-soft); }
+.pg-skill.is-on { color: var(--on-action); background: var(--action); box-shadow: none; }
+.pg-q-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pg-goals button { min-width: 52px; }
+.pg-goal .wk { align-self: center; }
 .wk { display: flex; gap: 8px; }
 .wk-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .72rem; color: var(--label); }
 .wk-day i { width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; box-shadow: inset 0 0 0 2px var(--line); }
@@ -406,7 +431,7 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .wk-day[data-state="rest"] i { box-shadow: inset 0 0 0 2px var(--action); }
 .wk-day[data-state="future"] i { opacity: .4; }
 .study-goal { font-size: 1rem; color: var(--ink); }
-.pg-calib { grid-column: 1 / -1; font-size: .82rem; color: var(--label); }
+.pg-calib { grid-column: 1 / -1; margin: 18px 0 0; font-size: .8rem; color: var(--label); }
 /* Custom Study (custom-study.ts): a page; collections first, the choices two by two */
 .cs-page { max-width: 760px; margin: 28px auto 40px; display: flex; flex-direction: column; gap: 20px; }
 .cs-title { font: 700 1.75rem var(--font-head); }
@@ -976,6 +1001,11 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 /* The Example Collections as a grid: every one in view at once, as many a row as fit. */
 #nc-examples-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); overflow: visible; scroll-snap-type: none; }
 :root[data-vp="narrow"] #nc-examples-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* the chosen example's panel, under its row, across the grid */
+#nc-examples-row > #nc-panel { grid-column: 1 / -1; }
+#nc-examples-row > #nc-panel:empty { display: none; }
+.nc-preset { scroll-margin: 16px 0 24px; }
+#new-rows { padding-bottom: 48px; } /* room to scroll the last row's panel fully into view */
 .nc-tile {
   flex: 0 0 200px; scroll-snap-align: start; display: grid; gap: 4px; align-content: start; min-height: 92px; padding: 14px 16px; text-align: left; cursor: pointer;
   font: inherit; color: var(--ink); background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color .18s ease, background-color .18s ease;
@@ -1057,7 +1087,7 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
    (a white tick on colour when on, an empty outlined box when off), a
    rectangle rather than a button's pill, and the whole toggle tinted when on.
    Before, a filled pill (on) and a pale one (off) read as two buttons. */
-.tp-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tp-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .tp-chip {
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 10px; border-radius: 10px; cursor: pointer;
   font: inherit; font-size: .95rem; color: var(--label); background: var(--card-bg); border: 1.5px solid var(--line);
@@ -1069,8 +1099,8 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
   transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
 .tp-box svg { transform: scale(.5); opacity: 0; transition: transform .18s var(--vt-ease, ease), opacity .12s ease; }
-.tp-chip-name { font-weight: 600; }
-.tp-chip-n { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.tp-chip-name { font-weight: 600; white-space: nowrap; }
+.tp-chip-n { font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; }
 .tp-chip[aria-checked="true"] { color: var(--ink); border-color: var(--action); background: color-mix(in srgb, var(--action) 9%, var(--card-bg)); }
 .tp-chip[aria-checked="true"] .tp-box { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .tp-chip[aria-checked="true"] .tp-box svg { transform: none; opacity: 1; }
@@ -1566,6 +1596,8 @@ dialog.overlay::backdrop { background: transparent; }
 /* As the app's bar: the way back at the top left (named for the page it
    goes back to), Options at the top right, by the panel it opens. */
 .study-options-btn, .study-back { height: 36px; padding: 0 14px; }
+/* how many options differ from their defaults (study.ts updateOptionsBadge) */
+.opt-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 8px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--action); color: var(--on-action); font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .study-back { gap: 6px; max-width: 100%; min-width: 0; }
 .study-back .btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-vp="narrow"] .study-back { width: 44px; padding: 0; justify-content: center; }
@@ -1643,7 +1675,7 @@ dialog.overlay::backdrop { background: transparent; }
    sideways it uses the sheet's own gutter (a negative margin as wide), so
    nothing moves and nothing scrolls sideways; up, it reaches into the gap
    above, so the content box's centre stays near the stage's. */
-.is-quiz .study-stage { overflow-y: auto; margin: -20px -16px 0; padding: 32px 16px 40px; }
+.is-quiz .study-stage { overflow-y: auto; touch-action: pan-y; /* (Flashcards take the gestures; the quiz scrolls) */ margin: -20px -16px 0; padding: 32px 16px 40px; }
 .quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: auto; align-self: start; }
 .quiz-loading { color: var(--label); text-align: center; margin-top: 30px; }
 .quiz-card {
@@ -1721,6 +1753,20 @@ dialog.overlay::backdrop { background: transparent; }
    table is narrow where they sit (the quiz's end), so its container query
    gives them the two-line layout; nothing here sets their columns. */
 .word-rows { width: 100%; margin: 6px 0 10px; text-align: left; }
+/* The quiz's end: the words missed, as one quiet list under the buttons:
+   characters, then pinyin over the meanings (two lines at most). */
+.qe-words { list-style: none; margin: 28px 0 0; padding: 0; width: 100%; text-align: left; border-radius: var(--radius); background: var(--card-bg); box-shadow: 0 1px 2px var(--shadow); }
+.qe-word { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px 18px; }
+.qe-word + .qe-word { border-top: 1px solid var(--line-faint); }
+.qe-hanzi { font-family: var(--font-chinese); font-size: 1.75rem; line-height: 1.2; color: var(--primary); text-align: center; overflow-wrap: anywhere; }
+.qe-text { display: grid; gap: 2px; min-width: 0; }
+.qe-text b { font-size: 1rem; color: var(--primary); }
+.qe-text span { font-size: .94rem; color: var(--secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.study-end:has(.qe-words) { max-width: 520px; width: 100%; }
+/* Wider than a phone, an end screen's buttons sit with its text; the
+   thumb bar at the foot (and the keys line) is a phone's. */
+:root[data-vp="narrow"] .quiz-end-acts { display: none; }
+:root:not([data-vp="narrow"]) .study-page:has(.quiz-end-acts) :is(#quiz-foot, .study-keys) { visibility: hidden; }
 .word-rows .cl-row { cursor: default; }
 .study-end:has(.word-rows) { max-width: 460px; width: 100%; }
 @keyframes quiz-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
@@ -2630,6 +2676,9 @@ dialog.overlay::backdrop { background: transparent; }
 /* Leaving for another collection or page with the card open: it slides out
    during the page change (the new page has it closed: no name there). */
 :root[data-vp="wide"] .ld-pane:not([hidden]) { view-transition-name: ld-sheet; }
+/* ...but Study slides in over the whole page, the card with it (named, the
+   card was a layer above Study as it came in) */
+:root:is([data-nav="study-in"], [data-nav="study-out"]) .ld-pane { view-transition-name: none !important; }
 ::view-transition-group(ld-sheet) { z-index: 2; }
 /* the card's contents changing (another word, a search's preview added):
    the new fades in over the old, which stays drawn (a crossfade let the page
@@ -2658,7 +2707,7 @@ dialog.overlay::backdrop { background: transparent; }
 :root[data-vp="wide"]:not([data-panes]) { --sheet-w: 400px; }
 :root[data-vp="wide"] .cards-grid:has(> .list-detail) { margin-left: 0; }
 :root[data-vp="wide"] body:has(.list-detail) .canvas { transition: padding-right .26s cubic-bezier(.4,0,.6,1); } /* only on a list: other pages take their padding at once */
-:root[data-vp="wide"] body:has(.list-detail > #ld-pane:not([hidden])) .canvas {
+:root[data-vp="wide"] body:has(:is(#collection-view, #allcards-view):not([style*="none"]) .list-detail > #ld-pane:not([hidden])) .canvas {
   /* none if the list already ends 12px short of the card (free space beside
      it at least the card's width and edge); else the whole footprint, since
      a narrower view only makes the list fill it again (a partial padding
@@ -3305,7 +3354,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-tpd9saej.js"></script></head>
+<script type="module" crossorigin src="./index-b15saqww.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
