@@ -372,9 +372,37 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .side-custom { height: 40px; margin-top: 4px; padding: 0 14px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); font-size: .94rem; font-weight: 600; }
 .side-study:hover { filter: brightness(1.06); }
 .side-custom:hover { background: var(--fill-subtle-hover); }
+.side-custom[aria-current="page"] { background: var(--wash); border: 2px solid var(--action); }
 .side-study:focus-visible, .side-custom:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .side-note { margin: 4px 2px 0; font-size: .75rem; color: var(--label); }
-/* Custom Study (custom-study.ts) */
+/* Study's two modes: a larger switch, the page's title (SRS design step 7) */
+.study-mode.seg-control { --control-h: 44px; font-size: 1rem; }
+.study-mode.seg-control > button { min-width: 120px; font-weight: 700; }
+:root[data-vp="narrow"] .study-mode.seg-control > button { min-width: 0; padding: 0 14px; }
+/* The daily goal (progress.ts, study.ts) */
+.pg-goal { display: grid; grid-template-columns: 1fr auto; gap: 12px 24px; align-items: center; padding: 18px 20px; margin-bottom: 20px; border-radius: 12px; background: var(--card-bg); box-shadow: var(--el-rest); }
+.pg-goal h2 { font: 700 1.1rem var(--font-head); }
+.pg-goal p { color: var(--secondary); }
+.pg-goal-set { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line-faint); }
+.pg-goal-set > span { font: 600 .82rem var(--font-body); color: var(--label); }
+.pg-goal-set > div { display: flex; gap: 6px; }
+.pg-goal-set small { font-size: .8rem; color: var(--label); }
+.wk { display: flex; gap: 8px; }
+.wk-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .72rem; color: var(--label); }
+.wk-day i { width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; box-shadow: inset 0 0 0 2px var(--line); }
+.wk-day[data-state="done"] i { background: var(--action); box-shadow: none; }
+.wk-day[data-state="part"] i { background: linear-gradient(90deg, var(--action) 50%, transparent 50%); box-shadow: inset 0 0 0 2px var(--action); }
+.wk-day[data-state="rest"] i { box-shadow: inset 0 0 0 2px var(--action); }
+.wk-day[data-state="future"] i { opacity: .4; }
+.study-goal { font-size: 1rem; color: var(--ink); }
+.pg-calib { grid-column: 1 / -1; font-size: .82rem; color: var(--label); }
+/* Custom Study (custom-study.ts): a page; collections first, the choices two by two */
+.cs-page { max-width: 760px; margin: 28px auto 40px; display: flex; flex-direction: column; gap: 20px; }
+.cs-title { font: 700 1.75rem var(--font-head); }
+.cs-page .cs-lead { margin-top: -12px; }
+.cs-page .cs-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+:root[data-panes] #custom-view { background: var(--list-ground); min-height: 100%; }
+:root[data-panes] body:has(#custom-view:not([style*="none"])) .canvas { background: var(--list-ground); }
 .cs-dialog { margin: auto; max-height: calc(100dvh - 32px); overflow: auto; width: min(560px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 0; border-radius: 14px; background: var(--card-bg); color: var(--ink); box-shadow: var(--el-over); }
 .cs-dialog::backdrop { background: var(--overlay); }
 .cs-dialog[open] { display: flex; flex-direction: column; gap: 16px; }
@@ -416,13 +444,34 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
   display: flex; align-items: center; gap: 8px; flex: 0 1 360px; min-width: 200px; height: 40px; box-sizing: border-box;
   padding: 0 10px 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); color: var(--label);
 }
+.bar-search { position: relative; }
+/* The tone marks, under the field while it has focus: the next vowel typed
+   gets the mark chosen (two at once for ü with a tone). */
+.tone-strip {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; display: flex; align-items: center; gap: 6px; padding: 8px;
+  border-radius: 10px; background: var(--card-bg); box-shadow: var(--el-over);
+  opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .14s ease, transform .14s ease, visibility .14s;
+}
+.bar-search:focus-within .tone-strip { opacity: 1; visibility: visible; transform: none; }
+.tone-strip button { width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--card-bg); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.tone-strip button:hover { background: var(--fill-hover); }
+.tone-strip button[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.tone-strip button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tone-sep { width: 1px; height: 28px; background: var(--line-soft); margin: 0 2px; }
+.tone-hint { margin-left: 6px; font: 600 .82rem var(--font-body); color: var(--action); white-space: nowrap; }
+.tone-hint:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .tone-strip { transition: none; } }
 .bar-search:focus-within { box-shadow: 0 0 0 2px var(--focus); }
 .bar-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: .94rem; color: var(--ink); outline: none; }
 .bar-search input::placeholder { color: var(--label); opacity: 1; }
 .bar-search-key { width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 4px; display: grid; place-items: center; font: 600 .8rem var(--font-body); color: var(--label); }
 .bar-search:focus-within .bar-search-key { visibility: hidden; }
 :root[data-panes] #add-search { display: none; }
-.sr-groups { display: flex; flex-direction: column; padding-top: 8px; }
+.sr-groups { display: flex; flex-direction: column; padding-top: 8px; transition: padding-top .14s ease; }
+/* the tone strip, under the focused field, never covers the results' first line */
+:root[data-panes] body:has(#bar-search:focus-within) .sr-groups { padding-top: 68px; }
+/* the HSK levels wrap clear of the floating card */
+:root[data-panes] body:has(#ld-pane:not([hidden])) .sr-group-head { flex-wrap: wrap; max-width: calc(100% - 480px); row-gap: 4px; }
 .sr-group-head { display: flex; align-items: center; gap: 24px; margin: 14px 12px 0 4px; min-height: 32px; }
 .sr-group-head h2 { font: 600 .82rem var(--font-body); color: var(--label); white-space: nowrap; }
 .sr-groups .ld-rows { padding-top: 8px; }
@@ -482,7 +531,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .el-n { font-weight: 600; margin-right: 8px; }
 .el-act { height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--card-bg) 12%, var(--primary)); color: var(--card-bg); font: 600 .94rem var(--font-body); cursor: pointer; }
 .el-act:hover { background: color-mix(in srgb, var(--card-bg) 20%, var(--primary)); }
-.el-danger { color: color-mix(in srgb, var(--danger-ink) 45%, var(--card-bg)); }
+.el-danger { color: color-mix(in srgb, var(--danger-ink) 30%, var(--card-bg)); }
 .el-sep { width: 1px; height: 24px; background: color-mix(in srgb, var(--card-bg) 25%, var(--primary)); margin: 0 4px; }
 .el-clear { width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--card-bg); display: grid; place-items: center; cursor: pointer; }
 .el-bar :focus-visible { outline: 2px solid var(--card-bg); outline-offset: 2px; }
@@ -492,7 +541,7 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 .ld-row.is-pending-delete > .ld-mem { visibility: hidden; }
 :root:not([data-vp="narrow"]) .ld-row.is-pending-delete { background: var(--card-bg); }
 :root[data-panes] .toast { left: calc(248px + (100vw - 248px) / 2); }
-.ld-undo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-size: .9rem; font-weight: 600; color: var(--danger-ink); }
+.ld-undo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-size: .9rem; font-weight: 600; color: color-mix(in srgb, var(--danger-ink) 70%, var(--ink)); }
 .ld-undo-btn { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--danger-ink); color: var(--on-danger); font: 700 .875rem var(--font-body); cursor: pointer; }
 .ld-undo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -1679,6 +1728,12 @@ dialog.overlay::backdrop { background: transparent; }
 .sc-meaning li { display: block; }
 .sc-note { margin: 12px 0 0; font-size: calc(.95rem * var(--ui-notes, 1)); color: var(--secondary); font-style: italic; }
 .show-1 .sc-pinyin span, .show-2 .sc-pinyin span, .show-2 .sc-meaning li, .show-2 .sc-note { opacity: 1; transform: none; }
+/* Listening and speaking (study.ts cardFace): asked from the sound or the meaning; the characters come with the first tap. */
+.sc-dir { font: 600 .82rem var(--font-body); color: var(--label); }
+.sc-later { opacity: 0; transition: opacity .2s ease; }
+.show-1 .sc-later, .show-2 .sc-later { opacity: 1; }
+.sc-ask { list-style: none; padding: 0; margin: 0; text-align: center; font-size: 1.35rem; font-weight: 600; color: var(--primary); }
+.sc-speak-big { transform: scale(1.4); margin: 12px 0; }
 .sc-hint { position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; font-size: .85rem; color: var(--label); }
 .sc-stamp {
   position: absolute; top: 22px; padding: 4px 12px; border: 2.5px solid currentColor; border-radius: 8px;
@@ -2450,7 +2505,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-head { height: 36px; padding: 0 20px; color: var(--label); }
 .ld-head-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ld-sort { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0; border: 0; background: none; font: 600 .82rem var(--font-body); color: var(--label); cursor: pointer; justify-self: start; }
-.ld-sort[aria-sort] { color: var(--ink); }
+.ld-sort[aria-pressed="true"] { color: var(--ink); }
 .ld-sort:hover { color: var(--ink); }
 .ld-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ld-head .view-btn { width: 36px; height: 32px; min-height: 0; padding: 0 !important; justify-content: center; background: transparent; box-shadow: none; border-color: transparent; }
@@ -2483,6 +2538,10 @@ dialog.overlay::backdrop { background: transparent; }
   border-top: 1px solid var(--line-faint); background: color-mix(in srgb, var(--bg) 45%, var(--card-bg)); border-radius: 0 0 var(--radius) var(--radius);
 }
 .ld-foot .ld-remove { margin-left: auto; }
+.ld-foot-in { flex-wrap: wrap; }
+.ld-foot-in > span { font: 600 .82rem var(--font-body); color: var(--label); margin-right: 4px; }
+:root[data-vp="wide"] body:has(#allcards-view:not([style*="none"])) .canvas { padding: 16px 12px 16px 24px; background: var(--list-ground); }
+:root[data-vp="wide"] #all-cards-grid:has(> .list-detail) { display: block; }
 .ld-foot-edit { display: inline-flex; align-items: center; gap: 6px; }
 .ld-slider .card.ui-card-combined > .ld-foot ~ * { display: none; }
 :root[data-vp="wide"]:not([data-panes]) .ld-pane { width: 400px; bottom: calc(54px + env(safe-area-inset-bottom) + 12px); }
@@ -3084,6 +3143,16 @@ back already landscape */
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
       <input id="bar-search-input" class="field-bare" type="search" placeholder="Find or add a word" aria-label="Find a word in this collection, or add one from the dictionary" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <kbd class="bar-search-key" aria-hidden="true">/</kbd>
+      <!-- Tone marks for the next vowel typed (search-page.ts setupToneStrip) -->
+      <span class="tone-strip" id="tone-strip" role="toolbar" aria-label="Tone mark for the next vowel">
+        <button type="button" data-tone="1" aria-pressed="false" aria-label="First tone (ā)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button type="button" data-tone="2" aria-pressed="false" aria-label="Second tone (á)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9.5 16 14.5 8"/></svg></button>
+        <button type="button" data-tone="3" aria-pressed="false" aria-label="Third tone (ǎ)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9l5 6 5-6"/></svg></button>
+        <button type="button" data-tone="4" aria-pressed="false" aria-label="Fourth tone (à)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9.5 8 14.5 16"/></svg></button>
+        <span class="tone-sep" aria-hidden="true"></span>
+        <button type="button" data-tone="u" aria-pressed="false" aria-label="Two dots (ü)"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="1.7" fill="currentColor"/><circle cx="15.5" cy="12" r="1.7" fill="currentColor"/></svg></button>
+        <span class="tone-hint" id="tone-hint" aria-live="polite"></span>
+      </span>
     </label>
     <div class="bar-actions thumb-bar" id="bar-main-actions"></div>
   </header>
@@ -3119,6 +3188,12 @@ back already landscape */
     <section id="progress-view" class="view-section" style="display:none;">
       <div class="progress-body" id="progress-body"></div>
     </section>
+
+    <!-- CUSTOM STUDY (custom-study.ts): study beyond the day's set -->
+    <section id="custom-view" class="view-section" style="display:none;"><div class="cs-page" id="cs-page"></div></section>
+
+    <!-- ALL MY CARDS (all-cards.ts): every word of every collection, its card floating over the list -->
+    <section id="allcards-view" class="view-section" style="display:none;"><div class="cards-grid" id="all-cards-grid"></div></section>
 
     <!-- COLLECTION VIEW: Items in specific collection -->
     <section id="collection-view" class="view-section" style="display:none;">
@@ -3427,7 +3502,7 @@ back already landscape */
   <header class="bar study-head study-bar">
     <button type="button" class="btn btn-secondary study-back" id="study-back" onclick="window.closeStudy()" title="Back to the collection" aria-label="Back to the collection"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg><span class="btn-label" id="study-back-label">Back</span></button>
     <div class="seg-control study-mode" role="group" aria-label="Study mode">
-      <button type="button" id="study-mode-cards" aria-pressed="true" onclick="window.setStudyMode('cards')">Cards</button>
+      <button type="button" id="study-mode-cards" aria-pressed="true" onclick="window.setStudyMode('cards')">Flashcards</button>
       <button type="button" id="study-mode-quiz" aria-pressed="false" onclick="window.setStudyMode('quiz')">Quiz</button>
     </div>
     <button type="button" class="btn btn-secondary study-options-btn" id="study-options-btn" aria-expanded="false" aria-controls="study-options" onclick="window.toggleStudyOptions()">Options</button>

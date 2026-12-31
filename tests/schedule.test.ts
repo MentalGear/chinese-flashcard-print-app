@@ -8,7 +8,7 @@ g.window ??= g
 g.__appearance ??= new Proxy({}, { get: (_t, k) => (typeof k === "string" ? `test-${k}` : undefined) })
 g.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} }
 const { app } = await import("../state.ts")
-const { answerCard, applyAnswer: recordAnswer, dueAt, isDue, studyDay, ratedToday, stabilityOf } = await import("../review.ts")
+const { answerCard, applyAnswer: recordAnswer, dueAt, isDue, studyDay, answeredToday: ratedToday, stabilityOf } = await import("../review.ts")
 
 const word = { id: "w", simp: "水", pinyin: "shuǐ" }
 const local = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min)
@@ -64,4 +64,12 @@ test("R2: Easy counts as Good on a review, and stays Easy at first sight", () =>
     app.memory = asGood
     recordAnswer(word, "good", t1)
     expect(easyThen).toBe(stabilityOf(word)) // a review: Easy is Good
+})
+
+test("two old lapses don't keep a word struggling once its memory holds 21 days again (F9)", async () => {
+    const { isStruggling, isKnown } = await import("../review.ts")
+    const now = new Date()
+    app.memory["水|shuǐ"] = { at: 0, review: { due: new Date(now.getTime() + 150 * 864e5).toISOString(), stability: 200, difficulty: 5, elapsed_days: 10, scheduled_days: 160, reps: 12, lapses: 2, learning_steps: 0, state: 2, last_review: new Date(now.getTime() - 10 * 864e5).toISOString() } }
+    expect(isStruggling(word, now)).toBe(false)
+    expect(isKnown(word, now)).toBe(true)
 })

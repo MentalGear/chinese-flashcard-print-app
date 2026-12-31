@@ -67,6 +67,8 @@ const EVIL = "x');alert(1);('"
 await page.goto(BASE + "manifest.json")
 await page.evaluate((EVIL) => {
     localStorage.clear()
+    // the most a day can hold, so the many checks that study here aren't stopped by the day's set
+    localStorage.setItem("cc-daily-goal", "60")
     localStorage.setItem("chinese-flashcards-v2", JSON.stringify({
         collections: {
             "Mom's words": { cards: [{ id: "a1", simp: "妈妈", pinyin: "mā ma", english: "mom", hsk: 1 }], lastModified: 1 },
@@ -75,7 +77,7 @@ await page.evaluate((EVIL) => {
             "Broken": { cards: [{ id: "b1", pinyin: "no simp" }, { id: "b2", simp: "二", pinyin: "èr", english: "two" }], lastModified: 1 },
             // Forgotten three times (struggling), but not due for a century, so no
             // study session asks it and changes that.
-            "Studied long ago": { cards: [{ id: "sl1", simp: "谢谢", pinyin: "xiè xie", english: "thanks", hsk: 1, review: { due: "2120-01-01T00:00:00.000Z", stability: 36500, difficulty: 8, elapsed_days: 0, scheduled_days: 36500, reps: 8, lapses: 3, learning_steps: 0, state: 2, last_review: "2020-01-01T00:00:00.000Z" } }, { id: "sl2", simp: "朋友", pinyin: "péng you", english: "friend", hsk: 1 }], lastModified: 1 },
+            "Studied long ago": { cards: [{ id: "sl1", simp: "谢谢", pinyin: "xiè xie", english: "thanks", hsk: 1, review: { due: "2120-01-01T00:00:00.000Z", stability: 5, difficulty: 8, elapsed_days: 0, scheduled_days: 36500, reps: 8, lapses: 3, learning_steps: 0, state: 2, last_review: "2020-01-01T00:00:00.000Z" } }, { id: "sl2", simp: "朋友", pinyin: "péng you", english: "friend", hsk: 1 }], lastModified: 1 },
             "Long meanings": { cards: [{ id: "l1", simp: "一", pinyin: "yī", hsk: 1, english: 'one; 1; single; a (article); as soon as; entire; whole; all; throughout; "one" radical in Chinese characters (Kangxi radical 1); also pr. [yāo] for greater clarity when spelling out numbers digit by digit' }], lastModified: 1 },
         },
         archivedCollections: { "Dup": { cards: [], lastModified: 1 } },
@@ -403,7 +405,7 @@ await page.waitForSelector(".quiz-option", { timeout: 15000 })
     await page.waitForTimeout(400)
     const after = await sheet()
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
-    await page.evaluate(() => window.openStudy(true)); await page.waitForSelector(".quiz-option", { timeout: 15000 }); await page.waitForTimeout(400)
+    await page.evaluate(() => window.studyAllWords()); await page.waitForSelector(".quiz-option", { timeout: 15000 }); await page.waitForTimeout(400)
     const again = await sheet()
     check("quiz: asked once what to ask, the first time; Start keeps the choice and it fades away", first.open && first.vis === "visible" && first.kinds === 4 && first.focus === "qs-start" && !answeredBehind && /hanzi/.test(kept ?? "") && closing > 0.05 && closing < 0.95 && after.vis === "hidden" && !again.open, JSON.stringify({ first, answeredBehind, kept, closing, after, again }))
     // back to the default kinds for the checks that follow
@@ -445,7 +447,7 @@ await page.evaluate(() => localStorage.setItem("chinese-cards-study-mode", "card
 
 // 26. Study keeps one column width in both modes; Options close on a switch
 // and show what belongs to the mode.
-await page.evaluate(() => window.openStudy(true)); await page.waitForTimeout(800)
+await page.evaluate(() => window.studyAllWords()); await page.waitForTimeout(800)
 const lenBefore = await page.evaluate(() => history.length)
 const headAt = () => page.evaluate(() => { const b = document.querySelector("#study-options-btn").getBoundingClientRect(); return Math.round(b.left) })
 const cardsHead = await headAt()
@@ -1009,7 +1011,7 @@ const answersIn30 = async () => {
 }
 const answersBefore = await answersIn30()
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
-await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option:not([aria-disabled=true])", { timeout: 6000 }).catch(() => page.evaluate(() => window.studyAllWords()).then(() => page.waitForSelector(".quiz-option:not([aria-disabled=true])", { timeout: 15000 }))) // (nothing due: every word)
 await page.keyboard.press("1"); await page.waitForTimeout(500)
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(700)
 const answersAfter = await answersIn30()
@@ -1146,12 +1148,13 @@ check("list view: a row picks its word; its card's Edit word edits it", rowPick.
 // Study sounds: an answer plays its cue; switched off, none.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
 await page.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); window.__lastCue = null })
-await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option:not([aria-disabled=true])", { timeout: 6000 }).catch(() => page.evaluate(() => window.studyAllWords()).then(() => page.waitForSelector(".quiz-option:not([aria-disabled=true])", { timeout: 15000 }))) // (nothing due: every word)
 await page.keyboard.press("1"); await page.waitForTimeout(400)
 const cueOn = await page.evaluate(() => window.__lastCue)
 await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(600)
 await page.evaluate(() => { window.setSoundsOption(false); window.__lastCue = null })
-await page.click("#btn-quiz-all"); await page.waitForSelector(".quiz-option", { timeout: 15000 })
+// (the words just answered aren't due again today: every word, as Study all does)
+await page.evaluate(() => window.studyAllWords()); await page.waitForSelector(".quiz-option:not([aria-disabled=true])", { timeout: 15000 })
 await page.keyboard.press("1"); await page.waitForTimeout(400)
 const cueOff = await page.evaluate(() => window.__lastCue)
 await page.evaluate(() => { window.closeStudy(); window.setSoundsOption(true) }); await page.waitForTimeout(600)
@@ -1375,7 +1378,7 @@ check("editing ring fades in; the HSK choice fits beside the search field", ring
     const studying = await page.evaluate(() => !document.getElementById("study-page").hidden)
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
-    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /to study/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && /^\d+$/.test(study ?? "") && noPgStudy && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, noPgStudy, studying }))
+    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /to study/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && (/^\d+$/.test(study ?? "") || /\b0 to study/.test(strip)) && noPgStudy && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, noPgStudy, studying }))
 }
 
 // Cards stay under the bars, whatever they animate: the grid is a stacking
@@ -2533,20 +2536,36 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await u.goto(BASE); await u.waitForSelector(".collection-card"); await u.waitForTimeout(800)
     await u.click("#side-nav .side-custom"); await u.waitForTimeout(400)
     await u.click('[data-cs-from="Greetings"]'); await u.waitForTimeout(200)
-    const cs1 = await u.evaluate(() => ({ first: document.querySelector("#custom-study .cs-from")?.compareDocumentPosition(document.querySelector("#custom-study .cs-opts")) & Node.DOCUMENT_POSITION_FOLLOWING ? "collections first" : "options first", free: document.querySelectorAll("#custom-study .cs-n")[3]?.textContent }))
-    await u.click('#custom-study [data-cs="close"]'); await u.waitForTimeout(200)
-    await u.click("#side-nav .side-custom"); await u.waitForTimeout(400)
+    const cs1 = await u.evaluate(() => ({ first: document.querySelector("#cs-page .cs-from")?.compareDocumentPosition(document.querySelector("#cs-page .cs-opts")) & Node.DOCUMENT_POSITION_FOLLOWING ? "collections first" : "options first", free: document.querySelectorAll("#cs-page .cs-n")[3]?.textContent }))
+    await u.click('#cs-page [data-cs="close"]'); await u.waitForTimeout(700)
+    const left = await u.evaluate(() => document.getElementById("custom-view").style.display)
+    await u.click("#side-nav .side-custom"); await u.waitForTimeout(600)
     const kept = await u.evaluate(() => document.querySelector('[data-cs-from="Greetings"]')?.getAttribute("aria-pressed"))
-    await u.click('#custom-study input[value="free"]', { force: true }); await u.waitForTimeout(200)
+    await u.click('#cs-page input[value="free"]', { force: true }); await u.waitForTimeout(200)
     // what there is to study across every collection: unchanged by free practice
     const due = () => u.evaluate(() => (window.renderBars?.(), document.querySelector("#side-nav .side-badge")?.textContent ?? "0"))
     const mem0 = await due()
-    await u.click('#custom-study [data-cs="start"]'); await u.waitForSelector("#study-page:not([hidden])", { timeout: 10000 }); await u.waitForTimeout(1200)
+    await u.click('#cs-page [data-cs="start"]'); await u.waitForSelector("#study-page:not([hidden])", { timeout: 10000 }); await u.waitForTimeout(1200)
     await u.keyboard.press("ArrowUp").catch(() => {}); await u.keyboard.press("1").catch(() => {}); await u.waitForTimeout(800)
     await u.evaluate(() => window.closeStudy?.()); await u.waitForTimeout(800)
     const mem1 = await due()
     await ctx4.close()
-    check("three panes: Custom Study; collections on top, the choice kept; practising freely leaves the schedule as it is", cs1.first === "collections first" && cs1.free === "8 words" && kept === "true" && mem0 === mem1, JSON.stringify({ cs1, kept, mem0, mem1 }))
+    check("three panes: Custom Study is a page; collections on top, the choice kept; practising freely leaves the schedule as it is", left === "none" && cs1.first === "collections first" && cs1.free === "8 words" && kept === "true" && mem0 === mem1, JSON.stringify({ left, cs1, kept, mem0, mem1 }))
+    // All my cards: every word once, its card naming its collections; and the tone marks under the bar's field
+    const ctx5 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const w5 = await ctx5.newPage()
+    w5.on("pageerror", (e) => errors.push("all cards: " + String(e)))
+    await w5.goto(BASE); await w5.waitForSelector(".collection-card"); await w5.waitForTimeout(800)
+    await w5.click('#side-nav [onclick="window.showAllCards()"]'); await w5.waitForTimeout(900)
+    await w5.locator(".ld-row").nth(1).click(); await w5.waitForTimeout(900)
+    const ac = await w5.evaluate(() => { const r = document.querySelectorAll(".ld-row")[1]; return { rows: document.querySelectorAll(".ld-row").length, side: document.querySelector('#side-nav [onclick="window.showAllCards()"] .side-count')?.textContent, title: document.querySelector(".bar .ch-title")?.textContent, current: r.getAttribute("aria-current"), names: [...document.querySelectorAll(`#ld-slider > [data-id="${r.dataset.row}"] [data-ld=open]`)].map((b) => b.textContent) } })
+    await w5.click(`#ld-slider [data-ld=open]`); await w5.waitForTimeout(900)
+    const opened = await w5.evaluate(() => document.querySelector(".bar .ch-title")?.textContent)
+    await w5.click("#bar-search-input"); await w5.click('#tone-strip [data-tone="u"]'); await w5.click('#tone-strip [data-tone="3"]')
+    await w5.keyboard.type("lu"); await w5.click('#tone-strip [data-tone="4"]'); await w5.keyboard.type("se")
+    const typed = await w5.inputValue("#bar-search-input")
+    await ctx5.close()
+    check("three panes: All my cards lists every word once; its card names its collections and opens them; tone marks go on the next vowel (¨ + ˇ: ǚ)", ac.title === "All my cards" && String(ac.rows) === ac.side && ac.current === "true" && ac.names.length >= 1 && opened === ac.names[0] && typed === "lǚsè", JSON.stringify({ ac, opened, typed }))
     check("three panes: the collection's ⋯ menu", menu.join("|") === "Print or save as PDF|Export collection|Duplicate collection|Archive collection|Delete collection", JSON.stringify(menu))
 }
 

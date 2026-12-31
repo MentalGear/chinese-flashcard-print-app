@@ -18,7 +18,7 @@ export interface Hero {
     after(): void
     clear(): void
 }
-export const PAGE_DEPTH: Record<"start" | "collection" | "archive" | "progress", number> = { start: 0, archive: 1, collection: 1, progress: 1 }
+export const PAGE_DEPTH: Record<"start" | "collection" | "archive" | "progress" | "custom" | "allcards", number> = { start: 0, archive: 1, collection: 1, progress: 1, custom: 1, allcards: 1 }
 // Changes to the cards in a collection (add, remove, hide, show) run as one
 // smooth transition: the changed card fades and shrinks a little in place
 // while the others glide to their new spots. If a dialog has just closed, it

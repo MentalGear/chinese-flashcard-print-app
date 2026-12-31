@@ -1,6 +1,7 @@
 import { closePage, setupListDetail, wordPageOpen } from "./list-detail.ts"
 import { setupEditList } from "./edit-list.ts"
 import "./custom-study.ts"
+import "./history.ts"
 import { mergeStates } from "./merge.ts"
 import { endNewCollection, setupNewCollection } from "./new-collection.ts"
 import { completedMeanings } from "./meanings.ts"
@@ -25,7 +26,7 @@ import { leaveStudy } from "./study.ts"
 import { setStudyMode } from "./study-prefs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
-import { endSearch, setupSearchPage, setupBarSearch } from "./search-page.ts"
+import { endSearch, setupSearchPage, setupBarSearch, setupToneStrip } from "./search-page.ts"
 import { setupUpdates } from "./update.ts"
 import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
@@ -52,6 +53,8 @@ import { applyPendingDeletes, isPendingDelete } from "./pending-delete.ts"
 export const HOME = "https://chinese-cards.netlify.app/"
 function showMovedNotice() {
     if (!location.hostname.endsWith("github.io")) return
+    // a preview build on GitHub Pages (preview-build) isn't the old copy
+    if (location.pathname.includes("/preview-build/")) return
     const note = document.createElement("div")
     note.className = "moved-notice"
     note.setAttribute("role", "note")
@@ -162,6 +165,9 @@ export async function init() {
     const name = collectionFromHash(window.location.hash)
     const studyAt = studyFromHash(window.location.hash)
     const entryBefore = history.state // a reload keeps it: was Study opened from its page?
+    // a reload stays on the page its address names
+    const PAGES: Record<string, "progress" | "archive" | "custom" | "allcards"> = { "#progress": "progress", "#archive": "archive", "#custom-study": "custom", "#all-cards": "allcards" }
+    const page = PAGES[window.location.hash.split("&")[0]!]
     if (name !== null) {
         if (Object.hasOwn(app.collections, name)) {
             app.currentCollection = name
@@ -169,6 +175,8 @@ export async function init() {
         } else {
             showView("start")
         }
+    } else if (page) {
+        showView(page)
     } else {
         showView("start")
     }
@@ -270,6 +278,8 @@ export async function init() {
                 showView("archive")
             } else if (event.state.view === "progress") {
                 showView("progress")
+            } else if (event.state.view === "custom" || event.state.view === "allcards") {
+                showView(event.state.view)
             } else {
                 showView("start")
             }
@@ -283,6 +293,10 @@ export async function init() {
                 showView("archive")
             } else if (h === "#progress") {
                 showView("progress")
+            } else if (h === "#custom-study") {
+                showView("custom")
+            } else if (h === "#all-cards") {
+                showView("allcards")
             } else {
                 showView("start")
             }
@@ -509,6 +523,7 @@ export function setupEventListeners() {
     setupThemePicker()
     setupSearchPage()
     setupBarSearch()
+    setupToneStrip()
     setupEditList()
     setupUpdates()
     setupSayTargets()
@@ -626,7 +641,7 @@ function collectionHero(name: string, way: "open" | "close"): Hero | null {
 }
 
 export let firstViewShown = false
-export function showView(view: "start" | "collection" | "archive" | "progress") {
+export function showView(view: "start" | "collection" | "archive" | "progress" | "custom" | "allcards") {
     app.nextView = view
     // Leaving the page (by any route: button, keyboard, Back) keeps the edits
     // of a card being edited, before the collection is closed.
@@ -640,7 +655,7 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
     const update = () => {
         app.currentView = view
         if (view !== "archive") document.documentElement.classList.remove("archive-empty")
-        if (view === "start" || view === "archive" || view === "progress") {
+        if (view !== "collection") {
             app.currentCollection = ""
             app.printSelectionMode = false
             app.selectedForPrint.clear()
@@ -652,10 +667,17 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
         document.getElementById("collection-view")!.style.display =
             view === "collection" ? "block" : "none"
         document.getElementById("progress-view")!.style.display = view === "progress" ? "block" : "none"
+        document.getElementById("custom-view")!.style.display = view === "custom" ? "block" : "none"
+        document.getElementById("allcards-view")!.style.display = view === "allcards" ? "block" : "none"
 
+        // one list with its floating card at a time: its ids (ld-pane, ld-slider) are the page's
+        const other = document.getElementById(view === "allcards" ? "my-cards-grid" : "all-cards-grid")
+        if (other) other.innerHTML = ""
         if (view === "start") renderCollections()
         else if (view === "archive") (window as any).renderArchivedCollections()
         else if (view === "progress") renderProgress()
+        else if (view === "custom") (window as any).renderCustomStudy()
+        else if (view === "allcards") (window as any).renderAllCards()
         else renderMyCards()
         // Every page starts at its top: the page scroller is shared, so the
         // home page came back scrolled as far as Progress or a long
@@ -689,6 +711,16 @@ export function showView(view: "start" | "collection" | "archive" | "progress") 
 ;(window as any).showProgressView = () => {
     pushHistory({ view: "progress" }, "#progress")
     showView("progress")
+}
+;(window as any).showCustomStudy = () => {
+    if (app.currentView === "custom") return
+    pushHistory({ view: "custom" }, "#custom-study")
+    showView("custom")
+}
+;(window as any).showAllCards = () => {
+    if (app.currentView === "allcards") return
+    pushHistory({ view: "allcards" }, "#all-cards")
+    showView("allcards")
 }
 ;(window as any).showArchiveView = () => {
     pushHistory({ view: "archive" }, "#archive")
