@@ -10,7 +10,7 @@
 //
 // Review state belongs to the word, not the card (memory.ts): every card of
 // a word reads and writes the same progress, kept in app.memory.
-import { logAnswer } from "./reviewlog.ts"
+import { currentLog, logAnswer } from "./reviewlog.ts"
 import { createEmptyCard, FSRS, generatorParameters, Rating, State, type Card, type Grade } from "ts-fsrs"
 import { inUse } from "./pending-delete.ts"
 import { wordKey } from "./memory.ts"
@@ -53,8 +53,83 @@ export function studyDay(d: Date): number {
     return Math.round(Date.UTC(shifted.getFullYear(), shifted.getMonth(), shifted.getDate()) / 864e5)
 }
 
-/** How many never-studied cards one session brings in, besides those due. */
+/** (Before the daily goal: how many new words one session brought in.) */
 export const NEW_PER_SESSION = 15
+
+// ── The daily goal (SRS design 3.2, D1–D3) ─────────────────────────────────
+// One number, G words a day (default 20). At the study day's first look the
+// day's set is fixed: the words due (each word once, across every
+// collection), then new words for what is left, at most G/2. It never rises
+// during the day. A word counts toward it once, at its first rated answer of
+// the day, whichever mode and collection (the history in the review log, so
+// another device's answers count too). New words come from this one budget
+// wherever Study is opened, so five collections can't bring five times as many.
+export const GOALS = [10, 20, 40, 60] as const
+const GOAL_PREF = "cc-daily-goal"
+const DAY_PREF = "cc-goal-day"
+export function dailyGoal(): number {
+    const v = Number(typeof localStorage !== "undefined" ? localStorage.getItem(GOAL_PREF) : 0)
+    return (GOALS as readonly number[]).includes(v) ? v : 20
+}
+/** A new goal takes effect from the next study day (D2): today's set stays. */
+export function setDailyGoal(g: number) {
+    if (!(GOALS as readonly number[]).includes(g)) return
+    try { localStorage.setItem(GOAL_PREF, String(g)) } catch (err) { console.warn("Daily goal not saved:", err) }
+}
+type DaySet = { day: number; target: number; newAllow: number; g: number }
+/** The words rated today, across devices, and how many of them were new. */
+export function ratedToday(now = new Date()): { words: Set<string>; fresh: Set<string> } {
+    const today = studyDay(now), words = new Set<string>(), fresh = new Set<string>()
+    for (const part of Object.values(currentLog())) for (const [sec, k, , f] of part.ans ?? []) {
+        if (studyDay(new Date(sec * 1000)) !== today) continue
+        words.add(k)
+        if (f) fresh.add(k)
+    }
+    return { words, fresh }
+}
+/** Today's set: fixed at the day's first look, from the words due then. */
+export function todaysSet(now = new Date()): DaySet {
+    const day = studyDay(now)
+    try {
+        const v = JSON.parse(localStorage.getItem(DAY_PREF) || "null")
+        // kept for the day; a rest day (nothing then) is looked at again while
+        // nothing has been studied today: words added since can still be learned
+        if (v && v.day === day && Number.isFinite(v.target) && Number.isFinite(v.newAllow) && (v.target > 0 || ratedToday(now).words.size)) return v
+    } catch (err) { console.warn("Today's set unreadable, made again:", err) }
+    const g = dailyGoal()
+    const words = oneCardPerWord(allCards(), now)
+    // before the cards are loaded there is nothing to fix the day on
+    if (!words.length) return { day, g, newAllow: 0, target: 0 }
+    const rated = ratedToday(now)
+    // due as the day began: due now, or rated already today (it was due, or new, then)
+    const due = words.filter((c) => !isNew(c) && (isDue(c, now) || rated.words.has(wordKey(c)))).length
+    const fresh = words.filter((c) => isNew(c) || rated.fresh.has(wordKey(c))).length
+    const newAllow = Math.min(Math.floor(g / 2), Math.max(0, g - due), fresh)
+    const set = { day, g, newAllow, target: Math.min(g, due + newAllow) }
+    try { localStorage.setItem(DAY_PREF, JSON.stringify(set)) } catch (err) { console.warn("Today's set not kept:", err) }
+    return set
+}
+/** How the day stands: words counted, the set, whether it is done. */
+export function goalToday(now = new Date()) {
+    const set = todaysSet(now)
+    const counted = Math.min(set.target, ratedToday(now).words.size)
+    return { ...set, counted, done: set.target > 0 && counted >= set.target, rest: set.target === 0 }
+}
+/** New words still to be introduced today (the one budget, every collection). */
+export function newLeft(now = new Date()): number {
+    return Math.max(0, todaysSet(now).newAllow + extraNew(now) - ratedToday(now).fresh.size)
+}
+// Custom Study's "Learn more new words": today's budget raised, for today only.
+const EXTRA_PREF = "cc-extra-new"
+function extraNew(now: Date): number {
+    try {
+        const v = JSON.parse(localStorage.getItem(EXTRA_PREF) || "null")
+        return v && v.day === studyDay(now) ? Number(v.n) || 0 : 0
+    } catch { return 0 }
+}
+export function addExtraNew(n: number, now = new Date()) {
+    try { localStorage.setItem(EXTRA_PREF, JSON.stringify({ day: studyDay(now), n: extraNew(now) + n })) } catch (err) { console.warn("Extra new words not kept:", err) }
+}
 
 // Stored form: the FSRS card with dates as ISO strings.
 type StoredReview = Omit<Card, "due" | "last_review"> & { due: string; last_review?: string }
@@ -81,8 +156,40 @@ function toStored(card: Card): StoredReview {
     }
 }
 
-/** The word's progress (undefined: never studied). */
-const progress = (c: any): StoredReview | undefined => app.memory[wordKey(c)]?.review
+// ── Directions (SRS design 3.4, D5) ────────────────────────────────────────
+// Reading (characters → sound and meaning), listening (sound → characters)
+// and speaking (meaning → characters) are three memories, each with its own
+// schedule: memory[word], memory[word#listen], memory[word#speak]. A study
+// item is a card with its direction (`_dir`; none is reading). A direction
+// opens once the one before it holds 21 days, in that order; which ones are
+// practised is the learner's choice (Settings: what to practise).
+export type Dir = "read" | "listen" | "speak"
+export const dirOf = (c: any): Dir => (c?._dir === "listen" || c?._dir === "speak" ? c._dir : "read")
+/** The memory key of the card's word in the card's direction. */
+export const memKey = (c: any) => wordKey(c) + (dirOf(c) === "read" ? "" : `#${dirOf(c)}`)
+export type Practise = "read" | "read-listen" | "all"
+const PRACTISE_PREF = "cc-practise"
+export function practise(): Practise {
+    const v = typeof localStorage !== "undefined" ? localStorage.getItem(PRACTISE_PREF) : null
+    return v === "read" || v === "all" ? v : "read-listen"
+}
+export function setPractise(v: Practise) {
+    try { localStorage.setItem(PRACTISE_PREF, v) } catch (err) { console.warn("Practice setting not saved:", err) }
+}
+/** The directions open for a word: reading always; the next one once the
+ *  one before holds KNOWN_STABILITY_DAYS, if it is practised. */
+export function openDirs(c: any): Dir[] {
+    const out: Dir[] = ["read"]
+    const p = practise()
+    const held = (d: Dir) => (Number(app.memory[wordKey(c) + (d === "read" ? "" : `#${d}`)]?.review?.stability) || 0) >= 21
+    if (p !== "read" && held("read")) out.push("listen")
+    if (p === "all" && out.includes("listen") && held("listen")) out.push("speak")
+    return out
+}
+export const asDir = (c: any, d: Dir) => (d === "read" ? c : { ...c, _dir: d })
+
+/** The progress of the card's word, in its direction (undefined: never studied). */
+const progress = (c: any): StoredReview | undefined => app.memory[memKey(c)]?.review
 export const isNew = (c: any) => !progress(c) || toCard(progress(c), new Date()).state === State.New
 export function dueAt(c: any, now = new Date()): Date {
     return toCard(progress(c), now).due
@@ -90,7 +197,7 @@ export function dueAt(c: any, now = new Date()): Date {
 /** Due: studied, and its due date's study day has come (any hour of it). */
 export const isDue = (c: any, now = new Date()) => !isNew(c) && studyDay(dueAt(c, now)) <= studyDay(now)
 /** Already given its one rated answer this study day (R1). */
-export function ratedToday(c: any, now = new Date()): boolean {
+export function answeredToday(c: any, now = new Date()): boolean {
     const last = progress(c)?.last_review
     return !!last && studyDay(new Date(last)) === studyDay(now)
 }
@@ -98,7 +205,7 @@ export function ratedToday(c: any, now = new Date()): boolean {
 /** Records an answer for the card's word; returns when it is due next.
  *  The change time (`at`) is stamped when saved (changes.ts). */
 export function answerCard(c: any, answer: Answer, now = new Date()): Date {
-    const k = wordKey(c)
+    const k = memKey(c)
     const { card } = fsrs.next(toCard(progress(c), now), now, RATING[answer])
     app.memory[k] = { ...app.memory[k], review: toStored(card), at: app.memory[k]?.at ?? 0 }
     return card.due
@@ -127,7 +234,14 @@ export function oneCardPerWord(cards: any[], now = new Date()): any[] {
 export function studyPool(scope = app.studyScope): any[] {
     return scope === "all" ? oneCardPerWord(allCards()) : getMyCards()
 }
-export const findCard = (id: string) => allCards().find((c) => c.id === id)
+/** A card by id; "id#listen" is that card in the listening direction (a study item). */
+export const findCard = (id: string) => {
+    const [base, d] = String(id).split("#")
+    const c = allCards().find((x) => x.id === base)
+    return c && (d === "listen" || d === "speak") ? asDir(c, d) : c
+}
+/** A study item's id: the card's, with its direction. */
+export const itemId = (c: any) => (dirOf(c) === "read" ? c.id : `${c.id}#${dirOf(c)}`)
 /** An answer: the word's progress (every card of it shares it), saved. */
 /**
  * Two rules keep practice from bending the schedule (SRS design F4, F5):
@@ -141,7 +255,7 @@ export const findCard = (id: string) => allCards().find((c) => c.id === id)
  *  schedule moved, and the answer as counted. */
 export function applyAnswer(card: any, answer: Answer, now = new Date()): { moved: boolean; answer: Answer } {
     if (answer === "easy" && !isNew(card)) answer = "good"
-    if (ratedToday(card, now)) return { moved: false, answer }
+    if (answeredToday(card, now)) return { moved: false, answer }
     answerCard(card, answer, now)
     return { moved: true, answer }
 }
@@ -152,11 +266,14 @@ export const setPractising = (on: boolean) => (practising = on)
 let nextSession: any[] | null = null
 export const setNextSession = (cards: any[] | null) => (nextSession = cards)
 export function recordAnswer(card: any, answer: Answer, now = new Date()) {
+    // to the second, as the history keeps it, so a replay gives the same progress
+    now = new Date(Math.floor(now.getTime() / 1000) * 1000)
     const fresh = isNew(card)
     if (practising) return void logAnswer(answer === "easy" && !fresh ? "good" : answer, fresh, now)
     const r = applyAnswer(card, answer, now)
     if (r.moved) saveState()
-    void logAnswer(r.answer, fresh, now) // the day's counts (reviewlog.ts)
+    // the day's counts, and for a rated answer the history (reviewlog.ts)
+    void logAnswer(r.answer, fresh, now, r.moved ? memKey(card) : undefined)
 }
 
 /**
@@ -172,9 +289,30 @@ export function sessionCards(cards: any[], all = false, now = new Date()): any[]
     }
     const visible = cards.filter(inUse)
     if (all) return shuffle([...visible])
-    const due = visible.filter((c) => isDue(c, now)).sort((a, b) => dueAt(a, now).getTime() - dueAt(b, now).getTime())
-    const fresh = visible.filter(isNew).slice(0, NEW_PER_SESSION)
-    return [...due, ...fresh]
+    const { due, opened } = dirItems(visible, now)
+    const fresh = visible.filter(isNew).slice(0, newLeft(now))
+    return [...due, ...opened, ...fresh]
+}
+/** Each word's item for today, in the directions open to it: one a day per
+ *  word (a word answered today in one direction waits for tomorrow in the
+ *  others). Due ones, most overdue first; then directions just opened. */
+export function dirItems(cards: any[], now = new Date()): { due: any[]; opened: any[] } {
+    const due: any[] = [], opened: any[] = []
+    const seen = new Set<string>()
+    for (const c of cards) {
+        if (isNew(c) || seen.has(wordKey(c))) continue
+        seen.add(wordKey(c))
+        const dirs = openDirs(c).map((d) => asDir(c, d))
+        if (dirs.some((x) => answeredToday(x, now))) continue
+        const dueOnes = dirs.filter((x) => !isNew(x) && isDue(x, now)).sort((a, b) => dueAt(a, now).getTime() - dueAt(b, now).getTime())
+        if (dueOnes.length) due.push(dueOnes[0])
+        else {
+            const fresh = dirs.find((x) => dirOf(x) !== "read" && isNew(x))
+            if (fresh) opened.push(fresh)
+        }
+    }
+    due.sort((a, b) => dueAt(a, now).getTime() - dueAt(b, now).getTime())
+    return { due, opened }
 }
 /**
  * What there is to study in `cards`, the one count every screen shows:
@@ -190,18 +328,13 @@ export function sessionCards(cards: any[], all = false, now = new Date()): any[]
  */
 export function studyOutlook(cards: any[], now = new Date()) {
     const visible = cards.filter(inUse)
-    let due = 0
+    const items = dirItems(visible, now)
+    const due = items.due.length + items.opened.length
     let fresh = 0
-    for (const c of visible) {
-        if (isNew(c)) {
-            fresh++
-            continue
-        }
-        if (isDue(c, now)) due++
-    }
+    for (const c of visible) if (isNew(c)) fresh++
     // by study day, all that is due today is due now: nothing "later today"
     const dueToday = due
-    const freshInSession = Math.min(NEW_PER_SESSION, fresh)
+    const freshInSession = Math.min(newLeft(now), fresh)
     return { toStudy: due + freshInSession, due, freshInSession, dueToday, fresh }
 }
 // ── How well a word is known ────────────────────────────────────────────────
@@ -239,10 +372,12 @@ export function nextDueAfter(cards: any[], now = new Date()): Date | null {
 export const lapsesOf = (c: any): number => Number(progress(c)?.lapses) || 0
 /** Below this chance of recall, a studied word counts as struggling. */
 export const STRUGGLING_RECALL = 0.6
-/** Struggling: studied, and forgotten twice or more, or likely forgotten now. */
+/** Struggling: studied, and forgotten twice or more while still weak, or likely forgotten now. */
 export function isStruggling(c: any, now = new Date()): boolean {
     const r = recallNow(c, now)
-    return r !== null && (lapsesOf(c) >= 2 || r < STRUGGLING_RECALL)
+    // two lapses mark a word only while it is still weak: once its memory
+    // holds 21 days again, they are history (SRS design F9)
+    return r !== null && ((lapsesOf(c) >= 2 && stabilityOf(c) < KNOWN_STABILITY_DAYS) || r < STRUGGLING_RECALL)
 }
 /** Words due now, by the end of tomorrow, and within the next 7 days. */
 export function dueForecast(cards: any[], now = new Date()) {

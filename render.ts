@@ -7,7 +7,7 @@ import { barSearch, searchPageHtml, searchPanesHtml } from "./search-page.ts"
 import { renderBars, viewButton } from "./bars.ts"
 import { clearSelection, editHeadHtml, editListShown, editRowHtml, selectionBarHtml } from "./edit-list.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
-import { dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
+import { oneCardPerWord, dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import type { Collection } from "./storage.ts"
@@ -16,7 +16,7 @@ import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE,
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
-import { isPendingDelete } from "./pending-delete.ts"
+import { inUse, isPendingDelete } from "./pending-delete.ts"
 import { sayAttrs, scopeAttrs } from "./say-target.ts"
 
 // `preview` cards (in Settings) are not clickable and take no part in view
@@ -548,6 +548,12 @@ export function pageHead(): { nav: string; head: string; edit: string } {
             edit: `<button type="button" class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} bar-btn ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}" aria-label="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swapLabels(!ed, document.documentElement.hasAttribute("data-panes") ? "Edit list" : "Edit", "Done")}</button>`,
         }
     }
+    if (v === "custom" || v === "allcards")
+        return {
+            nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" id="btn-topbar-nav" onclick="window.showStartView()" title="Back to collections" aria-label="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>`,
+            head: `<div class="ch-mid"><h1 class="ch-title">${v === "custom" ? "Custom Study" : "All my cards"}</h1>${v === "allcards" ? `<div class="ch-count">${(window as any).allCardsCount?.() ?? ""}</div>` : ""}</div>`,
+            edit: "",
+        }
     if (v === "progress" || v === "archive")
         return {
             nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" id="btn-topbar-nav" onclick="window.showStartView()" title="Back to collections" aria-label="Back to collections">${ICON_ARROW_LEFT}<span class="btn-label">Collections</span></button>`,
@@ -654,6 +660,7 @@ export function viewSwitchHtml(): string {
         <button type="button" id="view-btn-list" aria-pressed="${listShown()}" onclick="window.setCollectionView('list')" title="List" aria-label="List">${ICON_LIST}<span class="vs-label">List</span></button>
     </div>`
 }
+;(globalThis as any).rerenderCurrentView = () => rerenderCurrentView()
 export function rerenderCurrentView() {
     if (app.currentView === "collection") renderMyCards()
     else if (app.currentView === "archive") renderCollectionGrid("archived-collections-grid", app.archivedCollections, true)
@@ -672,3 +679,29 @@ export function updateToggles() {
 
 // After studying, the header's Study badge and the cards show the new state.
 ;(window as any).rerenderAfterStudy = () => renderMyCards()
+
+// ── All my cards ────────────────────────────────────────────────────────────
+// Every word of every collection, once (a word in two collections is one
+// word: its progress is one), as the list's rows with the word's card
+// floating over them. The cards here are to look at; a word is edited in a
+// collection, which its card names and opens.
+const allCardsList = () => oneCardPerWord(Object.values(app.collections).flatMap((c: any) => c.cards))
+;(window as any).collectionsOfCard = (c: any) => collectionsOf(c)
+;(window as any).allCardsCount = () => {
+    const n = allCardsList().length
+    return `${n} ${n === 1 ? "word" : "words"}`
+}
+;(window as any).renderAllCards = () => {
+    const grid = document.getElementById("all-cards-grid")
+    if (!grid) return
+    renderBars()
+    const cards = sortCards(allCardsList())
+    if (!cards.length) {
+        grid.innerHTML = `<div class="empty-coll" role="status"><h2>No cards yet</h2><p>Words you add to a collection show here, every one once.</p></div>`
+        return
+    }
+    grid.innerHTML = listDetailHtml(cards, `${pickHeadHtml()}<div class="ld-rows">${cards.map((c) => pickRowHtml(c)).join("")}</div>`, cards.map((c) => cardHtml(c)).join(""))
+    afterListDetail()
+}
+/** The collections a word is in (the All my cards page names them). */
+export const collectionsOf = (c: any) => Object.keys(app.collections).filter((k) => app.collections[k]!.cards.some((x: any) => inUse(x) && x.simp === c.simp && (x.pinyin ?? "") === (c.pinyin ?? "")))

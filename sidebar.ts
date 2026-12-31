@@ -8,7 +8,8 @@
 // Settings live at its foot. Drawn from app state alone, like the bars, whenever they are.
 import { app } from "./state.ts"
 import { esc } from "./ui.ts"
-import { allCards, studyOutlook } from "./review.ts"
+import { allCards, goalToday, oneCardPerWord, studyOutlook } from "./review.ts"
+const allWords = () => oneCardPerWord(allCards()).length
 import type { Collection } from "./storage.ts"
 
 const icon = (paths: string) =>
@@ -43,17 +44,18 @@ export function renderSidebar() {
     const v = app.currentView
     const cols = ordered(app.collections)
     const toStudy = studyOutlook(allCards()).toStudy
+    const goal = goalToday()
     const html = `<div class="side-brand"><span class="side-logo zh" lang="zh-Hans" aria-hidden="true">字</span><span class="side-name">Chinese Cards</span></div>
         <div class="side-scroll">
             <button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection">${ICON_STUDY_S}<span>Study</span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}</button>
-            <button type="button" class="side-custom" onclick="window.openCustomStudy()" aria-haspopup="dialog">${ICON_SLIDERS}<span>Custom Study</span></button>
-            <p class="side-note">${toStudy ? `${toStudy} to study` : "Nothing due"} · every collection</p>
+            <button type="button" class="side-custom" onclick="window.openCustomStudy()" aria-current="${v === "custom" ? "page" : "false"}">${ICON_SLIDERS}<span>Custom Study</span></button>
+            <p class="side-note">${goal.rest ? "Nothing due today" : `${goal.counted} of ${goal.target} today${goal.done ? ": done" : ""}`} · every collection</p>
             <div class="side-head"><h2>Collections</h2><button type="button" class="side-add" onclick="window.newCollection()" aria-label="New collection" title="New collection">${ICON_PLUS}</button></div>
             ${cols.map((k) => item({ label: k, icon: ICON_LIST, on: v === "collection" && app.currentCollection === k, onclick: "", attrs: `data-side-open="${esc(k)}"`, count: String(app.collections[k]!.cards.length) })).join("")}
         </div>
         <div class="side-foot">
             ${item({ label: "Progress", icon: ICON_PROGRESS, on: v === "progress", onclick: "window.showProgressView()" })}
-            ${item({ label: "All my cards", icon: ICON_HOME, on: v === "start", onclick: "window.showStartView()", count: String(allCards().length) })}
+            ${item({ label: "All my cards", icon: ICON_HOME, on: v === "allcards", onclick: "window.showAllCards()", count: String(allWords()) })}
             ${item({ label: "Archive", icon: ICON_ARCHIVE, on: v === "archive", onclick: "window.showArchiveView()" })}
             ${item({ label: "Settings", icon: ICON_GEAR, on: false, onclick: "window.toggleSettingsModal()" })}
         </div>`

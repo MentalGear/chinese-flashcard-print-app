@@ -1,8 +1,9 @@
+import { CALIBRATION_MIN, calibration } from "./history.ts"
 // ── Progress: what has been studied, and how it is going ───────────────────
 // Drawn from the review log (reviewlog.ts: answers per day, every device)
 // and the words' progress (review.ts: how well each is known now).
 import { currentLog, type Counts } from "./reviewlog.ts"
-import { allCards, dueAt, isKnown, isNew, isStruggling, oneCardPerWord, studyOutlook, studyPool } from "./review.ts"
+import { allCards, dueAt, isKnown, isNew, isStruggling, oneCardPerWord, studyOutlook, studyPool, GOALS, dailyGoal, goalToday, setDailyGoal, studyDay, practise, setPractise, type Practise } from "./review.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -87,7 +88,9 @@ export function progressData(now = new Date()): ProgressData {
         streak: streak(byDay, now),
         days,
         reviews30,
-        remembered30: reviews30 ? 1 - again30 / reviews30 : null,
+        // retention: the first answer of the day on words already studied (the
+        // history), never a new word's first sight or a retry (SRS design F10)
+        remembered30: retention30() ?? (reviews30 ? 1 - again30 / reviews30 : null),
         words,
         coming,
         everStudied: [...byDay.values()].some((c) => total(c) > 0) || allCards().some((c) => inUse(c) && !isNew(c)),
@@ -153,14 +156,15 @@ export function renderProgress() {
     if (!el) return
     const p = progressData()
     if (!p.everStudied) {
-        el.innerHTML = `<div class="empty-note">
+        // the goal and what to practise can be set before the first answer
+        el.innerHTML = goalHtml() + `<div class="empty-note">
             <p class="empty-note-title">Nothing studied yet</p>
             <p>Study a few cards, and how it's going shows here: each day's answers, what you know, and what's coming up.</p>
         </div>`
         return
     }
     const pct = p.remembered30 === null ? "–" : `${Math.round(p.remembered30 * 100)}%`
-    el.innerHTML = `
+    el.innerHTML = goalHtml() + `
         <div class="pg-tiles">
             ${tile(String(p.streak), p.streak === 1 ? "day in a row" : "days in a row")}
             ${tile(String(p.reviews30), "answers in 30 days")}
@@ -206,4 +210,70 @@ export function collectionProgressHtml(cards: any[], now = new Date()): string {
     if (!words.length) return ""
     const { toStudy } = studyOutlook(cards, now)
     return `<div class="cp">${toStudy ? `<span class="cp-due" title="${toStudy} to study">${toStudy} to study</span>` : ""}${strengthBar(strengthOf(words, now), "cp-bar")}</div>`
+}
+
+// ── The daily goal on Progress: this week, and the setting ─────────────────
+/** Seven dots, Monday to Sunday (study days): filled, the goal done; half,
+ *  studied short of it; ring, a rest day; empty, nothing. Said, not cheered. */
+function weekDots(): string {
+    const now = new Date(), today = studyDay(now)
+    const dow = (new Date(now.getTime() - 4 * 3600e3).getDay() + 6) % 7 // Monday 0
+    const g = goalToday(now)
+    const byDay = new Map<number, Set<string>>()
+    for (const part of Object.values(currentLog())) for (const [sec, k] of part.ans ?? []) {
+        const d = studyDay(new Date(sec * 1000))
+        ;(byDay.get(d) ?? byDay.set(d, new Set()).get(d)!).add(k)
+    }
+    const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    return names.map((n, i) => {
+        const d = today - dow + i
+        const words = byDay.get(d)?.size ?? 0
+        const state = d > today ? "future" : d === today ? (g.rest ? "rest" : g.done ? "done" : words ? "part" : "none") : words >= dailyGoal() ? "done" : words ? "part" : "none"
+        return `<span class="wk-day" data-state="${state}" title="${n}: ${state === "done" ? "goal done" : state === "part" ? `${words} words` : state === "rest" ? "rest day" : state === "future" ? "" : "nothing"}"><i aria-hidden="true"></i>${n.slice(0, 2)}</span>`
+    }).join("")
+}
+// What each choice of directions costs, at a goal of 20 (SRS design D5, lab/sim3.ts)
+const PRACTISE_NOTE: Record<Practise, string> = {
+    read: "About 620 new words a year at a goal of 20.",
+    "read-listen": "Listening opens for a word once reading holds 21 days. About 380 new words a year at a goal of 20.",
+    all: "Each direction opens once the one before holds 21 days. About 270 new words a year at a goal of 20. Speaking is graded by you.",
+}
+const practiseChip = (v: Practise, label: string) => `<button type="button" class="cs-chip" aria-pressed="${practise() === v}" onclick="window.setPractiseDirs('${v}')">${label}</button>`
+;(window as any).setPractiseDirs = (v: Practise) => {
+    setPractise(v) // turning a direction off pauses its words; nothing is lost
+    renderProgress()
+    ;(window as any).renderBars?.()
+}
+function calibrationHtml(): string {
+    const c = calibration()
+    if (c.n < CALIBRATION_MIN) return `<p class="pg-calib">How well the schedule fits you: not enough reviews yet (${c.n} of ${CALIBRATION_MIN}).</p>`
+    return `<p class="pg-calib">How well the schedule fits you: it expected you to remember ${Math.round(c.predicted * 100)}% of ${c.n} reviews; you remembered ${Math.round(c.actual * 100)}%.</p>`
+}
+function goalHtml(): string {
+    const g = goalToday()
+    const now = dailyGoal()
+    const chip = (n: number) => `<button type="button" class="cs-chip" aria-pressed="${n === now}" onclick="window.setGoal(${n})">${n}</button>`
+    return `<section class="pg-goal" aria-label="Daily goal">
+        <div><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> words${g.done ? ": the day's goal is done." : "."}`}</p></div>
+        <div class="wk" aria-label="This week">${weekDots()}</div>
+        <div class="pg-goal-set"><span>Practise</span><div>${practiseChip("read", "Reading")}${practiseChip("read-listen", "Reading and listening")}${practiseChip("all", "Reading, listening and speaking")}</div><small>${PRACTISE_NOTE[practise()]}</small></div>
+        <div class="pg-goal-set"><span>Daily goal</span><div>${GOALS.map(chip).join("")}</div><small>${now === g.g ? "A new goal starts tomorrow." : `From tomorrow: ${now} words a day.`} About ${Math.max(1, Math.round(now / 7))} new words a day at first, fewer as reviews grow.</small></div>
+        ${calibrationHtml()}
+    </section>`
+}
+;(window as any).setGoal = (n: number) => {
+    setDailyGoal(n)
+    renderProgress()
+}
+
+/** Share remembered among rated reviews in the last 30 days (null: too few to say). */
+function retention30(now = new Date()): number | null {
+    const since = Math.floor(now.getTime() / 1000) - 30 * 86400
+    let n = 0, kept = 0
+    for (const part of Object.values(currentLog())) for (const [sec, , grade, fresh] of part.ans ?? []) {
+        if (sec < since || fresh) continue
+        n++
+        if (grade > 0) kept++
+    }
+    return n >= 10 ? kept / n : null
 }

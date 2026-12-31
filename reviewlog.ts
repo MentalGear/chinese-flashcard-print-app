@@ -1,8 +1,8 @@
 // ── The review log: how much was studied, day by day ───────────────────────
 // Each answer adds one to its day's count: again, hard, good, easy, and new
-// for a word studied for the first time. That is all the Progress page needs
-// (reviews per day, retention, streak, new words), so no answer is stored on
-// its own and nothing ever has to be compacted.
+// for a word studied for the first time. A rated answer (one that moved its
+// word's schedule) is also kept on its own, in the part's history (`ans`),
+// so the schedule can be rebuilt from both devices' answers (history.ts).
 //
 // Kept in parts of one month for one device (log-<device>-<YYYY-MM>), in the
 // database's meta store, and synced as such. Only its own device writes a
@@ -14,7 +14,12 @@
 import type { Answer } from "./review.ts"
 
 export type Counts = [again: number, hard: number, good: number, easy: number, fresh: number]
-export type LogPart = { device: string; month: string; days: Record<string, Counts> }
+/** One rated answer (it moved its word's schedule): when (seconds since
+ *  1970), the word (memory.ts wordKey), the grade (0 again … 3 easy), and
+ *  whether it was the word's first sight. The history the schedule is
+ *  rebuilt from (history.ts), so two devices' answers both count. */
+export type Entry = [second: number, word: string, grade: number, fresh: 0 | 1]
+export type LogPart = { device: string; month: string; days: Record<string, Counts>; ans?: Entry[] }
 export type Log = Record<string, LogPart>
 
 const ANSWER_INDEX: Record<Answer, number> = { again: 0, hard: 1, good: 2, easy: 3 }
@@ -54,7 +59,17 @@ export function cleanPart(raw: any, id?: string): LogPart | null {
         if (!/^\d{2}$/.test(d) || !Array.isArray(v)) continue
         days[d] = [0, 1, 2, 3, 4].map((i) => count(v[i])) as Counts
     }
-    return { device: raw.device, month: raw.month, days }
+    const ans = Array.isArray(raw.ans) ? raw.ans.filter(isEntry) : []
+    return ans.length ? { device: raw.device, month: raw.month, days, ans } : { device: raw.device, month: raw.month, days }
+}
+const isEntry = (e: any): e is Entry =>
+    Array.isArray(e) && e.length === 4 && Number.isInteger(e[0]) && e[0] > 0 && typeof e[1] === "string" && e[1].length < 200 && [0, 1, 2, 3].includes(e[2]) && (e[3] === 0 || e[3] === 1)
+const entryKey = (e: Entry) => `${e[0]}|${e[1]}|${e[2]}`
+/** Two copies' histories: every answer either holds, once, in time order. */
+export function unionEntries(a: Entry[] = [], b: Entry[] = []): Entry[] {
+    const seen = new Map<string, Entry>()
+    for (const e of [...a, ...b]) if (!seen.has(entryKey(e))) seen.set(entryKey(e), e)
+    return [...seen.values()].sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0))
 }
 /** Two copies of a part: the larger count of each day and kind. */
 export function mergePart(a: LogPart, b: LogPart): LogPart {
@@ -63,9 +78,10 @@ export function mergePart(a: LogPart, b: LogPart): LogPart {
         const had = days[d]
         days[d] = had ? (had.map((x, i) => Math.max(x, v[i]!)) as Counts) : [...v]
     }
-    return { device: a.device, month: a.month, days }
+    const ans = unionEntries(a.ans, b.ans)
+    return ans.length ? { device: a.device, month: a.month, days, ans } : { device: a.device, month: a.month, days }
 }
-const samePart = (a: LogPart | undefined, b: LogPart) => !!a && JSON.stringify(a.days) === JSON.stringify(b.days)
+const samePart = (a: LogPart | undefined, b: LogPart) => !!a && JSON.stringify(a.days) === JSON.stringify(b.days) && (a.ans?.length ?? 0) === (b.ans?.length ?? 0)
 
 // ── Held here, stored in the database ──────────────────────────────────────
 let log: Log = {}
@@ -179,7 +195,7 @@ async function changePart(id: string, empty: () => LogPart, update: (p: LogPart)
 }
 
 /** Counts an answer on this device's day. `fresh`: the word's first study. */
-export function logAnswer(answer: Answer, fresh: boolean, now = new Date()): Promise<void> {
+export function logAnswer(answer: Answer, fresh: boolean, now = new Date(), word?: string): Promise<void> {
     const device = deviceId()
     const { month, day } = dayOf(now)
     return changePart(
@@ -190,7 +206,9 @@ export function logAnswer(answer: Answer, fresh: boolean, now = new Date()): Pro
             const i = ANSWER_INDEX[answer]
             c[i] = (c[i] ?? 0) + 1
             if (fresh) c[FRESH] += 1
-            return { ...p, days: { ...p.days, [day]: c } }
+            // a rated answer (word given) joins the history
+            const ans = word ? unionEntries(p.ans, [[Math.floor(now.getTime() / 1000), word, ANSWER_INDEX[answer], fresh ? 1 : 0]]) : p.ans
+            return { ...p, days: { ...p.days, [day]: c }, ...(ans?.length ? { ans } : {}) }
         },
     )
 }

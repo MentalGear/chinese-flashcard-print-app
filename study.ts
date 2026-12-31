@@ -25,7 +25,7 @@ import { ICON_SPEAKER, esc } from "./ui.ts"
 import { beforeCovering, pageState, popDialogEntry, pushHistory, replaceHistory } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { setPractising, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
+import { dirOf, itemId, goalToday, setPractising, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
 import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
@@ -41,8 +41,9 @@ import { inUse } from "./pending-delete.ts"
     closeQuizSetup()
     if (m === studyMode() && app.studying) return
     setStudyMode(m)
-    ;(window as any).openStudy(false)
+    ;(window as any).openStudy(lastAll) // the same words, asked the other way
 }
+let lastAll = false // the session open is every word (Study all), not the day's
 const SPEAKER = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`
 function renderStudyOptions() {
     const quizMode = studyMode() === "quiz"
@@ -200,6 +201,7 @@ const cardById = (id: string) => findCard(id)
 
 ;(window as any).openStudy = (all = false, how: Arrival = "push") => {
     if (app.studyScope === "collection" && !app.currentCollection) return
+    lastAll = all
     const page0 = $("study-page")
     const mode = studyMode()
     $("study-mode-cards")?.setAttribute("aria-pressed", String(mode === "cards"))
@@ -219,7 +221,7 @@ const cardById = (id: string) => findCard(id)
     const cards = sessionCards(studyPool(), all)
     session = {
         collection: app.currentCollection,
-        queue: cards.map((c) => c.id),
+        queue: cards.map((c) => itemId(c)), // a direction's item: "id#listen"
         total: cards.length,
         done: new Set(),
         tally: { again: 0, hard: 0, good: 0, easy: 0 },
@@ -331,6 +333,21 @@ function cardFace(c: any): string {
     const syllables = pinyinSyllables(String(c.customPinyin || c.pinyin || ""))
     const meanings = cardMainMeanings(c) // the ones the card shows (meanings.ts)
     const size = c.simp.length > 4 ? "3.6rem" : c.simp.length > 2 ? "5rem" : "6.6rem"
+    // Listening and speaking ask the other way round (review.ts Dir): the
+    // sound, or the meaning, first; the characters come with the first tap.
+    const d = dirOf(c)
+    if (d !== "read")
+        return `
+        <span class="sc-dir">${d === "listen" ? "Listen: which word?" : "Say it, then check"}</span>
+        ${d === "listen" ? `<button type="button" class="sc-speak sc-speak-big" ${scopeAttrs(c.simp)} data-study="speak" title="Hear it again (S)">${ICON_SPEAKER}<span>Hear it again</span></button>` : `<ul class="sc-ask">${meanings.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>`}
+        <div lang="zh-Hans" class="sc-hanzi sc-later" ${scopeAttrs(c.simp)} aria-hidden="${reveal < 1}" style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
+        <div lang="zh-Latn-pinyin" class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(pinyinStyle() === "words" ? "" : " ")}</div>
+        ${d === "listen" ? `<ul class="sc-meaning" aria-hidden="${reveal < 2}">${meanings.map((m, i) => `<li style="--i:${i}">${esc(m)}</li>`).join("")}</ul>` : ""}
+        <p class="sc-hint">${reveal === 0 ? "Tap to see the word" : reveal === 1 && d === "listen" ? "Tap again for the meaning" : ""}</p>
+        <span class="sc-tint" data-tint="knew" aria-hidden="true"></span>
+        <span class="sc-tint" data-tint="again" aria-hidden="true"></span>
+        <span class="sc-stamp" data-stamp="knew">Knew it</span>
+        <span class="sc-stamp" data-stamp="again">Again</span>`
     return `
         <button type="button" class="sc-speak" ${scopeAttrs(c.simp)} data-study="speak" title="Hear it (S)">${ICON_SPEAKER}<span>Hear it</span></button>
         <div lang="zh-Hans" class="sc-hanzi" ${scopeAttrs(c.simp)} style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
@@ -384,6 +401,9 @@ function render() {
     if (top) {
         bindGestures(top)
         focusSoon(top)
+        // listening: the word is said as its card comes up
+        const tc = cardById(top.dataset.id || "")
+        if (tc && dirOf(tc) === "listen" && $("study-page")?.classList.contains("has-voice")) setTimeout(() => sayWord(tc.simp), 250)
     }
 }
 
@@ -393,17 +413,27 @@ function focusSoon(el: HTMLElement | null) {
     requestAnimationFrame(() => requestAnimationFrame(() => el?.isConnected && el.focus({ preventScroll: true })))
 }
 
+/** The day's goal, said once a session ends: done, or how much is left. */
+function goalLine(): string {
+    const g = goalToday()
+    if (g.rest) return `<p class="study-goal">Nothing was due today: a rest day.</p>`
+    return `<p class="study-goal"><b>${g.counted} of ${g.target}</b> today${g.done ? ": the day's goal is done." : "."}</p>`
+}
+/** After the goal: done for today, or Custom Study's choices (none pressed on you). */
+const afterGoal = () =>
+    `<div class="study-end-actions">
+        <button type="button" class="btn btn-secondary" onclick="window.closeStudy(); window.openCustomStudy()">Custom Study</button>
+        <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done for today</button>
+    </div>`
 function emptyHtml(): string {
     const next = nextDue(studyPool())
     const all = studyPool().filter(inUse).length
     return `<div class="study-end">
         ${ICON_DONE}
         <h3>All caught up</h3>
+        ${goalLine()}
         <p>${next ? `Next card is due ${whenText(next)}.` : "No cards to study yet."}</p>
-        <div class="study-end-actions">
-            <button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
-            ${all ? `<button type="button" class="btn btn-primary btn-cta" onclick="window.openStudy(true)">Study all ${all} anyway</button>` : ""}
-        </div>
+        ${all ? afterGoal() : `<div class="study-end-actions"><button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button></div>`}
     </div>`
 }
 
@@ -424,11 +454,9 @@ function resultsHtml(): string {
             .filter((a) => s.tally[a])
             .map((a) => `<span>${s.tally[a]} ${GRADE_TEXT[a].toLowerCase()}</span>`)
             .join("")}</p>
-        <p>${known === s.total && s.tally.again === 0 ? "Every one on the first try." : "Cards you missed come back sooner."}${next ? ` Next review ${whenText(next)}.` : ""}</p>
-        <div class="study-end-actions">
-            <button type="button" class="btn btn-secondary" onclick="window.openStudy(true)">Study all again</button>
-            <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button>
-        </div>
+        ${goalLine()}
+        <p>${known === s.total && s.tally.again === 0 ? "Every one on the first try." : "Cards you missed come back another day."}${next ? ` Next review ${whenText(next)}.` : ""}</p>
+        ${afterGoal()}
     </div>`
 }
 
@@ -656,6 +684,11 @@ document.addEventListener("keydown", (e) => {
 ;(window as any).studyCollection = () => {
     app.studyScope = "collection"
     ;(window as any).openStudy(false)
+}
+/** Every word of every collection, shuffled (the schedule as usual): "Study all again" from Home. */
+;(window as any).studyAllWords = () => {
+    app.studyScope = "all"
+    ;(window as any).openStudy(true)
 }
 ;(window as any).quizAll = () => {
     app.studyScope = "all"

@@ -11,10 +11,10 @@ export const app = {
     removedCollections: {} as Record<string, number>,
     /** Name of the open collection, or "" on the start and archive pages. */
     currentCollection: "",
-    currentView: "start" as "start" | "collection" | "archive" | "progress",
+    currentView: "start" as "start" | "collection" | "archive" | "progress" | "custom" | "allcards",
     // The page being shown, set as soon as showView is called: its change
     // waits inside a transition, and currentView changes only then.
-    nextView: "start" as "start" | "collection" | "archive" | "progress",
+    nextView: "start" as "start" | "collection" | "archive" | "progress" | "custom" | "allcards",
     searchTerm: "",
     currentFilterHsk: "all" as number | "all",
     /** Card being edited in place, if any. */

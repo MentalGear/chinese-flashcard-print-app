@@ -544,3 +544,60 @@ export function setupBarSearch() {
         field()?.blur()
     })
 }
+
+// ── The tone marks under the bar's field ─────────────────────────────────
+// A mark chosen waits for the next vowel typed, then goes on it and is
+// switched off. The two dots and a tone can wait together: u becomes ǚ.
+const MARKS: Record<string, string[]> = {
+    a: ["ā", "á", "ǎ", "à"], e: ["ē", "é", "ě", "è"], i: ["ī", "í", "ǐ", "ì"], o: ["ō", "ó", "ǒ", "ò"], u: ["ū", "ú", "ǔ", "ù"], ü: ["ǖ", "ǘ", "ǚ", "ǜ"],
+}
+let tone = 0 // 1–4, 0 for none
+let dots = false
+/** The vowel as it comes out with the marks waiting ("u" with ¨ and ˇ: "ǚ"). */
+export function marked(ch: string, t: number, d: boolean): string {
+    const lower = ch.toLowerCase()
+    let base = d && (lower === "u" || lower === "v") ? "ü" : lower === "v" ? "ü" : lower
+    if (!MARKS[base]) return ch
+    const out = t ? MARKS[base]![t - 1]! : base
+    return ch !== lower ? out.toUpperCase() : out
+}
+function drawStrip() {
+    document.querySelectorAll<HTMLElement>("#tone-strip [data-tone]").forEach((b) => {
+        const on = b.dataset.tone === "u" ? dots : Number(b.dataset.tone) === tone
+        b.setAttribute("aria-pressed", String(on))
+    })
+    const hint = document.getElementById("tone-hint")
+    if (hint) hint.textContent = tone || dots ? `Next: ${dots ? "u" : "a"} → ${marked(dots ? "u" : "a", tone, dots)}` : ""
+}
+export function setupToneStrip() {
+    // pressing a mark keeps the field's focus (and caret)
+    document.addEventListener("mousedown", (e) => {
+        if ((e.target as HTMLElement).closest("#tone-strip")) e.preventDefault()
+    })
+    document.addEventListener("click", (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>("#tone-strip [data-tone]")
+        if (!b) return
+        e.preventDefault()
+        if (b.dataset.tone === "u") dots = !dots
+        else tone = tone === Number(b.dataset.tone) ? 0 : Number(b.dataset.tone)
+        drawStrip()
+        ;(document.getElementById("bar-search-input") as HTMLInputElement | null)?.focus()
+    })
+    document.addEventListener("beforeinput", (e: any) => {
+        const f = e.target as HTMLInputElement
+        if (f.id !== "bar-search-input" || e.inputType !== "insertText" || !e.data || e.data.length !== 1) return
+        if (!tone && !dots) return
+        const out = marked(e.data, tone, dots)
+        if (out === e.data) return // not a vowel: the marks wait on
+        e.preventDefault()
+        const at = f.selectionStart ?? f.value.length, end = f.selectionEnd ?? at
+        f.setRangeText(out, at, end, "end")
+        tone = 0
+        dots = false
+        drawStrip()
+        f.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    document.addEventListener("focusout", (e) => {
+        if ((e.target as HTMLElement).id === "bar-search-input") { tone = 0; dots = false; drawStrip() }
+    })
+}

@@ -25,7 +25,7 @@ import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
-import { chineseVoice, findCard, recordAnswer, sessionCards, speak, studyPool } from "./review.ts"
+import { chineseVoice, dirOf, findCard, itemId, recordAnswer, sessionCards, speak, studyPool } from "./review.ts"
 import { quizPool, type Entry } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
 import { readable, syllables, toneVariants } from "./pinyin.ts"
@@ -139,7 +139,9 @@ export async function startQuiz(all = false) {
     recorded = words
     pools = new Map(fetched)
     const kinds = quizKinds()
-    const questions = pick.map((c) => question(c, kinds, cards)).filter((q): q is Question => !!q)
+    // a direction asks its own way: listening from the sound, speaking from the meaning
+    const kindsFor = (c: any): QuizKind[] => (dirOf(c) === "listen" ? ["listen"] : dirOf(c) === "speak" ? ["hanzi"] : kinds)
+    const questions = pick.map((c) => question(c, kindsFor(c), cards)).filter((q): q is Question => !!q)
     quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all }
     draw()
 }
@@ -312,7 +314,7 @@ function choose(i: number) {
         q.asked++
         if (right) q.right++
         // Counts toward the schedule; a retry doesn't count twice.
-        const card = findCard(item.card.id)
+        const card = findCard(itemId(item.card)) // in its direction
         if (card) recordAnswer(card, right ? "good" : "again")
     }
     if (!right) {

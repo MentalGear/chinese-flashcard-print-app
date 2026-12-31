@@ -6,7 +6,7 @@
 // slider picks the card in view, and its row turns teal. On a phone the
 // pane is a page of its own, sliding in over the list (Back closes it).
 //
-// The cards live in #my-cards-grid with the rows, so the editor, delete
+// The cards live in :is(#my-cards-grid, #all-cards-grid) with the rows, so the editor, delete
 // with Undo and the card transitions find them as in Cards view; the rows
 // carry data-row (not data-id) for that reason.
 //
@@ -19,6 +19,7 @@ import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { esc } from "./ui.ts"
 
 let picked: string | null = null
+const allCardsFind = (id: string) => Object.values(app.collections).flatMap((c: any) => c.cards).find((c: any) => c.id === id)
 // Three panes: the card floats over the words until closed (✕ or Esc); picking
 // a word opens it again.
 let paneClosed = false
@@ -62,7 +63,7 @@ const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").mat
 
 // Rows and the count follow the picked word (no redraw: just their marks).
 function markPicked(scrollRow: boolean) {
-    const rows = document.querySelectorAll<HTMLElement>("#my-cards-grid .ld-list [data-row]")
+    const rows = document.querySelectorAll<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) .ld-list [data-row]")
     let n = 0, at = 0
     rows.forEach((r) => {
         n++
@@ -112,7 +113,7 @@ function scrollToPicked(smooth: boolean) {
 
 /** After the list has been drawn: the slider on the picked card, its row marked. */
 /** The card floats over the results of the bar's search too (search-page.ts). */
-const detailShown = () => listDetailShown() || (app.searching && document.documentElement.hasAttribute("data-panes"))
+const detailShown = () => app.currentView === "allcards" || listDetailShown() || (app.searching && document.documentElement.hasAttribute("data-panes"))
 export function afterListDetail() {
     if (!detailShown()) return closePage(false)
     addFooters()
@@ -128,6 +129,12 @@ function addFooters() {
         const card = w.querySelector<HTMLElement>(".card")
         if (!card || card.querySelector(":scope > .ld-foot")) return
         const id = esc(w.dataset.id ?? "")
+        // All my cards: the collections the word is in, each opening it
+        if (app.currentView === "allcards") {
+            const card0 = allCardsFind(w.dataset.id ?? "")
+            const names: string[] = card0 ? (window as any).collectionsOfCard?.(card0) ?? [] : []
+            return card.insertAdjacentHTML("beforeend", `<div class="ld-foot ld-foot-in"><span>In</span>${names.map((n) => `<button type="button" class="btn btn-secondary" data-ld="open" data-name="${esc(n)}">${esc(n)}</button>`).join("")}</div>`)
+        }
         // a dictionary word, previewed while searching: Add to the collection
         if (id.startsWith("sr-"))
             return card.insertAdjacentHTML("beforeend", `<div class="ld-foot"><button type="button" class="btn btn-primary" data-sr="add" data-key="${id.slice(3)}">+ Add to ${esc(app.currentCollection ?? "")}</button></div>`)
@@ -184,14 +191,14 @@ export function closePage(animate = true, fromHistory = false) {
     else shut()
     if (!fromHistory) popDialogEntry("word")
     // its row, back on the list
-    const row = picked ? document.querySelector<HTMLElement>(`#my-cards-grid .ld-list [data-row="${CSS.escape(picked)}"]`) : null
+    const row = picked ? document.querySelector<HTMLElement>(`:is(#my-cards-grid, #all-cards-grid) .ld-list [data-row="${CSS.escape(picked)}"]`) : null
     row?.focus({ preventScroll: true })
 }
 
 export function setupListDetail() {
     document.addEventListener("click", (e) => {
         const t = e.target as HTMLElement
-        const row = t.closest<HTMLElement>("#my-cards-grid [data-action='pick-word']")
+        const row = t.closest<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) [data-action='pick-word']")
         if (row?.dataset.row) {
             // the row's own buttons (the … chip) keep their jobs
             if (t.closest("button, a, input") && t.closest("button, a, input") !== row) return
@@ -202,6 +209,10 @@ export function setupListDetail() {
         const act = btn?.dataset.ld
         const id = btn?.dataset.for || picked
         if (!act || !id) return
+        if (act === "open") {
+            const name = btn?.dataset.name
+            return name && (window as any).openCollection(name)
+        }
         if (act === "close") return closePage()
         if (act === "close-pane") return setPaneClosed(true)
         if (act === "edit") return (window as any).openEditModal?.(id)
@@ -219,14 +230,14 @@ export function setupListDetail() {
     })
     // ↑ ↓ on a row move between words, as in a list
     document.addEventListener("keydown", (e) => {
-        const row = (e.target as HTMLElement).closest?.<HTMLElement>("#my-cards-grid [data-action='pick-word']")
+        const row = (e.target as HTMLElement).closest?.<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) [data-action='pick-word']")
         if (!row) return
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault()
             return pickWord(row.dataset.row!)
         }
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
-        const rows = [...document.querySelectorAll<HTMLElement>("#my-cards-grid .ld-list [data-row]")]
+        const rows = [...document.querySelectorAll<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) .ld-list [data-row]")]
         const next = rows[rows.indexOf(row) + (e.key === "ArrowDown" ? 1 : -1)]
         if (!next) return
         e.preventDefault()
