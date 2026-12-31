@@ -18,11 +18,17 @@ import { fitBacks, fitPrintArea } from "./print-fit.ts"
     if (modal?.classList.contains("open")) {
         closeOverlay("settings-modal")
         popDialogEntry("settings")
+        document.documentElement.removeAttribute("data-settings-open")
+        // next frame: a sidebar click that closed it still has its button
+        requestAnimationFrame(() => (window as any).renderSidebar?.())
     } else {
-        openOverlay("settings-modal")
+        // beside the sidebar Settings is a page: the sidebar stays usable
+        openOverlay("settings-modal", !document.documentElement.hasAttribute("data-panes"))
         pushDialogEntry("settings")
         askVersion() // for Backup's version line
         ;(window as any).showSettingsTab("appearance")
+        document.documentElement.setAttribute("data-settings-open", "")
+        ;(window as any).renderSidebar?.()
     }
 }
 
@@ -697,3 +703,9 @@ if ("speechSynthesis" in window)
     speechSynthesis.addEventListener("voiceschanged", () => {
         if (document.getElementById("settings-voice")?.hidden === false) renderVoicePanel()
     })
+
+// However Settings closes (✕, Done, Esc, Back), the sidebar stops marking it.
+document.getElementById("settings-modal")?.addEventListener("close", () => {
+    document.documentElement.removeAttribute("data-settings-open")
+    ;(window as any).renderSidebar?.()
+})

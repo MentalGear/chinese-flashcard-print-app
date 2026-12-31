@@ -106,7 +106,8 @@ let fadingUntil = 0
 export const overlayFading = () => performance.now() < fadingUntil
 export const anyOverlayOpen = () => !!document.querySelector("dialog.overlay.open")
 
-export function openOverlay(id: string) {
+/** modal false: a page beside the sidebar (Settings), not a window over all. */
+export function openOverlay(id: string, modal = true) {
     const el = document.getElementById(id) as HTMLDialogElement | null
     if (!el) return
     if (!el.classList.contains("open")) fadingUntil = performance.now() + OVERLAY_FADE_MS
@@ -115,7 +116,8 @@ export function openOverlay(id: string) {
     if (!el.open) for (const f of beforeOverlay) f(id)
     clearTimeout(closingTimers.get(id))
     if (!el.open) {
-        el.showModal?.()
+        if (modal) el.showModal?.()
+        else el.show?.()
         if (!el.dataset.cancelHandled) {
             // Escape is handled by the app's own key handler (history, confirms).
             el.addEventListener("cancel", (e) => e.preventDefault())

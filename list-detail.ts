@@ -102,7 +102,9 @@ function scrollToPicked(smooth: boolean) {
     const s = slider(), c = picked ? cardEl(picked) : null
     if (!s || !c) return
     steering = true
-    s.scrollTo({ top: c.offsetTop - s.offsetTop - 2, behavior: smooth && !reduce() ? "smooth" : "auto" })
+    // the card's top at the slider's, below its top fade
+    const padTop = parseFloat(getComputedStyle(s).paddingTop) || 0
+    s.scrollTo({ top: c.offsetTop - s.offsetTop - padTop, behavior: smooth && !reduce() ? "smooth" : "auto" })
     const done = () => {
         steering = false
         s.removeEventListener("scrollend", done)
@@ -152,7 +154,9 @@ function setPaneClosed(closed: boolean) {
         pane?.toggleAttribute("hidden", closed)
         document.documentElement.toggleAttribute("data-card-closed", closed)
     }
-    runTransition(apply, "swap")
+    // the card is a drawer: its own CSS transition slides it in and out
+    if (panes()) apply()
+    else runTransition(apply, "swap")
     if (!closed) scrollToPicked(false)
     // closed: focus back on the word's row, where it was opened from
     else setTimeout(() => (picked ? document.querySelector<HTMLElement>(`:is(#my-cards-grid, #all-cards-grid) [data-row="${CSS.escape(picked)}"]`) : null)?.focus({ preventScroll: true }), 50)
@@ -223,6 +227,16 @@ export function setupListDetail() {
             if (panes()) setPaneClosed(true)
             return (window as any).removeCard?.(id)
         }
+    })
+    // A click outside the card closes it, as a drawer does: anywhere but the
+    // card, a row (which picks its word), the top bar (its search shows its
+    // results in the card), and anything layered above (dialogs, menus, Undo).
+    document.addEventListener("click", (e) => {
+        if (!cardPaneOpen() || e.defaultPrevented) return
+        const t = e.target as HTMLElement
+        if (!t.isConnected || t.closest("#ld-pane, [data-action='pick-word'], .bar, .bar-main, dialog, [popover], .overlay, .toast, #toast")) return
+        if (document.querySelector("dialog[open], :popover-open, .overlay.open")) return
+        setPaneClosed(true)
     })
     // Esc closes the floating card (three panes), unless a dialog or editor has it
     document.addEventListener("keydown", (e) => {

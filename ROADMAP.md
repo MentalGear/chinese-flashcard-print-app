@@ -22,6 +22,13 @@
   - Only words already studied; about 15% of tiles are deliberate look-alikes (similar characters, the same syllable in another tone, near meanings).
   - Boards of 12, 18 or 24 pairs, built in reverse removal order so they can always be cleared; tiles at least 54 × 62 px on a phone.
   - It records nothing on the schedule and nothing toward the daily goal. Slips are explained on the spot and listed at the end under "Worth another look", with a button to study those words.
+- **Reset progress and delete all data** (Settings → Backup): two separate actions, each confirmed by typing a word, not by a button alone.
+  - *Reset progress*: clears every word's schedule, the review log and the daily goal, keeping collections and cards. Confirmed by typing "reset".
+  - *Delete all data*: deletes the database, preferences and sync pairing on this device, leaving a fresh install. Confirmed by typing "delete all".
+  - Both offer a backup export first, and say whether paired devices are affected (sync would bring the data back unless pairing is reset too).
+- **Undo the last answer** in Study (only a word's first answer of the day counts, so a mis-swipe otherwise sticks): waiting for a decision.
+- **Weekly streak** on Progress.
+- **Tablet layout (768–1099px)**: the bar's search with grouped results, and the collections behind a header button (no room for the sidebar).
 - **Start over with a new pairing**: a "Reset sync" that makes a new pairing secret and asks every device to pair again; the way to shut out a lost device.
 - **Passkey pairing**: switched off (passkey.ts `PASSKEYS_ENABLED`) until it works on the browsers and password managers people use.
 - **Per-field sync merging**: merge a card's pinyin, meanings and note separately (see the sync notes in the README).

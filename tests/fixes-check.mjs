@@ -2458,7 +2458,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
 // Three panes (1440 wide): the sidebar holds Home, the collections (the open
 // one marked, pointing into its words), Progress, Archive and Settings; the
 // way back and the bottom bar are gone. In List view the word's card floats
-// over the list, which never moves, its top level with the first row's;
+// beside the list (which makes room for it and takes it back when it closes), its top level with the first row's;
 // ✕ or Esc closes it and the Memory column shows. The collection's ⋯ menu
 // holds what acts on the whole collection.
 {
@@ -2489,7 +2489,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const menu = await p.evaluate(() => [...document.querySelectorAll("#coll-menu [data-coll-menu]")].map((b) => b.textContent.trim()))
     await ctx.close()
     check("three panes: sidebar with Study and Custom Study on top, the collections (the open one marked), Progress and All my cards at the foot; no way back, no bottom bar", shell.panes && shell.study && shell.side.includes("Greetings") && shell.side.slice(-4).join() === "Progress,All my cards,Archive,Settings" && shell.current === "Greetings" && shell.arrow && !shell.back && shell.bottom === "none", JSON.stringify(shell))
-    check("three panes: the card floats over the list (which never moves), level with the first row; a row brings its card; Esc closes it", tops[0] === tops[1] && picked.current === "true" && picked.inView && closed.hidden && closed.memVisible && JSON.stringify(open) === JSON.stringify(after), JSON.stringify({ tops, picked, closed, open: open[0], after: after[0] }))
+    check("three panes: the card sits beside the list (which keeps its left edge and widens when it closes), level with the first row; a row brings its card; Esc closes it", tops[0] === tops[1] && picked.current === "true" && picked.inView && closed.hidden && closed.memVisible && open[0][0] === after[0][0] && after[0][1] > open[0][1], JSON.stringify({ tops, picked, closed, open: open[0], after: after[0] }))
     // the search in the bar: two groups, an addition at once with Undo
     const ctx2 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
     const q = await ctx2.newPage()
@@ -2599,6 +2599,33 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const hiddenInQuiz = await w.evaluate(() => getComputedStyle(document.getElementById("study-auto")).display === "none")
     await ctx.close()
     check("study: autoplay shows the pinyin, then moves on without recording anything; it hides in Quiz", s1.id === a0 && s1.show1 && s3.id !== a0 && before === after && off === "false" && hiddenInQuiz, JSON.stringify({ a0, s1, s3: s3.id, before, after, off, hiddenInQuiz }))
+}
+
+// The word's card is a drawer sheet (1100 wide, beside the sidebar): the list
+// stops 12px short of it; a click outside slides it out, the list takes the
+// room back and no row stays marked; a row slides it back in. Settings is a
+// page beside the sidebar there: not modal, marked in the sidebar, and left
+// by the sidebar.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1100, height: 900 } })
+    const w = await ctx.newPage()
+    w.on("pageerror", (e) => errors.push("sheet: " + String(e)))
+    await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
+    await w.evaluate(() => window.openCollection("Greetings")); await w.waitForTimeout(600)
+    await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(900)
+    const geo = () => w.evaluate(() => { const pane = document.getElementById("ld-pane"); const r = pane.getBoundingClientRect(); const rows = document.querySelector(".ld-rows").getBoundingClientRect(); const cur = document.querySelector(".ld-row[aria-current=true]"); return { hidden: pane.hidden, vis: getComputedStyle(pane).visibility, gap: Math.round(r.left - rows.right), rowsRight: Math.round(rows.right), marked: !!cur && getComputedStyle(cur).backgroundColor !== getComputedStyle(document.querySelectorAll(".ld-row")[1]).backgroundColor } })
+    const open1 = await geo()
+    await w.mouse.click(500, 860); await w.waitForTimeout(700)
+    const shut = await geo()
+    await w.locator(".ld-row").nth(2).click(); await w.waitForTimeout(700)
+    const open2 = await geo()
+    check("sheet: the list stops short of the open card; a click outside slides it away and unmarks the row; a row brings it back", !open1.hidden && open1.gap === 12 && open1.marked && shut.hidden && shut.vis === "hidden" && shut.rowsRight > open1.rowsRight + 300 && !shut.marked && !open2.hidden && open2.marked, JSON.stringify({ open1, shut, open2 }))
+    await w.evaluate(() => window.toggleSettingsModal()); await w.waitForTimeout(600)
+    const sp = await w.evaluate(() => ({ modal: document.getElementById("settings-modal").matches(":modal"), left: Math.round(document.getElementById("settings-modal").getBoundingClientRect().left), cur: document.querySelector('#side-nav [aria-current="page"] .side-label')?.textContent }))
+    await w.click('#side-nav [data-side-open="Numbers"]'); await w.waitForTimeout(900)
+    const left = await w.evaluate(() => ({ open: document.getElementById("settings-modal").open, title: document.querySelector(".bar .ch-title")?.textContent }))
+    await ctx.close()
+    check("settings: a page beside the sidebar, marked there, left by it", !sp.modal && sp.left === 248 && sp.cur === "Settings" && !left.open && left.title === "Numbers", JSON.stringify({ sp, left }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

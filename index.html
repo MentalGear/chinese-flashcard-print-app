@@ -1846,7 +1846,10 @@ dialog.overlay::backdrop { background: transparent; }
 .study-keys > span { grid-area: 1 / 1; transition: opacity .2s ease, visibility 0s; }
 .study-page:not(.is-quiz) .sk-quiz, .is-quiz .sk-cards { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
 @media (prefers-reduced-motion: reduce) { .study-keys > span { transition: none !important; } }
-@media (pointer: coarse) { .study-keys { display: none; } }
+/* The quiz's keys show on a keyboard device until the first answer, then fade
+   out. Touch devices have no keys to press, so they never show it. */
+.is-quiz.keys-done .sk-quiz { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+@media (pointer: coarse), (hover: none) { .study-keys { display: none; } }
 .is-finished .study-actions, .is-finished .study-keys, .is-empty .study-progress { visibility: hidden; }
 /* "Got it": a few sparks from the card's middle. */
 .study-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 4; pointer-events: none; }
@@ -1952,6 +1955,23 @@ dialog.overlay::backdrop { background: transparent; }
 }
 .settings-body { padding: 0 !important; overflow-y: auto; }
 #settings-backup, #settings-sync { padding: 24px 25px; }
+/* ── SETTINGS AS A PAGE ─────────────────────────
+   Wider than a phone, Settings is a page, not a window: it fills the main
+   area beside the sidebar (all of the screen without one), its header is the
+   top bar's band, its sections sit in a centred column, and Done stays at the
+   foot. Beside the sidebar it isn't modal (appearance.ts): the sidebar still
+   works, and leaving by it drops unsaved changes as ✕ does. On a phone it was
+   already a page of its own (.dialog-sheet). */
+:root[data-vp="wide"] #settings-modal { background: var(--bg); backdrop-filter: none; align-items: stretch; justify-content: stretch; z-index: 260; }
+:root[data-panes] #settings-modal { inset: 0 0 0 248px; width: auto; }
+:root[data-vp="wide"] #settings-modal > .modal-settings {
+  width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none;
+  background: var(--bg); transform: none; display: flex; flex-direction: column;
+}
+:root[data-vp="wide"] #settings-modal .modal-header { flex: none; background: var(--bar-bg); border-bottom: 1px solid var(--bar-border); }
+:root[data-vp="wide"] #settings-modal .settings-header-row { height: calc(60px + env(safe-area-inset-top)); box-sizing: border-box; padding: env(safe-area-inset-top) 12px 0 24px; }
+:root[data-vp="wide"] #settings-modal .settings-body > section { max-width: 860px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+:root[data-vp="wide"] #settings-modal .modal-footer { flex: none; background: var(--bar-bg); border-top: 1px solid var(--bar-border); }
 /* The old GitHub Pages copy says where the app moved (app.ts). */
 .moved-notice { background: var(--accent); color: var(--ink); border-bottom: 1px solid var(--border); padding: 10px 20px; font-size: .92rem; }
 .moved-notice p { margin: 0 auto; max-width: 900px; }
@@ -2439,9 +2459,10 @@ dialog.overlay::backdrop { background: transparent; }
 @media (hover: hover) { .list-row:not(.list-head):hover { background: color-mix(in srgb, var(--ink) 3%, var(--card-bg)); } }
 /* The word picked beside its card (list-detail.ts): the selection's light
    wash, dark text on it. (A phone has no pane beside the list, so marks none.) */
-:root:not([data-vp="narrow"]) .list-row[aria-current="true"], :root:not([data-vp="narrow"]) .list-row[aria-current="true"]:hover { background: var(--wash); }
-:root:not([data-vp="narrow"]) .list-row[aria-current="true"] .hsk-tag { background: color-mix(in srgb, var(--ink) 10%, transparent); }
-:root:not([data-vp="narrow"]) .list-row[aria-current="true"] .mem-bar { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+:root:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"], :root:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"]:hover { background: var(--wash); }
+/* (with the card closed no row is marked: the mark says which card is open) */
+:root:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"] .hsk-tag { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+:root:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"] .mem-bar { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .list-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* A card or row: only its fields start editing (app.ts onField), so only
    they show the pointer. The whole thing does while choosing cards to
@@ -2473,8 +2494,13 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-phone-head { display: none; }
 .ld-slider {
   flex: 1; min-height: 0; container-type: size; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
-  scroll-snap-type: y proximity; display: flex; flex-direction: column; gap: 32px; margin: 0 -8px; padding: 2px 8px 24px;
-  -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 64px), transparent);
+  scroll-snap-type: y proximity; display: flex; flex-direction: column; gap: 32px; margin: 0 -8px;
+  /* faded at both ends; the padding is as tall as each fade, so at either end
+     the first or last card sits clear of it */
+  --fade-top: 24px; --fade-bottom: 48px;
+  padding: var(--fade-top) 8px var(--fade-bottom); scroll-padding-top: var(--fade-top);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, var(--ink) var(--fade-top), var(--ink) calc(100% - var(--fade-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, var(--ink) var(--fade-top), var(--ink) calc(100% - var(--fade-bottom)), transparent);
 }
 .ld-slider::-webkit-scrollbar { display: none; }
 .ld-slider:focus { outline: none; }
@@ -2499,7 +2525,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-phone-title span { font-size: .82rem; color: var(--label); font-variant-numeric: tabular-nums; }
 .ld-icon { width: 44px; height: 44px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .ld-icon:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-:root[data-vp="narrow"] .ld-slider { margin: 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+:root[data-vp="narrow"] .ld-slider { margin: 0; --fade-top: 16px; --fade-bottom: 32px; padding: var(--fade-top) 16px calc(var(--fade-bottom) + env(safe-area-inset-bottom)); }
 
 /* ── THE WORDS, THE CARD FLOATING OVER THEM (list-detail.ts) ──────────
    Any screen wider than a phone, with or without the sidebar.
@@ -2538,9 +2564,48 @@ dialog.overlay::backdrop { background: transparent; }
 /* The floating card: fixed over the page's right side, under the top bar. */
 :root[data-vp="wide"] .ld-pane {
   position: fixed; z-index: 30; top: calc(60px + env(safe-area-inset-top) + 12px); right: 12px; bottom: 12px; width: 468px; height: auto;
-  padding: 52px 24px 24px; border-radius: 14px; background: var(--accent); box-shadow: var(--el-over);
+  padding: 28px 24px 0; border-radius: 14px; background: var(--accent); box-shadow: var(--el-over);
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s;
 }
-:root[data-vp="wide"] .ld-pane[hidden] { display: none; }
+/* A drawer: closing slides it off the right edge (then hides it, so nothing
+   in it can be reached); opening slides it back. */
+:root[data-vp="wide"] .ld-pane[hidden] {
+  display: flex; visibility: hidden; transform: translateX(calc(100% + 24px));
+  transition: transform .26s cubic-bezier(.4,0,.6,1), visibility 0s linear .26s;
+}
+@media (prefers-reduced-motion: reduce) { :root[data-vp="wide"] .ld-pane, :root[data-vp="wide"] .ld-pane[hidden] { transition: visibility 0s; } }
+/* The words make room for the open card: their right edge stops 12px short
+   of it, and moves with it as it opens and closes. */
+:root[data-vp="wide"] .list-detail { --sheet-w: 468px; transition: padding-right .32s cubic-bezier(.2,.8,.2,1); }
+:root[data-vp="wide"]:not([data-panes]) .list-detail { --sheet-w: 400px; }
+:root[data-vp="wide"] .list-detail:has(> #ld-pane:not([hidden])) { padding-right: calc(var(--sheet-w) + 12px); }
+:root[data-vp="wide"] .list-detail:has(> #ld-pane[hidden]) { transition: padding-right .26s cubic-bezier(.4,0,.6,1); } /* closing: with the sheet */
+@media (prefers-reduced-motion: reduce) { :root[data-vp="wide"] .list-detail { transition: none; } }
+/* A narrower list keeps its words: with the card open, the columns narrow
+   (memory to its bar, then gone) — chosen from the open state's width, not
+   the width in flight, so they change as the sheet starts to move and morph
+   with it: every tier has the same four tracks, which interpolate. */
+.ld-head, .ld-row { transition: grid-template-columns .32s cubic-bezier(.2,.8,.2,1), gap .32s cubic-bezier(.2,.8,.2,1); }
+.ld-head { position: relative; }
+.ld-head .ld-head-end .view-btn { position: absolute; right: 12px; top: 2px; }
+.ld-mem { overflow: hidden; }
+.ld-mem > :not(.mem), .ld-head-end > .ld-sort { transition: opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) { .ld-head, .ld-row { transition: none; } }
+@media (max-width: 1363px) {
+  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px minmax(0, 1fr) 64px; gap: 12px; }
+  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) .ld-mem > :not(.mem) { opacity: 0; }
+}
+:root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px minmax(0, 1fr) 64px; gap: 12px; }
+:root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) .ld-mem > :not(.mem) { opacity: 0; }
+@media (max-width: 1223px) {
+  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 104px minmax(0, 1fr) 0px; }
+  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-mem, .ld-head-end > .ld-sort) { opacity: 0; }
+}
+@media (max-width: 907px) {
+  :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 104px minmax(0, 1fr) 0px; }
+  :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-mem, .ld-head-end > .ld-sort) { opacity: 0; }
+}
+.list-detail:has(> #ld-pane[hidden]) :is(.ld-head, .ld-row:not(.sr-row)) { transition-duration: .26s; transition-timing-function: cubic-bezier(.4,0,.6,1); }
 :root[data-vp="wide"] .ld-close {
   display: grid; place-items: center; position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
   border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer;
