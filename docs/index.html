@@ -335,8 +335,13 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-panes] .canvas { grid-column: 2; grid-row: 2; }
 :root[data-panes] .bar-secondary { display: none; }
 .side-brand { height: 60px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 20px; border: 0; border-bottom: 1px solid var(--bar-border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; }
-.side-brand:hover .side-name { text-decoration: underline; text-underline-offset: 3px; }
-.side-brand:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Hover: the same rounded fill as the sidebar's Collections heading
+   (.side-head-btn), drawn inset in the band, not the band itself. */
+.side-brand { position: relative; isolation: isolate; }
+.side-brand::before { content: ""; position: absolute; z-index: -1; inset: 10px 8px 10px 10px; border-radius: 6px; background: transparent; transition: background-color .15s ease; }
+.side-brand:hover::before { background: var(--fill-hover); }
+.side-brand:focus-visible { outline: none; }
+.side-brand:focus-visible::before { outline: 2px solid var(--focus); outline-offset: 0; }
 .side-logo { width: 30px; height: 30px; border-radius: var(--radius); background: var(--action); color: var(--on-action); display: grid; place-items: center; font-size: 17px; font-weight: 700; font-family: var(--hanzi-clean); }
 .side-name { font-family: var(--font-head); font-weight: 700; font-size: 1.06rem; }
 .side-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px 16px; }
@@ -416,6 +421,17 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .pg-goal h2 { font: 700 1.2rem var(--font-head); margin: 0; }
 .pg-today p { margin: 4px 0 0; color: var(--secondary); font-size: 1.05rem; }
 .pg-today b { color: var(--primary); }
+/* The Study plan: settings, set apart from Today's numbers above them by
+   their own heading and a recessed panel, so the choices read as settings
+   (they change what Study asks), not as filters of the page's data. */
+.pg-plan { grid-column: 1 / -1; display: grid; margin-top: 22px; padding: 18px 20px 20px; border-radius: var(--radius); background: var(--surface-sunken, var(--bg)); box-shadow: inset 0 0 0 1px var(--line-faint); }
+.pg-plan-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; }
+.pg-plan-head h2 { font: 700 1.05rem var(--font-head); }
+.pg-plan-head p { grid-column: 1; margin: 0; font-size: .88rem; color: var(--label); }
+.pg-saved { grid-column: 2; grid-row: 1; font-size: .85rem; font-weight: 600; color: var(--focus); opacity: 1; transition: opacity .4s ease; }
+.pg-saved:empty { opacity: 0; }
+@starting-style { .pg-saved { opacity: 0; } }
+.pg-plan .pg-q:first-of-type { margin-top: 14px; }
 /* each choice: its question, its answers, what the chosen one means */
 .pg-q { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-faint); }
 .pg-q h3 { margin: 0; font: 600 .95rem var(--font-body); color: var(--primary); }
@@ -424,6 +440,10 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .pg-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 720px; }
 :root[data-vp="narrow"] .pg-opts { grid-template-columns: minmax(0, 1fr); }
 .pg-opt { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card-bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.pg-opt { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
+.pg-opt > * { grid-column: 2; }
+.pg-opt::before { content: ""; grid-column: 1; grid-row: 1; align-self: center; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--border); background: var(--card-bg); transition: border-width .15s ease, border-color .15s ease; }
+.pg-opt[aria-checked="true"]::before { border: 5px solid var(--action); }
 .pg-opt b { font-size: .98rem; }
 @media (hover: hover) { .pg-opt:hover { border-color: var(--border); } }
 .pg-opt[aria-checked="true"] { border-color: var(--action); background: var(--wash); box-shadow: inset 0 0 0 1px var(--action); }
@@ -525,10 +545,25 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 :root[data-panes] body:has(#bar-search:focus-within) .sr-groups { padding-top: 68px; }
 /* the HSK levels wrap clear of the floating card */
 :root[data-panes] body:has(#ld-pane:not([hidden])) .sr-group-head { flex-wrap: wrap; row-gap: 4px; }
-.sr-group-head { display: flex; align-items: center; gap: 24px; margin: 14px 12px 0 4px; min-height: 32px; }
-.sr-group-head h2 { font: 600 .82rem var(--font-body); color: var(--label); white-space: nowrap; }
+/* Search mode, said where the eye is: a strip across the top of the list
+   with what the page is now and Done; the bar's field keeps an accent ring
+   and its key hint turns to Esc while it lasts. */
+.sr-mode { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 8px 8px 8px 16px; border-radius: var(--radius); background: var(--wash); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--action) 35%, transparent); }
+.sr-mode > svg { flex: none; color: var(--focus); }
+.sr-mode > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-mode .sr-done { min-height: 40px; padding: 0 20px; }
+@starting-style { .sr-mode { opacity: 0; translate: 0 -6px; } }
+.sr-mode { transition: opacity .2s ease, translate .2s var(--vt-ease, ease); }
+body:has(.sr-mode) #bar-search { border-color: var(--action); box-shadow: 0 0 0 2px color-mix(in srgb, var(--action) 30%, transparent); }
+body:has(.sr-mode) #bar-search .bar-search-key { font-size: 0; }
+body:has(.sr-mode) #bar-search .bar-search-key::after { content: "Esc"; font-size: .72rem; }
+/* A group of results (In this list, Add from the dictionary): a heading that
+   reads as one, over a hairline, with its own controls on the same line. */
+.sr-group-head { display: flex; align-items: center; gap: 24px; margin: 24px 4px 4px; min-height: 36px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.sr-group-head:first-child { margin-top: 8px; }
+.sr-group-head h2 { margin: 0; font: 700 1.05rem var(--font-head); color: var(--primary); white-space: nowrap; }
 .sr-groups .ld-rows { padding-top: 8px; }
-.ld-row.sr-row { grid-template-columns: 88px 128px minmax(0, 1fr) max-content; }
+.ld-row.sr-row { grid-template-columns: 88px 128px 56px minmax(0, 1fr) max-content; }
 .sr-status { justify-self: end; }
 .sr-status { display: flex; align-items: center; }
 /* On list: a status, not a button (outlined, with its tick) */
@@ -579,7 +614,7 @@ input:focus-visible + .ui-check-box { outline: 2px solid var(--focus); outline-o
    A checkbox in front of each row, a handle at its end; the ticked rows in
    the light wash; their bar at the page's foot, dark, as the Undo note. */
 :root[data-vp="wide"] .el-list { padding-bottom: 96px; }
-.ld-head.el-head, .ld-row.el-row { grid-template-columns: 24px 88px 128px minmax(0, 1fr) 140px 24px; }
+.ld-head.el-head, .ld-row.el-row { grid-template-columns: 24px 88px 128px 56px minmax(0, 1fr) 140px 24px; }
 .ld-row.el-row { padding: 6px 12px 6px 20px; cursor: pointer; }
 .ld-head.el-head { padding: 0 12px 0 20px; }
 .ld-row.el-row[aria-selected="true"], .ld-row.el-row[aria-selected="true"]:hover { background: var(--wash); } /* ticked under the pointer too (the rows' hover would win) */
@@ -612,13 +647,15 @@ input:focus-visible + .ui-check-box { outline: 2px solid var(--focus); outline-o
    meaning, on the right; memory as its bar alone. No column headers (only
    Edit list's select-all box stays). */
 :root[data-vp="narrow"] .ld-head:not(.el-head, .coll-row) { display: none; }
-:root[data-vp="narrow"] .ld-row:not(.coll-row) { grid-template-columns: 72px minmax(0, 1fr) 44px; grid-template-areas: "h p m" "h t m"; gap: 2px 12px; padding: 10px 14px; }
+:root[data-vp="narrow"] .ld-row:not(.coll-row) { grid-template-columns: 72px minmax(0, 1fr) auto 44px; grid-template-areas: "h p l m" "h t t m"; gap: 2px 12px; padding: 10px 14px; }
 :root[data-vp="narrow"] .ld-row > .ld-hanzi { grid-area: h; }
 :root[data-vp="narrow"] .ld-row > .ld-py { grid-area: p; flex-direction: row; align-items: baseline; gap: 8px; }
 :root[data-vp="narrow"] .ld-row > .ld-mean { grid-area: t; }
+:root[data-vp="narrow"] .ld-row > .ld-level { grid-area: l; }
+:root[data-vp="narrow"] .ld-row > .ld-level:not(:empty)::before { content: "HSK "; }
 :root[data-vp="narrow"] .ld-row > .ld-mem { grid-area: m; }
 :root[data-vp="narrow"] .ld-mem > :not(.mem) { display: none; }
-:root[data-vp="narrow"] .ld-row.el-row { grid-template-columns: 24px 64px minmax(0, 1fr) 24px; grid-template-areas: "c h p g" "c h t g"; padding: 8px 8px 8px 12px; }
+:root[data-vp="narrow"] .ld-row.el-row { grid-template-columns: 24px 64px minmax(0, 1fr) auto 24px; grid-template-areas: "c h p l g" "c h t t g"; padding: 8px 8px 8px 12px; }
 :root[data-vp="narrow"] .ld-row.el-row > .el-check { grid-area: c; }
 :root[data-vp="narrow"] .ld-row.el-row > :last-child { grid-area: g; }
 :root[data-vp="narrow"] .ld-row.el-row > .ld-mem { display: none; }
@@ -828,7 +865,7 @@ input:focus-visible + .ui-check-box { outline: 2px solid var(--focus); outline-o
 
 .cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, var(--card-track));
+    grid-template-columns: repeat(auto-fill, minmax(calc(300px * var(--card-scale, 1)), calc(340px * var(--card-scale, 1))));
     justify-content: center;
     gap: var(--grid-gap);
     max-width: var(--page-max);
@@ -870,21 +907,13 @@ input:focus-visible + .ui-check-box { outline: 2px solid var(--focus); outline-o
 .collection-card.dashed:hover { background: var(--fill-hover); }
 .collection-card-title { font-family: var(--font-head); font-size: 1.4rem; font-weight: var(--head-weight, 700); color: var(--primary); text-align: center; line-height: 1.25; }
 .collection-card-count { font-size: 0.95rem; color: var(--label); margin-top: 8px; font-weight: 600; }
-.card-archived-banner {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: var(--secondary);
-    color: var(--card-bg);
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    text-align: center;
-    padding: 4px 0;
-    letter-spacing: 0.15em;
-    font-weight: 700;
-    opacity: 0.8;
-}
+/* An archived collection: the same tile as on Home, quieter (its paper
+   unraised), with when it was archived and what a tap does. */
+#archived-collections-grid .collection-card { box-shadow: inset 0 0 0 1px var(--line-soft); background: color-mix(in srgb, var(--card-bg) 70%, transparent); }
+#archived-collections-grid .collection-card-title { color: var(--secondary); }
+@media (hover: hover) { #archived-collections-grid .collection-card:hover { background: var(--card-bg); box-shadow: var(--el-rest); } }
+.coll-archived { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; margin-top: 14px; font-size: .82rem; color: var(--label); }
+.coll-archived-act { flex-basis: 100%; text-align: center; font-weight: 600; color: var(--focus); }
 
 /* MODAL STYLES */
 .modal-medium { max-width: 550px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
@@ -973,7 +1002,16 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 #nc-examples-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); overflow: visible; scroll-snap-type: none; }
 :root[data-vp="narrow"] #nc-examples-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 /* the chosen example's panel, under its row, across the grid */
-#nc-examples-row > #nc-panel { grid-column: 1 / -1; }
+#nc-examples-row > #nc-panel { grid-column: 1 / -1; position: relative; }
+/* A notch on the panel's top edge under the chosen tile (--tip-x from placePanel):
+   the panel reads as that tile's, not the row's. Same fill and border as the panel. */
+#nc-examples-row > #nc-panel:not(:empty)::before {
+  content: ""; position: absolute; z-index: 1; top: -7px; left: var(--tip-x, 50%); width: 14px; height: 14px;
+  translate: -50% 0; rotate: 45deg; background: var(--card-bg);
+  border-top: 1.5px solid var(--focus); border-left: 1.5px solid var(--focus); border-top-left-radius: 3px;
+  transition: left .2s var(--vt-ease, ease);
+}
+@starting-style { #nc-examples-row > #nc-panel:not(:empty)::before { opacity: 0; } }
 #nc-examples-row > #nc-panel:empty { display: none; }
 .nc-preset { scroll-margin: 16px 0 24px; }
 #new-rows { padding-bottom: 48px; } /* room to scroll the last row's panel fully into view */
@@ -1007,7 +1045,7 @@ select.field { display: block; width: auto; flex: none; font-weight: 600; }
 .nc-step { display: grid; gap: 8px; }
 .nc-step-label { margin: 0; font-weight: 600; color: var(--ink); font-size: .95rem; }
 .nc-step-label span { font-weight: 400; color: var(--label); }
-.nc-create { width: 100%; min-height: 48px; font-size: 1rem; }
+.nc-create { justify-self: start; width: auto; min-width: 200px; max-width: 100%; min-height: 48px; padding: 0 28px; font-size: 1rem; } /* sized to its words, not the panel */
 /* My Collections: there once a name is typed; it slides open above the
    examples (and shut when the field is empty again). */
 .nc-mine { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .26s var(--vt-ease, ease), opacity .2s ease; }
@@ -1213,6 +1251,26 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 
 /* ── CARD WRAPPER ──────────────────────────────── */
 .card-wrapper { position: relative; }
+/* Edit in Cards view (edit-list.ts editCardHtml): the cards grid, each card
+   with the row's checkbox over its top-left corner; ticked, it takes the
+   accent ring a ticked row has. */
+/* Nothing moves on entering Edit: select-all sits in the page's top margin
+   (taking no room), and the Add tile keeps its place, unseen. */
+.el-cards { grid-column: 1 / -1; width: 100%; position: relative; }
+.el-cards > .ld-head.el-head { position: absolute; left: 4px; bottom: 100%; height: 22px; display: flex; align-items: center; gap: 8px; min-height: 0; padding: 0; }
+.el-cards > .ld-head.el-head > .el-check { min-height: 0; min-width: 0; height: 22px; }
+.el-keep { visibility: hidden; }
+.el-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(300px * var(--card-scale, 1)), calc(340px * var(--card-scale, 1)))); justify-content: center; align-items: start; gap: var(--grid-gap); }
+.el-cards .el-all-label { font-size: .9rem; font-weight: 600; color: var(--label); }
+.el-card { position: relative; cursor: pointer; border-radius: 14px; transition: box-shadow .15s ease; }
+.el-card > .el-check { position: absolute; z-index: 2; top: 12px; left: 12px; }
+.el-card > .card-wrapper { zoom: var(--card-scale, 1); pointer-events: none; }
+.el-card > .card-wrapper .card-speak { visibility: hidden; }
+.el-card[aria-selected="true"] { box-shadow: 0 0 0 3px var(--action); }
+@media (hover: hover) { .el-card:hover { box-shadow: 0 0 0 2px var(--border); } .el-card[aria-selected="true"]:hover { box-shadow: 0 0 0 3px var(--action); } }
+/* Cards view's Card size (View menu): the whole card, text and all, at its
+   own scale; its track above grows with it. Not inside the floating card. */
+.cards-grid > .card-wrapper { zoom: var(--card-scale, 1); }
 /* A long collection (an HSK example: 2,497 cards) lays out and paints only
    the cards near the screen; the others keep the size they last had (auto),
    so scrolling doesn't move. Not for an open editor, whose bar reaches past
@@ -1981,6 +2039,9 @@ dialog.overlay::backdrop { background: transparent; }
 }
 :root[data-vp="wide"] #settings-modal .modal-header { flex: none; background: var(--bar-bg); border-bottom: 1px solid var(--bar-border); }
 :root[data-vp="wide"] #settings-modal .settings-header-row { height: calc(60px + env(safe-area-inset-top)); box-sizing: border-box; padding: env(safe-area-inset-top) 12px 0 24px; }
+/* its ground is every page's: the page colour and its texture (the
+   dialog's white body read as another kind of place) */
+:root[data-vp="wide"] #settings-modal .settings-body { background-color: var(--bg); background-image: var(--paper-texture, none); background-attachment: fixed; }
 :root[data-vp="wide"] #settings-modal .settings-body > section { max-width: 860px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 :root[data-vp="wide"] #settings-modal .modal-footer { flex: none; background: var(--bar-bg); border-top: 1px solid var(--bar-border); }
 /* The old GitHub Pages copy says where the app moved (app.ts). */
@@ -1990,6 +2051,13 @@ dialog.overlay::backdrop { background: transparent; }
 /* ── SETTINGS: SYNC (sync-ui.ts) ──────────────── */
 #sync-panel { max-width: 640px; }
 .sync-lead { font-size: 1rem; color: var(--ink); }
+/* Off: the two roles side by side, each a box with its own heading, so it
+   is plain which device starts and which joins. */
+.sync-steps { margin: 14px 0 0; padding-left: 1.4em; display: grid; gap: 4px; color: var(--secondary); }
+.sync-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+.sync-role { display: grid; gap: 10px; align-content: start; padding: 18px 20px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card-bg); }
+.sync-role h3 { margin: 0; font: 700 1.02rem var(--font-head); color: var(--primary); }
+.sync-role .ap-note { margin: 0; }
 .sync-block { padding: 18px 0 6px; border-top: 1px solid var(--line-faint); margin-top: 14px; }
 .sync-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .sync-paste { display: flex; gap: 10px; margin-bottom: 12px; }
@@ -2090,11 +2158,56 @@ dialog.overlay::backdrop { background: transparent; }
 .voice-none ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; color: var(--secondary); }
 .voice-none ol.voice-steps { margin: 0 0 8px; padding-left: 22px; display: grid; gap: 6px; }
 .voice-none .voice-sub { color: var(--secondary); font-size: .85rem; }
+/* ── SCROLL HINTS ──────────────────────────────────────────────────────
+   Every view's scroller says when there is more above or below: a soft
+   fade of its own ground at that edge, shown only while there is more that
+   way (the floating card's slider has the same, as a mask: .ld-slider).
+   Two sticky pseudo-elements that take no room (negative margins, and the
+   flex gap where the scroller is a flex column), their opacity run by the
+   scroller's own scroll position. Without scroll-driven animations they
+   stay hidden: nothing is shown rather than a hint that can be wrong. */
+:is(.canvas, .side-scroll, .modal-body) { --sh-h: 28px; --sh-gap: 0px; --sh-bg: var(--bg); --sh-x: 0px; }
+/* each scroller's top and bottom padding, so the hints sit on its edges
+   (a sticky element stops at the padding, not the edge) */
+.canvas { --sh-pt: 0px; --sh-pb: 24px; }
+.side-scroll { --sh-gap: 4px; --sh-pt: 16px; --sh-pb: 12px; }
+.modal-body { --sh-pt: 10px; --sh-pb: 10px; }
+.settings-body { --sh-pt: 0px; --sh-pb: 0px; }
+.canvas { --sh-x: 24px; }
+.modal-body { --sh-bg: var(--card-bg); }
+:root[data-vp="wide"] #settings-modal .settings-body { --sh-bg: var(--bg); }
+:is(.canvas, .side-scroll, .modal-body)::before,
+:is(.canvas, .side-scroll, .modal-body)::after {
+  content: ""; display: block; flex: none; position: sticky; z-index: 30; height: var(--sh-h); pointer-events: none; opacity: 0;
+  margin-inline: calc(-1 * var(--sh-x)); 
+}
+:is(.canvas, .side-scroll, .modal-body)::before,
+:is(.canvas, .side-scroll, .modal-body)::after { background-color: var(--sh-bg); background-image: var(--sh-tex, none); background-attachment: fixed; } /* the ground itself, texture and all, faded by a mask */
+.canvas { --sh-tex: var(--paper-texture, none); }
+:is(.canvas, .side-scroll, .modal-body)::before { top: calc(-1 * var(--sh-pt)); margin-bottom: calc(-1 * var(--sh-h) - var(--sh-gap)); -webkit-mask-image: linear-gradient(var(--ink), transparent); mask-image: linear-gradient(var(--ink), transparent); }
+:is(.canvas, .side-scroll, .modal-body)::after { bottom: calc(-1 * var(--sh-pb)); margin-top: calc(-1 * var(--sh-h) - var(--sh-gap)); -webkit-mask-image: linear-gradient(transparent, var(--ink)); mask-image: linear-gradient(transparent, var(--ink)); }
+.side-scroll::before, .side-scroll::after { margin-inline: -16px -12px; }
+/* In the block-laid canvas a block's negative margin would collapse with
+   the first child's top margin (moving the page by it): floated, the hints
+   keep their margins to themselves, and at no height they push nothing. */
+.canvas::before, .canvas::after { float: left; width: calc(100% + 2 * var(--sh-x)); }
+.canvas::after { clear: both; }
+@supports (animation-timeline: scroll()) {
+  :is(.canvas, .side-scroll, .modal-body)::before { animation: sh-in linear both; animation-timeline: scroll(nearest block); animation-range: 0 48px; }
+  :is(.canvas, .side-scroll, .modal-body)::after { animation: sh-out linear both; animation-timeline: scroll(nearest block); animation-range: calc(100% - 48px) 100%; }
+}
+@keyframes sh-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sh-out { from { opacity: 1; } to { opacity: 0; } }
+/* The preview: a box of its own, inset to the controls' edges (25px), with
+   room round the card, not a band from edge to edge of the page. */
 .ap-stage {
   display: flex; justify-content: center; align-items: flex-start; gap: 20px;
-  padding: 14px 16px 10px; background-color: var(--bg); background-image: var(--paper-texture, none);
-  border-bottom: 1px solid var(--line-soft);
+  margin: 20px 25px 8px; padding: 28px 24px 20px; border-radius: var(--radius);
+  background-color: color-mix(in srgb, var(--ink) 4%, var(--bg)); /* a step below the page it sits on */
+  box-shadow: inset 0 0 0 1px var(--line-soft);
 }
+:root[data-vp="narrow"] .ap-stage { margin: 12px 14px 4px; padding: 18px 12px 14px; }
+.ap-stage .ap-preview { gap: 14px; }
 .ap-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; }
 .ap-frame { display: block; position: relative; overflow: hidden; border-radius: 8px; pointer-events: none; text-align: left; }
 /* The scaled card is drawn whole: clipping it to the frame cut its corners. */
@@ -2552,8 +2665,8 @@ dialog.overlay::backdrop { background: transparent; }
    right side, 12px in from the page's edges, and its top lines up with the
    first row's (12px + 52px = 16px + 36px header + 12px). Rows: word,
    pinyin over level, meaning, memory ("Fit A"). */
-:root[data-vp="wide"] body:has(.list-detail) .canvas { padding: 16px 12px 16px 24px; }
-.cards-grid:has(> .list-detail) { display: block; } /* the list spans the page at every width (not one card's track) */
+:root[data-vp="wide"] body:has(.list-detail) .canvas { --sh-pt: 16px; --sh-pb: 16px; padding: 16px 12px 16px 24px; }
+.cards-grid:has(> :is(.list-detail, .el-cards)) { display: block; } /* the list spans the page at every width (not one card's track) */
 :root[data-vp="wide"] #collection-view:has(.list-detail) { padding-top: 0; }
 :root[data-vp="wide"] #collection-view:has(.list-detail) > .add-search:not(.open) { height: 0; margin: 0; overflow: hidden; }
 /* The page's title at the bar's start, its count beside it. */
@@ -2562,7 +2675,7 @@ dialog.overlay::backdrop { background: transparent; }
 :root[data-panes] .bar-main .ch-mid { display: flex; align-items: baseline; gap: 8px; text-align: left; }
 :root[data-panes] .bar-main .ch-count { font-size: .88rem; }
 :root[data-vp="wide"] .list-detail { display: block; max-width: none; margin: 0; }
-.ld-head, .ld-row { display: grid; grid-template-columns: calc(88px * var(--list-scale, 1)) calc(128px * var(--list-scale, 1)) minmax(0, 1fr) calc(140px * var(--list-scale, 1)); gap: 16px; align-items: center; }
+.ld-head, .ld-row { display: grid; grid-template-columns: calc(88px * var(--list-scale, 1)) calc(128px * var(--list-scale, 1)) calc(56px * var(--list-scale, 1)) minmax(0, 1fr) calc(140px * var(--list-scale, 1)); gap: 16px; align-items: center; }
 .ld-head { height: 36px; padding: 0 20px; color: var(--label); }
 .ld-head-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ld-sort { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0; border: 0; background: none; font: 600 .82rem var(--font-body); color: var(--label); cursor: pointer; justify-self: start; }
@@ -2576,7 +2689,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-hanzi { font-family: var(--font-chinese); font-size: calc(1.375em * var(--ui-hanzi, 1)); font-weight: 500; color: var(--primary); white-space: nowrap; }
 .ld-py { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .ld-py > span:first-child { font-size: .94em; color: var(--tag-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ld-level { font-size: .75em; color: var(--secondary); }
+.ld-level { font-size: .88em; font-variant-numeric: tabular-nums; color: var(--secondary); white-space: nowrap; } /* its own column, under the HSK header */
 .ld-mean { font-size: .94em; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ld-mem { display: flex; align-items: center; gap: 8px; font-size: .82em; color: var(--secondary); white-space: nowrap; }
 .ld-mem .mem { flex: none; }
@@ -2644,7 +2757,7 @@ dialog.overlay::backdrop { background: transparent; }
 /* The words never squeeze past reading: below a width the list scrolls
    sideways (with the card open too), its header with it. A little padding
    keeps the rows' shadows and focus rings inside the scroller. */
-:root:not([data-vp="narrow"]) .ld-list { overflow-x: auto; overscroll-behavior-x: contain; margin: -4px; padding: 4px; }
+:root:not([data-vp="narrow"]) .ld-list { overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -4px -4px; padding: 0 4px 4px; } /* room for focus rings at the sides and foot; none at the top, where a negative margin only lined the rows up with the card by collapsing up through the page */
 :root:not([data-vp="narrow"]) .ld-list > :is(.ld-head, .ld-rows) { min-width: 560px; }
 :root:not([data-vp="narrow"]) .el-list > :is(.ld-head, .ld-rows) { min-width: 620px; }
 :root:not([data-vp="narrow"]) .el-list { overflow-x: auto; }
@@ -2655,10 +2768,10 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-mem > :not(.mem), .ld-head-end > .ld-sort { transition: opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { .ld-head, .ld-row { transition: none; } }
 @media (max-width: 1363px) {
-  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px minmax(0, 1fr) 64px; gap: 12px; }
+  :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px 44px minmax(0, 1fr) 64px; gap: 12px; }
   :root[data-panes] .list-detail:has(> #ld-pane:not([hidden])) .ld-mem > :not(.mem) { opacity: 0; }
 }
-:root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px minmax(0, 1fr) 64px; gap: 12px; }
+:root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 112px 44px minmax(0, 1fr) 64px; gap: 12px; }
 :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) .ld-mem > :not(.mem) { opacity: 0; }
 
 
@@ -2681,7 +2794,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-foot .ld-remove { margin-left: auto; }
 .ld-foot-in { flex-wrap: wrap; }
 .ld-foot-in > span { font: 600 .82rem var(--font-body); color: var(--label); margin-right: 4px; }
-:root[data-vp="wide"] body:has(#allcards-view:not([style*="none"])) .canvas { padding: 16px 12px 16px 24px; background: var(--list-ground); }
+:root[data-vp="wide"] body:has(#allcards-view:not([style*="none"])) .canvas { --sh-pt: 16px; --sh-pb: 16px; padding: 16px 12px 16px 24px; background: var(--list-ground); }
 :root[data-vp="wide"] #all-cards-grid:has(> .list-detail) { display: block; }
 .ld-foot-edit { display: inline-flex; align-items: center; gap: 6px; }
 .ld-slider .card.ui-card-combined > .ld-foot ~ * { display: none; }
@@ -2740,7 +2853,7 @@ dialog.overlay::backdrop { background: transparent; }
 .coll-list .coll-name { font-size: 1.05rem; font-weight: 600; color: var(--primary); }
 .coll-list :is(.coll-count, .coll-date) { font-size: .94rem; color: var(--secondary); font-variant-numeric: tabular-nums; }
 .coll-list > :is(.ld-head, .ld-rows) { min-width: 0 !important; }
-.coll-list .list-add { margin-top: 4px; }
+.ld-list .list-add { margin-top: 4px; } /* the add row at the end of any list */
 :is(.cards-grid, .collections-grid) > .coll-list { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
 /* a phone: the name over when it changed, the count at the end; no header */
 :root[data-vp="narrow"] :is(.ld-row, .ld-head).coll-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 14px; }
@@ -3145,30 +3258,6 @@ back already landscape */
 /* Study slides in over the whole screen: the bars go with the page under
    it instead of staying put. */
 :root:is([data-nav="study-in"], [data-nav="study-out"]) :is(.bar-main, .bar-secondary, .btn-cta, #side-nav, .toast) { view-transition-name: none; } /* Study slides over the whole page, sidebar included (named, it stayed a layer above Study) */
-/* Into a collection: its card grows into the page (one layer, coll-hero,
-   on a page-coloured ground), its name glides to the top bar's title, and
-   Home fades away under it; out, it shrinks back into its card. */
-:root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-hero),
-:root:is([data-nav="open"], [data-nav="close"])::view-transition-group(coll-title) { animation-duration: var(--vt-push); animation-timing-function: var(--vt-push-ease); }
-/* The collection's title in the top bar, named by its id rather than by
-   script: the bar redraws it just after the page changes. */
-:root:is([data-nav="open"], [data-nav="close"]) #collection-title-text { view-transition-name: coll-title; }
-::view-transition-group(coll-hero) { z-index: 50; }
-::view-transition-group(coll-title) { z-index: 102; }
-/* its ground is the page's own, texture and all (a plain colour showed as
-   a flash when the page took over, plainest in dark themes) */
-::view-transition-image-pair(coll-hero) { overflow: hidden; border-radius: 14px; background-color: var(--bg); background-image: var(--paper-texture, none); box-shadow: var(--el-raise); }
-/* ...which starts as the card's paper and ends as the page (and back): a
-   page-coloured box over the fading Home read as a blank rectangle growing */
-:root[data-nav="open"]::view-transition-image-pair(coll-hero) { animation: var(--vt-push) var(--vt-push-ease) both vt-hero-open; }
-:root[data-nav="close"]::view-transition-image-pair(coll-hero) { animation: var(--vt-push) var(--vt-push-ease) both vt-hero-close; }
-@keyframes vt-hero-open { from { background-color: var(--card-bg); } }
-@keyframes vt-hero-close { to { background-color: var(--card-bg); box-shadow: var(--el-rest); } }
-/* the two contents overlap a little, so the box is never empty between them */
-::view-transition-old(coll-hero) { animation: 140ms ease-out both vt-fade-out; }
-::view-transition-old(coll-title) { animation: 180ms ease-out both vt-fade-out; }
-::view-transition-new(coll-hero), ::view-transition-new(coll-title) { animation: 220ms 40ms ease-out both vt-fade-in; }
-::view-transition-old(coll-hero), ::view-transition-new(coll-hero) { height: 100%; object-fit: cover; object-position: top; }
 :root[data-nav="open"]::view-transition-old(root) { animation: 220ms ease-out both vt-fade-out; }
 :root[data-nav="open"]::view-transition-new(root) { animation: none; }
 :root[data-nav="close"]::view-transition-old(root) { animation: none; opacity: 0; }
@@ -3241,6 +3330,27 @@ back already landscape */
    same card can glide, fade in or fade out (and a row can open into its
    editor) in either view. */
 :root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor, .sr-row) { view-transition-name: var(--vt-name, none); }
+/* Search rows (search-page.ts rowName): one that leaves its group scales a
+   little and fades where it was; one that arrives fades in after it; one in
+   both (still found while typing) stays put, unanimated. */
+/* A collection arriving or leaving (collections.ts collectionChange): the
+   one that goes scales out where it was, one that comes fades in, the rest
+   glide (the group's own animation). */
+::view-transition-old(*.coll-vt):only-child { animation: 220ms cubic-bezier(.4,0,.6,1) both vt-row-out; }
+::view-transition-new(*.coll-vt):only-child { animation: 260ms cubic-bezier(.2,.8,.2,1) 140ms both vt-row-in; }
+::view-transition-old(*.coll-vt), ::view-transition-new(*.coll-vt) { mix-blend-mode: normal; }
+::view-transition-group(*.coll-vt) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(*.coll-vt):only-child { animation: 120ms vt-fade-out; } ::view-transition-new(*.coll-vt):only-child { animation: 120ms vt-fade-in; } }
+.sr-row { view-transition-class: sr-row; }
+::view-transition-old(*.sr-row):only-child { animation: 200ms cubic-bezier(.4,0,.6,1) both vt-row-out; }
+::view-transition-new(*.sr-row):only-child { animation: 240ms cubic-bezier(.2,.8,.2,1) 120ms both vt-row-in; }
+::view-transition-old(*.sr-row), ::view-transition-new(*.sr-row) { mix-blend-mode: normal; }
+@keyframes vt-row-out { to { opacity: 0; transform: scale(.94); } }
+@keyframes vt-row-in { from { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*.sr-row):only-child { animation: 120ms both vt-fade-out; }
+  ::view-transition-new(*.sr-row):only-child { animation: 120ms both vt-fade-in; }
+}
 /* ...unless the page's edge cuts it (transitions.ts markCut): its layer
    would be drawn whole, above the bars. */
 :root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .vt-cut { view-transition-name: none; }
@@ -3290,7 +3400,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-fncdq451.js"></script></head>
+<script type="module" crossorigin src="./index-3xq4g4th.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
@@ -3566,13 +3676,6 @@ back already landscape */
               <div class="seg-control" role="group" aria-labelledby="ap-pinyin-label">
                 <button id="pinyin-syllables" aria-pressed="false" onclick="window.setPinyinStyle('syllables')" title="A space between syllables, one per character: zǎo shang hǎo">By syllable</button>
                 <button id="pinyin-words" aria-pressed="false" onclick="window.setPinyinStyle('words')" title="As the dictionary writes it: zǎoshanghǎo">By word</button>
-              </div>
-            </div>
-            <div class="ap-group">
-              <p class="ap-label" id="ap-motion-label">Opening a collection</p>
-              <div class="seg-control" role="group" aria-labelledby="ap-motion-label">
-                <button id="motion-slide" aria-pressed="false" onclick="window.setCollectionMotion('slide')" title="Slides in from the right, as Progress and Archive do">Slide</button>
-                <button id="motion-grow" aria-pressed="false" onclick="window.setCollectionMotion('grow')" title="Grows out of its card and shrinks back into it">Grow from card</button>
               </div>
             </div>
           </div>

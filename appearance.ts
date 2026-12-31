@@ -4,7 +4,7 @@ import { askVersion } from "./update.ts"
 import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
-import { PREF_KEYS, PRINT_SIZES, appearanceBoot, collectionMotion, printSizeText, type CollectionMotion } from "./prefs.ts"
+import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
 import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { cardHtml, rerenderCurrentView, updateToggles } from "./render.ts"
@@ -48,7 +48,6 @@ interface Draft {
     voice?: string // "auto" or a voiceURI
     rate?: number
     recorded?: boolean // recorded voice where available (audio.ts)
-    motion?: CollectionMotion // how a collection opens
     pinyin?: PinyinStyle // a syllable at a time, or as words (pinyin.ts)
     accent?: string // a preset's hex, or "" for the theme's own (accent.ts)
     highlight?: number // 0–8 wash, 9 solid
@@ -65,7 +64,6 @@ const shown = {
     voice: () => draft?.voice ?? voicePref(),
     rate: () => draft?.rate ?? ratePref(),
     recorded: () => draft?.recorded ?? recordingsOn(),
-    motion: () => draft?.motion ?? collectionMotion(),
     pinyin: () => draft?.pinyin ?? pinyinStyle(),
     accent: () => (draft?.accent !== undefined ? draft.accent || null : accentPref()),
     highlight: () => draft?.highlight ?? highlightPref(),
@@ -114,8 +112,6 @@ function refreshAppearanceControls() {
     pressed("hanzi-book", shown.hanzi() === "book")
     pressed("english-list", shown.english() === "list")
     pressed("english-inline", shown.english() === "inline")
-    pressed("motion-slide", shown.motion() === "slide")
-    pressed("motion-grow", shown.motion() === "grow")
     pressed("pinyin-syllables", shown.pinyin() === "syllables")
     pressed("pinyin-words", shown.pinyin() === "words")
     updateSizeControls()
@@ -133,7 +129,6 @@ function refreshAppearanceControls() {
     if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
-    if (d.motion) localStorage.setItem(PREF_KEYS.collectionMotion, d.motion)
     if (d.accent !== undefined || d.highlight !== undefined) saveAccent(d.accent !== undefined ? d.accent || null : accentPref(), d.highlight ?? highlightPref())
     const pinyinChanged = !!d.pinyin && d.pinyin !== pinyinStyle()
     if (d.pinyin) setPinyinStyle(d.pinyin)
@@ -276,15 +271,6 @@ export function applyTexture() {
     if (inSettings()) return changeDraft({ pinyin: s }) // shown in the preview card
     setPinyinStyle(s)
     rerenderCurrentView()
-}
-;(window as any).setCollectionMotion = (m: CollectionMotion) => {
-    // no look to preview: the draft only, saved on Done
-    if (inSettings()) {
-        draft = { ...draft, motion: m }
-        refreshAppearanceControls()
-        return
-    }
-    localStorage.setItem(PREF_KEYS.collectionMotion, m)
 }
 ;(window as any).setTexture = (t: Texture) => {
     if (inSettings()) return changeDraft({ texture: t })

@@ -252,9 +252,16 @@ const practiseOpt = ([v, title, skills]: [Practise, string, (keyof typeof SKILL)
         <b>${title}</b>
         <span class="pg-skills">${(["read", "listen", "speak"] as const).map((k) => `<span class="pg-skill${skills.includes(k) ? " is-on" : ""}" title="${SKILL[k][1]}">${SKILL[k][0]}</span>`).join("")}</span>
     </button>`
+// Said once after a change, beside the plan's heading: the choice took, and where.
+let savedNote = ""
+const said = (text: string) => {
+    savedNote = text
+    renderProgress()
+    savedNote = ""
+}
 ;(window as any).setPractiseDirs = (v: Practise) => {
     setPractise(v) // turning a direction off pauses its words; nothing is lost
-    renderProgress()
+    said(`Saved: Study now practises ${PRACTISE_OPTS.find((o) => o[0] === v)![1].toLowerCase()}.`)
     ;(window as any).renderBars?.()
 }
 function calibrationHtml(): string {
@@ -271,6 +278,8 @@ function goalHtml(): string {
     return `<section class="pg-goal" aria-label="Daily goal">
         <div class="pg-today"><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> words${g.done ? " · the day's goal is done" : ""}`}</p></div>
         <div class="wk" aria-label="This week">${weekDots()}</div>
+        <div class="pg-plan" role="group" aria-labelledby="pg-plan-h">
+        <div class="pg-plan-head"><h2 id="pg-plan-h">Study plan</h2><p>Settings for what Study asks you, saved as you choose. They don't change the numbers on this page.</p><span class="pg-saved" role="status" aria-live="polite">${savedNote}</span></div>
         <div class="pg-q">
             <h3 id="pg-practise">What do you practise?</h3>
             <div class="pg-opts" role="radiogroup" aria-labelledby="pg-practise">${PRACTISE_OPTS.map(practiseOpt).join("")}</div>
@@ -281,12 +290,13 @@ function goalHtml(): string {
             <div class="pg-q-row"><div class="seg-control pg-goals" role="radiogroup" aria-labelledby="pg-goal-q">${GOALS.map(chip).join("")}</div>
             <p class="pg-note">Reviews come first; new words fill the rest, up to ${Math.floor(now / 2)} a day.${now === g.g ? "" : ` <b>From tomorrow: ${now} a day.</b>`}</p></div>
         </div>
+        </div>
         ${calibrationHtml()}
     </section>`
 }
 ;(window as any).setGoal = (n: number) => {
     setDailyGoal(n)
-    renderProgress()
+    said(`Saved: ${n} words a day.`)
 }
 
 /** Share remembered among rated reviews in the last 30 days (null: too few to say). */

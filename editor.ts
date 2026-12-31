@@ -885,11 +885,13 @@ function showRestore(field: Element, input: HTMLElement) {
 document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing || (e.target as HTMLElement)?.id !== "collection-title-input") return
     e.preventDefault()
-    const next = document.querySelector<HTMLElement>("#my-cards-grid .is-editing .ce-text")
-    if (next) {
+    // (Edit ticks words, in both views: the next stop is the first word's box)
+    const next = document.querySelector<HTMLElement>("#my-cards-grid .is-editing .ce-text") ?? document.querySelector<HTMLElement>("#my-cards-grid [data-el-pick]")
+    if (next?.classList.contains("ce-text")) {
         next.focus()
         setCaret(next, fieldText(next).length)
-    } else (e.target as HTMLElement).blur()
+    } else if (next) next.focus()
+    else (e.target as HTMLElement).blur()
 })
 
 // The rows under a row's editor (it lies over them): seen through nothing,

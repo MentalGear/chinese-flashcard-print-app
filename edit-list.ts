@@ -7,7 +7,7 @@
 // (render.ts pageHead); Done ends it all. The words themselves are edited
 // on their cards, outside Edit list.
 import { app, getMyCards } from "./state.ts"
-import { checkBox, esc } from "./ui.ts"
+import { checkBox, esc, quoted } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { runTransition } from "./transitions.ts"
 import { renderMyCards } from "./render.ts"
@@ -18,7 +18,9 @@ import { updatePrintArea } from "./print.ts"
 
 const selected = new Set<string>()
 // Edit list at every width (not each row as an editor, as it once was below three panes)
-export const editListShown = () => app.editingCollection && app.collectionListView && app.currentView === "collection"
+// Edit is one mode in both views: ticked words and the bar for them (rows in
+// List, cards in Cards).
+export const editListShown = () => app.editingCollection && app.currentView === "collection"
 
 const GRIP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>`
 const box = (on: boolean | "mixed") => checkBox(on) // the one checkbox (ui.ts)
@@ -29,6 +31,16 @@ export function editHeadHtml(cards: any[], sortCols: string): string {
     const n = live.filter((c) => selected.has(c.id)).length
     const all: boolean | "mixed" = n === 0 ? false : n === live.length ? true : "mixed"
     return `<div class="ld-head el-head"><label class="el-check"><input type="checkbox" data-el-all aria-label="Select every word" aria-checked="${all}"${all === true ? " checked" : ""}>${box(all)}</label>${sortCols}<span></span></div>`
+}
+/** A card in Edit (Cards view): the same box as a row's, over its corner; a
+ *  click anywhere on it ticks it too. */
+export function editCardHtml(c: any, card: string): string {
+    const on = selected.has(c.id)
+    const id = esc(c.id)
+    return `<div class="el-card el-row-like" data-row="${id}" aria-selected="${on}">
+        <label class="el-check"><input type="checkbox" data-el-pick="${id}" aria-label="Select ${esc(c.simp)}"${on ? " checked" : ""}>${box(on)}</label>
+        ${card}
+    </div>`
 }
 /** A row: its checkbox, the word's columns (as the list has them), its handle. */
 export function editRowHtml(c: any, cells: string, movable: boolean): string {
@@ -84,7 +96,7 @@ function sendTo(dest: string, kind: "move" | "copy") {
     selected.clear()
     redraw()
     const n = cards.length
-    showUndo(`${kind === "move" ? "Moved" : "Copied"} ${n} ${n === 1 ? "word" : "words"} to ${dest}`, () => {
+    showUndo(`${kind === "move" ? "Moved" : "Copied"} ${n} ${n === 1 ? "word" : "words"} to ${quoted(dest)}`, () => {
         if (app.collections[from]) app.collections[from]!.cards = srcBefore
         if (app.collections[dest]) app.collections[dest]!.cards = toBefore
         src.lastModified = to.lastModified = Date.now()
@@ -106,7 +118,7 @@ function removePicked() {
     saveState()
     selected.clear()
     redraw()
-    showUndo(`Removed ${gone.length} ${gone.length === 1 ? "word" : "words"} from ${name}`, () => {
+    showUndo(`Removed ${gone.length} ${gone.length === 1 ? "word" : "words"} from ${quoted(name)}`, () => {
         const now = app.collections[name!]
         if (!now) return
         for (const c of gone) restoreOwn(app.memory, c)
@@ -197,7 +209,7 @@ export function setupEditList() {
         const dest = t.closest<HTMLElement>("[data-el-dest]")?.dataset.elDest
         if (dest) return sendTo(dest, destKind)
         // a click on a row (not its controls) ticks it
-        const row = t.closest<HTMLElement>("#my-cards-grid .el-row")
+        const row = t.closest<HTMLElement>("#my-cards-grid :is(.el-row, .el-card)")
         if (row && !t.closest("label, button, input")) {
             const id = row.dataset.row!
             if (selected.has(id)) selected.delete(id)

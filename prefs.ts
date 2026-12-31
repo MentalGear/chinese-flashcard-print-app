@@ -13,6 +13,7 @@ export const PREF_KEYS = {
     textSizes: "chinese-flashcards-sizes",
     listView: "chinese-flashcards-list-view",
     listScale: "chinese-flashcards-list-scale",
+    cardScale: "chinese-cards-card-scale", // Cards view: the size of the cards, apart from the rows' size
     texture: "chinese-flashcards-texture",
     printNotes: "chinese-flashcards-print-notes",
     tileProgress: "chinese-cards-tile-progress", // "1": progress on each collection
@@ -23,13 +24,8 @@ export const PREF_KEYS = {
     voice: "chinese-cards-voice",
     voiceRate: "chinese-cards-voice-rate",
     recorded: "chinese-cards-recorded-voice", // "off": always the device's voice
-    collectionMotion: "chinese-cards-collection-motion", // "grow": a collection grows from its card
     pinyin: "chinese-cards-pinyin", // "words": pinyin as written, not a syllable at a time (pinyin.ts)
 } as const
-/** How a collection opens: "slide" (default, as Progress and Archive do) or
- *  "grow" out of its card on the home page (app.ts collectionHero). */
-export type CollectionMotion = "slide" | "grow"
-export const collectionMotion = (): CollectionMotion => (localStorage.getItem(PREF_KEYS.collectionMotion) === "grow" ? "grow" : "slide")
 
 // Card sizes on an A4 page: the one definition used by the print layout, the
 // print menu labels and the Appearance preview.

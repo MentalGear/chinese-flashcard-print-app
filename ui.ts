@@ -104,3 +104,38 @@ export const checkBox = (on: boolean | "mixed" = false) => `<span class="ui-chec
 /** A checkbox in a menu or bar: a button with role="checkbox". */
 export const checkButton = (o: { id?: string; label: string; on: boolean; onclick: string; title?: string }) =>
     `<button type="button" role="checkbox" class="ui-check"${o.id ? ` id="${o.id}"` : ""} aria-checked="${o.on}" onclick="${o.onclick}"${o.title ? ` title="${o.title}"` : ""}>${checkBox(o.on)}<span>${o.label}</span></button>`
+
+/** A collection's name inside a sentence ("Added 你 to “Greetings”"): quoted,
+ *  so a name reads as one, whatever words it has. Every sentence naming a
+ *  collection goes through this (escape it too when it goes into HTML). */
+export const quoted = (name: string) => `“${name}”`
+
+/** Redraws `el` as `html` by changing only what differs: equal nodes stay
+ *  (no flicker, no lost focus, scroll or open state), an element with the
+ *  same tag and attributes is patched inside, anything else is replaced.
+ *  An element marked data-keep that is empty in the new markup keeps the
+ *  content it was given afterwards by script (a drawn QR code, say). */
+export function patchHtml(el: Element, html: string) {
+    const t = document.createElement("template")
+    t.innerHTML = html
+    patchKids(el, t.content)
+}
+function sameShell(a: Element, b: Element) {
+    if (a.tagName !== b.tagName || a.attributes.length !== b.attributes.length) return false
+    for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) return false
+    return true
+}
+function patchKids(into: Node, from: Node) {
+    const want = [...from.childNodes]
+    want.forEach((n, i) => {
+        const have = into.childNodes[i]
+        if (!have) return into.appendChild(n)
+        if (have.isEqualNode(n)) return
+        if (have instanceof Element && n instanceof Element && sameShell(have, n)) {
+            if (n.hasAttribute("data-keep") && !n.childNodes.length) return
+            return patchKids(have, n)
+        }
+        into.replaceChild(n, have)
+    })
+    while (into.childNodes.length > want.length) into.lastChild!.remove()
+}

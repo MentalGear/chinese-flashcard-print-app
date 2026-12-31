@@ -13,9 +13,9 @@ import { renderBars } from "./bars.ts"
 import { ensureEntriesFor, loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
-import { collectionMotion, PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
+import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
 import { isIOS, openMeanings, setupFieldClear } from "./ui.ts"
-import { PAGE_DEPTH, instantly, runTransition, type Hero, type TransitionKind } from "./transitions.ts"
+import { PAGE_DEPTH, instantly, runTransition, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
 import { mergeIncoming } from "./merge.ts"
 import { initSync, scheduleSend } from "./sync.ts"
@@ -392,9 +392,11 @@ export function setupDelegatedActions() {
             const id = at?.dataset.id ?? at?.dataset.row
             if (id) (window as any).undoDelete(id)
         },
+        // the button carries its word: any card can be heard, a dictionary
+        // word's preview as well as the collection's own
         speak: (el) => {
-            const card = getMyCards().find((c) => c.id === el.closest<HTMLElement>("[data-id]")?.dataset.id)
-            if (card) sayWord(card.simp)
+            const word = el.dataset.word || getMyCards().find((c) => c.id === el.closest<HTMLElement>("[data-id]")?.dataset.id)?.simp
+            if (word) sayWord(word)
         },
         // Choosing cards to print: a tap anywhere on the card picks it.
         "select-card": (el) => {
@@ -463,10 +465,16 @@ export function setupEventListeners() {
 
 }
 
-;(window as any).showStartView = () => {
+// Run with the home page's drawing, inside the same transition: a mode of
+// the home page (New collection) opened from another page is one change,
+// not a slide home and then a second crossfade into the mode.
+let withStart: (() => void) | null = null
+;(window as any).showStartView = (then?: () => void) => {
     app.showStruggling = false
-    if (app.currentView === "start" && app.nextView === "start") return
-    // Home is every page's parent: up, not a new page on top.
+    if (app.currentView === "start" && app.nextView === "start") return then?.()
+    withStart = then ?? null
+    // Home is every page's parent: up, not a new page on top (by Back, when
+    // it was the page before; popstate draws it, and withStart rides along).
     goUp({ view: "start" }, "#start", () => showView("start"))
 }
 ;(window as any).openCollection = (name: string) => {
@@ -518,38 +526,6 @@ async function repairCopiedCards() {
     }, 300)
 }
 
-/** A collection's card on the home page (or its row) and the page it opens
- *  to share a transition name, so one grows into the other ("open") or
- *  shrinks back into it ("close"), its name gliding between the card and
- *  the top bar's title. Null when the card isn't on the page to grow from. */
-function collectionHero(name: string, way: "open" | "close"): Hero | null {
-    const find = () => document.querySelector<HTMLElement>(`#collections-grid [data-name="${CSS.escape(name)}"]`)
-    if (way === "open" && !find()) return null
-    const canvas = document.getElementById("main-canvas")!
-    const named: HTMLElement[] = []
-    const name_ = (el: HTMLElement | null | undefined, n: string) => {
-        if (!el) return
-        el.style.viewTransitionName = n
-        named.push(el)
-    }
-    const clear = () => named.splice(0).forEach((el) => (el.style.viewTransitionName = ""))
-    const card = () => {
-        const el = find()
-        if (el && way === "close") el.scrollIntoView({ block: "nearest" })
-        name_(el, "coll-hero")
-        name_(el?.querySelector<HTMLElement>(".collection-card-title"), "coll-title")
-    }
-    const page = () => {
-        // (the top bar's title takes coll-title from index.html: the bar
-        // redraws it a moment later, and a named element replaced
-        // mid-transition ends the transition)
-        name_(canvas, "coll-hero")
-    }
-    return way === "open"
-        ? { before: card, after: () => (clear(), page()), clear }
-        : { before: page, after: () => (clear(), card()), clear }
-}
-
 export let firstViewShown = false
 export function showView(view: "start" | "collection" | "archive" | "progress" | "custom" | "allcards") {
     app.nextView = view
@@ -583,8 +559,12 @@ export function showView(view: "start" | "collection" | "archive" | "progress" |
         // one list with its floating card at a time: its ids (ld-pane, ld-slider) are the page's
         const other = document.getElementById(view === "allcards" ? "my-cards-grid" : "all-cards-grid")
         if (other) other.innerHTML = ""
-        if (view === "start") renderCollections()
-        else if (view === "archive") (window as any).renderArchivedCollections()
+        if (view === "start") {
+            renderCollections()
+            const then = withStart
+            withStart = null
+            then?.()
+        } else if (view === "archive") (window as any).renderArchivedCollections()
         else if (view === "progress") renderProgress()
         else if (view === "custom") (window as any).renderCustomStudy()
         else if (view === "allcards") (window as any).renderAllCards()
@@ -603,25 +583,15 @@ export function showView(view: "start" | "collection" | "archive" | "progress" |
         return
     }
     // The motion says where you went (index.html, VIEW TRANSITIONS): pages
-    // below Home slide in from the right and back out, a collection too
-    // unless Settings has it grow out of its card and shrink back into it;
-    // pages side by side fade through.
+    // below Home slide in from the right and back out; pages side by side
+    // fade through.
     const from = app.currentView
-    const coll = app.currentCollection // the one opened, or the one being left
-    const grow = collectionMotion() === "grow" // else it slides, as Progress and Archive do
-    const hero = !grow
-        ? null
-        : from === "start" && view === "collection" ? collectionHero(coll, "open") : from === "collection" && view === "start" ? collectionHero(coll, "close") : null
     // Beside the sidebar every page is a sibling of the others: the new one
     // crossfades over the old in place ("pane"), the sidebar still; no push
     // from the right, no fade-through to the background.
     const panes = document.documentElement.hasAttribute("data-panes")
-    const kind: TransitionKind = panes
-        ? "pane"
-        : hero
-          ? from === "start" ? "open" : "close"
-          : PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
-    runTransition(update, kind, hero ?? undefined)
+    const kind: TransitionKind = panes ? "pane" : PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
+    runTransition(update, kind)
 }
 
 ;(window as any).showProgressView = () => {

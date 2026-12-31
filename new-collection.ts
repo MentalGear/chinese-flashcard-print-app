@@ -13,7 +13,7 @@
 // those words and opens in Add (search-page.ts), to trim it or add more.
 // Cancel, Escape or Back leave.
 import { app } from "./state.ts"
-import { esc } from "./ui.ts"
+import { esc, quoted } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { renderCollections } from "./render.ts"
 import { runTransition } from "./transitions.ts"
@@ -135,7 +135,7 @@ function presetHtml(t: Example): string {
             <p class="nc-step-label" id="nc-levels-label">Words from these levels <span>(tap one to leave it out)</span></p>
             <div class="tp-chips" role="group" aria-labelledby="nc-levels-label">${toggles}</div>
         </div>` : ""}
-        <button type="button" class="btn btn-primary btn-cta nc-create" id="nc-create" data-nc="make" ${n ? "" : "disabled"}>${n ? `Create “${esc(t.title)}” with ${words(n)}` : "Choose at least one level"}</button>
+        <button type="button" class="btn btn-primary btn-cta nc-create" id="nc-create" data-nc="make" ${n ? "" : "disabled"}>${n ? `Create ${esc(quoted(t.title))}` : "Choose at least one level"}</button>
     </section>`
 }
 function draw(what: "all" | "panel" = "all") {
@@ -173,6 +173,9 @@ function placePanel() {
         last = n
     }
     if (last.nextElementSibling !== panel) last.after(panel)
+    // its notch points at the tile it belongs to, wherever that sits in the row
+    const at = tile.offsetLeft + tile.offsetWidth / 2 - panel.offsetLeft
+    panel.style.setProperty("--tip-x", `${Math.round(at)}px`)
 }
 if (typeof window !== "undefined") window.addEventListener("resize", () => preset && placePanel())
 const say = (text: string) => {
@@ -184,24 +187,11 @@ const say = (text: string) => {
 ;(window as any).createNewCollection = () => createEmpty()
 ;(window as any).newCollection = () => {
     if (app.creating) return field()?.focus()
-    // From another page: home first. Going up can be a history step, which
-    // lands later and leaves this mode, so the mode opens once home is shown.
-    // (nextView: a page change still waiting in its transition counts.)
-    const home = () => app.currentView === "start" && app.nextView === "start"
-    if (!home()) {
-        if (app.nextView !== "start") (window as any).showStartView?.()
-        const since = Date.now()
-        const enter = () => home() && !app.studying ? (window as any).newCollection()
-            : Date.now() - since < 1500 ? setTimeout(enter, 30) : console.warn("New collection: home page never showed")
-        return void setTimeout(enter, 30)
-    }
-    preset = null
-    levelsOff = new Set()
-    const f = field()
-    if (f) f.value = ""
-    // beside the sidebar: the page's own calm crossfade (transitions: "pane")
-    const kind = document.documentElement.hasAttribute("data-panes") ? "pane" : "swap"
-    runTransition(() => {
+    const enter = () => {
+        preset = null
+        levelsOff = new Set()
+        const f = field()
+        if (f) f.value = ""
         app.creating = true
         $("new-search")?.removeAttribute("inert")
         $("start-view")?.classList.add("is-creating")
@@ -209,10 +199,23 @@ const say = (text: string) => {
         if (rows) rows.hidden = false
         draw()
         renderBars()
-    }, kind)
-    // its own entry, so Back leaves it and stays on the home page
-    pushDialogEntry("new")
-    setTimeout(() => field()?.focus({ preventScroll: true }), 60)
+    }
+    // After the drawing (and any Back that brought the home page): its own
+    // entry, so Back leaves it and stays on the home page.
+    const settle = () => setTimeout(() => {
+        if (!app.creating) return
+        pushDialogEntry("new")
+        field()?.focus({ preventScroll: true })
+    }, 60)
+    // From another page: home and the mode in ONE transition (showStartView
+    // runs enter with the home page's drawing), the page's own motion.
+    if (app.currentView !== "start" || app.nextView !== "start") {
+        ;(window as any).showStartView(enter)
+        return settle()
+    }
+    // on the home page: the page's own calm crossfade (transitions: "pane")
+    runTransition(enter, document.documentElement.hasAttribute("data-panes") ? "pane" : "swap")
+    settle()
 }
 /** Leaves (Cancel, Escape, Back, or on the way to a collection). */
 export function endNewCollection(animate = true) {
@@ -286,9 +289,9 @@ async function makeFromPreset() {
     for (let i = 2; nameTaken(name) || Object.hasOwn(app.collections, name); i++) name = `${t.title} ${i}`
     app.collections[name] = { cards, lastModified: Date.now(), createdAt: Date.now() }
     saveState()
+    // lands on its words, as any collection opens (not in an empty search:
+    // that read as a blank page); the bar's field is there to add more
     open(name)
-    // in Add, once it has opened: to trim it, or add more
-    setTimeout(() => app.currentCollection === name && (window as any).startSearch?.(), 450)
 }
 
 export function setupNewCollection() {
@@ -318,7 +321,7 @@ export function setupNewCollection() {
             if (make && preset) {
                 const n = wordsOf(preset).length
                 make.disabled = !n
-                make.textContent = n ? `Create “${preset.title}” with ${words(n)}` : "Choose at least one level"
+                make.textContent = n ? `Create ${quoted(preset.title)}` : "Choose at least one level"
             }
             return
         }

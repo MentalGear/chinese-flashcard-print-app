@@ -648,17 +648,17 @@ await page.evaluate(() => window.showStartView()); await page.waitForTimeout(800
 const gone = await idb(`return !recs.flatMap((r) => r.data.cards).some((c) => c.id === ${JSON.stringify(delId)})`)
 check("delete: no question, faded with Undo, deleted on leaving", waiting.faded && !waiting.dialog && undone && gone && parseInt(waiting.count) === before - 1, JSON.stringify({ ...waiting, undone, gone }))
 
-// 35. Edit on a collection: every card and the name are editable; Save keeps all.
+// 35. Edit on a collection (Cards view): the name is editable and every card
+//     gets a box to tick, as rows do in Edit list (no editor on each card);
+//     Done keeps the new name.
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
-await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(1200)
-const editAll = await page.evaluate(() => ({ editors: document.querySelectorAll("#my-cards-grid .is-editing").length, cards: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, title: !!document.getElementById("collection-title-input") }))
+await page.evaluate(() => window.editCurrentCollection()); await page.waitForSelector("#my-cards-grid .el-card", { timeout: 10000 }).catch(() => {})
+const editAll = await page.evaluate(() => ({ editors: document.querySelectorAll("#my-cards-grid .is-editing").length, ticks: document.querySelectorAll("#my-cards-grid .el-card .el-check input").length, cards: document.querySelectorAll("#my-cards-grid .el-card").length, title: !!document.getElementById("collection-title-input") }))
 await page.fill("#collection-title-input", "Two cards edited")
-await page.fill("#my-cards-grid .is-editing .ce-note", "family")
 await clickOrSay(page, ".bar .ch-edit")
 await page.waitForTimeout(900) // Done
-const afterSave = await page.evaluate(() => ({ title: document.querySelector(".ch-title")?.textContent, hash: decodeURIComponent(location.hash), editing: document.querySelectorAll("#my-cards-grid .is-editing").length }))
-const noteSaved = await idb(`return recs.flatMap((r) => r.data.cards).some((c) => c.notes === "family")`)
-check("collection editing: all cards and the name, saved together", editAll.editors === editAll.cards && editAll.title && afterSave.title === "Two cards edited" && afterSave.hash.includes("Two cards edited") && !afterSave.editing && noteSaved, JSON.stringify({ editAll, afterSave, noteSaved }))
+const afterSave = await page.evaluate(() => ({ title: document.querySelector(".ch-title")?.textContent, hash: decodeURIComponent(location.hash), editing: document.querySelectorAll("#my-cards-grid .el-card").length }))
+check("collection editing in Cards view: the name, and a box on every card (as Edit list), saved with Done", editAll.editors === 0 && editAll.cards === 2 && editAll.ticks === 2 && editAll.title && afterSave.title === "Two cards edited" && afterSave.hash.includes("Two cards edited") && !afterSave.editing, JSON.stringify({ editAll, afterSave }))
 
 // 36. Quiz all: across collections; an answer counts for every copy of the word.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
@@ -973,7 +973,8 @@ if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(
 const filtered = await page.evaluate(() => [document.querySelectorAll(".cl-row:not(.list-head), .ld-row").length, document.querySelector("#card-count")?.textContent])
 if (hasSwitch) { await page.click("#btn-struggling"); await page.waitForTimeout(700) }
 await page.evaluate(() => window.setCollectionView("card")); await page.waitForTimeout(500)
-check("memory: strength per word in the list; Struggling shows only those", mem.includes("mem-low") && mem.includes("mem-new") && !!hasSwitch && filtered[0] === 1, JSON.stringify({ mem, filtered }))
+// (朋友 is new here unless an earlier check studied it elsewhere: memory is the word's)
+check("memory: strength per word in the list; Struggling shows only those", mem.includes("mem-low") && mem.length === 2 && !!hasSwitch && filtered[0] === 1, JSON.stringify({ mem, filtered }))
 
 // Progress: opens from home; an answer adds to the day's count (reviewlog.ts).
 const answersIn30 = async () => {
@@ -1051,18 +1052,14 @@ await page.click("#btn-new-collection"); await page.waitForTimeout(500)
 await page.fill("#col-name-input", "doctor"); await page.waitForTimeout(300)
 const rows = await page.evaluate(() => ({ create: document.querySelector(".bar #btn-save-collection")?.textContent.trim(), label: document.querySelector("#nc-cols")?.textContent, tile: !!document.querySelector('#new-rows [data-nc="create"]'), presets: [...document.querySelectorAll('#new-rows [data-nc="preset"]')].map((b) => b.dataset.topic), home: getComputedStyle(document.getElementById("collections-grid")).display }))
 await page.click('#new-rows [data-nc="preset"][data-topic="doctor"]'); await page.waitForTimeout(300)
-const all = parseInt((await page.textContent("#nc-create")).match(/\d+/)[0])
+const all = await page.evaluate(() => [...document.querySelectorAll("#new-rows .tp-chip")].filter((c) => c.getAttribute("aria-checked") === "true").reduce((n, c) => n + parseInt(c.querySelector(".tp-chip-n").textContent), 0))
 const lastChipN = parseInt(await page.locator("#new-rows .tp-chip .tp-chip-n").last().textContent())
 await page.locator("#new-rows .tp-chip").last().click(); await page.waitForTimeout(300)
-const chosen = parseInt((await page.textContent("#nc-create")).match(/\d+/)[0])
+const chosen = await page.evaluate(() => [...document.querySelectorAll("#new-rows .tp-chip")].filter((c) => c.getAttribute("aria-checked") === "true").reduce((n, c) => n + parseInt(c.querySelector(".tp-chip-n").textContent), 0))
 const toggle = await page.evaluate(() => { const t = [...document.querySelectorAll("#new-rows .tp-chip")]; const last = t.at(-1); return { role: last.getAttribute("role"), lastOff: last.getAttribute("aria-checked") === "false", othersOn: t.slice(0, -1).every((x) => x.getAttribute("aria-checked") === "true"), tickOn: getComputedStyle(t[0].querySelector(".tp-box svg")).opacity === "1", tickOff: getComputedStyle(last.querySelector(".tp-box svg")).opacity === "0", createBelow: document.getElementById("nc-create").getBoundingClientRect().top > last.getBoundingClientRect().bottom } })
 await page.click("#nc-create"); await page.waitForTimeout(1400)
 const made = await page.evaluate(() => ({ title: document.getElementById("collection-title-text")?.textContent, count: document.getElementById("card-count")?.textContent, adding: document.getElementById("collection-view").classList.contains("is-adding") }))
-check("new collection from a preset: filtered by name, levels, opens in Add with the words chosen", rows.create === "Add New" && rows.label === "Collections" && toggle.role === "checkbox" && toggle.lastOff && toggle.othersOn && toggle.tickOn && toggle.tickOff && toggle.createBelow && !rows.tile && rows.presets.includes("doctor") && rows.home === "none" && chosen === all - lastChipN && made.adding && made.count.startsWith(chosen + " cards"), JSON.stringify({ rows, toggle, all, lastChipN, chosen, made }))
-// Cancel in Add mode on a just-made collection keeps it as made.
-await page.click("#search-page-cancel"); await page.waitForTimeout(600)
-const keptAfterCancel = await page.evaluate(() => ({ adding: document.getElementById("collection-view").classList.contains("is-adding"), count: document.getElementById("card-count")?.textContent }))
-check("Cancel leaves Add mode and keeps the collection's cards", !keptAfterCancel.adding && keptAfterCancel.count.startsWith(chosen + " cards"), JSON.stringify(keptAfterCancel))
+check("new collection from a preset: filtered by name, levels, opens on the words chosen (not in an empty search)", rows.create === "Add New" && rows.label === "Collections" && toggle.role === "checkbox" && toggle.lastOff && toggle.othersOn && toggle.tickOn && toggle.tickOff && toggle.createBelow && !rows.tile && rows.presets.includes("doctor") && rows.home === "none" && chosen === all - lastChipN && !made.adding && (made.count ?? "").startsWith(chosen + " cards") && made.count.startsWith(chosen + " cards"), JSON.stringify({ rows, toggle, all, lastChipN, chosen, made }))
 
 // An empty one: Enter creates it; it shows first on the home page, ringed.
 await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
@@ -1487,10 +1484,12 @@ const pickCol = async () => {
     // any collection with two cards at least (earlier checks rename some)
     const colName = await page.evaluate(() => [...document.querySelectorAll(".collection-card[data-name]")].find((c) => parseInt(c.querySelector(".collection-card-count")?.textContent ?? "0") >= 2)?.dataset.name)
     await page.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, colName); await page.waitForTimeout(700)
-    await page.evaluate(() => window.editCurrentCollection())
-    await page.waitForSelector("#my-cards-grid .is-editing .ce-note", { state: "attached", timeout: 15000 }); await page.waitForTimeout(600)
-    // here: type a note on the first card
-    const firstId = await page.evaluate(() => { const ed = document.querySelector("#my-cards-grid .is-editing"); ed.querySelector(".ce-note").textContent = "edited here"; return ed.closest("[data-id]").dataset.id })
+    // here: the first card's editor (a card is edited from its own Edit), a note typed
+    const firstId = await page.evaluate(() => document.querySelector("#my-cards-grid .card-wrapper[data-id]").dataset.id)
+    await page.locator(`#my-cards-grid [data-id="${firstId}"] .card-edit-btn`).click()
+    await page.waitForSelector("#my-cards-grid .is-editing", { timeout: 15000 }); await page.waitForTimeout(600)
+    if (await page.$("#my-cards-grid .is-editing .ce-add-note")) await page.click("#my-cards-grid .is-editing .ce-add-note")
+    await page.waitForTimeout(300); await page.fill("#my-cards-grid .is-editing #ce-note", "edited here")
     // the other window: a note on the second card, saved
     const w2 = await context.newPage()
     await w2.goto(BASE); await w2.waitForSelector(".collection-card"); await w2.waitForTimeout(2500)
@@ -1500,10 +1499,13 @@ const pickCol = async () => {
     if (await w2.$(".is-editing .ce-add-note")) await w2.click(".is-editing .ce-add-note")
     await w2.waitForTimeout(300); await w2.fill("#ce-note", "from the other window"); await w2.click("#btn-save-card-edit"); await w2.waitForTimeout(1200)
     await w2.close(); await page.bringToFront()
-    // here: Done
-    await clickOrSay(page, ".bar .ch-edit"); await page.waitForTimeout(1000)
-    const text = await page.textContent("#my-cards-grid")
-    check("collection Done keeps its edits and another window's", text.includes("edited here") && text.includes("from the other window"), JSON.stringify({ here: text.includes("edited here"), other: text.includes("from the other window") }))
+    // here: Save
+    await page.click("#my-cards-grid .is-editing #btn-save-card-edit")
+    // the other window's save may land just after: it is merged when it does
+    await page.waitForFunction(() => /edited here/.test(document.getElementById("my-cards-grid").textContent) && /from the other window/.test(document.getElementById("my-cards-grid").textContent), null, { timeout: 6000 }).catch(() => {})
+    await page.waitForTimeout(800)
+    const stored = await idb(`const n = recs.flatMap((r) => r.data.cards).map((c) => c.notes); return { here: n.includes("edited here"), other: n.includes("from the other window") }`)
+    check("a card's Save keeps its edit and another window's (merged card by card, as stored)", stored.here && stored.other, JSON.stringify(stored))
 }
 // A delete waiting in a collection that is renamed still happens; a
 // duplicate's cards are its own (new ids).
@@ -1521,20 +1523,6 @@ const pickCol = async () => {
     await page.evaluate(() => window.openCollection("Renamed with a delete waiting")); await page.waitForTimeout(700)
     const after = await page.evaluate((gone) => ({ n: document.querySelectorAll("#my-cards-grid .card-wrapper[data-id]").length, still: !!document.querySelector(`#my-cards-grid [data-id="${gone}"]`) }), gone)
     check("a waiting delete survives renaming its collection", after.n === before - 1 && !after.still, JSON.stringify({ before, after }))
-}
-// Collection Edit: a note typed on one card leaves the other cards' buttons
-// as they were (the page's editing flag once matched a rule about one
-// editor's note, and hid + Note on every card).
-{
-    const col = await pickCol()
-    await page.evaluate((n) => { window.openCollection(n); window.setCollectionView("card") }, col); await page.waitForTimeout(700)
-    await page.evaluate(() => window.editCurrentCollection()); await page.waitForTimeout(900)
-    const notesBefore = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-add-note")].filter((b) => getComputedStyle(b).display !== "none").length)
-    await page.locator("#my-cards-grid .is-editing .ce-add-note").first().click(); await page.waitForTimeout(500)
-    await page.keyboard.type("a note"); await page.waitForTimeout(300)
-    const notesAfter = await page.evaluate(() => [...document.querySelectorAll("#my-cards-grid .is-editing .ce-add-note")].filter((b) => getComputedStyle(b).display !== "none").length)
-    await page.evaluate(() => window.finishCollectionEditing(false)); await page.waitForTimeout(700)
-    check("collection Edit: a note typed on one card hides + Note on that card only", notesBefore >= 2 && notesAfter === notesBefore - 1, JSON.stringify({ notesBefore, notesAfter }))
 }
 // A quiz left while it gets ready draws nothing over the cards.
 {
@@ -1901,9 +1889,9 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     const { p, ctx } = await r2Page()
     const badges = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid [data-id]")].map((c) => [c.dataset.id, c.querySelector(".hsk-badge")?.textContent ?? ""])))
     await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(700)
-    const tags = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid .cl-row[data-id], #my-cards-grid .ld-row[data-row]")].map((c) => [c.dataset.id || c.dataset.row, (c.querySelector(".hsk-tag, .ld-level")?.textContent ?? "").replace("No level", "")])))
+    const tags = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#my-cards-grid .cl-row[data-id], #my-cards-grid .ld-row[data-row]")].map((c) => [c.dataset.id || c.dataset.row, ((t) => /^\d/.test(t) ? `HSK ${t}` : t.replace(/No level|–/, ""))((c.querySelector(".hsk-tag, .ld-level")?.textContent ?? "").trim())])))
     await ctx.close()
-    check("HSK: the official level only, worded the same on cards and rows", badges.w2 === "HSK 1" && badges.w3 === "" && badges.w4 === "HSK 2" && tags.w2 === "HSK 1" && tags.w3 === "", JSON.stringify({ badges, tags }))
+    check("HSK: the official level only, the same on cards and in the rows' HSK column", badges.w2 === "HSK 1" && badges.w3 === "" && badges.w4 === "HSK 2" && tags.w2 === "HSK 1" && tags.w3 === "", JSON.stringify({ badges, tags }))
 }
 // 9–11. Enter in the collection's name keeps editing; home starts at the
 //       top; the search's Done keeps its width with a count.
@@ -1911,7 +1899,7 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
     const { p, ctx } = await r2Page()
     await p.evaluate(() => window.startCollectionEditing()); await p.waitForTimeout(900)
     await p.focus("#collection-title-input"); await p.keyboard.press("End"); await p.keyboard.type(" 2"); await p.keyboard.press("Enter"); await p.waitForTimeout(400)
-    const still = await p.evaluate(() => ({ editing: document.body.classList.contains("is-editing-collection"), focus: document.activeElement?.closest(".is-editing") ? "card" : document.activeElement?.id }))
+    const still = await p.evaluate(() => ({ editing: document.body.classList.contains("is-editing-collection"), focus: document.activeElement?.closest(".is-editing, .el-card, .el-row") ? "card" : document.activeElement?.id }))
     await p.evaluate(() => window.finishCollectionEditing(true)); await p.waitForTimeout(900)
     await p.evaluate(() => document.getElementById("main-canvas").scrollTo(0, 400)); await p.waitForTimeout(100)
     await p.evaluate(() => window.showStartView()); await p.waitForTimeout(700)
@@ -2216,7 +2204,7 @@ for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, t
     await ctx.close()
     check("New collection: examples only (HSK first) until a name is typed, then My Collections; a big ✕ that clears; an HSK example makes its words", !empty.mine && empty.mineGone && empty.label === "Example Collections" && empty.first === "hsk1,hsk2,hsk3,hsk4,hsk5,hsk6" && !empty.clear && typed.mine && typed.clear && cleared.value === "" && cleared.mineGone && !cleared.clear && cleared.focus === "col-name-input" && made.title === "HSK 1" && /^150 cards/.test(made.count ?? ""), JSON.stringify({ empty, typed, cleared, made }))
 }
-// The largest example, HSK 6 (2,497 words): made and open in Add in a few
+// The largest example, HSK 6 (2,497 words): made and open in a few
 // seconds, the page never frozen long (a card measured, then marked, made
 // the browser lay the page out once per card: 17 seconds).
 {
@@ -2227,11 +2215,11 @@ for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, t
     await p.click('[data-nc="preset"][data-topic="hsk6"]'); await p.waitForTimeout(300)
     await p.evaluate(() => { window.__long = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: "longtask" }) })
     const t0 = Date.now(); await p.click("#nc-create")
-    await p.waitForFunction(() => document.getElementById("collection-view")?.classList.contains("is-adding"), null, { timeout: 60000 }).catch(() => {})
+    await p.waitForFunction(() => /^2,?497 cards/.test(document.getElementById("card-count")?.textContent ?? ""), null, { timeout: 60000 }).catch(() => {})
     const took = Date.now() - t0; await p.waitForTimeout(1000)
     const r = await p.evaluate(() => ({ count: document.getElementById("card-count")?.textContent, worst: Math.max(0, ...window.__long) }))
     await ctx.close()
-    check("HSK 6 example (2,497 words): made and in Add within seconds, no long freeze", /^2,?497 cards/.test(r.count ?? "") && took < 12000 && r.worst < 2500, JSON.stringify({ took, ...r }))
+    check("HSK 6 example (2,497 words): made and open within seconds, no long freeze", /^2,?497 cards/.test(r.count ?? "") && took < 12000 && r.worst < 2500, JSON.stringify({ took, ...r }))
 }
 // A card with its "…" meanings open keeps them open as its editor opens:
 // it never shrinks by their height for a frame and grows back, and each
@@ -2313,7 +2301,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
         Document.prototype.startViewTransition = function (cb) {
             const nav = () => document.documentElement.dataset.nav
             const t = o.call(this, cb), t0 = performance.now()
-            t.ready.then(() => { window.__vt.push({ nav: nav(), hero: document.getAnimations().some((a) => a.effect?.pseudoElement === "::view-transition-group(coll-hero)") }) }, () => {})
+            t.ready.then(() => { window.__vt.push({ nav: nav() }) }, () => {})
             t.finished.then(() => { const last = window.__vt[window.__vt.length - 1]; if (last) last.ms = Math.round(performance.now() - t0) })
             return t
         }
@@ -2327,13 +2315,6 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     }
     const l1 = await len()
     const slideIn = await p.evaluate(() => window.__vt.slice(0, 2).map((v) => v.nav))
-    // Settings → Opening a collection: Grow from card
-    await p.evaluate(() => localStorage.setItem("chinese-cards-collection-motion", "grow"))
-    await p.evaluate(() => (window.__vt = []))
-    await p.click('#collections-grid [data-name="Numbers"]'); await p.waitForTimeout(800)
-    await p.click(".ch-back"); await p.waitForTimeout(800)
-    const vt = await p.evaluate(() => window.__vt.slice(0, 2))
-    await p.evaluate(() => localStorage.removeItem("chinese-cards-collection-motion"))
     await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(800)
     await p.goBack(); await p.waitForTimeout(800)
     const home = await p.evaluate(() => getComputedStyle(document.getElementById("start-view")).display !== "none")
@@ -2344,7 +2325,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const linked = await p.evaluate(() => [location.hash, history.length])
     await ctx.close()
     check("navigation: the way back goes up; in and out three times adds nothing to the history; system Back from Progress lands Home; a linked collection goes up in place", l1 === l0 + 1 && home && linked[0] === "#start" && linked[1] === l2, JSON.stringify({ l0, l1, home, l2, linked }))
-    check("navigation: a collection slides in and out by default, as Progress does; set to grow, it grows from its card and shrinks back into it", slideIn.join() === "forward,back" && vt[0]?.nav === "open" && vt[0].hero && vt[0].ms > 300 && vt[1]?.nav === "close" && vt[1].hero && vt[1].ms > 300 && slid.join() === "forward,back", JSON.stringify({ slideIn, vt, slid }))
+    check("navigation: a collection slides in and out, as Progress does", slideIn.join() === "forward,back" && slid.join() === "forward,back", JSON.stringify({ slideIn, slid }))
 }
 // Deleting a card keeps what you made of it with the word: its note comes
 // back when the word is added again. A card whose meanings differ from the
@@ -2449,7 +2430,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await q.keyboard.press("Escape"); await q.waitForTimeout(700)
     const ended = await q.evaluate(() => ({ searching: !!document.querySelector(".sr-groups"), field: document.getElementById("bar-search-input").value }))
     await ctx2.close()
-    check("three panes: search in the bar; In this list, then the dictionary; + Add at once, with Undo; Escape ends it", found.focused === "bar-search-input" && found.heads.join() === "In this list,Add from the dictionary" && found.onList >= 1 && found.adds > 3 && found.preview && added.count !== found.count && added.onList === found.onList + 1 && /Added .+ to Greetings/.test(added.toast ?? "") && undone === found.count && !ended.searching && ended.field === "", JSON.stringify({ found, added, undone, ended }))
+    check("three panes: search in the bar; In this list, then the dictionary; + Add at once, with Undo; Escape ends it", found.focused === "bar-search-input" && found.heads.join() === "In this list,Add from the dictionary" && found.onList >= 1 && found.adds > 3 && found.preview && added.count !== found.count && added.onList === found.onList + 1 && /Added .+ to “Greetings”/.test(added.toast ?? "") && undone === found.count && !ended.searching && ended.field === "", JSON.stringify({ found, added, undone, ended }))
     // Edit list: ticks, the selection bar, Move to… with Undo; a word removed from its card: Undo over its row
     const ctx3 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
     const r = await ctx3.newPage()
@@ -2648,6 +2629,76 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     check("sidebar: Study carries the day's goal (a line and a bar), no separate note", /today|done|Nothing due/.test(study.line ?? "") && study.bar && !study.note, JSON.stringify(study))
     check("collections list: its headers sort it (Collection: A to Z)", az === az.split("|").sort((a, b) => a.localeCompare(b, "zh")).join("|") && az !== "" , JSON.stringify({ before, az }))
     check("a menu's button closes its open menu (not closes and reopens it)", shut, String(shut))
+}
+
+// Round of 31 Dec: HSK as its own column; the add row ends every list;
+// search says it is on and how to leave; Edit is one mode in both views;
+// each view's size apart; one transition into New collection; the example's
+// notch; the Archive's tile; Settings on the page ground; Sync's two roles
+// and its confirmation; the Study plan as settings; scroll hints.
+{
+    const { p, ctx } = await designPage({ width: 1440, height: 900, list: true })
+    p.on("pageerror", (e) => errors.push("dec31: " + String(e)))
+    await p.goto(BASE); await p.waitForTimeout(1200)
+    let vts = 0
+    await p.evaluate(() => { const o = document.startViewTransition?.bind(document); if (o) document.startViewTransition = (...a) => { window.__vtn = (window.__vtn || 0) + 1; return o(...a) } })
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    const list = await p.evaluate(() => ({
+        head: [...document.querySelectorAll("#my-cards-grid .ld-head .ld-sort")].map((b) => b.textContent.trim()).join("|"),
+        levels: [...document.querySelectorAll("#my-cards-grid .ld-row .ld-level")].map((l) => l.textContent.trim()).join(""),
+        addLast: document.querySelector("#my-cards-grid .ld-list")?.lastElementChild?.classList.contains("list-add"),
+    }))
+    // search with nothing typed: the list's own words, the mode strip, Done leaves
+    await p.evaluate(() => window.startSearch()); await p.waitForTimeout(700)
+    const srch = await p.evaluate(() => ({ strip: !!document.querySelector(".sr-mode .sr-done"), own: document.querySelectorAll(".sr-groups .sr-row").length, ring: getComputedStyle(document.getElementById("bar-search")).boxShadow !== "none" }))
+    await p.click(".sr-mode .sr-done"); await p.waitForTimeout(600)
+    const left = await p.evaluate(() => !window.app?.searching && !document.querySelector(".sr-mode"))
+    // Cards view: its own size, and Edit as ticked cards with the same bar
+    await p.evaluate(() => window.setCollectionView("card")); await p.waitForTimeout(600)
+    await p.evaluate(() => window.setViewScale("80")); await p.waitForTimeout(200)
+    const scales = await p.evaluate(() => ({ card: getComputedStyle(document.documentElement).getPropertyValue("--card-scale").trim(), list: getComputedStyle(document.documentElement).getPropertyValue("--list-scale").trim() }))
+    await p.evaluate(() => window.editCurrentCollection()); await p.waitForSelector(".el-card", { timeout: 8000 }).catch(() => {})
+    await p.locator(".el-card").nth(1).click(); await p.waitForTimeout(500)
+    const edit = await p.evaluate(() => ({ cards: document.querySelectorAll(".el-card").length, ticked: document.querySelectorAll('.el-card[aria-selected="true"]').length, bar: !!document.querySelector("#my-cards-grid .el-bar, #my-cards-grid [class*=selection]"), editors: document.querySelectorAll("#my-cards-grid .is-editing").length }))
+    await p.evaluate(() => window.finishCollectionEditing(false)); await p.waitForTimeout(600)
+    // New collection from a collection: one transition, the mode open on Home
+    await p.evaluate(() => (window.__vtn = 0)); await p.evaluate(() => window.newCollection()); await p.waitForTimeout(900)
+    const nc = await p.evaluate(() => ({ n: window.__vtn, creating: !!window.app?.creating || !!document.querySelector("#start-view.is-creating") }))
+    await p.locator('[data-nc="preset"][data-topic]').nth(2).click(); await p.waitForTimeout(500)
+    const notch = await p.evaluate(() => { const panel = document.getElementById("nc-panel"), tile = document.querySelector('[data-nc="preset"][aria-pressed="true"]'); const x = parseFloat(panel.style.getPropertyValue("--tip-x")); const want = tile.getBoundingClientRect().left + tile.offsetWidth / 2 - panel.getBoundingClientRect().left; return { x, want, before: getComputedStyle(panel, "::before").content, label: document.getElementById("nc-create")?.textContent.trim(), wide: document.getElementById("nc-create").offsetWidth < panel.offsetWidth * 0.6 } })
+    await p.keyboard.press("Escape"); await p.waitForTimeout(500)
+    // the Archive's tile, quiet and dated
+    await p.evaluate(() => window.setCollectionView("card"))
+    await p.evaluate(() => window.archiveCollection("Long")); await p.waitForTimeout(900)
+    await p.evaluate(() => window.showArchiveView()); await p.waitForTimeout(900)
+    const arch = await p.evaluate(() => ({ banner: !!document.querySelector(".card-archived-banner"), meta: document.querySelector("#archived-collections-grid .coll-archived")?.textContent ?? "", count: document.querySelector("#archived-collections-grid .collection-card-count")?.textContent }))
+    // Settings: the page's ground, its footer at its foot, the preview boxed
+    await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(700)
+    const set = await p.evaluate(() => { const body = document.querySelector("#settings-modal .settings-body"); const foot = document.querySelector("#settings-modal .modal-footer"); return { ground: getComputedStyle(body).backgroundColor === getComputedStyle(document.body).backgroundColor, footInside: !!foot.closest(".modal-settings"), footBelow: foot.getBoundingClientRect().top >= body.getBoundingClientRect().bottom - 1, stageRadius: getComputedStyle(document.querySelector(".ap-stage")).borderRadius !== "0px", motion: !!document.getElementById("motion-grow") } })
+    await p.click("#settings-tab-sync").catch(() => {}); await p.waitForTimeout(500)
+    const sync = await p.evaluate(() => ({ roles: [...document.querySelectorAll("#sync-panel .sync-role h3")].map((h) => h.textContent).join("|"), steps: document.querySelectorAll("#sync-panel .sync-steps li").length }))
+    await p.evaluate(() => { const b = new Uint8Array(32); crypto.getRandomValues(b); const t = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); window.syncJoinText(location.origin + location.pathname + "#pair=" + t) }); await p.waitForTimeout(500)
+    const ask = await p.evaluate(() => ({ open: document.getElementById("shared-confirm-modal")?.classList.contains("open"), text: document.getElementById("confirm-modal-desc")?.textContent ?? "", syncing: !!document.querySelector("#sync-panel .sync-state") }))
+    await p.evaluate(() => window.closeConfirmModal()); await p.waitForTimeout(300)
+    await p.evaluate(() => window.saveSettings()); await p.waitForTimeout(700)
+    // the Study plan: settings, saying it took
+    await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(800)
+    await p.evaluate(() => window.setPractiseDirs("all")); await p.waitForTimeout(300)
+    const plan = await p.evaluate(() => ({ head: document.querySelector(".pg-plan h2")?.textContent, saved: document.querySelector(".pg-saved")?.textContent ?? "", radio: getComputedStyle(document.querySelector('.pg-opt[aria-checked="true"]'), "::before").borderTopWidth }))
+    await p.evaluate(() => window.setPractiseDirs("read")); await p.waitForTimeout(200)
+    // scroll hints on the views' scrollers; the logo's hover shape
+    const hints = await p.evaluate(() => ["#main-canvas", ".side-scroll"].map((s) => { const e = document.querySelector(s); const b = getComputedStyle(e, "::before"), a = getComputedStyle(e, "::after"); return b.position === "sticky" && a.position === "sticky" && b.pointerEvents === "none" }))
+    const logo = await p.evaluate(() => getComputedStyle(document.querySelector(".side-brand"), "::before").borderTopLeftRadius === getComputedStyle(document.querySelector(".side-head-btn")).borderTopLeftRadius)
+    await ctx.close()
+    check("lists: HSK is its own sortable column; the add row ends a collection's words", list.head === "Word|Pinyin|HSK|Meaning|Memory" && /^1+$/.test(list.levels) && list.addLast, JSON.stringify(list))
+    check("search: on, it says so (strip with Done, a ring on the field) and shows the list's words before anything is typed; Done leaves", srch.strip && srch.own === 6 && srch.ring && left, JSON.stringify({ srch, left }))
+    check("Cards view: its own size apart from the rows'; Edit ticks cards (no editors) with the same bar as Edit list", scales.card === "0.8" && scales.list === "1" && edit.cards === 6 && edit.ticked === 1 && edit.editors === 0, JSON.stringify({ scales, edit }))
+    check("New collection from a collection: one transition, into the mode; the example's panel points at its tile; Create names it without a count and fits its words", nc.n === 1 && nc.creating && Math.abs(notch.x - notch.want) < 3 && notch.before !== "none" && /^Create “.+”$/.test(notch.label) && notch.wide, JSON.stringify({ nc, notch }))
+    check("Archive: the tile is quiet and dated, with what a tap does (no grey banner)", !arch.banner && /Archived/.test(arch.meta) && /Restore or delete/.test(arch.meta) && /^\d+ cards?$/.test(arch.count ?? ""), JSON.stringify(arch))
+    check("Settings: the page's ground, Done at its foot, the preview boxed, no collection-motion option", set.ground && set.footInside && set.footBelow && set.stageRadius && !set.motion, JSON.stringify(set))
+    check("Sync: the first device and the joining one are two labelled choices; joining asks first, saying what happens to this device's cards", sync.roles === "This is my first device|Another device already syncs" && sync.steps === 2 && ask.open && /combined|receives/.test(ask.text) && !ask.syncing, JSON.stringify({ sync, ask }))
+    check("Progress: the Study plan is set apart as settings, says it saved, and its choices are radios", plan.head === "Study plan" && /Saved/.test(plan.saved) && plan.radio === "5px", JSON.stringify(plan))
+    check("scroll hints on the page and the sidebar; the logo's hover is the Collections heading's shape", hints.every(Boolean) && logo, JSON.stringify({ hints, logo }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

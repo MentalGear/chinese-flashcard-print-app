@@ -16,7 +16,8 @@
 import { app } from "./state.ts"
 import { runTransition } from "./transitions.ts"
 import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
-import { esc } from "./ui.ts"
+import { esc, quoted } from "./ui.ts"
+import { removeFromBar } from "./search-page.ts"
 
 let picked: string | null = null
 const allCardsFind = (id: string) => Object.values(app.collections).flatMap((c: any) => c.cards).find((c: any) => c.id === id)
@@ -149,7 +150,7 @@ function addFooters() {
         }
         // a dictionary word, previewed while searching: Add to the collection
         if (id.startsWith("sr-"))
-            return card.insertAdjacentHTML("beforeend", `<div class="ld-foot"><button type="button" class="btn btn-primary" data-sr="add" data-key="${id.slice(3)}">+ Add to ${esc(app.currentCollection ?? "")}</button></div>`)
+            return card.insertAdjacentHTML("beforeend", `<div class="ld-foot"><button type="button" class="btn btn-primary" data-sr="add" data-key="${id.slice(3)}">+ Add to ${esc(quoted(app.currentCollection ?? ""))}</button></div>`)
         card.insertAdjacentHTML(
             "beforeend",
             `<div class="ld-foot"><button type="button" class="btn btn-secondary ld-foot-edit" data-ld="edit" data-for="${id}">${ICON_EDIT}<span>Edit word</span></button><button type="button" class="btn-link ld-remove" data-ld="remove" data-for="${id}">Remove from list</button></div>`,
@@ -173,6 +174,11 @@ function setPaneClosed(closed: boolean) {
 }
 export const cardPaneOpen = () => panes() && detailShown() && !paneClosed
 
+/** Every way of choosing a word to see (a list row, a search result) opens
+ *  the card if it was closed: the card is where a chosen word is shown. */
+export function openCard() {
+    if (panes() && paneClosed) setPaneClosed(false)
+}
 export function pickWord(id: string) {
     picked = id
     markPicked(false)
@@ -234,6 +240,8 @@ export function setupListDetail() {
         if (act === "close-pane") return setPaneClosed(true)
         if (act === "edit") return (window as any).openEditModal?.(id)
         if (act === "remove") {
+            // while searching: out at once, like adding, with Undo (search-page.ts)
+            if (app.searching && panes()) return removeFromBar(id)
             // the card closes; its row says it was removed, with Undo over it
             if (panes()) setPaneClosed(true)
             return (window as any).removeCard?.(id)

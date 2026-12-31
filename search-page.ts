@@ -8,11 +8,12 @@
 // with Add, which puts back the very card, edits and all. Done keeps it all;
 // Cancel undoes this session's adds and removes; Escape or leaving the page
 // is Done.
+import { openCard } from "./list-detail.ts"
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
 import { app, getMyCards, listShown } from "./state.ts"
-import { checkBox, esc } from "./ui.ts"
+import { checkBox, esc, quoted } from "./ui.ts"
 import { saveState } from "./persist.ts"
-import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult } from "./render.ts"
+import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult, wordCells } from "./render.ts"
 import { runTransition } from "./transitions.ts"
 import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
@@ -322,6 +323,10 @@ export function setupSearchPage() {
         if (!b || !app.searching) return
         if (b.dataset.sr === "add") addWord(b.dataset.key || "")
         else if (b.dataset.sr === "remove") removeWord(b.dataset.key || "")
+        else if (b.dataset.sr === "done") {
+            clearBarField()
+            endSearch()
+        }
     })
     // Escape ends the search (a dialog over it takes Escape first).
     document.addEventListener("keydown", (e) => {
@@ -370,19 +375,22 @@ let previewPicked = false // chosen by the person, not the first result
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f\u200b\s']/g, "").toLowerCase()
 function ownMatches(term: string): any[] {
     const q = norm(term)
-    if (!q) return []
+    // nothing typed yet: the whole list, so searching never starts on a blank page
+    if (!q) return getMyCards().filter(inUse)
     return getMyCards().filter((c: any) => inUse(c) && (c.simp.includes(term.trim()) || norm(readable(c.customPinyin || c.pinyin || "")).includes(q) || cardFace(c).face.some((m) => m.toLowerCase().includes(term.trim().toLowerCase()))))
 }
-// Each row is named after its word (characters and pinyin), the same in the
-// dictionary's group and in "In this list", so in a transition a word just
-// added glides up into the list and a word still found stays put while the
-// rest come and go. A name used twice in one drawing is dropped (a
-// transition needs them unique).
+// Each row is named after its word (characters and pinyin) and its group:
+// while typing, a word still found keeps its name and stays put; a word
+// added leaves the dictionary's group (its old name, alone: it scales out)
+// and arrives in "In this list" (a new name, alone: it fades in there), and
+// removing it does the same the other way (index.html, view-transition-class
+// sr-row). A name used twice in one drawing is dropped (a transition needs
+// them unique).
 const rowNames = new Set<string>()
-function rowName(card: any): string {
+function rowName(card: any, own: boolean): string {
     let h = 5381
     for (const ch of `${card.simp}|${readable(card.customPinyin || card.pinyin || "")}`) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0
-    const n = `srw-${h.toString(36)}`
+    const n = `${own ? "sro" : "srd"}-${h.toString(36)}`
     if (rowNames.has(n)) return ""
     rowNames.add(n)
     return ` style="--vt-name: ${n}"`
@@ -394,10 +402,8 @@ function srRow(card: any, key: string, own: boolean, entry?: Entry): string {
         ? `<span class="sr-onlist"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On list</span>`
         : `<button type="button" class="sr-add" data-sr="add" data-key="${esc(key)}" aria-label="Add ${esc(card.simp)} to ${esc(app.currentCollection ?? "")}">+ Add</button>`
     // the row's action at its end, where the eye finishes reading it
-    return `<div class="list-row ld-row sr-row" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}"${rowName(card)}>
-        <div lang="zh-Hans" class="ld-hanzi">${esc(card.simp)}</div>
-        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(card.customPinyin || card.pinyin || ""))}</span><span class="ld-level">${hskLabel(card) || "No level"}</span></div>
-        <div class="ld-mean">${esc(meanings)}</div>
+    return `<div class="list-row ld-row sr-row" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}"${rowName(card, own)}>
+        ${wordCells(card, meanings)}
         <div class="sr-status">${status}</div>
     </div>`
 }
@@ -412,7 +418,8 @@ export function searchPanesHtml(): { list: string; card: string } {
     const term = app.searchTerm.trim()
     const own = ownMatches(term)
     const ownKeys = new Set(own.map((c: any) => `id:${c.id}`))
-    let dict = ""
+    // nothing typed: say what the field is for, where results will come
+    let dict = term ? "" : note("Type a word to add", "Characters, pinyin (tones optional) or English.")
     const w = wanted()
     if (term) {
         if (results?.key !== w.key) ask()
@@ -431,7 +438,10 @@ export function searchPanesHtml(): { list: string; card: string } {
     // until one is picked: the first dictionary word (what there is to add), else the first of the list's own
     if (!previewKey || !shown.has(previewKey) || !previewPicked) previewKey = keys.find((k) => !k.startsWith("id:")) ?? keys[0] ?? null
     const head = (t: string, extra = "") => `<div class="sr-group-head"><h2>${t}</h2>${extra}</div>`
-    const list = `<div class="sr-groups">
+    // The mode says itself: what this page is now, and the one way out
+    // (Done, or Esc), at the top of what it shows.
+    const mode = `<div class="sr-mode" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><span>Finding words for <b>${esc(quoted(app.currentCollection ?? ""))}</b></span><button type="button" class="btn btn-primary sr-done" data-sr="done" title="Back to the list (Esc)">Done</button></div>`
+    const list = `${mode}<div class="sr-groups">
         ${own.length ? head("In this list") + `<div class="ld-rows">${own.map((c: any) => srRow(c, `id:${c.id}`, true)).join("")}</div>` : ""}
         ${head("Add from the dictionary", levelBoxes())}<div class="ld-rows">${dict}</div>
     </div>`
@@ -460,7 +470,7 @@ function addFromBar(key: string) {
     previewKey = `id:${card.id}`
     previewPicked = true
     runTransition(() => renderMyCards(), "cards")
-    showUndo(`Added ${card.simp} to ${name}`, () => {
+    showUndo(`Added ${card.simp} to ${quoted(name)}`, () => {
         const c = app.collections[name]
         if (!c) return
         const at = c.cards.findIndex((x: any) => x.id === card.id)
@@ -468,6 +478,30 @@ function addFromBar(key: string) {
         c.cards.splice(at, 1)
         keepOwn(app.memory, card)
         c.lastModified = Date.now()
+        saveState()
+        runTransition(() => renderMyCards(), "cards")
+    })
+}
+/** A word taken out while searching: at once, the mirror of adding (it
+ *  scales out of "In this list" and fades back into the dictionary's rows),
+ *  with Undo. */
+export function removeFromBar(id: string) {
+    const name = app.currentCollection
+    const c = name ? app.collections[name] : null
+    const at = c ? c.cards.findIndex((x: any) => x.id === id) : -1
+    if (!c || at === -1) return
+    const [card] = c.cards.splice(at, 1)
+    keepOwn(app.memory, card)
+    c.lastModified = Date.now()
+    saveState()
+    if (previewKey === `id:${id}`) previewKey = null
+    runTransition(() => renderMyCards(), "cards")
+    showUndo(`Removed ${card.simp} from ${quoted(name!)}`, () => {
+        const back = app.collections[name!]
+        if (!back || back.cards.some((x: any) => x.id === id)) return
+        restoreOwn(app.memory, card)
+        back.cards.splice(Math.min(at, back.cards.length), 0, card)
+        back.lastModified = Date.now()
         saveState()
         runTransition(() => renderMyCards(), "cards")
     })
@@ -560,10 +594,14 @@ export function setupBarSearch() {
             return addFromBar(add.dataset.key || "")
         }
         const row = t.closest<HTMLElement>("[data-sr-pick]")
-        if (row?.dataset.srPick && row.dataset.srPick !== previewKey) {
-            previewKey = row.dataset.srPick
-            previewPicked = true
-            renderMyCards()
+        if (row?.dataset.srPick) {
+            // a chosen result is shown in the card, which opens if closed
+            if (row.dataset.srPick !== previewKey) {
+                previewKey = row.dataset.srPick
+                previewPicked = true
+                renderMyCards()
+            }
+            openCard()
         }
     }, true)
     // "/" goes to the field, from anywhere but another field

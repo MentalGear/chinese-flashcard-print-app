@@ -9,7 +9,7 @@
 import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
-import { listScale, pageHead, viewSwitchHtml } from "./render.ts"
+import { pageHead, viewScale, viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT, checkButton } from "./ui.ts"
 import { addedCount, barSearch } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
@@ -320,16 +320,19 @@ export function renderBars() {
         // applied as it slides; its value is set after drawing, so the
         // markup stays the same while it moves and is never redrawn under it
         // (the hanzi style as a two-way switch here, and the list's row size)
-        const html = normal(panes && app.currentView === "collection" ? sec.end.replace(hanziToggleHtml(), hanziSegHtml()) + ROW_SIZE : "")
+        const html = normal(panes && app.currentView === "collection" ? sec.end.replace(hanziToggleHtml(), hanziSegHtml()) + sizeSlider() : "")
         if (viewMenu.innerHTML !== html) viewMenu.innerHTML = html
         const r = viewMenu.querySelector<HTMLInputElement>("#vm-rows")
-        if (r && document.activeElement !== r) r.value = String(listScale())
+        if (r && document.activeElement !== r) r.value = String(viewScale(app.collectionListView ? "list" : "card"))
     }
     if (app.printSelectionMode) updatePrintSelectionButton()
     refreshOutlookWhenDue()
 }
 
-const ROW_SIZE = `<label class="vm-size" for="vm-rows"><span>Row size</span><input type="range" id="vm-rows" min="70" max="160" step="10" oninput="window.setListScale(this.value)"></label>`
+/** One slider for the size of the view shown: rows in List, cards in Cards
+ *  (each remembered apart, render.ts viewScale). */
+const sizeSlider = () =>
+    `<label class="vm-size" for="vm-rows"><span>${app.collectionListView ? "Row size" : "Card size"}</span><input type="range" id="vm-rows" min="70" max="160" step="10" oninput="window.setViewScale(this.value)"></label>`
 /** The hanzi style as a two-way switch (the View menu): Clean | Book. */
 function hanziSegHtml(): string {
     const book = document.documentElement.style.getPropertyValue("--font-chinese").includes("book")

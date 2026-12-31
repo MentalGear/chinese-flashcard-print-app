@@ -5,14 +5,14 @@ import { cardFace } from "./meanings.ts"
 import { collectionTitleAttrs } from "./editor.ts"
 import { barSearch, searchPageHtml, searchPanesHtml } from "./search-page.ts"
 import { renderBars, viewButton } from "./bars.ts"
-import { clearSelection, editHeadHtml, editListShown, editRowHtml, markMixed, selectionBarHtml } from "./edit-list.ts"
+import { clearSelection, editCardHtml, editHeadHtml, editListShown, editRowHtml, markMixed, selectionBarHtml } from "./edit-list.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { oneCardPerWord, dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, getMyCards, listShown } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings, quoted } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -38,7 +38,7 @@ const ICON_EDIT_CARD = `<svg width="16" height="16" viewBox="0 0 24 24" fill="no
 export function cardHtml(
     c: any,
     side: "front" | "back" | "both" = "both",
-    { preview = false, result }: { preview?: boolean; result?: SearchResult } = {},
+    { preview = false, result, still = false }: { preview?: boolean; result?: SearchResult; still?: boolean } = {},
 ) {
     // A search result shows like a card but isn't one to edit or select.
     if (result) preview = true
@@ -132,20 +132,25 @@ export function cardHtml(
         // UI Single Card Combined View
         const isSelected = isCardSelectedForPrint(c.id)
         const checkboxMode = app.printSelectionMode && !preview
-        const editable = !checkboxMode && !preview
+        const editable = !checkboxMode && !preview && !still
+        // Hearing and saying a word are not editing: every card has them, a
+        // dictionary word's preview included (it showed less than a card of
+        // the collection's own). Only the Edit button needs an editable card.
+        const hearable = !checkboxMode
 
         const deleting = !preview && isPendingDelete(c.id)
-        const editing = !preview && !deleting && (c.id === app.editingCardId || app.editingCollection)
+        // still: shown as it is, to be ticked (Edit in Cards view), not edited
+        const editing = !preview && !still && !deleting && (c.id === app.editingCardId || app.editingCollection)
         return `
         <div class="card-wrapper mode-both${editing ? " is-editing-wrap" : ""}${deleting ? " is-pending-delete" : ""}${result ? ` sr-card sr-${result.state}${result.own ? " sr-own" : ""}` : ""}" ${result ? `data-sr-key="${esc(result.key)}"` : `data-id="${cardId}"`} style="${preview && !result?.own ? "" : ` --vt-name: card-${cardId}`}">
             <div class="print-checkbox-wrapper ${checkboxMode ? "show" : ""}">
                 <input type="checkbox" class="print-checkbox" ${isSelected ? "checked" : ""} data-action="toggle-print" aria-label="Select ${esc(c.simp)} for printing">
             </div>
-            ${editable ? `<button type="button" class="card-speak" ${scopeAttrs(c.simp)} data-action="speak" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
+            ${hearable ? `<button type="button" class="card-speak" ${scopeAttrs(c.simp)} data-action="speak" data-word="${esc(c.simp)}" title="Hear it" aria-label="Hear ${esc(c.simp)}">${ICON_SPEAKER}</button>` : ""}
             ${deleting ? pendingDeleteHtml(c) : ""}
             ${editing ? cardEditorHtml(c) : `<div class="card ui-card-combined paper" ${scopeAttrs(c.simp)} ${editable && !deleting ? `role="button" tabindex="0" data-action="edit-card" aria-label="Edit ${esc(c.simp)}"` : checkboxMode ? `role="button" tabindex="0" data-action="select-card" aria-pressed="${isSelected}" aria-label="Print ${esc(c.simp)}"` : ""} style="${checkboxMode ? "cursor: pointer;" : ""}">
                 ${hskLabel(c) ? `<div class="hsk-badge">${hskLabel(c)}</div>` : ""}
-                <div lang="zh-Hans" class="big-char-ui" ${editable && !deleting ? sayAttrs(c.simp) : ""} style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))"><span class="hz-ink">${esc(c.simp)}</span></div>
+                <div lang="zh-Hans" class="big-char-ui" ${hearable && !deleting ? sayAttrs(c.simp) : ""} style="font-size: calc(${fontSize} * 0.8 * var(--ui-hanzi, 1))"><span class="hz-ink">${esc(c.simp)}</span></div>
                 <div class="card-rule"></div>
                 <div class="card-field">
                     <div class="card-field-label">Pinyin</div>
@@ -189,15 +194,12 @@ export function renderCollectionGrid(
             const total = map[k]!.cards.length
             let countStr = `${total} ${total === 1 ? "card" : "cards"}`
 
-            if (isArchive) {
-                countStr = `${total} archived Cards`
-            }
 
             return `
             <div class="collection-card paper" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
-                ${isArchive ? `<div class="card-archived-banner">archived</div>` : collectionProgressHtml(map[k]!.cards)}
+                ${isArchive ? `<div class="coll-archived"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>Archived ${esc(formatChanged(map[k]!.lastModified || 0).toLowerCase())}<span class="coll-archived-act">Restore or delete</span></div>` : collectionProgressHtml(map[k]!.cards)}
             </div>
         `
         })
@@ -277,7 +279,7 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         `<button type="button" class="ld-sort" onclick="window.sortCollsBy('${k}')"${key === k ? ` aria-pressed="true"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", ascending" : ", descending") : ""}">${label}${key === k ? arrow : ""}</button>`
     const head = `<div class="ld-head coll-row">${col("name", "Collection")}${col("cards", "Cards")}${col("changed", "Last changed")}</div>`
     if (isArchive && keys.length === 0) return ARCHIVE_EMPTY
-    const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New collection</button>`
+    const add = isArchive ? "" : listAdd("New collection", "window.newCollection()")
     return `<div class="ld-list coll-list">${keys.length ? head : ""}<div class="ld-rows">${rows}</div>${add}</div>`
 }
 
@@ -320,35 +322,33 @@ function dueShort(c: any): string {
  *  Word, pinyin over its level, the meanings on one line, memory and when
  *  it is next due (the "Fit A" columns). */
 function pickCells(c: any): string {
-    const level = hskLabel(c) || "No level"
-    const meanings = cardFace(c).face.join("; ") || (c.customEnglish ?? "")
+    return wordCells(c, cardFace(c).face.join("; ") || (c.customEnglish ?? "")) +
+        `<div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span>${dueShort(c)}</span></div>`
+}
+/** A word's own columns, the same in every list (a collection, All my
+ *  cards, Edit list, search): word, pinyin, HSK level, meaning. */
+export function wordCells(c: any, meanings: string): string {
+    const level = hskLabel(c)
     return `<div lang="zh-Hans" class="ld-hanzi">${esc(c.simp)}</div>
-        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</span><span class="ld-level">${level}</span></div>
-        <div class="ld-mean">${esc(meanings)}</div>
-        <div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span>${dueShort(c)}</span></div>`
+        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</span></div>
+        <div class="ld-level"${level ? "" : ' aria-label="No level"'}>${level ? level.replace(/^HSK\s*/, "") : "–"}</div>
+        <div class="ld-mean">${esc(meanings)}</div>`
 }
 /** A word waiting to go (Remove from list): faded, outlined, Undo over its row. */
 const rowUndoHtml = (c: any) =>
-    `<div class="ld-undo" role="status"><span>Removed from ${esc(app.currentCollection ?? "")}</span><button type="button" class="ld-undo-btn" data-action="undo-delete" aria-label="Undo removing ${esc(c.simp)}">Undo</button></div>`
+    `<div class="ld-undo" role="status"><span>Removed from ${esc(quoted(app.currentCollection ?? ""))}</span><button type="button" class="ld-undo-btn" data-action="undo-delete" aria-label="Undo removing ${esc(c.simp)}">Undo</button></div>`
 function pickRowHtml(c: any): string {
     const id = esc(c.id || "")
-    const level = hskLabel(c) || "No level"
-    const meanings = cardFace(c).face.join("; ") || (c.customEnglish ?? "")
     const gone = isPendingDelete(c.id)
     if (gone) return `<div class="list-row ld-row is-pending-delete" data-row="${id}" aria-label="${esc(c.simp)}, removed" style="--vt-name: row-${id}">${pickCells(c)}${rowUndoHtml(c)}</div>`
-    return `<div class="list-row ld-row" data-row="${id}" role="button" tabindex="0" data-action="pick-word" aria-current="${c.id === pickedWord()}" aria-label="${esc(c.simp)}" style="--vt-name: row-${id}">
-        <div lang="zh-Hans" class="ld-hanzi">${esc(c.simp)}</div>
-        <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</span><span class="ld-level">${level}</span></div>
-        <div class="ld-mean">${esc(meanings)}</div>
-        <div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span>${dueShort(c)}</span></div>
-    </div>`
+    return `<div class="list-row ld-row" data-row="${id}" role="button" tabindex="0" data-action="pick-word" aria-current="${c.id === pickedWord()}" aria-label="${esc(c.simp)}" style="--vt-name: row-${id}">${pickCells(c)}</div>`
 }
-type SortKey = "added" | "word" | "pinyin" | "meaning" | "memory"
+type SortKey = "added" | "word" | "pinyin" | "level" | "meaning" | "memory"
 const SORT_PREF = "cc-list-sort"
 export function listSort(): { key: SortKey; dir: 1 | -1 } {
     try {
         const v = JSON.parse(localStorage.getItem(SORT_PREF) || "null")
-        if (v && ["added", "word", "pinyin", "meaning", "memory"].includes(v.key)) return { key: v.key, dir: v.dir === -1 ? -1 : 1 }
+        if (v && ["added", "word", "pinyin", "level", "meaning", "memory"].includes(v.key)) return { key: v.key, dir: v.dir === -1 ? -1 : 1 }
     } catch (err) { console.warn("List sort preference unreadable:", err) }
     return { key: "added", dir: 1 }
 }
@@ -368,7 +368,7 @@ function sortCards(cards: any[]): any[] {
     const { key, dir } = listSort()
     if (key === "added") return cards
     const val = (c: any): string | number =>
-        key === "word" ? c.simp : key === "pinyin" ? readable(c.customPinyin || c.pinyin || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : key === "meaning" ? (cardFace(c).face[0] ?? "").toLowerCase() : (memoryStrength(c) ?? -1)
+        key === "word" ? c.simp : key === "pinyin" ? readable(c.customPinyin || c.pinyin || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : key === "level" ? (Number(String(hskLabel(c)).match(/\d+/)?.[0]) || 99) : key === "meaning" ? (cardFace(c).face[0] ?? "").toLowerCase() : (memoryStrength(c) ?? -1)
     return [...cards].sort((a, b) => {
         const x = val(a), y = val(b)
         return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh")) * dir
@@ -379,8 +379,8 @@ function pickHeadHtml(): string {
     const arrow = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${dir === 1 ? "M12 6l7 10H5z" : "M12 18l7-10H5z"}"/></svg>`
     const col = (k: SortKey, label: string) =>
         `<button type="button" class="ld-sort" onclick="window.sortListBy('${k}')"${key === k ? ` aria-pressed="true"` : ""} aria-label="Sort by ${label.toLowerCase()}${key === k ? (dir === 1 ? ", A to Z" : ", Z to A") : ""}">${label}${key === k ? arrow : ""}</button>`
-    if (editListShown()) return editHeadHtml(getMyCards(), `${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}${col("memory", "Memory")}`)
-    return `<div class="ld-head">${col("word", "Word")}${col("pinyin", "Pinyin")}${col("meaning", "Meaning")}<span class="ld-head-end">${col("memory", "Memory")}${viewButton(true)}</span></div>`
+    if (editListShown()) return editHeadHtml(getMyCards(), `${col("word", "Word")}${col("pinyin", "Pinyin")}${col("level", "HSK")}${col("meaning", "Meaning")}${col("memory", "Memory")}`)
+    return `<div class="ld-head">${col("word", "Word")}${col("pinyin", "Pinyin")}${col("level", "HSK")}${col("meaning", "Meaning")}<span class="ld-head-end">${col("memory", "Memory")}${viewButton(true)}</span></div>`
 }
 
 /** A card's row; `spacer`: the copy under its editor, unseen and inert. */
@@ -466,14 +466,27 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
     <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
 </div>`
 export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div lang="zh-Hans" class="cl-hanzi">Hanzi</div><div lang="zh-Latn-pinyin" class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
-export const LIST_ADD = `<button type="button" class="list-add" onclick="window.openAddModal()">＋ Add cards</button>`
-// Row size for the list view (percent; scales the whole row: characters, text, padding), separate from the card text sizes.
-export function listScale(): number {
-    const v = Number(localStorage.getItem(PREF_KEYS.listScale))
+/** The dashed "add one more" row at the end of a list: one component for
+ *  every list (collections, a collection's words, the old table). */
+export const listAdd = (label: string, call: string) => `<button type="button" class="list-add" onclick="${call}">＋ ${label}</button>`
+export const LIST_ADD = listAdd("Add cards", "window.openAddModal()")
+// The size of what a collection shows, one per view and independent of each
+// other (percent): the list's rows (characters, text, padding) and the Cards
+// view's cards. Separate from the card text sizes in Settings.
+const SCALE_KEY = { list: PREF_KEYS.listScale, card: PREF_KEYS.cardScale } as const
+export function viewScale(view: "list" | "card"): number {
+    const v = Number(localStorage.getItem(SCALE_KEY[view]))
     return v >= 70 && v <= 200 ? v : 100
 }
+export const listScale = () => viewScale("list")
 export function applyListScale() {
-    document.documentElement.style.setProperty("--list-scale", String(listScale() / 100))
+    document.documentElement.style.setProperty("--list-scale", String(viewScale("list") / 100))
+    document.documentElement.style.setProperty("--card-scale", String(viewScale("card") / 100))
+}
+/** Sets the size of the view now shown (the View menu's one slider). */
+;(window as any).setViewScale = (value: string) => {
+    localStorage.setItem(SCALE_KEY[app.collectionListView ? "list" : "card"], value)
+    applyListScale()
 }
 ;(window as any).setListScale = (value: string) => {
     localStorage.setItem(PREF_KEYS.listScale, value)
@@ -668,7 +681,7 @@ function drawMyCards() {
         // a phone). No row edits in place at any width.
         if (listDetailShown()) {
             const sorted = sortCards(myCards)
-            grid.innerHTML = listDetailHtml(sorted, `${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => cardListHtml(c)).join("")}</div>`, sorted.map((c) => cardHtml(c)).join(""))
+            grid.innerHTML = listDetailHtml(sorted, `${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => cardListHtml(c)).join("")}</div>${app.showStruggling ? "" : LIST_ADD}`, sorted.map((c) => cardHtml(c)).join(""))
             afterListDetail()
             return
         }
@@ -677,6 +690,11 @@ function drawMyCards() {
             grid.innerHTML = listDetailHtml(myCards, list, myCards.map((c) => cardHtml(c)).join(""))
             afterListDetail()
         } else grid.innerHTML = list
+    } else if (editListShown()) {
+        // Edit in Cards view: the same as Edit list, the words as cards. A
+        // box on each to tick, select-all above, the same bar for the ticked.
+        grid.innerHTML = `<div class="el-cards">${editHeadHtml(myCards, `<span class="el-all-label" aria-hidden="true">Select all</span>`)}<div class="el-card-grid">${myCards.map((c) => (isPendingDelete(c.id) ? cardHtml(c) : editCardHtml(c, cardHtml(c, "both", { still: true })))).join("")}${app.showStruggling ? "" : `<div class="el-keep" aria-hidden="true" inert>${addBoxHtml}</div>`}</div></div>${selectionBarHtml()}`
+        markMixed()
     } else {
         grid.innerHTML =
             myCards.map((c) => cardHtml(c)).join("") +

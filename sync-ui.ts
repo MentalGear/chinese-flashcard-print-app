@@ -1,5 +1,6 @@
 // Settings → Sync: pairing (code, link, scan, passkey), status, relays.
-import { esc } from "./ui.ts"
+import { esc, patchHtml } from "./ui.ts"
+import { app } from "./state.ts"
 import { confirmDialog, replaceHistory } from "./dialogs.ts"
 import { newSecret, secretFromText, toBase64Url } from "./sync-crypto.ts"
 import { onSyncChange, pairingSecret, syncInfo, turnOff, turnOn, type PairMethod, type SyncInfo } from "./sync.ts"
@@ -26,26 +27,33 @@ export function renderSync(info: SyncInfo = syncInfo()) {
     const el = panel()
     if (!el || el.closest("[hidden]")) return
     if (document.getElementById("sync-video")) return // the scanner is showing
-    el.innerHTML = (info.on ? onHtml(info) : offHtml()) + (error ? `<p class="sync-error" role="alert">${esc(error)}</p>` : "")
-    if (info.on && Date.now() < codeShownUntil) drawCode()
+    // Patched, not rewritten: a relay's status changing redrew the whole
+    // tab, emptying the QR code until it was drawn again (a flicker).
+    patchHtml(el, (info.on ? onHtml(info) : offHtml()) + (error ? `<p class="sync-error" role="alert">${esc(error)}</p>` : ""))
+    if (info.on && Date.now() < codeShownUntil && !document.querySelector("#sync-pair .sync-qr")) drawCode()
 }
 
 function offHtml(): string {
     const passkey = (label: string, action: string) =>
         passkeys ? `<button class="btn btn-secondary" onclick="window.${action}()">${label}</button>` : ""
     return `
-<p class="ap-note sync-lead">Keep your cards the same on your phone, tablet and computer. There is no account: your devices are paired with each other, and changes travel encrypted through public Nostr relays, which can't read them.</p>
-<div class="sync-block">
-  <p class="ap-label">Start here</p>
-  <p class="ap-note">Then add your other devices from this one.</p>
+<p class="ap-note sync-lead">Keep your cards the same on your phone, tablet and computer. There is no account: your devices pair with each other, and changes travel encrypted through public Nostr relays, which can't read them.</p>
+<ol class="sync-steps" aria-label="How to pair two devices">
+  <li><b>On the device with your cards</b>, choose <em>Start syncing</em>. It shows a pairing code.</li>
+  <li><b>On each other device</b>, choose <em>Scan its code</em> (or paste its link).</li>
+</ol>
+<div class="sync-roles">
+<section class="sync-role" aria-labelledby="sync-first">
+  <h3 id="sync-first">This is my first device</h3>
+  <p class="ap-note">Nothing syncs yet. This device starts it, then shows the code for the others.</p>
   <div class="sync-actions">
     <button class="btn btn-primary" onclick="window.syncStart()"${busy ? " disabled" : ""}>Start syncing</button>
     ${passkey("Start with a passkey", "syncStartPasskey")}
   </div>
-</div>
-<div class="sync-block">
-  <p class="ap-label">Join a device that syncs</p>
-  <p class="ap-note">Cards on this device are kept and added to the synced ones.</p>
+</section>
+<section class="sync-role" aria-labelledby="sync-join">
+  <h3 id="sync-join">Another device already syncs</h3>
+  <p class="ap-note">${esc(localSummary())} Nothing is replaced: you are asked first.</p>
   <div class="sync-actions">
     <button class="btn btn-secondary" onclick="window.syncScan()">Scan its code</button>
     <button class="btn btn-secondary" onclick="window.syncPaste()" aria-expanded="${pasting}">Paste its link</button>
@@ -59,7 +67,20 @@ function offHtml(): string {
   </form>`
           : ""
   }
+</section>
 </div>`
+}
+
+/** What this device holds, in words: what joining would combine. */
+function localCounts() {
+    const cols = Object.values(app.collections ?? {}) as any[]
+    return { cols: cols.length, cards: cols.reduce((n, c) => n + (c.cards?.length ?? 0), 0) }
+}
+function localSummary(): string {
+    const { cols, cards } = localCounts()
+    return cards
+        ? `This device's ${cards} card${cards === 1 ? "" : "s"} in ${cols} collection${cols === 1 ? "" : "s"} get combined with the synced ones.`
+        : "This device has no cards yet: it takes the synced ones."
 }
 
 function statusLine(info: SyncInfo): { tone: string; text: string } {
@@ -85,7 +106,7 @@ function onHtml(info: SyncInfo): string {
   }.</p>
   ${
       shown
-          ? `<div class="sync-pair" id="sync-pair"></div>`
+          ? `<div class="sync-pair" id="sync-pair" data-keep></div>`
           : `<div class="sync-actions"><button class="btn btn-secondary" onclick="window.syncShowCode()">Show pairing code</button></div>`
   }
 </div>
@@ -125,6 +146,23 @@ function setError(text: string) {
     renderSync()
 }
 
+/** Every way of joining another device (scan, paste, passkey, link) asks
+ *  first, saying who sends to whom and what happens to this device's cards. */
+function askToJoin(secret: Uint8Array, method: PairMethod) {
+    const already = syncInfo().on
+    const { cards } = localCounts()
+    confirmDialog({
+        title: "Join the other device?",
+        desc:
+            (already ? "This device stops syncing with its current devices and joins the ones that made this code. " : "") +
+            (cards
+                ? `${localSummary()} Both sides keep everything; where the same card was changed on both, the later change is kept. Your other devices receive this device's cards too.`
+                : "This device receives the cards of the devices that already sync.") +
+            " Only use codes from your own devices.",
+        confirmLabel: "Join and combine",
+        onConfirm: () => join(secret, method),
+    })
+}
 async function join(secret: Uint8Array, method: PairMethod) {
     error = ""
     busy = true
@@ -157,7 +195,7 @@ async function join(secret: Uint8Array, method: PairMethod) {
 
 ;(window as any).syncJoinPasskey = async () => {
     try {
-        await join(await secretFromPasskey(), "passkey")
+        askToJoin(await secretFromPasskey(), "passkey")
     } catch (err) {
         setError(err instanceof PasskeyError ? err.message : "The passkey could not be used.")
     }
@@ -173,7 +211,7 @@ async function join(secret: Uint8Array, method: PairMethod) {
 ;(window as any).syncJoinText = (text: string) => {
     const secret = secretFromText(text)
     if (!secret) return setError("That isn't a pairing link or code. Copy the whole link from the other device.")
-    join(secret, "code")
+    askToJoin(secret, "code")
 }
 
 ;(window as any).syncShowCode = () => {
@@ -275,7 +313,7 @@ function loop(video: HTMLVideoElement, jsQR: typeof import("jsqr").default) {
             const secret = found && secretFromText(found.data)
             if (secret) {
                 stopCamera()
-                join(secret, "code")
+                askToJoin(secret, "code")
                 return
             }
         }
@@ -324,14 +362,6 @@ window.addEventListener("hashchange", () => {
 export function offerPairingFromLink(hash: string): boolean {
     const secret = secretFromText(hash)
     if (!secret) return false
-    const already = syncInfo().on
-    confirmDialog({
-        title: "Sync this device?",
-        desc:
-            (already ? "This device already syncs with other devices; it will switch to the devices that made this link. " : "") +
-            "Cards on this device are kept and added to the synced ones. Only use links from your own devices.",
-        confirmLabel: "Sync this device",
-        onConfirm: () => join(secret, "code"),
-    })
+    askToJoin(secret, "code")
     return true
 }

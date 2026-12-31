@@ -2,8 +2,48 @@ import { keepOwn, restoreOwn } from "./memory.ts"
 import { app } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { saveState } from "./persist.ts"
-import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry, replaceHistory, setConfirmAction } from "./dialogs.ts"
+import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry, replaceHistory, setConfirmAction, OVERLAY_FADE_MS } from "./dialogs.ts"
 import { renderCollections, renderMyCards } from "./render.ts"
+import { renderSidebar } from "./sidebar.ts"
+import { runTransition } from "./transitions.ts"
+
+/** Collections arriving in or leaving a list (archive, restore, delete), as
+ *  one transition: every collection's tile or row, and its sidebar row, is
+ *  named after it, so the one that goes scales out of its place, one that
+ *  comes fades in, and the rest glide to where they now are (index.html,
+ *  view-transition-class coll-vt). Waits for a closing dialog's fade. */
+const COLL_SEL = "#collections-grid [data-name], #archived-collections-grid [data-name], [data-side-open], #collections-grid :is(.collection-card.dashed, .list-add)"
+function nameCollections() {
+    const seen = new Set<string>()
+    document.querySelectorAll<HTMLElement>(COLL_SEL).forEach((el) => {
+        const key = el.dataset.name ?? el.dataset.sideOpen ?? "+new" // the New collection tile glides too
+        let h = 0
+        for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0
+        const n = `coll-${el.hasAttribute("data-side-open") ? "s" : "t"}-${(h >>> 0).toString(36)}`
+        if (seen.has(n)) return
+        seen.add(n)
+        el.style.viewTransitionName = n
+        el.style.setProperty("view-transition-class", "coll-vt")
+    })
+}
+function unnameCollections() {
+    document.querySelectorAll<HTMLElement>(COLL_SEL).forEach((el) => {
+        el.style.viewTransitionName = ""
+        el.style.removeProperty("view-transition-class")
+    })
+}
+export function collectionChange(mutate: () => void) {
+    setTimeout(() => {
+        nameCollections()
+        runTransition(() => {
+            mutate()
+            renderSidebar()
+            nameCollections()
+        }, "cards")
+        // names only for this change: cleared once it has played
+        setTimeout(unnameCollections, 700)
+    }, document.querySelector(".overlay.open, .overlay.closing") ? OVERLAY_FADE_MS + 10 : 0)
+}
 
 export let selectedCollectionName: string | null = null
 export let isRenameMode = false
@@ -216,11 +256,16 @@ export let collectionPendingDelete: { name: string; archived: boolean } | null =
             alert(`An archived collection is already called "${name}". Rename this one before archiving it.`)
             return
         }
-        app.archivedCollections[name] = app.collections[name]!
-        app.archivedCollections[name]!.lastModified = Date.now()
-        delete app.collections[name]
+        const move = () => {
+            app.archivedCollections[name] = app.collections[name]!
+            app.archivedCollections[name]!.lastModified = Date.now()
+            delete app.collections[name]
+            saveState()
+        }
+        // on Home its tile scales out; from its own page, the way home carries it
+        if (app.currentView === "start") return collectionChange(() => (move(), renderCollections()))
+        move()
         if (app.currentCollection === name) app.currentCollection = ""
-        saveState()
         ;(window as any).showStartView()
     }
 }
@@ -230,11 +275,14 @@ export let collectionPendingDelete: { name: string; archived: boolean } | null =
             alert(`A collection called "${name}" already exists. Rename it before restoring this one.`)
             return
         }
-        app.collections[name] = app.archivedCollections[name]!
-        app.collections[name]!.lastModified = Date.now()
-        delete app.archivedCollections[name]
-        saveState()
-        ;(window as any).showArchiveView()
+        // its tile leaves the Archive and its row arrives in the sidebar
+        collectionChange(() => {
+            app.collections[name] = app.archivedCollections[name]!
+            app.collections[name]!.lastModified = Date.now()
+            delete app.archivedCollections[name]
+            saveState()
+            ;(window as any).renderArchivedCollections()
+        })
     }
 }
 ;(window as any).openArchivedCollectionOptions = (name: string) => {
@@ -266,18 +314,23 @@ document
         if (pending) {
             collectionPendingDelete = null
             const map = pending.archived ? app.archivedCollections : app.collections
-            // its cards' own work stays with their words (memory.ts keepOwn)
-            for (const c of map[pending.name]?.cards ?? []) keepOwn(app.memory, c)
-            delete map[pending.name]
-
+            const drop = () => {
+                // its cards' own work stays with their words (memory.ts keepOwn)
+                for (const c of map[pending.name]?.cards ?? []) keepOwn(app.memory, c)
+                delete map[pending.name]
+                saveState()
+            }
             if (!pending.archived && app.currentCollection === pending.name) {
+                drop()
                 app.currentCollection = ""
                 ;(window as any).showStartView()
-            }
-            saveState()
-            if (app.currentView === "start") renderCollections()
-            else if (app.currentView === "archive")
-                (window as any).renderArchivedCollections()
+            } else
+                // on Home or in the Archive: its tile scales out, the rest close up
+                collectionChange(() => {
+                    drop()
+                    if (app.currentView === "start") renderCollections()
+                    else if (app.currentView === "archive") (window as any).renderArchivedCollections()
+                })
             window.closeDeleteCollectionModal()
             window.closeCollectionNameModal()
             closeOverlay("archived-collection-options-modal")
