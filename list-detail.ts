@@ -36,7 +36,17 @@ const ICON_BACK = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const ICON_EDIT = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`
 
 /** The list (rows as given) and the pane with every card, in order. */
+// Another collection or page (by the sidebar, a link or Back/Forward): an
+// open card closes, sliding out with the page change (its view-transition
+// name in index.html), rather than staying open over words it isn't about.
+let shownFor = ""
 export function listDetailHtml(cards: any[], list: string, cardsHtml: string): string {
+    const now = `${app.currentView}|${app.currentCollection ?? ""}`
+    if (shownFor && now !== shownFor && !paneClosed) {
+        paneClosed = true
+        document.documentElement.setAttribute("data-card-closed", "")
+    }
+    shownFor = now
     if (!picked || !cards.some((c) => c.id === picked)) picked = cards[0]?.id ?? null
     const at = Math.max(0, cards.findIndex((c) => c.id === picked))
     return `<div class="list-detail">
@@ -171,7 +181,8 @@ export function pickWord(id: string) {
         return
     }
     if (document.documentElement.dataset.vp === "narrow") return openPage()
-    scrollToPicked(true)
+    // a row picked: the card is simply there (no scroll through the others)
+    scrollToPicked(false)
 }
 
 // ── On a phone: the cards as a page of their own ─────────────────────────

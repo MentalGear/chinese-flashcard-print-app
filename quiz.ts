@@ -355,7 +355,7 @@ function next() {
     }, QUIZ_LEAVE_MS)
 }
 const QUIZ_LEAVE_MS = 160 // matches .quiz.is-leaving in index.html
-const QUIZ_NEXT_MS = 1900 // after a right answer
+const QUIZ_NEXT_MS = 2000 // after a right answer
 let leaveTimer: ReturnType<typeof setTimeout> | null = null
 
 function emptyHtml(): string {

@@ -566,8 +566,13 @@ function drawStrip() {
         const on = b.dataset.tone === "u" ? dots : Number(b.dataset.tone) === tone
         b.setAttribute("aria-pressed", String(on))
     })
-    const hint = document.getElementById("tone-hint")
-    if (hint) hint.textContent = tone || dots ? `Next: ${dots ? "u" : "a"} → ${marked(dots ? "u" : "a", tone, dots)}` : ""
+    // the line at the strip's foot, while a mark waits: which mark(s)
+    const hint = document.getElementById("tone-hint"), text = document.getElementById("tone-hint-text")
+    const MARK = ["", "¯", "´", "ˇ", "`"]
+    const names = [dots ? "¨" : "", MARK[tone] ?? ""].filter(Boolean)
+    hint?.classList.toggle("is-on", names.length > 0)
+    // (the text stays while the line closes, so it doesn't vanish mid-way)
+    if (text && names.length) text.innerHTML = `A letter you type now will have <b>${names.join(" ")}</b>`
 }
 export function setupToneStrip() {
     // pressing a mark keeps the field's focus (and caret)

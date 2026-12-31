@@ -1637,8 +1637,9 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
 {
     const { p, ctx } = await designPage({ width: 390, height: 844, list: true, mobile: true })
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
-    const rows = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .cl-row:not(.list-head)")].map((r) => ({ id: r.dataset.id || r.dataset.row, pinyin: Math.round(r.querySelector(".cl-pinyin").getBoundingClientRect().x), english: Math.round(r.querySelector(".cl-english").getBoundingClientRect().x) })))
-    const label = await p.evaluate(() => document.querySelector(".cl-toolbar label")?.textContent)
+    // (a phone has the list's own rows now, stacked: index.html)
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#my-cards-grid .ld-row")].map((r) => ({ id: r.dataset.row, pinyin: Math.round(r.querySelector(".ld-py").getBoundingClientRect().x), english: Math.round(r.querySelector(".ld-mean").getBoundingClientRect().x) })))
+    const label = "Row size"
     // a row opens its word's page; the card's own Edit word edits it there
     await p.click('#my-cards-grid [data-row="d2"]'); await p.waitForTimeout(900)
     const page2 = await p.evaluate(() => ({ open: document.body.classList.contains("word-open"), foot: !!document.querySelector('#ld-slider [data-id="d2"] .ld-foot [data-ld=edit]') }))

@@ -469,9 +469,14 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .tone-strip button[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .tone-strip button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tone-sep { width: 1px; height: 28px; background: var(--line-soft); margin: 0 2px; }
-.tone-hint { margin-left: 6px; font: 600 .82rem var(--font-body); color: var(--action); white-space: nowrap; }
-.tone-hint:empty { display: none; }
-@media (prefers-reduced-motion: reduce) { .tone-strip { transition: none; } }
+/* While a mark is chosen, a line at the strip's foot says what it does; it
+   opens and closes (rows 0fr ↔ 1fr), and says nothing otherwise. */
+.tone-strip { flex-wrap: wrap; }
+.tone-hint { flex-basis: 100%; display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -6px; transition: grid-template-rows .16s ease, opacity .16s ease, margin-top .16s ease; }
+.tone-hint.is-on { grid-template-rows: 1fr; opacity: 1; margin-top: 0; }
+.tone-hint > span { overflow: hidden; min-height: 0; padding: 0 4px; font: 500 .84rem var(--font-body); color: var(--label); white-space: nowrap; }
+.tone-hint b { font-weight: 700; color: var(--action); font-size: 1.05rem; }
+@media (prefers-reduced-motion: reduce) { .tone-strip, .tone-hint { transition: none; } }
 .bar-search:focus-within { box-shadow: 0 0 0 2px var(--focus); }
 .bar-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: .94rem; color: var(--ink); outline: none; }
 .bar-search input::placeholder { color: var(--label); opacity: 1; }
@@ -482,7 +487,7 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 /* the tone strip, under the focused field, never covers the results' first line */
 :root[data-panes] body:has(#bar-search:focus-within) .sr-groups { padding-top: 68px; }
 /* the HSK levels wrap clear of the floating card */
-:root[data-panes] body:has(#ld-pane:not([hidden])) .sr-group-head { flex-wrap: wrap; max-width: calc(100% - 480px); row-gap: 4px; }
+:root[data-panes] body:has(#ld-pane:not([hidden])) .sr-group-head { flex-wrap: wrap; row-gap: 4px; }
 .sr-group-head { display: flex; align-items: center; gap: 24px; margin: 14px 12px 0 4px; min-height: 32px; }
 .sr-group-head h2 { font: 600 .82rem var(--font-body); color: var(--label); white-space: nowrap; }
 .sr-groups .ld-rows { padding-top: 8px; }
@@ -546,6 +551,27 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .el-sep { width: 1px; height: 24px; background: color-mix(in srgb, var(--card-bg) 25%, var(--primary)); margin: 0 4px; }
 .el-clear { width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--card-bg); display: grid; place-items: center; cursor: pointer; }
 .el-bar :focus-visible { outline: 2px solid var(--card-bg); outline-offset: 2px; }
+/* Below three panes there is no sidebar: the bar centres on the screen, above
+   the bottom bar (a phone's is its thumb bar), and scrolls if it must. */
+:root:not([data-panes]) .el-bar { left: 50%; bottom: calc(54px + 12px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); box-sizing: border-box; overflow-x: auto; }
+:root[data-vp="narrow"] .el-bar { bottom: calc(68px + 12px + env(safe-area-inset-bottom)); }
+:root:not([data-vp="wide"]) .el-list { padding-bottom: 96px; }
+/* A phone's rows: the word on the left; pinyin over its level, then the
+   meaning, on the right; memory as its bar alone. No column headers (only
+   Edit list's select-all box stays). */
+:root[data-vp="narrow"] .ld-head:not(.el-head) { display: none; }
+:root[data-vp="narrow"] .ld-row { grid-template-columns: 72px minmax(0, 1fr) 44px; grid-template-areas: "h p m" "h t m"; gap: 2px 12px; padding: 10px 14px; }
+:root[data-vp="narrow"] .ld-row > .ld-hanzi { grid-area: h; }
+:root[data-vp="narrow"] .ld-row > .ld-py { grid-area: p; flex-direction: row; align-items: baseline; gap: 8px; }
+:root[data-vp="narrow"] .ld-row > .ld-mean { grid-area: t; }
+:root[data-vp="narrow"] .ld-row > .ld-mem { grid-area: m; }
+:root[data-vp="narrow"] .ld-mem > :not(.mem) { display: none; }
+:root[data-vp="narrow"] .ld-row.el-row { grid-template-columns: 24px 64px minmax(0, 1fr) 24px; grid-template-areas: "c h p g" "c h t g"; padding: 8px 8px 8px 12px; }
+:root[data-vp="narrow"] .ld-row.el-row > .el-check { grid-area: c; }
+:root[data-vp="narrow"] .ld-row.el-row > :last-child { grid-area: g; }
+:root[data-vp="narrow"] .ld-row.el-row > .ld-mem { display: none; }
+:root[data-vp="narrow"] .ld-head.el-head { grid-template-columns: 24px minmax(0, 1fr); padding: 0 8px 0 12px; }
+:root[data-vp="narrow"] .ld-head.el-head > :not(.el-check) { display: none; }
 /* A word removed: faded under a red outline, "Removed from …" and Undo over its row. */
 .ld-row.is-pending-delete { position: relative; cursor: default; box-shadow: inset 0 0 0 2px var(--danger-ink); }
 .ld-row.is-pending-delete > :not(.ld-undo) { opacity: .3; }
@@ -2574,18 +2600,37 @@ dialog.overlay::backdrop { background: transparent; }
   transition: transform .26s cubic-bezier(.4,0,.6,1), visibility 0s linear .26s;
 }
 @media (prefers-reduced-motion: reduce) { :root[data-vp="wide"] .ld-pane, :root[data-vp="wide"] .ld-pane[hidden] { transition: visibility 0s; } }
-/* The words make room for the open card: their right edge stops 12px short
-   of it, and moves with it as it opens and closes. */
-:root[data-vp="wide"] .list-detail { --sheet-w: 468px; transition: padding-right .32s cubic-bezier(.2,.8,.2,1); }
-:root[data-vp="wide"]:not([data-panes]) .list-detail { --sheet-w: 400px; }
-:root[data-vp="wide"] .list-detail:has(> #ld-pane:not([hidden])) { padding-right: calc(var(--sheet-w) + 12px); }
-:root[data-vp="wide"] .list-detail:has(> #ld-pane[hidden]) { transition: padding-right .26s cubic-bezier(.4,0,.6,1); } /* closing: with the sheet */
-@media (prefers-reduced-motion: reduce) { :root[data-vp="wide"] .list-detail { transition: none; } }
+/* Leaving for another collection or page with the card open: it slides out
+   during the page change (the new page has it closed: no name there). */
+:root[data-vp="wide"] .ld-pane:not([hidden]) { view-transition-name: ld-sheet; }
+::view-transition-group(ld-sheet) { z-index: 2; }
+::view-transition-old(ld-sheet):only-child { animation: .26s cubic-bezier(.4,0,.6,1) both sheet-out; }
+@keyframes sheet-out { to { transform: translateX(calc(100% + 24px)); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(ld-sheet):only-child { animation: none; opacity: 0; } }
+/* The view makes room for the open card, not the list: the card stays an
+   overlay (so it slides without laying the page out again), and the view's
+   right padding grows by what the card would cover, its own 12px edge
+   included, plus a 12px gap: its footprint less the space already free
+   beside the list (a list with room to spare doesn't move). It moves with
+   the card as it opens and closes. */
+/* The list keeps its left edge (it no longer centres in the view), so the
+   space beside it is all on the right: --sheet-free, the view's width less
+   its padding and the list's cap. Only the rest is padded. */
+:root[data-vp="wide"] { --sheet-w: 468px; --side-w: 0px; --sheet-free: max(0px, 100vw - var(--side-w) - 36px - var(--page-max)); }
+:root[data-panes] { --side-w: 248px; }
+:root[data-vp="wide"]:not([data-panes]) { --sheet-w: 400px; }
+:root[data-vp="wide"] .cards-grid:has(> .list-detail) { margin-left: 0; }
+:root[data-vp="wide"] body:has(.list-detail) .canvas { transition: padding-right .26s cubic-bezier(.4,0,.6,1); } /* only on a list: other pages take their padding at once */
+:root[data-vp="wide"] body:has(.list-detail > #ld-pane:not([hidden])) .canvas {
+  padding-right: max(12px, calc(var(--sheet-w) + 24px - var(--sheet-free)));
+  transition: padding-right .32s cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-reduced-motion: reduce) { :root[data-vp="wide"] .canvas { transition: none !important; } }
 /* A narrower list keeps its words: with the card open, the columns narrow
    (memory to its bar, then gone) — chosen from the open state's width, not
    the width in flight, so they change as the sheet starts to move and morph
    with it: every tier has the same four tracks, which interpolate. */
-.ld-head, .ld-row { transition: grid-template-columns .32s cubic-bezier(.2,.8,.2,1), gap .32s cubic-bezier(.2,.8,.2,1); }
+.ld-head, .ld-row { transition: grid-template-columns .32s cubic-bezier(.2,.8,.2,1), gap .32s cubic-bezier(.2,.8,.2,1), background-color .2s ease, color .2s ease; }
 .ld-head { position: relative; }
 .ld-head .ld-head-end .view-btn { position: absolute; right: 12px; top: 2px; }
 .ld-mem { overflow: hidden; }
@@ -2605,7 +2650,7 @@ dialog.overlay::backdrop { background: transparent; }
   :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-head, .ld-row:not(.sr-row)) { grid-template-columns: 64px 104px minmax(0, 1fr) 0px; }
   :root[data-vp="wide"]:not([data-panes]) .list-detail:has(> #ld-pane:not([hidden])) :is(.ld-mem, .ld-head-end > .ld-sort) { opacity: 0; }
 }
-.list-detail:has(> #ld-pane[hidden]) :is(.ld-head, .ld-row:not(.sr-row)) { transition-duration: .26s; transition-timing-function: cubic-bezier(.4,0,.6,1); }
+.list-detail:has(> #ld-pane[hidden]) :is(.ld-head, .ld-row:not(.sr-row)) { transition-duration: .26s, .26s, .2s, .2s; transition-timing-function: cubic-bezier(.4,0,.6,1), cubic-bezier(.4,0,.6,1), ease, ease; }
 :root[data-vp="wide"] .ld-close {
   display: grid; place-items: center; position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
   border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer;
@@ -3232,7 +3277,7 @@ back already landscape */
         <button type="button" data-tone="4" aria-pressed="false" aria-label="Fourth tone (à)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M9.5 8 14.5 16"/></svg></button>
         <span class="tone-sep" aria-hidden="true"></span>
         <button type="button" data-tone="u" aria-pressed="false" aria-label="Two dots (ü)"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="1.7" fill="currentColor"/><circle cx="15.5" cy="12" r="1.7" fill="currentColor"/></svg></button>
-        <span class="tone-hint" id="tone-hint" aria-live="polite"></span>
+        <span class="tone-hint" id="tone-hint" aria-live="polite"><span id="tone-hint-text"></span></span>
       </span>
     </label>
     <div class="bar-actions thumb-bar" id="bar-main-actions"></div>

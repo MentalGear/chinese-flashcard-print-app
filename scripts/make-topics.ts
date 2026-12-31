@@ -97,6 +97,46 @@ const TOPICS: Topic[] = [
         keywords: ["feelings", "emotions", "mood", "feel"],
         words: ["高兴", "开心", "难过", "生气", "害怕", "担心", "累@tired", "无聊", "紧张", "喜欢", "想", "放心", "失望"],
     },
+    {
+        id: "home", title: "At home", scene: "The rooms, the furniture and the chores",
+        keywords: ["home", "house", "apartment", "flat", "room", "furniture", "chores"],
+        words: ["家", "房间", "厨房", "客厅", "卧室", "床", "桌子", "椅子", "门", "窗户", "沙发", "打扫", "衣服", "冰箱", "灯", "钥匙"],
+    },
+    {
+        id: "kitchen", title: "Cooking", scene: "Making a meal in the kitchen",
+        keywords: ["cooking", "cook", "kitchen", "recipe", "chef"],
+        words: ["做饭", "锅", "刀", "盐", "油", "鸡蛋", "西红柿", "切", "炒", "煮", "洗", "盘子", "香", "咸", "酸"],
+    },
+    {
+        id: "party", title: "A birthday party", scene: "Gifts, cake and good wishes",
+        keywords: ["birthday", "party", "celebration", "gift", "present"],
+        words: ["生日", "快乐", "礼物", "蛋糕", "唱歌", "跳舞", "朋友", "邀请", "祝", "送", "照片", "岁", "聚会", "热闹"],
+    },
+    {
+        id: "sightseeing", title: "Sightseeing", scene: "Tickets, photos and the sights",
+        keywords: ["travel", "trip", "sightseeing", "tourist", "holiday", "vacation", "museum"],
+        words: ["旅游", "参观", "博物馆", "公园", "门票", "地图", "拍照", "导游", "风景", "有名", "历史", "排队", "纪念品", "附近"],
+    },
+    {
+        id: "bank", title: "Money and the bank", scene: "Paying, changing money and your card",
+        keywords: ["bank", "money", "pay", "payment", "cash", "card", "exchange"],
+        words: ["银行", "钱", "现金", "信用卡", "换钱", "付钱", "密码", "取钱", "存钱", "账户", "零钱", "美元", "人民币", "手续费"],
+    },
+    {
+        id: "nature", title: "Out in nature", scene: "Mountains, rivers and a walk outside",
+        keywords: ["nature", "outdoors", "hiking", "hike", "mountain", "park", "walk"],
+        words: ["山", "河", "湖", "海", "树", "花", "草", "鸟", "爬山", "散步", "空气", "安静", "美", "太阳"],
+    },
+    {
+        id: "animals", title: "Pets and animals", scene: "Your pet and the animals at the zoo",
+        keywords: ["animals", "animal", "pets", "pet", "zoo", "dog", "cat"],
+        words: ["动物", "狗", "猫", "鱼", "鸟", "马", "牛", "羊", "猪", "熊猫", "老虎", "动物园", "可爱", "喂"],
+    },
+    {
+        id: "hobbies", title: "Free time", scene: "Hobbies, films and what you like to do",
+        keywords: ["hobbies", "hobby", "free time", "leisure", "music", "film", "movie", "reading"],
+        words: ["爱好", "电影", "音乐", "看书", "画", "唱歌", "钢琴", "游戏", "听", "周末", "有意思", "兴趣", "经常", "一起"],
+    },
 ]
 
 // A word, or a word with a hint where its characters have several entries:

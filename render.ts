@@ -321,7 +321,16 @@ export function listSort(): { key: SortKey; dir: 1 | -1 } {
     const now = listSort()
     const next = now.key !== key ? { key, dir: 1 } : now.dir === 1 ? { key, dir: -1 } : { key: "added", dir: 1 }
     try { localStorage.setItem(SORT_PREF, JSON.stringify(next)) } catch (err) { console.warn("List sort preference not saved:", err) }
-    runTransition(() => renderMyCards(), "swap")
+    // Only the rows move: each slides from where it was to its new place
+    // (no page transition, which faded the whole page out and in).
+    const rows = () => document.querySelectorAll<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) .ld-rows > [data-row]")
+    const was = new Map([...rows()].map((r) => [r.dataset.row, r.getBoundingClientRect().top]))
+    renderMyCards()
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+    rows().forEach((r) => {
+        const dy = (was.get(r.dataset.row) ?? NaN) - r.getBoundingClientRect().top
+        if (dy && Number.isFinite(dy)) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" })
+    })
 }
 function sortCards(cards: any[]): any[] {
     const { key, dir } = listSort()
@@ -344,7 +353,7 @@ function pickHeadHtml(): string {
 
 /** A card's row; `spacer`: the copy under its editor, unseen and inert. */
 function rowHtml(c: any, spacer = false, picks = false): string {
-    if (picks && panes()) return pickRowHtml(c)
+    if (picks) return pickRowHtml(c) // the same rows at every width (a phone stacks them: index.html)
     const cardId = esc(c.id || "")
     const isSelected = isCardSelectedForPrint(c.id)
     const checkboxMode = app.printSelectionMode
@@ -545,7 +554,7 @@ export function pageHead(): { nav: string; head: string; edit: string } {
         return {
             nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" onclick="${ed ? "window.finishCollectionEditing(false)" : "window.showStartView()"}" title="${ed ? "Cancel changes" : "Back to collections"}" aria-label="${ed ? "Cancel changes" : "Back to collections"}">${ed ? ICON_X : ICON_ARROW_LEFT}${swapLabels(!ed, "Collections", "Cancel")}</button>`,
             head: `<div class="ch-mid">${ed ? `<h1 class="ch-title ch-title-edit" id="collection-title-input" ${collectionTitleAttrs()}>${esc(app.currentCollection)}</h1>` : `<h1 class="ch-title" id="collection-title-text" onclick="window.editCurrentCollection()" title="Edit collection">${esc(app.currentCollection)}</h1>`}<div class="ch-count" id="card-count">${cardCountText()}</div></div>`,
-            edit: `<button type="button" class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} bar-btn ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}" aria-label="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swapLabels(!ed, document.documentElement.hasAttribute("data-panes") ? "Edit list" : "Edit", "Done")}</button>`,
+            edit: `<button type="button" class="btn ${ed ? "btn-primary is-done" : "btn-secondary"} bar-btn ch-btn ch-edit" onclick="${ed ? "window.finishCollectionEditing(true)" : "window.editCurrentCollection()"}" title="${ed ? "Save changes" : "Edit collection"}" aria-label="${ed ? "Save changes" : "Edit collection"}">${ed ? ICON_CHECK : ICON_EDIT}${swapLabels(!ed, document.documentElement.hasAttribute("data-panes") || app.collectionListView ? "Edit list" : "Edit", "Done")}</button>`,
         }
     }
     if (v === "custom" || v === "allcards")
@@ -636,8 +645,9 @@ function drawMyCards() {
             return
         }
         clearSelection()
-        // Three panes: the rows only pick, the card floats over them.
-        if (listDetailShown() && panes()) {
+        // The rows only pick: the card floats over them (a page of its own on
+        // a phone). No row edits in place at any width.
+        if (listDetailShown()) {
             const sorted = sortCards(myCards)
             grid.innerHTML = listDetailHtml(sorted, `${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => cardListHtml(c)).join("")}</div>`, sorted.map((c) => cardHtml(c)).join(""))
             afterListDetail()

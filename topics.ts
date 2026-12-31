@@ -1912,5 +1912,820 @@ export const TOPICS: Topic[] = [
                 "hsk": 4
             }
         ]
+    },
+    {
+        "id": "home",
+        "title": "At home",
+        "scene": "The rooms, the furniture and the chores",
+        "keywords": [
+            "home",
+            "house",
+            "apartment",
+            "flat",
+            "room",
+            "furniture",
+            "chores"
+        ],
+        "cards": [
+            {
+                "simp": "家",
+                "pinyin": "jiā",
+                "english": "home; family; (polite) my (sister, uncle etc); classifier for families or businesses; refers to the philosophical schools of pre-Han China (...)",
+                "hsk": 1
+            },
+            {
+                "simp": "房间",
+                "pinyin": "fáng​jiān",
+                "english": "room; CL:間|间[jiān],個|个[gè]",
+                "hsk": 2
+            },
+            {
+                "simp": "厨房",
+                "pinyin": "chú​fáng",
+                "english": "kitchen; CL:間|间[jiān]",
+                "hsk": 4
+            },
+            {
+                "simp": "客厅",
+                "pinyin": "kè​tīng",
+                "english": "drawing room (room for arriving guests); living room; CL:間|间[jiān]",
+                "hsk": 4
+            },
+            {
+                "simp": "卧室",
+                "pinyin": "wò​shì",
+                "english": "bedroom; CL:間|间[jiān]",
+                "hsk": 5
+            },
+            {
+                "simp": "床",
+                "pinyin": "chuáng",
+                "english": "bed; couch; classifier for beds; CL:張|张[zhāng]",
+                "hsk": 2
+            },
+            {
+                "simp": "桌子",
+                "pinyin": "zhuō​zi",
+                "english": "table; desk; CL:張|张[zhāng],套[tào]",
+                "hsk": 1
+            },
+            {
+                "simp": "椅子",
+                "pinyin": "yǐ​zi",
+                "english": "chair; CL:把[bǎ],套[tào]",
+                "hsk": 1
+            },
+            {
+                "simp": "门",
+                "pinyin": "mén",
+                "english": "gate; door; CL:扇[shàn]; gateway; doorway (...)",
+                "hsk": 2
+            },
+            {
+                "simp": "窗户",
+                "pinyin": "chuāng​hu",
+                "english": "window; CL:個|个[gè],扇[shàn]",
+                "hsk": 4
+            },
+            {
+                "simp": "沙发",
+                "pinyin": "shā​fā",
+                "english": "sofa (loanword); CL:條|条[tiáo],張|张[zhāng]; (Internet slang) the first reply or replier to a forum post",
+                "hsk": 4
+            },
+            {
+                "simp": "打扫",
+                "pinyin": "dǎ​sǎo",
+                "english": "to clean; to sweep",
+                "hsk": 3
+            },
+            {
+                "simp": "衣服",
+                "pinyin": "yī​fu",
+                "english": "clothes; CL:件[jiàn],套[tào]",
+                "hsk": 1
+            },
+            {
+                "simp": "冰箱",
+                "pinyin": "bīng​xiāng",
+                "english": "icebox; freezer cabinet; refrigerator; CL:臺|台[tái],個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "灯",
+                "pinyin": "dēng",
+                "english": "lamp; light; lantern; CL:盞|盏[zhǎn]",
+                "hsk": 3
+            },
+            {
+                "simp": "钥匙",
+                "pinyin": "yào​shi",
+                "english": "key; CL:把[bǎ]",
+                "hsk": 4
+            }
+        ]
+    },
+    {
+        "id": "kitchen",
+        "title": "Cooking",
+        "scene": "Making a meal in the kitchen",
+        "keywords": [
+            "cooking",
+            "cook",
+            "kitchen",
+            "recipe",
+            "chef"
+        ],
+        "cards": [
+            {
+                "simp": "做饭",
+                "pinyin": "zuò​fàn",
+                "english": "to prepare a meal; to cook",
+                "hsk": 1
+            },
+            {
+                "simp": "锅",
+                "pinyin": "guō",
+                "english": "pot; pan; boiler; CL:口[kǒu],隻|只[zhī]",
+                "hsk": 5
+            },
+            {
+                "simp": "刀",
+                "pinyin": "dāo",
+                "english": "knife; blade; single-edged sword; cutlass; CL:把[bǎ] (...)",
+                "hsk": 4
+            },
+            {
+                "simp": "盐",
+                "pinyin": "yán",
+                "english": "salt; CL:粒[lì]",
+                "hsk": 4
+            },
+            {
+                "simp": "油",
+                "pinyin": "yóu",
+                "english": "oil; fat; grease; petroleum; to apply tung oil, paint or varnish (...)",
+                "hsk": 4
+            },
+            {
+                "simp": "鸡蛋",
+                "pinyin": "jī​dàn",
+                "english": "(chicken) egg; hen's egg; CL:個|个[gè],打[dá]",
+                "hsk": 2
+            },
+            {
+                "simp": "西红柿",
+                "pinyin": "xī​hóng​shì",
+                "english": "tomato; CL:隻|只[zhī]",
+                "hsk": 4
+            },
+            {
+                "simp": "切",
+                "pinyin": "qiē",
+                "english": "to cut; to slice; tangent (math)",
+                "hsk": 5
+            },
+            {
+                "simp": "炒",
+                "pinyin": "chǎo",
+                "english": "to sauté; to stir-fry; to speculate; to hype; to fire (sb)",
+                "hsk": 5
+            },
+            {
+                "simp": "煮",
+                "pinyin": "zhǔ",
+                "english": "to cook; to boil",
+                "hsk": 5
+            },
+            {
+                "simp": "洗",
+                "pinyin": "xǐ",
+                "english": "to wash; to bathe; to develop (photo)",
+                "hsk": 2
+            },
+            {
+                "simp": "盘子",
+                "pinyin": "pán​zi",
+                "english": "tray; plate; dish; CL:個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "香",
+                "pinyin": "xiāng",
+                "english": "fragrant; sweet smelling; aromatic; savory or appetizing; (to eat) with relish (...)",
+                "hsk": 4
+            },
+            {
+                "simp": "咸",
+                "pinyin": "xián",
+                "english": "all; everyone; each; widespread; harmonious",
+                "hsk": 4
+            },
+            {
+                "simp": "酸",
+                "pinyin": "suān",
+                "english": "sour; tart; sick at heart; grieved; sore (...)",
+                "hsk": 4
+            }
+        ]
+    },
+    {
+        "id": "party",
+        "title": "A birthday party",
+        "scene": "Gifts, cake and good wishes",
+        "keywords": [
+            "birthday",
+            "party",
+            "celebration",
+            "gift",
+            "present"
+        ],
+        "cards": [
+            {
+                "simp": "生日",
+                "pinyin": "shēng​rì",
+                "english": "birthday; CL:個|个[gè]",
+                "hsk": 2
+            },
+            {
+                "simp": "快乐",
+                "pinyin": "kuài​lè",
+                "english": "happy; merry",
+                "hsk": 2
+            },
+            {
+                "simp": "礼物",
+                "pinyin": "lǐ​wù",
+                "english": "gift; present; CL:件[jiàn],個|个[gè],份[fèn]",
+                "hsk": 3
+            },
+            {
+                "simp": "蛋糕",
+                "pinyin": "dàn​gāo",
+                "english": "cake; CL:塊|块[kuài],個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "唱歌",
+                "pinyin": "chàng​gē",
+                "english": "to sing a song",
+                "hsk": 2
+            },
+            {
+                "simp": "跳舞",
+                "pinyin": "tiào​wǔ",
+                "english": "to dance",
+                "hsk": 2
+            },
+            {
+                "simp": "朋友",
+                "pinyin": "péng​you",
+                "english": "friend; CL:個|个[gè],位[wèi]",
+                "hsk": 1
+            },
+            {
+                "simp": "邀请",
+                "pinyin": "yāo​qǐng",
+                "english": "to invite; invitation; CL:個|个[gè]",
+                "hsk": 4
+            },
+            {
+                "simp": "祝",
+                "pinyin": "zhù",
+                "english": "to wish; to express good wishes; to pray; (old) wizard",
+                "hsk": 4
+            },
+            {
+                "simp": "送",
+                "pinyin": "sòng",
+                "english": "to deliver; to carry; to give (as a present); to present (with); to see off (...)",
+                "hsk": 2
+            },
+            {
+                "simp": "照片",
+                "pinyin": "zhào​piàn",
+                "english": "photograph; picture; CL:張|张[zhāng],套[tào],幅[fú]",
+                "hsk": 3
+            },
+            {
+                "simp": "岁",
+                "pinyin": "suì",
+                "english": "variant of 歲|岁[suì], year; years old",
+                "hsk": 1
+            },
+            {
+                "simp": "聚会",
+                "pinyin": "jù​huì",
+                "english": "party; gathering; to meet; to get together",
+                "hsk": 4
+            },
+            {
+                "simp": "热闹",
+                "pinyin": "rè​nao",
+                "english": "bustling with noise and excitement; lively",
+                "hsk": 4
+            }
+        ]
+    },
+    {
+        "id": "sightseeing",
+        "title": "Sightseeing",
+        "scene": "Tickets, photos and the sights",
+        "keywords": [
+            "travel",
+            "trip",
+            "sightseeing",
+            "tourist",
+            "holiday",
+            "vacation",
+            "museum"
+        ],
+        "cards": [
+            {
+                "simp": "旅游",
+                "pinyin": "lǚ​yóu",
+                "english": "trip; journey; tourism; travel; tour (...)",
+                "hsk": 2
+            },
+            {
+                "simp": "参观",
+                "pinyin": "cān​guān",
+                "english": "to look around; to tour; to visit",
+                "hsk": 4
+            },
+            {
+                "simp": "博物馆",
+                "pinyin": "bó​wù​guǎn",
+                "english": "museum",
+                "hsk": 5
+            },
+            {
+                "simp": "公园",
+                "pinyin": "gōng​yuán",
+                "english": "park (for public recreation); CL:個|个[gè],座[zuò]",
+                "hsk": 3
+            },
+            {
+                "simp": "门票",
+                "pinyin": "mén​piào",
+                "english": "ticket (for theater, cinema etc)",
+                "hsk": 2
+            },
+            {
+                "simp": "地图",
+                "pinyin": "dì​tú",
+                "english": "map; CL:張|张[zhāng],本[běn]",
+                "hsk": 3
+            },
+            {
+                "simp": "拍照",
+                "pinyin": "pāi​zhào",
+                "english": "to take a picture",
+                "hsk": 5
+            },
+            {
+                "simp": "导游",
+                "pinyin": "dǎo​yóu",
+                "english": "tour guide; guidebook; to conduct a tour",
+                "hsk": 4
+            },
+            {
+                "simp": "风景",
+                "pinyin": "fēng​jǐng",
+                "english": "scenery; landscape; CL:個|个[gè]",
+                "hsk": 5
+            },
+            {
+                "simp": "有名",
+                "pinyin": "yǒu​míng",
+                "english": "famous; well-known",
+                "hsk": 3
+            },
+            {
+                "simp": "历史",
+                "pinyin": "lì​shǐ",
+                "english": "history; CL:門|门[mén],段[duàn]",
+                "hsk": 3
+            },
+            {
+                "simp": "排队",
+                "pinyin": "pái​duì",
+                "english": "to line up",
+                "hsk": 4
+            },
+            {
+                "simp": "纪念品",
+                "pinyin": "jì​niàn​pǐn",
+                "english": "souvenir",
+                "hsk": 5
+            },
+            {
+                "simp": "附近",
+                "pinyin": "fù​jìn",
+                "english": "(in the) vicinity; nearby; neighboring; next to",
+                "hsk": 3
+            }
+        ]
+    },
+    {
+        "id": "bank",
+        "title": "Money and the bank",
+        "scene": "Paying, changing money and your card",
+        "keywords": [
+            "bank",
+            "money",
+            "pay",
+            "payment",
+            "cash",
+            "card",
+            "exchange"
+        ],
+        "cards": [
+            {
+                "simp": "银行",
+                "pinyin": "yín​háng",
+                "english": "bank; CL:家[jiā],個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "钱",
+                "pinyin": "qián",
+                "english": "coin; money; CL:筆|笔[bǐ]; unit of weight, one tenth of a tael 兩|两[liǎng]",
+                "hsk": 1
+            },
+            {
+                "simp": "现金",
+                "pinyin": "xiàn​jīn",
+                "english": "cash",
+                "hsk": 4
+            },
+            {
+                "simp": "信用卡",
+                "pinyin": "xìn​yòng​kǎ",
+                "english": "credit card",
+                "hsk": 3
+            },
+            {
+                "simp": "换钱",
+                "pinyin": "huàn​qián",
+                "english": "to change money; to sell",
+                "hsk": 3
+            },
+            {
+                "simp": "付钱",
+                "pinyin": "fù​qián",
+                "english": "to pay money",
+                "hsk": 4
+            },
+            {
+                "simp": "密码",
+                "pinyin": "mì​mǎ",
+                "english": "secret code; ciphertext; password; PIN",
+                "hsk": 4
+            },
+            {
+                "simp": "取钱",
+                "pinyin": "qǔ​qián",
+                "english": "to withdraw money",
+                "hsk": 4
+            },
+            {
+                "simp": "存钱",
+                "pinyin": "cún​qián",
+                "english": "to deposit money; to save money",
+                "hsk": 4
+            },
+            {
+                "simp": "账户",
+                "pinyin": "zhàng​hù",
+                "english": "bank account; online account",
+                "hsk": 5
+            },
+            {
+                "simp": "零钱",
+                "pinyin": "líng​qián",
+                "english": "change (of money); small change; pocket money",
+                "hsk": 4
+            },
+            {
+                "simp": "美元",
+                "pinyin": "Měi​yuán",
+                "english": "American dollar; US dollar",
+                "hsk": 4
+            },
+            {
+                "simp": "人民币",
+                "pinyin": "rén​mín​bì",
+                "english": "Renminbi (RMB); Chinese Yuan (CNY)",
+                "hsk": 5
+            },
+            {
+                "simp": "手续费",
+                "pinyin": "shǒu​xù​fèi",
+                "english": "service charge; processing fee; commission",
+                "hsk": 4
+            }
+        ]
+    },
+    {
+        "id": "nature",
+        "title": "Out in nature",
+        "scene": "Mountains, rivers and a walk outside",
+        "keywords": [
+            "nature",
+            "outdoors",
+            "hiking",
+            "hike",
+            "mountain",
+            "park",
+            "walk"
+        ],
+        "cards": [
+            {
+                "simp": "山",
+                "pinyin": "shān",
+                "english": "mountain; hill; anything that resembles a mountain; CL:座[zuò]; bundled straw in which silkworms spin cocoons (...)",
+                "hsk": 3
+            },
+            {
+                "simp": "河",
+                "pinyin": "hé",
+                "english": "river; CL:條|条[tiáo],道[dào]",
+                "hsk": 3
+            },
+            {
+                "simp": "湖",
+                "pinyin": "hú",
+                "english": "lake; CL:個|个[gè],片[piàn]",
+                "hsk": 6
+            },
+            {
+                "simp": "海",
+                "pinyin": "hǎi",
+                "english": "ocean; sea; CL:個|个[gè],片[piàn]; great number of people or things; (dialect) numerous",
+                "hsk": 4
+            },
+            {
+                "simp": "树",
+                "pinyin": "shù",
+                "english": "tree; CL:棵[kē]; to cultivate; to set up",
+                "hsk": 3
+            },
+            {
+                "simp": "花",
+                "pinyin": "huā",
+                "english": "flower; blossom; CL:朵[duǒ],支[zhī],束[shù],把[bǎ],盆[pén],簇[cù]; fancy pattern; florid (...)",
+                "hsk": 3
+            },
+            {
+                "simp": "草",
+                "pinyin": "cǎo",
+                "english": "grass; straw; manuscript; draft (of a document); careless (...)",
+                "hsk": 3
+            },
+            {
+                "simp": "鸟",
+                "pinyin": "niǎo",
+                "english": "bird; CL:隻|只[zhī],群[qún]; (dialect) to pay attention to; (intensifier) damned; goddam",
+                "hsk": 3
+            },
+            {
+                "simp": "爬山",
+                "pinyin": "pá​shān",
+                "english": "to climb a mountain; to mountaineer; hiking; mountaineering",
+                "hsk": 3
+            },
+            {
+                "simp": "散步",
+                "pinyin": "sàn​bù",
+                "english": "to take a walk; to go for a walk",
+                "hsk": 4
+            },
+            {
+                "simp": "空气",
+                "pinyin": "kōng​qì",
+                "english": "air; atmosphere",
+                "hsk": 4
+            },
+            {
+                "simp": "安静",
+                "pinyin": "ān​jìng",
+                "english": "quiet; peaceful; calm",
+                "hsk": 3
+            },
+            {
+                "simp": "美",
+                "pinyin": "měi",
+                "english": "beautiful; very satisfactory; good; to beautify; to be pleased with oneself",
+                "hsk": 4
+            },
+            {
+                "simp": "太阳",
+                "pinyin": "tài​yang",
+                "english": "sun; CL:個|个[gè]; abbr. for 太陽穴|太阳穴[tài​yáng​xué]",
+                "hsk": 3
+            }
+        ]
+    },
+    {
+        "id": "animals",
+        "title": "Pets and animals",
+        "scene": "Your pet and the animals at the zoo",
+        "keywords": [
+            "animals",
+            "animal",
+            "pets",
+            "pet",
+            "zoo",
+            "dog",
+            "cat"
+        ],
+        "cards": [
+            {
+                "simp": "动物",
+                "pinyin": "dòng​wù",
+                "english": "animal; CL:隻|只[zhī],群[qún],個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "狗",
+                "pinyin": "gǒu",
+                "english": "dog; CL:隻|只[zhī],條|条[tiáo]",
+                "hsk": 1
+            },
+            {
+                "simp": "猫",
+                "pinyin": "māo",
+                "english": "cat; CL:隻|只[zhī]; (dialect) to hide oneself; (coll.) modem",
+                "hsk": 1
+            },
+            {
+                "simp": "鱼",
+                "pinyin": "yú",
+                "english": "fish; CL:條|条[tiáo],尾[wěi]",
+                "hsk": 2
+            },
+            {
+                "simp": "鸟",
+                "pinyin": "niǎo",
+                "english": "bird; CL:隻|只[zhī],群[qún]; (dialect) to pay attention to; (intensifier) damned; goddam",
+                "hsk": 3
+            },
+            {
+                "simp": "马",
+                "pinyin": "mǎ",
+                "english": "horse; CL:匹[pǐ]; horse or cavalry piece in Chinese chess; knight in Western chess",
+                "hsk": 3
+            },
+            {
+                "simp": "牛",
+                "pinyin": "niú",
+                "english": "ox; cow; bull; CL:條|条[tiáo],頭|头[tóu]; newton (abbr. for 牛頓|牛顿[niú​dùn]) (...)",
+                "hsk": 2
+            },
+            {
+                "simp": "羊",
+                "pinyin": "yáng",
+                "english": "sheep; goat; CL:頭|头[tóu],隻|只[zhī]",
+                "hsk": 2
+            },
+            {
+                "simp": "猪",
+                "pinyin": "zhū",
+                "english": "hog; pig; swine; CL:口[kǒu],頭|头[tóu]",
+                "hsk": 5
+            },
+            {
+                "simp": "熊猫",
+                "pinyin": "xióng​māo",
+                "english": "panda; CL:隻|只[zhī]",
+                "hsk": 3
+            },
+            {
+                "simp": "老虎",
+                "pinyin": "lǎo​hǔ",
+                "english": "tiger; CL:隻|只[zhī]",
+                "hsk": 4
+            },
+            {
+                "simp": "动物园",
+                "pinyin": "dòng​wù​yuán",
+                "english": "zoo; CL:個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "可爱",
+                "pinyin": "kě​'ài",
+                "english": "adorable; cute; lovely",
+                "hsk": 3
+            },
+            {
+                "simp": "喂",
+                "pinyin": "wéi",
+                "english": "hello (when answering the phone)",
+                "hsk": 6
+            }
+        ]
+    },
+    {
+        "id": "hobbies",
+        "title": "Free time",
+        "scene": "Hobbies, films and what you like to do",
+        "keywords": [
+            "hobbies",
+            "hobby",
+            "free time",
+            "leisure",
+            "music",
+            "film",
+            "movie",
+            "reading"
+        ],
+        "cards": [
+            {
+                "simp": "爱好",
+                "pinyin": "ài​hào",
+                "english": "to like; to take pleasure in; keen on; fond of; interest (...)",
+                "hsk": 3
+            },
+            {
+                "simp": "电影",
+                "pinyin": "diàn​yǐng",
+                "english": "movie; film; CL:部[bù],片[piàn],幕[mù],場|场[chǎng]",
+                "hsk": 1
+            },
+            {
+                "simp": "音乐",
+                "pinyin": "yīn​yuè",
+                "english": "music; CL:張|张[zhāng],曲[qǔ],段[duàn]",
+                "hsk": 3
+            },
+            {
+                "simp": "看书",
+                "pinyin": "kàn​shū",
+                "english": "to read; to study",
+                "hsk": 1
+            },
+            {
+                "simp": "画",
+                "pinyin": "huà",
+                "english": "to draw; picture; painting; CL:幅[fú],張|张[zhāng]; classifier for paintings etc (...)",
+                "hsk": 3
+            },
+            {
+                "simp": "唱歌",
+                "pinyin": "chàng​gē",
+                "english": "to sing a song",
+                "hsk": 2
+            },
+            {
+                "simp": "钢琴",
+                "pinyin": "gāng​qín",
+                "english": "piano; CL:架[jià],臺|台[tái]",
+                "hsk": 4
+            },
+            {
+                "simp": "游戏",
+                "pinyin": "yóu​xì",
+                "english": "game; CL:場|场[chǎng]; to play",
+                "hsk": 3
+            },
+            {
+                "simp": "听",
+                "pinyin": "yǐn",
+                "english": "smile (archaic)",
+                "hsk": 1
+            },
+            {
+                "simp": "周末",
+                "pinyin": "zhōu​mò",
+                "english": "weekend",
+                "hsk": 3
+            },
+            {
+                "simp": "有意思",
+                "pinyin": "yǒu​yì​si",
+                "english": "interesting; meaningful; enjoyable; fun",
+                "hsk": 2
+            },
+            {
+                "simp": "兴趣",
+                "pinyin": "xìng​qù",
+                "english": "interest (desire to know about sth); interest (thing in which one is interested); hobby; CL:個|个[gè]",
+                "hsk": 3
+            },
+            {
+                "simp": "经常",
+                "pinyin": "jīng​cháng",
+                "english": "frequently; constantly; regularly; often; day-to-day (...)",
+                "hsk": 3
+            },
+            {
+                "simp": "一起",
+                "pinyin": "yī​qǐ",
+                "english": "in the same place; together; with; altogether (in total)",
+                "hsk": 2
+            }
+        ]
     }
 ]

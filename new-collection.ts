@@ -287,8 +287,16 @@ export function setupNewCollection() {
         if (b.dataset.level) {
             const l = Number(b.dataset.level)
             levelsOff.has(l) ? levelsOff.delete(l) : levelsOff.add(l)
-            draw("panel")
-            return $("new-rows")?.querySelector<HTMLElement>(`[data-level="${l}"]`)?.focus({ preventScroll: true })
+            // Changed in place, not redrawn: a new panel would play its
+            // entrance again (the whole box flickered on every tick).
+            b.setAttribute("aria-checked", String(!levelsOff.has(l)))
+            const make = $("nc-create") as HTMLButtonElement | null
+            if (make && preset) {
+                const n = wordsOf(preset).length
+                make.disabled = !n
+                make.textContent = n ? `Create “${preset.title}” with ${words(n)}` : "Choose at least one level"
+            }
+            return
         }
         const act = b.dataset.nc
         if (act === "open") open(b.dataset.name || "")
