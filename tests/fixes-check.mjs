@@ -2569,6 +2569,38 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     check("three panes: the collection's ⋯ menu", menu.join("|") === "Print or save as PDF|Export collection|Duplicate collection|Archive collection|Delete collection", JSON.stringify(menu))
 }
 
+// Study, Flashcards at 1440: taps and swipes work anywhere on the page, not
+// only on the card; a short drag doesn't answer (resistance); autoplay steps
+// pinyin → meaning → next card on its timer and records nothing.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const w = await ctx.newPage()
+    w.on("pageerror", (e) => errors.push(e.message))
+    await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
+    await w.evaluate(() => { localStorage.setItem("cc-study-mode", "cards"); window.studyAllWords() })
+    await w.waitForSelector("#study-top"); await w.waitForTimeout(800)
+    const top = () => w.evaluate(() => ({ id: document.getElementById("study-top")?.dataset.id, show1: document.getElementById("study-top")?.classList.contains("show-1") }))
+    const t0 = await top()
+    await w.mouse.click(120, 500); await w.waitForTimeout(300)
+    const tapped = await top()
+    await w.mouse.move(150, 500); await w.mouse.down(); await w.mouse.move(150, 460, { steps: 8 }); await w.mouse.up(); await w.waitForTimeout(600)
+    const nudged = await top()
+    await w.mouse.move(150, 700); await w.mouse.down(); await w.mouse.move(150, 300, { steps: 20 }); await w.mouse.up(); await w.waitForTimeout(900)
+    const swiped = await top()
+    check("study: a tap anywhere reveals, a short drag springs back, a long swipe anywhere answers", tapped.show1 && nudged.id === t0.id && swiped.id !== t0.id, JSON.stringify({ t0: t0.id, tapped: tapped.show1, nudged: nudged.id, swiped: swiped.id }))
+    // a card that goes by stays in the queue, so the count doesn't move
+    const before = await w.textContent("#study-count")
+    await w.click("#study-auto"); const a0 = (await top()).id
+    await w.waitForTimeout(3300); const s1 = await top()
+    await w.waitForTimeout(6400); const s3 = await top()
+    const after = await w.textContent("#study-count")
+    await w.click("#study-auto"); const off = await w.getAttribute("#study-auto", "aria-pressed")
+    await w.click("#study-mode-quiz"); await w.waitForTimeout(500)
+    const hiddenInQuiz = await w.evaluate(() => getComputedStyle(document.getElementById("study-auto")).display === "none")
+    await ctx.close()
+    check("study: autoplay shows the pinyin, then moves on without recording anything; it hides in Quiz", s1.id === a0 && s1.show1 && s3.id !== a0 && before === after && off === "false" && hiddenInQuiz, JSON.stringify({ a0, s1, s3: s3.id, before, after, off, hiddenInQuiz }))
+}
+
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))
 check("no page errors", real.length === 0, real.join(" | "))
 

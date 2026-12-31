@@ -41,6 +41,7 @@ import { inUse } from "./pending-delete.ts"
     closeQuizSetup()
     if (m === studyMode() && app.studying) return
     setStudyMode(m)
+    stopAutoplay()
     ;(window as any).openStudy(lastAll) // the same words, asked the other way
 }
 let lastAll = false // the session open is every word (Study all), not the day's
@@ -299,6 +300,7 @@ function hideStudy(animate: boolean) {
         page.hidden = true
         document.querySelector<HTMLElement>(".app")?.removeAttribute("inert")
         session = null
+        stopAutoplay()
         stopQuiz()
         closeStudyOptions()
         closeQuizSetup()
@@ -370,6 +372,7 @@ function render() {
     reveal = 0
     shownAt = performance.now()
     firstRevealAt = 0
+    queueMicrotask(autoNext) // autoplay: this card's steps (once it is drawn)
     busy = false
     const left = session.queue.length
     const answered = session.total - new Set(session.queue).size
@@ -463,6 +466,60 @@ function resultsHtml(): string {
 
 // ── Revealing and answering ──────────────────────────────────────────────────
 
+// ── Autoplay (Flashcards) ───────────────────────────────────────────────────
+// The cards run by themselves: the pinyin after a few seconds, then the
+// meaning, then the next card. A ring round the button fills over each step.
+// Watching records nothing: only a swipe (or its key) answers, as always, and
+// autoplay goes on after it. A card that went by unanswered comes round once
+// more at the end. A tap shows the next step at once and restarts the ring.
+const AUTO_STEP_MS = 3000
+let autoplay = false
+let autoTimer: ReturnType<typeof setTimeout> | undefined
+const autoSkipped = new Set<string>()
+function autoRing(on: boolean) {
+    const b = $("study-auto")
+    if (!b) return
+    b.setAttribute("aria-pressed", String(autoplay))
+    b.classList.remove("is-running")
+    if (!on) return
+    void b.offsetWidth // restart the ring's fill
+    b.style.setProperty("--auto-ms", `${AUTO_STEP_MS}ms`)
+    b.classList.add("is-running")
+}
+function autoNext() {
+    clearTimeout(autoTimer)
+    if (!autoplay || !session || !$("study-top") || studyMode() !== "cards") return autoRing(false)
+    autoRing(true)
+    autoTimer = setTimeout(() => {
+        if (!autoplay || !session) return
+        if (reveal < 2) {
+            autoStepping = true
+            revealMore()
+            autoStepping = false
+            return autoNext()
+        }
+        // the card goes by unanswered: once to the end, then out
+        const id = $("study-top")?.dataset.id || ""
+        session.queue.shift()
+        if (!autoSkipped.has(id)) {
+            autoSkipped.add(id)
+            session.queue.push(id)
+        }
+        render()
+    }, AUTO_STEP_MS)
+}
+export function stopAutoplay() {
+    autoplay = false
+    clearTimeout(autoTimer)
+    autoSkipped.clear()
+    autoRing(false)
+}
+;(window as any).toggleAutoplay = () => {
+    autoplay = !autoplay
+    if (autoplay) autoNext()
+    else stopAutoplay()
+}
+
 function revealMore() {
     const top = $("study-top")
     const c = top && cardById(top.dataset.id || "")
@@ -478,7 +535,9 @@ function revealMore() {
     top.querySelector(".sc-note")?.setAttribute("aria-hidden", String(reveal < 2))
     const hint = top.querySelector(".sc-hint")
     if (hint) hint.textContent = reveal === 1 ? "Tap again for the meaning" : ""
+    if (autoplay && !autoStepping) autoNext() // a tap: the ring starts over from here
 }
+let autoStepping = false
 
 const FLY: Record<Swipe, { y: number; r: number }> = {
     knew: { y: -1, r: -6 },
@@ -494,6 +553,7 @@ function answer(swipe: Swipe, from?: { x: number; y: number; vx: number; vy: num
     const card = cardById(id)
     if (!card) return
     busy = true
+    clearTimeout(autoTimer)
     const a: Answer = swipe === "again" ? "again" : gradeKnown((firstRevealAt || performance.now()) - shownAt, reveal > 0)
     // The stamp names the grade it was given.
     const stamp = top.querySelector<HTMLElement>(`[data-stamp="${swipe}"]`)
@@ -563,86 +623,97 @@ function cheer(text: string) {
 // Pointer events cover mouse, pen and touch. The thresholds are a fraction
 // of the card's size, or a quick flick.
 const SWIPE_FRACTION = 0.28
-const FLICK_SPEED = 0.55 // px per ms
+const FLICK_SPEED = 0.7 // px per ms: a flick needs real speed (resistance)
 
-function bindGestures(card: HTMLElement) {
-    let startX = 0, startY = 0, x = 0, y = 0, t0 = 0, dragging = false, id = -1
-    let samples: { x: number; y: number; t: number }[] = []
-    // While dragging, each frame only moves the card and fades layers
-    // (transform and opacity, which the GPU does without repainting): the
-    // size is read once at the start, moves are drawn once per frame, and the
-    // green/red tint is two layers in the card, not its background recoloured.
-    const fades = [...card.querySelectorAll<HTMLElement>("[data-stamp], [data-tint]")]
-    const fade = (to: "knew" | "again", v: number) => {
-        for (const el of fades) if ((el.dataset.stamp ?? el.dataset.tint) === to) el.style.opacity = String(v)
-    }
-    let w = 0, h = 0, frame = 0
-    const draw = () => {
-        frame = 0
-        card.style.transform = `translate(${x * 0.35}px, ${y}px) rotate(${(x / w) * 4}deg)`
-        // The stamp and tint for where it's heading grow with the distance.
-        const line = h * SWIPE_FRACTION * 0.8
-        const vertical = Math.abs(y) > Math.abs(x) ? 1 : 0.3
-        fade("knew", Math.max(0, Math.min(1, -y / line)) * vertical)
-        fade("again", Math.max(0, Math.min(1, y / line)) * vertical)
-    }
-    const direction = (dx: number, dy: number): Swipe | null => {
-        if (Math.abs(dy) > h * SWIPE_FRACTION * 0.8 && Math.abs(dy) > Math.abs(dx)) return dy < 0 ? "knew" : "again"
-        return null
-    }
-    card.addEventListener("pointerdown", (e) => {
-        if (busy || (e.target as HTMLElement).closest("[data-study]")) return
-        id = e.pointerId
-        card.setPointerCapture(id)
-        startX = e.clientX
-        startY = e.clientY
-        x = y = 0
-        t0 = performance.now()
-        samples = [{ x: 0, y: 0, t: t0 }]
-        dragging = false
-        w = card.offsetWidth
-        h = card.offsetHeight
-        card.style.transition = "none"
-        card.classList.add("is-dragging")
-    })
-    card.addEventListener("pointermove", (e) => {
-        if (e.pointerId !== id) return
-        x = e.clientX - startX
-        y = e.clientY - startY
-        if (!dragging && Math.hypot(x, y) < 6) return
-        dragging = true
-        const now = performance.now()
-        samples.push({ x, y, t: now })
-        if (samples.length > 6) samples.shift()
-        // Mostly vertical: sideways movement is damped (draw).
-        if (!frame) frame = requestAnimationFrame(draw)
-    })
-    const release = (e: PointerEvent) => {
-        if (e.pointerId !== id) return
-        id = -1
-        if (frame) cancelAnimationFrame(frame), (frame = 0)
-        card.classList.remove("is-dragging")
-        if (!dragging) {
-            card.style.transition = ""
-            if (performance.now() - t0 < 500) revealMore()
-            return
-        }
-        const first = samples[0]!, last = samples[samples.length - 1]!
-        const dt = Math.max(1, last.t - first.t)
-        const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt
-        let a = direction(x, y)
-        if (!a && Math.abs(vy) > FLICK_SPEED && Math.abs(vy) > Math.abs(vx)) a = vy < 0 ? "knew" : "again"
-        if (a) return answer(a, { x, y, vx, vy })
-        // Not far enough: spring back, with a little overshoot.
-        card.style.transition = "transform 420ms cubic-bezier(.3,1.4,.5,1)"
-        card.style.transform = ""
-        // the layers fade back with the card (their transition)
-        fade("knew", 0)
-        fade("again", 0)
-    }
-    card.addEventListener("pointerup", release)
-    card.addEventListener("pointercancel", release)
+// The whole Study page takes the gestures, not only the card: a tap or a
+// swipe anywhere outside the bar and the controls moves the card on top.
+// Swipes have resistance: the card follows the finger at a damped rate, more
+// so past the line where letting go answers, and a drag only starts after a
+// clear movement.
+const DRAG_START_PX = 12
+function bindGestures(_card: HTMLElement) {
+    // the page's handlers below act on whichever card is on top
 }
+const gesture = { startX: 0, startY: 0, x: 0, y: 0, t0: 0, dragging: false, id: -1, w: 0, h: 0, frame: 0, samples: [] as { x: number; y: number; t: number }[], card: null as HTMLElement | null }
+const fadeTo = (card: HTMLElement, to: "knew" | "again", v: number) => {
+    for (const el of card.querySelectorAll<HTMLElement>("[data-stamp], [data-tint]")) if ((el.dataset.stamp ?? el.dataset.tint) === to) el.style.opacity = String(v)
+}
+/** The card's offset for a finger's: damped, and more so past the answer line. */
+function resisted(d: number, line: number): number {
+    const a = Math.abs(d), near = Math.min(a, line) * 0.8, past = Math.max(0, a - line) * 0.35
+    return Math.sign(d) * (near + past)
+}
+function drawDrag() {
+    const g = gesture, card = g.card
+    g.frame = 0
+    if (!card) return
+    const line = g.h * SWIPE_FRACTION * 0.8
+    card.style.transform = `translate(${g.x * 0.3}px, ${resisted(g.y, line)}px) rotate(${(g.x / g.w) * 4}deg)`
+    // The stamp and tint for where it's heading grow with the distance.
+    const vertical = Math.abs(g.y) > Math.abs(g.x) ? 1 : 0.3
+    fadeTo(card, "knew", Math.max(0, Math.min(1, -g.y / line)) * vertical)
+    fadeTo(card, "again", Math.max(0, Math.min(1, g.y / line)) * vertical)
+}
+/** Where a gesture may start: the page below the bar, outside its controls. */
+const gestureArea = (t: HTMLElement) =>
+    !!t.closest("#study-page") && !t.closest(".study-head, .study-options, .quiz, button, a, input, select, textarea, label, [data-study], [contenteditable]")
+const studyPage = document.getElementById("study-page")
+studyPage?.addEventListener("pointerdown", (e) => {
+    const card = $("study-top")
+    if (busy || !card || studyMode() !== "cards" || e.button > 0 || !gestureArea(e.target as HTMLElement)) return
+    const g = gesture
+    g.card = card
+    g.id = e.pointerId
+    try { studyPage.setPointerCapture(g.id) } catch {}
+    g.startX = e.clientX
+    g.startY = e.clientY
+    g.x = g.y = 0
+    g.t0 = performance.now()
+    g.samples = [{ x: 0, y: 0, t: g.t0 }]
+    g.dragging = false
+    g.w = card.offsetWidth
+    g.h = card.offsetHeight
+    card.style.transition = "none"
+    card.classList.add("is-dragging")
+})
+studyPage?.addEventListener("pointermove", (e) => {
+    const g = gesture
+    if (e.pointerId !== g.id || !g.card) return
+    g.x = e.clientX - g.startX
+    g.y = e.clientY - g.startY
+    if (!g.dragging && Math.hypot(g.x, g.y) < DRAG_START_PX) return
+    g.dragging = true
+    g.samples.push({ x: g.x, y: g.y, t: performance.now() })
+    if (g.samples.length > 6) g.samples.shift()
+    if (!g.frame) g.frame = requestAnimationFrame(drawDrag)
+})
+const releaseGesture = (e: PointerEvent) => {
+    const g = gesture, card = g.card
+    if (e.pointerId !== g.id || !card) return
+    g.id = -1
+    g.card = null
+    if (g.frame) cancelAnimationFrame(g.frame), (g.frame = 0)
+    card.classList.remove("is-dragging")
+    if (!g.dragging) {
+        card.style.transition = ""
+        if (e.type === "pointerup" && performance.now() - g.t0 < 500) revealMore()
+        return
+    }
+    const first = g.samples[0]!, last = g.samples[g.samples.length - 1]!
+    const dt = Math.max(1, last.t - first.t)
+    const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt
+    const line = g.h * SWIPE_FRACTION * 0.8
+    let a: Swipe | null = Math.abs(g.y) > line && Math.abs(g.y) > Math.abs(g.x) ? (g.y < 0 ? "knew" : "again") : null
+    if (!a && Math.abs(vy) > FLICK_SPEED && Math.abs(vy) > Math.abs(vx) && Math.abs(g.y) > DRAG_START_PX * 3) a = vy < 0 ? "knew" : "again"
+    if (a && e.type === "pointerup") return answer(a, { x: g.x * 0.3, y: resisted(g.y, line), vx, vy })
+    // Not far enough: spring back, with a little overshoot.
+    card.style.transition = "transform 420ms cubic-bezier(.3,1.4,.5,1)"
+    card.style.transform = ""
+    fadeTo(card, "knew", 0)
+    fadeTo(card, "again", 0)
+}
+studyPage?.addEventListener("pointerup", releaseGesture)
+studyPage?.addEventListener("pointercancel", releaseGesture)
 
 // ── Keys and buttons ─────────────────────────────────────────────────────────
 
