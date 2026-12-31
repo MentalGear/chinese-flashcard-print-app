@@ -321,12 +321,9 @@ export function listSort(): { key: SortKey; dir: 1 | -1 } {
     const now = listSort()
     const next = now.key !== key ? { key, dir: 1 } : now.dir === 1 ? { key, dir: -1 } : { key: "added", dir: 1 }
     try { localStorage.setItem(SORT_PREF, JSON.stringify(next)) } catch (err) { console.warn("List sort preference not saved:", err) }
-    // Calm: the rows take their new order in place and fade up from half,
-    // nothing moves (rows sliding past each other read as hectic; a page
-    // transition faded the whole page).
+    // The rows simply take their new order: no slide (hectic), no fade
+    // (read as a flash). The header's arrow says what changed.
     renderMyCards()
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
-    document.querySelector<HTMLElement>(":is(#my-cards-grid, #all-cards-grid) .ld-rows")?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240, easing: "ease-out" })
 }
 function sortCards(cards: any[]): any[] {
     const { key, dir } = listSort()

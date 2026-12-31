@@ -245,7 +245,9 @@ export function setupListDetail() {
     document.addEventListener("click", (e) => {
         if (!cardPaneOpen() || e.defaultPrevented) return
         const t = e.target as HTMLElement
-        if (!t.isConnected || t.closest("#ld-pane, [data-action='pick-word'], .bar, .bar-main, dialog, [popover], .overlay, .toast, #toast")) return
+        // (the sidebar navigates: the page change closes the card itself, sliding
+        // it out with the transition; closing here first froze it mid-slide)
+        if (!t.isConnected || t.closest("#ld-pane, [data-action='pick-word'], .bar, .bar-main, #side-nav, dialog, [popover], .overlay, .toast, #toast")) return
         if (document.querySelector("dialog[open], :popover-open, .overlay.open")) return
         setPaneClosed(true)
     })

@@ -375,17 +375,32 @@ function ownMatches(term: string): any[] {
     if (!q) return []
     return getMyCards().filter((c: any) => inUse(c) && (c.simp.includes(term.trim()) || norm(readable(c.customPinyin || c.pinyin || "")).includes(q) || cardFace(c).face.some((m) => m.toLowerCase().includes(term.trim().toLowerCase()))))
 }
+// Each row is named after its word (characters and pinyin), the same in the
+// dictionary's group and in "In this list", so in a transition a word just
+// added glides up into the list and a word still found stays put while the
+// rest come and go. A name used twice in one drawing is dropped (a
+// transition needs them unique).
+const rowNames = new Set<string>()
+function rowName(card: any): string {
+    let h = 5381
+    for (const ch of `${card.simp}|${readable(card.customPinyin || card.pinyin || "")}`) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0
+    const n = `srw-${h.toString(36)}`
+    if (rowNames.has(n)) return ""
+    rowNames.add(n)
+    return ` style="--vt-name: ${n}"`
+}
 function srRow(card: any, key: string, own: boolean, entry?: Entry): string {
     const on = previewKey === key
     const meanings = entry ? entry.definitions.slice(0, 4).join("; ") : cardFace(card).face.join("; ") || (card.customEnglish ?? "")
     const status = own
         ? `<span class="sr-onlist"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On list</span>`
         : `<button type="button" class="sr-add" data-sr="add" data-key="${esc(key)}" aria-label="Add ${esc(card.simp)} to ${esc(app.currentCollection ?? "")}">+ Add</button>`
-    return `<div class="list-row ld-row sr-row" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}">
+    // the row's action at its end, where the eye finishes reading it
+    return `<div class="list-row ld-row sr-row" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}"${rowName(card)}>
         <div lang="zh-Hans" class="ld-hanzi">${esc(card.simp)}</div>
         <div class="ld-py"><span lang="zh-Latn-pinyin">${esc(readable(card.customPinyin || card.pinyin || ""))}</span><span class="ld-level">${hskLabel(card) || "No level"}</span></div>
-        <div class="sr-status">${status}</div>
         <div class="ld-mean">${esc(meanings)}</div>
+        <div class="sr-status">${status}</div>
     </div>`
 }
 const levelBoxes = () => {
@@ -395,6 +410,7 @@ const levelBoxes = () => {
 /** The list area while searching in the bar, and the card to float over it. */
 export function searchPanesHtml(): { list: string; card: string } {
     shown.clear()
+    rowNames.clear()
     const term = app.searchTerm.trim()
     const own = ownMatches(term)
     const ownKeys = new Set(own.map((c: any) => `id:${c.id}`))
@@ -496,7 +512,8 @@ export function setupBarSearch() {
             app.searchTerm = value
             previewKey = null
             previewPicked = false
-            renderMyCards()
+            if (barSearch()) runTransition(() => renderMyCards(), "cards")
+            else renderMyCards()
         }, SEARCH_DELAY_MS)
     })
     document.addEventListener("change", (e) => {
@@ -508,7 +525,7 @@ export function setupBarSearch() {
         else if (on.size > 1) on.delete(n)
         else t.checked = true // one level stays on
         try { localStorage.setItem(LEVELS_PREF, JSON.stringify([...on].sort())) } catch (err) { console.warn("Search levels not saved:", err) }
-        renderMyCards()
+        runTransition(() => renderMyCards(), "cards")
     })
     // a result row shows its word on the card; + Add adds it
     document.addEventListener("click", (e) => {

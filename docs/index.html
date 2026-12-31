@@ -494,7 +494,8 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .sr-group-head { display: flex; align-items: center; gap: 24px; margin: 14px 12px 0 4px; min-height: 32px; }
 .sr-group-head h2 { font: 600 .82rem var(--font-body); color: var(--label); white-space: nowrap; }
 .sr-groups .ld-rows { padding-top: 8px; }
-.ld-row.sr-row { grid-template-columns: 88px 128px 92px minmax(0, 1fr); }
+.ld-row.sr-row { grid-template-columns: 88px 128px minmax(0, 1fr) max-content; }
+.sr-status { justify-self: end; }
 .sr-status { display: flex; align-items: center; }
 /* On list: a status, not a button (outlined, with its tick) */
 .sr-onlist { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 10px; box-sizing: border-box; border: 1.5px solid var(--action); border-radius: var(--radius); color: var(--action); font-weight: 700; font-size: .875rem; white-space: nowrap; }
@@ -528,7 +529,7 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .ld-head.el-head, .ld-row.el-row { grid-template-columns: 24px 88px 128px minmax(0, 1fr) 140px 24px; }
 .ld-row.el-row { padding: 6px 12px 6px 20px; cursor: pointer; }
 .ld-head.el-head { padding: 0 12px 0 20px; }
-.el-row[aria-selected="true"] { background: var(--wash); }
+.ld-row.el-row[aria-selected="true"], .ld-row.el-row[aria-selected="true"]:hover { background: var(--wash); } /* ticked under the pointer too (the rows' hover would win) */
 .el-row.is-dragging { position: relative; z-index: 5; box-shadow: var(--el-over); transition: none; }
 .el-check { position: relative; display: grid; place-items: center; width: 24px; height: 44px; cursor: pointer; }
 .el-check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -2610,6 +2611,16 @@ dialog.overlay::backdrop { background: transparent; }
    during the page change (the new page has it closed: no name there). */
 :root[data-vp="wide"] .ld-pane:not([hidden]) { view-transition-name: ld-sheet; }
 ::view-transition-group(ld-sheet) { z-index: 2; }
+/* the card's contents changing (another word, a search's preview added):
+   the new fades in over the old, which stays drawn (a crossfade let the page
+   show through the card halfway) */
+::view-transition-old(ld-sheet) { animation: none; }
+::view-transition-new(ld-sheet) { animation: 200ms ease-out both vt-fade-in; }
+/* (a plain fade over: the UA's plus-lighter mix washed the pair out) */
+::view-transition-old(ld-sheet), ::view-transition-new(ld-sheet) { mix-blend-mode: normal; }
+/* Undo's note stays above the card while a transition runs */
+.toast.is-on { view-transition-name: toast; }
+::view-transition-group(toast) { z-index: 5; }
 ::view-transition-old(ld-sheet):only-child { animation: .26s cubic-bezier(.4,0,.6,1) both sheet-out; }
 @keyframes sheet-out { to { transform: translateX(calc(100% + 24px)); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(ld-sheet):only-child { animation: none; opacity: 0; } }
@@ -2628,7 +2639,11 @@ dialog.overlay::backdrop { background: transparent; }
 :root[data-vp="wide"] .cards-grid:has(> .list-detail) { margin-left: 0; }
 :root[data-vp="wide"] body:has(.list-detail) .canvas { transition: padding-right .26s cubic-bezier(.4,0,.6,1); } /* only on a list: other pages take their padding at once */
 :root[data-vp="wide"] body:has(.list-detail > #ld-pane:not([hidden])) .canvas {
-  padding-right: max(12px, calc(var(--sheet-w) + 24px - var(--sheet-free)));
+  /* none if the list already ends 12px short of the card (free space beside
+     it at least the card's width and edge); else the whole footprint, since
+     a narrower view only makes the list fill it again (a partial padding
+     left it under the card): a step, written as a clamped steep ramp */
+  padding-right: min(calc(var(--sheet-w) + 24px), max(12px, calc((var(--sheet-w) + 12px - var(--sheet-free)) * 1000)));
   transition: padding-right .32s cubic-bezier(.2,.8,.2,1);
 }
 @media (prefers-reduced-motion: reduce) { :root[data-vp="wide"] .canvas { transition: none !important; } }
@@ -3161,6 +3176,16 @@ back already landscape */
    dark theme). */
 :root[data-nav="theme"]::view-transition-old(*) { animation: none; }
 :root[data-nav="theme"]::view-transition-new(*) { animation: 320ms ease both vt-fade-in; }
+/* Beside the sidebar ("pane"): the new page crossfades in over the old,
+   which stays fully drawn underneath (nothing shows through between them),
+   with a short rise; the top bar's contents do the same; the sidebar stays. */
+:root[data-nav="pane"]::view-transition-old(root),
+:root[data-nav="pane"]::view-transition-old(top-bar) { animation: none; }
+:root[data-nav="pane"]::view-transition-new(root) { animation: 220ms cubic-bezier(.2,.8,.2,1) both vt-pane-in; }
+:root[data-nav="pane"]::view-transition-new(top-bar) { animation: 180ms ease-out both vt-fade-in; }
+@keyframes vt-pane-in { from { opacity: 0; transform: translateY(6px); } }
+:root[data-nav="pane"]::view-transition-old(*), :root[data-nav="pane"]::view-transition-new(*) { mix-blend-mode: normal; }
+@media (prefers-reduced-motion: reduce) { :root[data-nav="pane"]::view-transition-new(root) { animation-name: vt-fade-in; } }
 :root[data-nav="swap"]::view-transition-old(root) { animation-duration: 70ms; }
 :root[data-nav="swap"]::view-transition-new(root) { animation-duration: 120ms; animation-delay: 50ms; }
 
@@ -3210,10 +3235,13 @@ back already landscape */
 /* Cards and list rows carry their card's name during card changes, so the
    same card can glide, fade in or fade out (and a row can open into its
    editor) in either view. */
-:root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor) { view-transition-name: var(--vt-name, none); }
+:root:is([data-nav="cards"], [data-nav="edit"]) :is(.card-wrapper, .cl-row, .cl-editor, .sr-row) { view-transition-name: var(--vt-name, none); }
 /* ...unless the page's edge cuts it (transitions.ts markCut): its layer
    would be drawn whole, above the bars. */
 :root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .vt-cut { view-transition-name: none; }
+/* The floating card's slides change with the card as a whole (its own
+   name, ld-sheet), not one by one (they faded out and in under the card). */
+:root[data-nav="cards"] #ld-slider .card-wrapper { view-transition-name: none; }
 /* The list's frame resizes smoothly underneath its rows. */
 :root:is([data-nav="cards"], [data-nav="edit"]) #my-cards-grid .list-table { view-transition-name: card-list; }
 
@@ -3257,7 +3285,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-w1nm0tmq.js"></script></head>
+<script type="module" crossorigin src="./index-tpn77dzf.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

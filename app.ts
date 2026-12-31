@@ -702,9 +702,15 @@ export function showView(view: "start" | "collection" | "archive" | "progress" |
     const hero = !grow
         ? null
         : from === "start" && view === "collection" ? collectionHero(coll, "open") : from === "collection" && view === "start" ? collectionHero(coll, "close") : null
-    const kind: TransitionKind = hero
-        ? from === "start" ? "open" : "close"
-        : PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
+    // Beside the sidebar every page is a sibling of the others: the new one
+    // crossfades over the old in place ("pane"), the sidebar still; no push
+    // from the right, no fade-through to the background.
+    const panes = document.documentElement.hasAttribute("data-panes")
+    const kind: TransitionKind = panes
+        ? "pane"
+        : hero
+          ? from === "start" ? "open" : "close"
+          : PAGE_DEPTH[view] > PAGE_DEPTH[from] ? "forward" : PAGE_DEPTH[view] < PAGE_DEPTH[from] ? "back" : "swap"
     runTransition(update, kind, hero ?? undefined)
 }
 

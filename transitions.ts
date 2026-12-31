@@ -10,7 +10,7 @@ import { app } from "./state.ts"
 // then does each card get its own transition name).
 // "study-in"/"study-out" move Study over the page and off it again: the
 // same slide as "forward"/"back", but of the whole screen, bars included.
-export type TransitionKind = "forward" | "back" | "open" | "close" | "swap" | "cards" | "edit" | "theme" | "study-in" | "study-out"
+export type TransitionKind = "forward" | "back" | "open" | "close" | "swap" | "cards" | "edit" | "theme" | "study-in" | "study-out" | "pane"
 /** Elements that move between pages as one ("open"/"close"): named in the
  *  old state (before), renamed for the new (after), cleared when it ends. */
 export interface Hero {
@@ -49,7 +49,7 @@ function markCut(cut: Set<string>) {
     const page = document.getElementById("main-canvas")?.getBoundingClientRect()
     if (!page) return
     const named: [HTMLElement, string][] = []
-    for (const el of document.querySelectorAll<HTMLElement>("#my-cards-grid :is(.card-wrapper, .cl-row, .cl-editor)")) {
+    for (const el of document.querySelectorAll<HTMLElement>("#my-cards-grid :is(.card-wrapper, .cl-row, .cl-editor, .sr-row)")) {
         const name = el.style.getPropertyValue("--vt-name").trim()
         if (!name) continue
         named.push([el, name])
