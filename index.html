@@ -439,12 +439,6 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .cs-page .cs-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
 :root[data-panes] #custom-view { background: var(--list-ground); min-height: 100%; }
 :root[data-panes] body:has(#custom-view:not([style*="none"])) .canvas { background: var(--list-ground); }
-.cs-dialog { margin: auto; max-height: calc(100dvh - 32px); overflow: auto; width: min(560px, calc(100vw - 32px)); padding: 24px 24px 20px; border: 0; border-radius: 14px; background: var(--card-bg); color: var(--ink); box-shadow: var(--el-over); }
-.cs-dialog::backdrop { background: var(--overlay); }
-.cs-dialog[open] { display: flex; flex-direction: column; gap: 16px; }
-.cs-head { display: flex; align-items: center; justify-content: space-between; }
-.cs-head h2 { font: 700 1.35rem var(--font-head); }
-.cs-close { width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .cs-lead { font-size: .94rem; color: var(--secondary); }
 .cs-opts { display: flex; flex-direction: column; gap: 8px; }
 .cs-opt { position: relative; display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 10px; cursor: pointer; background: color-mix(in srgb, var(--bg) 50%, var(--card-bg)); box-shadow: inset 0 0 0 1px var(--line-soft); }
@@ -534,11 +528,6 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .sr-levels { display: flex; gap: 12px; flex-wrap: wrap; }
 .sr-level { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font: 600 .82rem var(--font-body); color: var(--ink); cursor: pointer; position: relative; }
 .sr-level input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.sr-box { width: 18px; height: 18px; box-sizing: border-box; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--border); display: grid; place-items: center; color: var(--on-action); }
-.sr-box svg { visibility: hidden; }
-.sr-level input:checked + .sr-box { background: var(--action); box-shadow: none; }
-.sr-level input:checked + .sr-box svg { visibility: visible; }
-.sr-level input:focus-visible + .sr-box { outline: 2px solid var(--focus); outline-offset: 2px; }
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 400; transform: translate(-50%, 12px);
   display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 18px; border-radius: 12px;
@@ -551,6 +540,30 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 
 
+/* A card's Edit button (Cards view), at its bottom-right corner: quiet, the
+   way in to its editor (render.ts). The floating card has Edit word in its
+   footer instead. */
+.ui-card-combined:has(> .card-edit-btn) { position: relative; }
+.card-edit-btn { position: absolute; z-index: 3; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card-bg); color: var(--ink); font: 600 .85rem var(--font-body); cursor: pointer; opacity: .85; transition: opacity .15s ease, background-color .15s ease; }
+.card-edit-btn:hover, .card-wrapper:focus-within .card-edit-btn { opacity: 1; background: var(--fill-subtle); }
+.card-edit-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#ld-slider .card-edit-btn, #print-area .card-edit-btn { display: none; }
+:is(.card, .cl-row)[data-action="edit-card"] :is([data-field], .def-more-chip) { cursor: inherit; }
+
+/* ── CHECKBOX (ui.ts checkBox / checkButton) ─────────────
+   The one checkbox: a box that fills with the accent and ticks when on (a
+   dash when mixed). Its state comes from the input before it (checked),
+   its own data-on, or the role=checkbox button around it (aria-checked). */
+.ui-check-box { flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; display: inline-grid; place-items: center; color: var(--on-action); background: var(--card-bg); box-shadow: inset 0 0 0 2px var(--border); transition: background-color .12s ease, box-shadow .12s ease; }
+.ui-check-box svg { visibility: hidden; }
+:is(input:checked + .ui-check-box, .ui-check-box:is([data-on="true"], [data-on="mixed"]), [role="checkbox"]:is([aria-checked="true"], [aria-checked="mixed"]) > .ui-check-box) { background: var(--action); box-shadow: none; }
+:is(input:checked + .ui-check-box, .ui-check-box:is([data-on="true"], [data-on="mixed"]), [role="checkbox"]:is([aria-checked="true"], [aria-checked="mixed"]) > .ui-check-box) svg { visibility: visible; }
+input:focus-visible + .ui-check-box { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* the button form (menus, bars): the box, then its label */
+.ui-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); font: 600 .94rem var(--font-body); text-align: left; cursor: pointer; }
+.ui-check:hover { background: var(--fill-hover); }
+.ui-check:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
 /* ── EDIT LIST (edit-list.ts) ─────────────────────────────
    A checkbox in front of each row, a handle at its end; the ticked rows in
    the light wash; their bar at the page's foot, dark, as the Undo note. */
@@ -562,11 +575,6 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .el-row.is-dragging { position: relative; z-index: 5; box-shadow: var(--el-over); transition: none; }
 .el-check { position: relative; display: grid; place-items: center; width: 24px; height: 44px; cursor: pointer; }
 .el-check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.el-box { width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; display: grid; place-items: center; color: var(--on-action); background: var(--card-bg); box-shadow: inset 0 0 0 2px var(--border); }
-.el-box svg { visibility: hidden; }
-.el-box:is([data-on="true"], [data-on="mixed"]) { background: var(--action); box-shadow: none; }
-.el-box:is([data-on="true"], [data-on="mixed"]) svg { visibility: visible; }
-.el-check input:focus-visible + .el-box { outline: 2px solid var(--focus); outline-offset: 2px; }
 .el-grip { width: 24px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--border); cursor: grab; display: grid; place-items: center; touch-action: none; border-radius: 4px; }
 .el-grip:hover { color: var(--ink); }
 .el-grip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -592,8 +600,8 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 /* A phone's rows: the word on the left; pinyin over its level, then the
    meaning, on the right; memory as its bar alone. No column headers (only
    Edit list's select-all box stays). */
-:root[data-vp="narrow"] .ld-head:not(.el-head) { display: none; }
-:root[data-vp="narrow"] .ld-row { grid-template-columns: 72px minmax(0, 1fr) 44px; grid-template-areas: "h p m" "h t m"; gap: 2px 12px; padding: 10px 14px; }
+:root[data-vp="narrow"] .ld-head:not(.el-head, .coll-row) { display: none; }
+:root[data-vp="narrow"] .ld-row:not(.coll-row) { grid-template-columns: 72px minmax(0, 1fr) 44px; grid-template-areas: "h p m" "h t m"; gap: 2px 12px; padding: 10px 14px; }
 :root[data-vp="narrow"] .ld-row > .ld-hanzi { grid-area: h; }
 :root[data-vp="narrow"] .ld-row > .ld-py { grid-area: p; flex-direction: row; align-items: baseline; gap: 8px; }
 :root[data-vp="narrow"] .ld-row > .ld-mean { grid-area: t; }
@@ -717,10 +725,6 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .more-menu .view-switch > button { flex: 1; }
 .more-menu .study-badge { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .more-menu { transition: none; } }
-.bar-logo {
-  border: 0; padding: 0; background: none; cursor: pointer;
-  font-family: var(--font-head); font-size: 1.25rem; font-weight: var(--head-weight, 700); color: var(--on-bar); letter-spacing: .01em;
-}
 .bar-icon { flex: none; }
 .bar-icon-btn { width: var(--control-h); padding: 0 !important; justify-content: center; }
 .bar-hanzi { font-size: 1.3rem; font-family: var(--font-chinese), var(--font-head); line-height: 1; }
@@ -793,20 +797,6 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
   z-index: 100;
 }
 
-.collection-title-clickable {
-    /* font-family: var(--font-head); */
-    /* font-size: 2.5rem; */
-    color: var(--primary);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: 1;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    margin: 0;
-}
 
 #collection-title-text {
     overflow: hidden;
@@ -822,34 +812,8 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 /* The page starts a gap below the top bar (the head is in the bar). */
 #collection-view, #progress-view, #archive-view { padding-top: 24px; }
 :root[data-vp="narrow"] :is(#collection-view, #progress-view, #archive-view) { padding-top: 16px; }
-.btn-back-icon {
-    background: none;
-    border: none;
-    font-size: 2rem;
-    font-family: var(--font-body);
-    cursor: pointer;
-    color: var(--primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 5px;
-    transition: transform 0.2s;
-}
-.btn-back-icon:hover { transform: translateX(-4px); }
 
 
-.edit-icon-small {
-    font-size: 1.2rem;
-    background: transparent !important;
-    color: var(--primary);
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: none !important;
-}
 
 .cards-grid {
     display: grid;
@@ -912,14 +876,10 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 }
 
 /* MODAL STYLES */
-.modal-large { width: 80vw; height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
 .modal-medium { max-width: 550px; width: 90vw; max-height: 85vh; display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; }
 .modal-header { padding: 0; border-bottom: 1px solid var(--border); background: var(--card-bg); display: flex; flex-direction: column; }
 .modal-header-row { display: flex; align-items: center; justify-content: space-between; padding: 15px 25px; gap: 10px; }
-.modal-header-row.edit-header { display: grid; grid-template-columns: 1fr auto 1fr; }
-.modal-title-centered { text-align: center; white-space: nowrap; }
 @media (max-width: 600px) {
-  .modal-header-row.edit-header { grid-template-columns: 1fr 1fr; }
 }
 .modal-title { font-family: var(--font-head); font-size: 1.3rem; margin: 0; color: var(--primary); font-weight: var(--head-weight, 700); }
 
@@ -1238,15 +1198,6 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
     white-space: nowrap;
 }
 
-.spinner {
-    width: 30px;
-    height: 30px;
-    border: 3px solid var(--accent);
-    border-top-color: var(--secondary);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 
 
 /* ── CARD WRAPPER ──────────────────────────────── */
@@ -1314,13 +1265,6 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
   .dashed-add-card:hover { background: var(--fill-hover) !important; border-color: var(--secondary) !important; }
   .big-plus { font-size: 5rem; color: var(--secondary); line-height: 1; }
   .add-text { font-size: 1.2rem; font-weight: 600; color: var(--secondary); margin-top: 10px; }
-  .card-outer-ui {
-    width: 100%;
-    max-width: 360px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
 }
 
 /* UI Layout (Non-Print). No margin: the grid's gap spaces cards both ways.
@@ -1385,7 +1329,6 @@ button.def-more-chip:hover, button.def-more-chip[aria-expanded="true"] { backgro
 .paper { box-shadow: 0 0 0 0 transparent, var(--el-rest); }
 @media (hover: hover) { .paper[role="button"]:hover { box-shadow: 0 0 0 0 transparent, var(--el-raise); } }
 
-.card-title-block { border-left: 2px solid var(--secondary); padding-left: 12px; }
 
 .card-field { margin-bottom: 10px; }
 .card-field-label { font-size: .75rem; color: var(--label); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; margin-bottom: 4px; }
@@ -1504,11 +1447,6 @@ dialog.overlay::backdrop { background: transparent; }
 /* ── FORM ──────────────────────────────────────── */
 .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .form-row label { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--label); }
-.reset-btn-label {
-    background: none; border: none; cursor: pointer; color: var(--label);
-    font-size: 1.6rem; padding: 0 5px; line-height: 1; transition: color 0.15s;
-}
-.reset-btn-label:hover { color: var(--secondary); }
 
 .bar { background: var(--bar-bg); color: var(--on-bar); }
 
@@ -1749,26 +1687,6 @@ dialog.overlay::backdrop { background: transparent; }
 .quiz-option.goes-on { transition: background-color .2s, border-color .2s, opacity .25s, transform .12s ease-out, box-shadow .15s ease; }
 @media (hover: hover) { .quiz-option.goes-on:hover { box-shadow: 0 0 0 1px var(--focus); } }
 .quiz-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* Words to look at (render.ts wordRowsHtml): the list view's own rows. Their
-   table is narrow where they sit (the quiz's end), so its container query
-   gives them the two-line layout; nothing here sets their columns. */
-.word-rows { width: 100%; margin: 6px 0 10px; text-align: left; }
-/* The quiz's end: the words missed, as one quiet list under the buttons:
-   characters, then pinyin over the meanings (two lines at most). */
-.qe-words { list-style: none; margin: 28px 0 0; padding: 0; width: 100%; text-align: left; border-radius: var(--radius); background: var(--card-bg); box-shadow: 0 1px 2px var(--shadow); }
-.qe-word { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px 18px; }
-.qe-word + .qe-word { border-top: 1px solid var(--line-faint); }
-.qe-hanzi { font-family: var(--font-chinese); font-size: 1.75rem; line-height: 1.2; color: var(--primary); text-align: center; overflow-wrap: anywhere; }
-.qe-text { display: grid; gap: 2px; min-width: 0; }
-.qe-text b { font-size: 1rem; color: var(--primary); }
-.qe-text span { font-size: .94rem; color: var(--secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.study-end:has(.qe-words) { max-width: 520px; width: 100%; }
-/* Wider than a phone, an end screen's buttons sit with its text; the
-   thumb bar at the foot (and the keys line) is a phone's. */
-:root[data-vp="narrow"] .quiz-end-acts { display: none; }
-:root:not([data-vp="narrow"]) .study-page:has(.quiz-end-acts) :is(#quiz-foot, .study-keys) { visibility: hidden; }
-.word-rows .cl-row { cursor: default; }
-.study-end:has(.word-rows) { max-width: 460px; width: 100%; }
 @keyframes quiz-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) {
   .quiz-option.is-wrong, .quiz-option.is-right { animation: none; }
@@ -2096,21 +2014,10 @@ dialog.overlay::backdrop { background: transparent; }
   max-width: var(--page-max); margin: 0 auto 20px; padding: 28px 0 12px; border-bottom: 1px solid var(--border);
 }
 .section-head .section-title { flex: 1; min-width: 0; max-width: none; margin: 0; padding: 0; border-bottom: 0; }
-.section-actions { display: flex; gap: 10px; }
-.section-actions .btn { white-space: nowrap; position: relative; }
 /* Touch: hold a card to edit it (app.ts, setupHoldToEdit). */
 @media (pointer: coarse) {
   [data-action="edit-card"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
-[data-action="edit-card"].is-holding { transform: scale(.97); background-color: var(--card-hover-bg); transition: transform .45s ease-out, background-color .45s; }
-.hint-hold { position: relative; }
-.hint-hold::after {
-  content: "Hold to edit"; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; pointer-events: none;
-  padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--card-bg); font: 600 .85rem var(--font-body); white-space: nowrap;
-  animation: hint-hold 1.6s ease both;
-}
-@keyframes hint-hold { 0% { opacity: 0; transform: translate(-50%, 6px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { [data-action="edit-card"].is-holding { transition: none; } .hint-hold::after { animation-duration: .01s; animation-fill-mode: none; opacity: 1; } }
 /* Editing the whole collection: the title itself is editable, with the card
    fields' painted underline (a border would add height and move the page). */
 .ch-title-edit {
@@ -2193,7 +2100,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ap-label { font-size: .9rem; font-weight: 600; color: var(--secondary); margin: 0 0 8px; }
 /* Accent colour and highlight (accent.ts) */
 .accent-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.accent-sw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--card-bg); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; display: grid; place-items: center; color: #fff; }
+.accent-sw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--card-bg); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; display: grid; place-items: center; color: var(--on-action); }
 .accent-sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
 .accent-sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .accent-sw.is-theme { background: conic-gradient(var(--action) 0 50%, var(--card-bg) 0); }
@@ -2206,7 +2113,7 @@ dialog.overlay::backdrop { background: transparent; }
 :is(:root[data-highlight="solid"]:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"],
     [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked), .study-auto[aria-pressed="true"])) { color: var(--on-action); }
 :is(:root[data-highlight="solid"]:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"],
-    [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked))) :not(.hsk-tag, .hsk-tag *, .el-box, .el-box *, .mem, .mem *) { color: inherit; }
+    [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked))) :not(.hsk-tag, .hsk-tag *, .ui-check-box, .ui-check-box *, .mem, .mem *) { color: inherit; }
 /* ── PRINT DIALOG ──────────────────────────────── */
 .print-dialog .modal-header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px 12px 25px; }
 .print-dialog .modal-title { margin: 0; }
@@ -2742,11 +2649,14 @@ dialog.overlay::backdrop { background: transparent; }
 
 
 .list-detail:has(> #ld-pane[hidden]) :is(.ld-head, .ld-row:not(.sr-row)) { transition-duration: .26s, .26s, .2s, .2s; transition-timing-function: cubic-bezier(.4,0,.6,1), cubic-bezier(.4,0,.6,1), ease, ease; }
+/* ✕ is the way to close the card (with Esc): a round button that reads as
+   one, on the card's paper with a hairline and a little lift. */
 :root[data-vp="wide"] .ld-close {
-  display: grid; place-items: center; position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
-  border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); cursor: pointer;
+  display: grid; place-items: center; position: absolute; z-index: 2; top: 8px; right: 8px; width: 40px; height: 40px;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--card-bg); color: var(--ink); cursor: pointer;
+  box-shadow: 0 1px 3px var(--shadow); transition: background-color .15s ease, box-shadow .15s ease;
 }
-.ld-close:hover { background: var(--fill-hover); }
+.ld-close:hover { background: var(--fill-subtle); box-shadow: 0 2px 6px var(--shadow); }
 .ld-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ld-tools { display: none !important; }
 /* A card's own actions, on a strip along its bottom edge. */
@@ -2762,7 +2672,6 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-foot-edit { display: inline-flex; align-items: center; gap: 6px; }
 .ld-slider .card.ui-card-combined > .ld-foot ~ * { display: none; }
 :root[data-vp="wide"]:not([data-panes]) .ld-pane { width: 400px; bottom: calc(54px + env(safe-area-inset-bottom) + 12px); }
-.list-empty { padding: 48px 20px; text-align: center; color: var(--label); }
 
 /* Card rows. --list-scale comes from the "Row size" slider; --ui-* from Appearance.
    The hanzi column has one width for every row (a word's characters shrink
@@ -2811,6 +2720,19 @@ dialog.overlay::backdrop { background: transparent; }
 
 /* Collection rows */
 .coll-row { grid-template-columns: minmax(0, 1fr) 9rem 9rem; padding-top: 16px; padding-bottom: 16px; }
+/* Collections as a list: the words' list, its own columns */
+:is(.ld-row, .ld-head).coll-row { grid-template-columns: minmax(0, 1fr) 7rem 9rem; }
+.ld-row.coll-row { min-height: 60px; padding-top: 8px; padding-bottom: 8px; cursor: pointer; }
+.coll-list .coll-name { font-size: 1.05rem; font-weight: 600; color: var(--primary); }
+.coll-list :is(.coll-count, .coll-date) { font-size: .94rem; color: var(--secondary); font-variant-numeric: tabular-nums; }
+.coll-list > :is(.ld-head, .ld-rows) { min-width: 0 !important; }
+.coll-list .list-add { margin-top: 4px; }
+:is(.cards-grid, .collections-grid) > .coll-list { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
+/* a phone: the name over when it changed, the count at the end; no header */
+:root[data-vp="narrow"] :is(.ld-row, .ld-head).coll-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 12px 14px; }
+:root[data-vp="narrow"] .coll-list .ld-head { display: none; }
+:root[data-vp="narrow"] .coll-list .coll-date { grid-column: 1; grid-row: 2; font-size: .85rem; }
+:root[data-vp="narrow"] .coll-list .coll-count { grid-column: 2; grid-row: 1 / 3; align-self: center; }
 .coll-name { font-family: var(--font-head); font-weight: var(--head-weight, 700); font-size: 1.15rem; color: var(--primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coll-count, .coll-date { font-size: .95rem; color: var(--secondary); font-variant-numeric: tabular-nums; }
 .coll-date { color: var(--label); }

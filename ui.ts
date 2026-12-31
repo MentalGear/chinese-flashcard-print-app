@@ -92,3 +92,15 @@ export function setupFieldClear() {
         input.focus({ preventScroll: true })
     })
 }
+
+// ── The checkbox (one component, index.html CHECKBOX) ──────────────────────
+// A box that fills with the accent and shows a tick when on (a dash when
+// "mixed"). Two forms share its look: a real <input type="checkbox"> in a
+// <label> (lists, filters), and a button with role="checkbox" (menus).
+const TICK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`
+const DASH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>`
+/** The box alone: put it right after the input it shows (or in a role=checkbox button). */
+export const checkBox = (on: boolean | "mixed" = false) => `<span class="ui-check-box" data-on="${on}" aria-hidden="true">${on === "mixed" ? DASH : TICK}</span>`
+/** A checkbox in a menu or bar: a button with role="checkbox". */
+export const checkButton = (o: { id?: string; label: string; on: boolean; onclick: string; title?: string }) =>
+    `<button type="button" role="checkbox" class="ui-check"${o.id ? ` id="${o.id}"` : ""} aria-checked="${o.on}" onclick="${o.onclick}"${o.title ? ` title="${o.title}"` : ""}>${checkBox(o.on)}<span>${o.label}</span></button>`

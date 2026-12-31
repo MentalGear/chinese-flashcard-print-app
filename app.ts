@@ -361,87 +361,7 @@ function clickedText(e: MouseEvent): FocusTarget | undefined {
     return { field: fieldEl.dataset.field as FocusTarget["field"], text: item?.textContent ?? undefined, offset }
 }
 
-/** On a card's field (pinyin, meanings, note), not its "…" chip. */
-const onField = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("[data-field]") && !(t as HTMLElement).closest(".def-more")
 
-// ── Hold to edit (touch) ─────────────────────────────────────────────────────
-let lastPointer = ""
-let holdOpenedAt = 0
-const HOLD_MS = 450
-// The finger that held a card open is still down when the editor appears
-// under it, so its release would act on whatever is there now: its click
-// ticked a meaning off, and the mouse events a touch release brings
-// focused a meaning, which opened the "Add a meaning" line (32 px). The
-// touch that opened the editor ends with no effect: its touchend is
-// cancelled, which cancels the click and the mouse events with it. The
-// listener sits on the touched element itself: a touch's events go to
-// the element it began on, which the editor has just replaced, and a
-// removed element's events never reach the document.
-let holdTouchOpen = false
-document.addEventListener("pointerdown", (e) => (lastPointer = e.pointerType), true)
-function endHoldQuietly(target: EventTarget | null) {
-    target?.addEventListener(
-        "touchend",
-        (e) => {
-            if (!holdTouchOpen) return
-            holdTouchOpen = false
-            e.preventDefault()
-        },
-        { once: true, passive: false },
-    )
-}
-function hintHold(card: HTMLElement) {
-    card.classList.remove("hint-hold")
-    void card.offsetWidth // restart the hint's animation
-    card.classList.add("hint-hold")
-    setTimeout(() => card.classList.remove("hint-hold"), 1600)
-}
-export function setupHoldToEdit() {
-    const grid = document.getElementById("my-cards-grid")
-    if (!grid) return
-    let hold: { timer: ReturnType<typeof setTimeout>; x: number; y: number; el: HTMLElement } | null = null
-    const stop = () => {
-        if (!hold) return
-        clearTimeout(hold.timer)
-        hold.el.classList.remove("is-holding")
-        hold = null
-    }
-    grid.addEventListener("pointerdown", (e) => {
-        if (e.pointerType !== "touch" || app.printSelectionMode) return
-        const el = (e.target as HTMLElement).closest<HTMLElement>("[data-action='edit-card']")
-        const id = el?.closest<HTMLElement>("[data-id]")?.dataset.id
-        if (!el || !id || isPendingDelete(id) || !onField(e.target)) return
-        stop()
-        holdTouchOpen = false
-        endHoldQuietly(e.target)
-        el.classList.add("is-holding")
-        const at = { target: e.target, clientX: e.clientX, clientY: e.clientY, detail: 1 } as unknown as MouseEvent
-        hold = {
-            el,
-            x: e.clientX,
-            y: e.clientY,
-            timer: setTimeout(() => {
-                stop()
-                holdOpenedAt = Date.now()
-                holdTouchOpen = true
-                navigator.vibrate?.(12)
-                startEditing(id, clickedText(at))
-            }, HOLD_MS),
-        }
-    })
-    grid.addEventListener("pointermove", (e) => {
-        if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) stop() // scrolling, not holding
-    })
-    for (const type of ["pointerup", "pointercancel", "pointerleave"] as const) grid.addEventListener(type, stop)
-    // Holding a card is not asking for the text menu.
-    grid.addEventListener("contextmenu", (e) => {
-        if (lastPointer === "touch" && (e.target as HTMLElement).closest("[data-action='edit-card']")) e.preventDefault()
-    })
-}
-
-// Clicks on content built from user data (collection names, card ids,
-// dictionary entries) are handled here, reading data-* attributes, so no
-// user text ever becomes JavaScript.
 export function setupDelegatedActions() {
     const actions: Record<string, (el: HTMLElement, e: MouseEvent) => void> = {
         "open-collection": (el) => window.openCollection(el.dataset.name || ""),
@@ -449,19 +369,10 @@ export function setupDelegatedActions() {
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
-            // A card's characters say the word (say-target.ts listens):
-            // a click or a tap there isn't for editing.
-            if (e.detail && (e.target as HTMLElement).closest("[data-say]")) return
-            // A click edits only on a field (pinyin, meanings, note): the
-            // characters and the card's empty parts are not for editing.
-            // Enter on the focused card (no click: detail 0) still opens it.
-            if (e.detail && !onField(e.target)) return
-            // Touch: a tap doesn't edit (cards are easy to tap while scrolling);
-            // holding does (setupHoldToEdit). The tap says so.
-            if (lastPointer === "touch" && e.detail) {
-                if (Date.now() > holdOpenedAt + 800) hintHold(el)
-                return
-            }
+            // A card edits only from its Edit button (or the floating card's
+            // Edit word): a click or tap on its fields is just a click. Enter
+            // on the focused card (no click: detail 0) still opens it.
+            if (e.detail || el.closest("#ld-slider")) return
             startEditing(id, clickedText(e))
         },
         // The card's "…" chip: the rest of its meanings slide open (or shut)
@@ -519,7 +430,6 @@ export function setupDelegatedActions() {
 export function setupEventListeners() {
     setupDelegatedActions()
     setupCardEditor()
-    setupHoldToEdit()
     setupThemePicker()
     setupSearchPage()
     setupBarSearch()

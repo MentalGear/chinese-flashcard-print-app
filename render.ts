@@ -32,6 +32,9 @@ export function resultPillHtml(r: SearchResult, word: string): string {
     return `<div class="sr-pill"><button type="button" class="btn ${add ? "btn-primary" : "btn-remove"}" data-sr="${add ? "add" : "remove"}" data-key="${esc(r.key)}" aria-label="${add ? "Add" : "Remove"} ${esc(word)}">${add ? "＋ Add" : "Remove"}</button></div>`
 }
 
+// The card's way into its editor (Cards view): editing starts only here, or
+// from the floating card's Edit word, never by a click on its fields.
+const ICON_EDIT_CARD = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`
 export function cardHtml(
     c: any,
     side: "front" | "back" | "both" = "both",
@@ -154,6 +157,7 @@ export function cardHtml(
                 </div>
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
                 ${result ? resultPillHtml(result, c.simp) : ""}
+                ${editable && !deleting && !result ? `<button type="button" class="card-edit-btn" data-ld="edit" data-for="${cardId}" title="Edit word" aria-label="Edit ${esc(c.simp)}">${ICON_EDIT_CARD}<span>Edit</span></button>` : ""}
             </div>`}
         </div>`
     }
@@ -231,17 +235,18 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         .map((k) => {
             const col = map[k]!
             const total = col.cards.length
-            return `<div class="list-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
+            return `<div class="list-row ld-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
                 <div class="coll-name" data-collection="${esc(k)}">${esc(k)}${isArchive ? "" : collectionProgressHtml(col.cards)}</div>
                 <div class="coll-count">${total}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
             </div>`
         })
         .join("")
-    const head = `<div class="list-row list-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`
+    // the same list as a collection's words (its rows, header and ground)
+    const head = `<div class="ld-head coll-row" aria-hidden="true"><div>Collection</div><div>Cards</div><div>Last changed</div></div>`
     if (isArchive && keys.length === 0) return ARCHIVE_EMPTY
     const add = isArchive ? "" : `<button type="button" class="list-add" onclick="window.newCollection()">＋ New collection</button>`
-    return `<div class="list-table">${keys.length ? head : ""}${rows}${add}</div>`
+    return `<div class="ld-list coll-list">${keys.length ? head : ""}<div class="ld-rows">${rows}</div>${add}</div>`
 }
 
 export function renderCollections() {
@@ -373,19 +378,6 @@ function rowHtml(c: any, spacer = false, picks = false): string {
         <div class="cl-hsk">${hskLabel(c) ? `<span class="hsk-tag">${hskLabel(c)}</span>` : ""}</div>
         ${deleting && !picks ? pendingDeleteHtml(c) : ""}
     </div>`
-}
-/** Words to look at, not to edit, as the list view's rows (the quiz's "to
- *  look at again"): characters, pinyin and the main meanings. Their table is
- *  narrow, so its container query gives them the two-line layout. No
- *  strength meter: right after an answer every word reads as well known,
- *  missed ones included. */
-export function wordRowsHtml(cards: any[]): string {
-    const row = (c: any) => `<div class="list-row cl-row">
-        <div lang="zh-Hans" class="cl-hanzi" style="--char-count: ${Math.max(2, c.simp.length)}">${esc(c.simp)}</div>
-        <div lang="zh-Latn-pinyin" class="cl-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</div>
-        <div class="cl-english">${formatEnglish(c, false)}</div>
-    </div>`
-    return `<div class="list-table word-rows">${cards.map(row).join("")}</div>`
 }
 
 // How well the word is known: a bar filled to how established it is

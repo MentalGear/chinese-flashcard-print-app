@@ -156,7 +156,6 @@ export function stopQuiz() {
     quiz = null
     setFoot("")
 }
-export const quizRunning = () => !!quiz
 /** New question kinds: a round with nothing answered yet starts again with
  *  them (true); a round under way keeps its questions (false). */
 export function restartUnansweredQuiz(): boolean {

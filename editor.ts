@@ -40,10 +40,6 @@ export function deferUntilEditorCloses(apply: () => void) {
 }
 export const externalPending = () => pendingExternal.length > 0
 
-export function editingCard() {
-    if (!app.editingCardId || !app.currentCollection || !Object.hasOwn(app.collections, app.currentCollection)) return null
-    return app.collections[app.currentCollection]!.cards.find((c) => c.id === app.editingCardId) ?? null
-}
 export { dictionaryEntryFor }
 
 // The meanings, as checkboxes (show on the card) with editable text: the
@@ -509,9 +505,6 @@ export function rowEditorHtml(c: any): string {
         </div>`
 }
 
-export function rerenderCards() {
-    if (app.currentView === "collection") renderMyCards()
-}
 
 ;(window as any).openEditModal = (cardId: string) => startEditing(cardId)
 /** Where to put the cursor when the editor opens: the clicked field and spot. */

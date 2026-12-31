@@ -252,7 +252,6 @@ const practiseOpt = ([v, title, skills]: [Practise, string, (keyof typeof SKILL)
         <b>${title}</b>
         <span class="pg-skills">${(["read", "listen", "speak"] as const).map((k) => `<span class="pg-skill${skills.includes(k) ? " is-on" : ""}" title="${SKILL[k][1]}">${SKILL[k][0]}</span>`).join("")}</span>
     </button>`
-const practiseChip = (v: Practise, label: string) => `<button type="button" class="cs-chip" aria-pressed="${practise() === v}" onclick="window.setPractiseDirs('${v}')">${label}</button>`
 ;(window as any).setPractiseDirs = (v: Practise) => {
     setPractise(v) // turning a direction off pauses its words; nothing is lost
     renderProgress()

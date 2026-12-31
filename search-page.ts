@@ -10,7 +10,7 @@
 // is Done.
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
 import { app, getMyCards, listShown } from "./state.ts"
-import { esc } from "./ui.ts"
+import { checkBox, esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult } from "./render.ts"
 import { runTransition } from "./transitions.ts"
@@ -366,8 +366,6 @@ function levelOk(e: any): boolean {
 }
 let previewKey: string | null = null
 let previewPicked = false // chosen by the person, not the first result
-/** What the floating card shows while searching (a result's key). */
-export const searchPreview = () => previewKey
 
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f\u200b\s']/g, "").toLowerCase()
 function ownMatches(term: string): any[] {
@@ -405,7 +403,7 @@ function srRow(card: any, key: string, own: boolean, entry?: Entry): string {
 }
 const levelBoxes = () => {
     const on = levels()
-    return `<span class="sr-levels" role="group" aria-label="Look in HSK levels">${LEVELS.map((n) => `<label class="sr-level"><input type="checkbox" data-sr-level="${n}"${on.has(n) ? " checked" : ""}><span class="sr-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>HSK ${n}</label>`).join("")}</span>`
+    return `<span class="sr-levels" role="group" aria-label="Look in HSK levels">${LEVELS.map((n) => `<label class="sr-level"><input type="checkbox" data-sr-level="${n}"${on.has(n) ? " checked" : ""}>${checkBox()}HSK ${n}</label>`).join("")}</span>`
 }
 /** The list area while searching in the bar, and the card to float over it. */
 export function searchPanesHtml(): { list: string; card: string } {

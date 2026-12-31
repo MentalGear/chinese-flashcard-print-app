@@ -97,6 +97,9 @@ export function instantly<T>(f: () => T): T {
 }
 export function runTransition(update: () => void, kind: TransitionKind, hero?: Hero) {
     const root = document.documentElement
+    // Beside the sidebar a fade-through (Cards / List, New collection, a
+    // mode) is the calm crossfade in place instead, as page changes are.
+    if (kind === "swap" && root.hasAttribute("data-panes")) kind = "pane"
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     // Study covers the screen as a dialog does: nothing behind it animates
     // (a whole-screen snapshot would flash Study), only Study's own coming

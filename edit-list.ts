@@ -7,7 +7,7 @@
 // (render.ts pageHead); Done ends it all. The words themselves are edited
 // on their cards, outside Edit list.
 import { app, getMyCards } from "./state.ts"
-import { esc } from "./ui.ts"
+import { checkBox, esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { runTransition } from "./transitions.ts"
 import { renderMyCards } from "./render.ts"
@@ -20,10 +20,8 @@ const selected = new Set<string>()
 // Edit list at every width (not each row as an editor, as it once was below three panes)
 export const editListShown = () => app.editingCollection && app.collectionListView && app.currentView === "collection"
 
-const TICK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`
-const DASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg>`
 const GRIP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>`
-const box = (on: boolean | "mixed") => `<span class="el-box" data-on="${on}" aria-hidden="true">${on === "mixed" ? DASH : TICK}</span>`
+const box = (on: boolean | "mixed") => checkBox(on) // the one checkbox (ui.ts)
 
 /** The header: the checkbox for every word, then the columns. */
 export function editHeadHtml(cards: any[], sortCols: string): string {
@@ -261,4 +259,3 @@ export function setupEditList() {
         afterPrintDialog()
     }
 }
-export const destMenu = () => destMenuHtml()

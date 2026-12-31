@@ -239,18 +239,8 @@ export function setupListDetail() {
             return (window as any).removeCard?.(id)
         }
     })
-    // A click outside the card closes it, as a drawer does: anywhere but the
-    // card, a row (which picks its word), the top bar (its search shows its
-    // results in the card), and anything layered above (dialogs, menus, Undo).
-    document.addEventListener("click", (e) => {
-        if (!cardPaneOpen() || e.defaultPrevented) return
-        const t = e.target as HTMLElement
-        // (the sidebar navigates: the page change closes the card itself, sliding
-        // it out with the transition; closing here first froze it mid-slide)
-        if (!t.isConnected || t.closest("#ld-pane, [data-action='pick-word'], .bar, .bar-main, #side-nav, dialog, [popover], .overlay, .toast, #toast")) return
-        if (document.querySelector("dialog[open], :popover-open, .overlay.open")) return
-        setPaneClosed(true)
-    })
+    // (No closing on a click outside: a click between rows or on the page
+    // closed it by surprise. ✕ and Esc close it; picking a row opens it.)
     // Esc closes the floating card (three panes), unless a dialog or editor has it
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || e.defaultPrevented || !cardPaneOpen()) return
