@@ -2641,15 +2641,46 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await w.click('#side-nav [data-side-open="Greetings"]'); await w.waitForTimeout(900)
     await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(700)
     const xs = await w.evaluate(() => { const l = document.querySelector(".ld-list"); return { sw: l.scrollWidth, cw: l.clientWidth, minRow: Math.round(document.querySelector(".ld-row").getBoundingClientRect().width) } })
-    const slider = await w.evaluate(() => !!document.querySelector("#view-menu #vm-hanzi"))
+    const slider = await w.evaluate(() => !!document.querySelector("#view-menu #vm-rows"))
     await w.evaluate(() => { localStorage.setItem("cc-study-mode", "cards"); window.studyCollection() }); await w.waitForSelector("#study-top"); await w.waitForTimeout(600)
     for (let i = 0; i < 30; i++) { if (await w.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await w.keyboard.press(i === 1 ? "ArrowDown" : "ArrowUp"); await w.waitForTimeout(450) }
     const end = await w.evaluate(() => ({ acts: [...document.querySelectorAll(".study-end-actions button")].map((b) => b.textContent.trim()), tally: document.querySelector(".study-tally")?.textContent }))
     await w.locator(".study-end-actions .btn-cta").click(); await w.waitForTimeout(900)
     const replay = await w.evaluate(() => document.getElementById("study-count")?.textContent)
     await ctx.close()
-    check("list: scrolls sideways beside the open card; the View menu has the hanzi size", xs.sw > xs.cw && xs.minRow >= 550 && slider, JSON.stringify({ xs, slider }))
+    check("list: scrolls sideways beside the open card; the View menu has the row size", xs.sw > xs.cw && xs.minRow >= 550 && slider, JSON.stringify({ xs, slider }))
     check("study end: practise the missed, quiz these, Custom Study; each word counted once", end.acts.join("|") === "Practise the 1 you missed|Quiz these words|Custom Study" && /7 easy/.test(end.tally) && /1 again/.test(end.tally) && replay === "1 / 1", JSON.stringify({ end, replay }))
+}
+
+// Settings: the accent colour and the Highlight slider (Solid at its end),
+// saved with Done; All my cards sorts by its headers; the View menu has the
+// hanzi style as two buttons and the row size, with no label twice.
+{
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
+    const w = await ctx.newPage()
+    w.on("pageerror", (e) => errors.push("accent: " + String(e)))
+    await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
+    await w.evaluate(() => window.showAllCards()); await w.waitForTimeout(900)
+    const order = () => w.evaluate(() => [...document.querySelectorAll("#all-cards-grid .ld-row .ld-hanzi")].map((h) => h.textContent).join(""))
+    const before = await order()
+    await w.click("#all-cards-grid .ld-sort >> text=Pinyin"); await w.waitForTimeout(500)
+    const after = await order()
+    await w.click('#side-nav [data-side-open="Greetings"]'); await w.waitForTimeout(900)
+    await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(600)
+    await w.locator("[popovertarget=view-menu]:visible").first().click(); await w.waitForTimeout(400)
+    const menu = await w.evaluate(() => ({ text: document.getElementById("view-menu").innerText.replace(/\s+/g, " "), seg: document.querySelectorAll("#view-menu .vm-seg button").length, rows: !!document.querySelector("#view-menu #vm-rows") }))
+    await w.keyboard.press("Escape")
+    await w.evaluate(() => window.toggleSettingsModal()); await w.waitForTimeout(600)
+    const sw = await w.evaluate(() => document.querySelectorAll("#accent-swatches [role=radio]").length)
+    await w.click('#accent-swatches [aria-label="Plum"]'); await w.evaluate(() => window.setHighlight("9")); await w.waitForTimeout(200)
+    const pageBefore = await w.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--action").trim())
+    await w.evaluate(() => window.saveSettings()); await w.waitForTimeout(1200)
+    const saved = await w.evaluate(() => ({ action: getComputedStyle(document.documentElement).getPropertyValue("--action").trim(), hl: document.documentElement.dataset.highlight, side: getComputedStyle(document.querySelector('#side-nav [aria-current="page"]')).color }))
+    await w.evaluate(() => { localStorage.removeItem("cc-accent"); localStorage.removeItem("cc-highlight") })
+    await ctx.close()
+    check("All my cards sorts by its headers", before !== after && after.length === before.length, JSON.stringify({ before, after }))
+    check("View menu: Cards / List once each, the hanzi style as two buttons, row size", !/Cards Cards|List List/.test(menu.text) && menu.seg === 2 && menu.rows, JSON.stringify(menu))
+    check("settings: accent colours and Highlight, previewed until Done, then the page's (Solid: light text on the accent)", sw === 9 && pageBefore !== "#6e4a6a" && saved.action === "#6e4a6a" && saved.hl === "solid" && saved.side === "rgb(255, 255, 255)", JSON.stringify({ sw, pageBefore, saved }))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

@@ -6,11 +6,10 @@
 // :root[data-vp="narrow"], index.html BARS). Both are drawn here from app
 // state alone: every screen gets the same bars, and no part of a bar can be
 // left showing what the previous screen needed.
-import { textSizes } from "./appearance.ts"
 import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
-import { pageHead, viewSwitchHtml } from "./render.ts"
+import { listScale, pageHead, viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT } from "./ui.ts"
 import { addedCount, barSearch } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
@@ -321,16 +320,25 @@ export function renderBars() {
         // and the characters' size on screen (Settings → Text size → Hanzi),
         // applied as it slides; its value is set after drawing, so the
         // markup stays the same while it moves and is never redrawn under it
-        const html = normal(panes && app.currentView === "collection" ? sec.end + HANZI_SIZE : "")
+        // (the hanzi style as a two-way switch here, and the list's row size)
+        const html = normal(panes && app.currentView === "collection" ? sec.end.replace(hanziToggleHtml(), hanziSegHtml()) + ROW_SIZE : "")
         if (viewMenu.innerHTML !== html) viewMenu.innerHTML = html
-        const r = viewMenu.querySelector<HTMLInputElement>("#vm-hanzi")
-        if (r && document.activeElement !== r) r.value = String(textSizes.screen.hanzi)
+        const r = viewMenu.querySelector<HTMLInputElement>("#vm-rows")
+        if (r && document.activeElement !== r) r.value = String(listScale())
     }
     if (app.printSelectionMode) updatePrintSelectionButton()
     refreshOutlookWhenDue()
 }
 
-const HANZI_SIZE = `<label class="vm-size" for="vm-hanzi"><span>Hanzi size</span><input type="range" id="vm-hanzi" min="70" max="150" step="5" oninput="window.setTextSize('screen', 'hanzi', this.value)"></label>`
+const ROW_SIZE = `<label class="vm-size" for="vm-rows"><span>Row size</span><input type="range" id="vm-rows" min="70" max="160" step="10" oninput="window.setListScale(this.value)"></label>`
+/** The hanzi style as a two-way switch (the View menu): Clean | Book. */
+function hanziSegHtml(): string {
+    const book = document.documentElement.style.getPropertyValue("--font-chinese").includes("book")
+    return `<div class="vm-row"><span class="vm-lab">Hanzi</span><div class="seg-control vm-seg" role="group" aria-label="Hanzi style">
+        <button type="button" aria-pressed="${!book}" onclick="window.setHanziStyle('clean')"><span class="zh" lang="zh-Hans" style="font-family:var(--hanzi-clean)">字</span> Clean</button>
+        <button type="button" aria-pressed="${book}" onclick="window.setHanziStyle('book')"><span class="zh" lang="zh-Hans" style="font-family:var(--hanzi-book)">字</span> Book</button>
+    </div></div>`
+}
 // The ⋯ menu (phones): opens under its button, and closes once something in
 // it is chosen.
 if (typeof document !== "undefined") {

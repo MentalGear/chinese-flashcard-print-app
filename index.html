@@ -444,6 +444,10 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 /* The View menu's hanzi size: a label over a slider, the menu's width */
 .vm-size { display: grid; gap: 6px; padding: 10px 12px 6px; border-top: 1px solid var(--line-soft); margin-top: 4px; font: 600 .82rem var(--font-body); color: var(--label); }
 .vm-size input { width: 100%; accent-color: var(--action); }
+.vm-row { display: grid; gap: 6px; padding: 8px 12px 4px; }
+.vm-lab { font: 600 .82rem var(--font-body); color: var(--label); }
+.vm-seg { display: grid; grid-template-columns: 1fr 1fr; }
+.vm-seg .zh { font-size: 1.05rem; margin-right: 4px; }
 
 
 /* ── SEARCH IN THE BAR (search-page.ts) ─────────────────
@@ -683,7 +687,6 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .more-menu .bar-btn:not(.view-switch *):is(:hover, :focus-visible):not([aria-pressed="true"]) { background: var(--fill-hover); }
 .more-menu .bar-icon-btn:not(.view-switch *)::after { content: attr(data-menu-label); font-weight: 600; }
 .more-menu .view-switch > button { gap: 8px; font-weight: 600; }
-.more-menu .view-switch > button::after { content: attr(aria-label); }
 .more-menu .bar-icon-btn .bar-hanzi { width: 20px; text-align: center; }
 .more-menu .view-switch { align-self: stretch; margin: 6px 8px; }
 .more-menu .view-switch > button { flex: 1; }
@@ -2142,6 +2145,22 @@ dialog.overlay::backdrop { background: transparent; }
 .ap-controls { padding: 14px 25px 6px; display: flex; flex-direction: column; gap: 14px; }
 .ap-row { display: flex; gap: 32px; flex-wrap: wrap; }
 .ap-label { font-size: .9rem; font-weight: 600; color: var(--secondary); margin: 0 0 8px; }
+/* Accent colour and highlight (accent.ts) */
+.accent-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.accent-sw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--card-bg); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; display: grid; place-items: center; color: #fff; }
+.accent-sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.accent-sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.accent-sw.is-theme { background: conic-gradient(var(--action) 0 50%, var(--card-bg) 0); }
+.ap-value { font-weight: 400; color: var(--label); margin-left: 6px; }
+.ap-range { width: 100%; max-width: 420px; accent-color: var(--action); }
+.ap-ticks { display: flex; justify-content: space-between; max-width: 420px; font-size: .78rem; color: var(--label); }
+/* Solid highlight: the selection takes the accent itself, its text the
+   accent's own text colour (dark or light, whichever reads). */
+[data-highlight="solid"][data-highlight] { --wash: var(--action); }
+:is(:root[data-highlight="solid"]:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"],
+    [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked), .study-auto[aria-pressed="true"])) { color: var(--on-action); }
+:is(:root[data-highlight="solid"]:not([data-vp="narrow"]):not([data-card-closed]) .list-row[aria-current="true"],
+    [data-highlight="solid"] :is(.side-item[aria-current="page"], .ld-row.el-row[aria-selected="true"], .cs-opt:has(input:checked))) :not(.hsk-tag, .hsk-tag *, .el-box, .el-box *, .mem, .mem *) { color: inherit; }
 /* ── PRINT DIALOG ──────────────────────────────── */
 .print-dialog .modal-header { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px 12px 25px; }
 .print-dialog .modal-title { margin: 0; }
@@ -2576,7 +2595,7 @@ dialog.overlay::backdrop { background: transparent; }
 :root[data-panes] .bar-main .ch-mid { display: flex; align-items: baseline; gap: 8px; text-align: left; }
 :root[data-panes] .bar-main .ch-count { font-size: .88rem; }
 :root[data-vp="wide"] .list-detail { display: block; max-width: none; margin: 0; }
-.ld-head, .ld-row { display: grid; grid-template-columns: 88px 128px minmax(0, 1fr) 140px; gap: 16px; align-items: center; }
+.ld-head, .ld-row { display: grid; grid-template-columns: calc(88px * var(--list-scale, 1)) calc(128px * var(--list-scale, 1)) minmax(0, 1fr) calc(140px * var(--list-scale, 1)); gap: 16px; align-items: center; }
 .ld-head { height: 36px; padding: 0 20px; color: var(--label); }
 .ld-head-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ld-sort { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0; border: 0; background: none; font: 600 .82rem var(--font-body); color: var(--label); cursor: pointer; justify-self: start; }
@@ -2585,13 +2604,14 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .ld-head .view-btn { width: 36px; height: 32px; min-height: 0; padding: 0 !important; justify-content: center; background: transparent; box-shadow: none; border-color: transparent; }
 .ld-rows { display: flex; flex-direction: column; gap: 12px; padding: 12px 0 8px; }
-.ld-row { min-height: 52px; padding: 6px 20px; }
-.ld-hanzi { font-family: var(--font-chinese); font-size: 1.375rem; font-weight: 500; color: var(--primary); white-space: nowrap; }
+.ld-row { min-height: calc(52px * var(--list-scale, 1)); padding: calc(6px * var(--list-scale, 1)) 20px; font-size: calc(1rem * var(--list-scale, 1)); }
+/* (Row size, the View menu: the row's type is in em of the row's own size) */
+.ld-hanzi { font-family: var(--font-chinese); font-size: calc(1.375em * var(--ui-hanzi, 1)); font-weight: 500; color: var(--primary); white-space: nowrap; }
 .ld-py { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.ld-py > span:first-child { font-size: .94rem; color: var(--tag-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ld-level { font-size: .75rem; color: var(--secondary); }
-.ld-mean { font-size: .94rem; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ld-mem { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--secondary); white-space: nowrap; }
+.ld-py > span:first-child { font-size: .94em; color: var(--tag-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-level { font-size: .75em; color: var(--secondary); }
+.ld-mean { font-size: .94em; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ld-mem { display: flex; align-items: center; gap: 8px; font-size: .82em; color: var(--secondary); white-space: nowrap; }
 .ld-mem .mem { flex: none; }
 .ld-close { display: none; }
 /* The floating card: fixed over the page's right side, under the top bar. */
@@ -3570,6 +3590,14 @@ back already landscape */
                 <button id="motion-grow" aria-pressed="false" onclick="window.setCollectionMotion('grow')" title="Grows out of its card and shrinks back into it">Grow from card</button>
               </div>
             </div>
+          </div>
+          <div class="ap-group ap-accent">
+            <p class="ap-label" id="ap-accent-label">Accent colour</p>
+            <!-- accent.ts: the theme's own, or one of the A/B's presets -->
+            <div class="accent-swatches" id="accent-swatches" role="radiogroup" aria-labelledby="ap-accent-label"></div>
+            <p class="ap-label" id="ap-highlight-label" style="margin-top:16px">Highlight <span class="ap-value" id="ap-highlight-value"></span></p>
+            <input type="range" class="ap-range" id="ap-highlight" min="0" max="9" step="1" aria-labelledby="ap-highlight-label" oninput="window.setHighlight(this.value)">
+            <div class="ap-ticks" aria-hidden="true"><span>Light</span><span>Mid</span><span>Solid</span></div>
           </div>
           <div class="ap-group">
             <p class="ap-label" id="ap-theme-label">Theme</p>

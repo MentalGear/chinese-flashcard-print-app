@@ -12,6 +12,7 @@ import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
 import { fitBacks, fitPrintArea } from "./print-fit.ts"
+import { ACCENTS, accentPref, applyAccentTo, highlightLabel, highlightPref, saveAccent, themeColoursFor } from "./accent.ts"
 
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
@@ -49,6 +50,8 @@ interface Draft {
     recorded?: boolean // recorded voice where available (audio.ts)
     motion?: CollectionMotion // how a collection opens
     pinyin?: PinyinStyle // a syllable at a time, or as words (pinyin.ts)
+    accent?: string // a preset's hex, or "" for the theme's own (accent.ts)
+    highlight?: number // 0–8 wash, 9 solid
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
@@ -64,6 +67,8 @@ const shown = {
     recorded: () => draft?.recorded ?? recordingsOn(),
     motion: () => draft?.motion ?? collectionMotion(),
     pinyin: () => draft?.pinyin ?? pinyinStyle(),
+    accent: () => (draft?.accent !== undefined ? draft.accent || null : accentPref()),
+    highlight: () => draft?.highlight ?? highlightPref(),
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
@@ -86,8 +91,11 @@ function applyDraftTo(el: HTMLElement | null) {
         delete el.dataset.theme
         delete el.dataset.english
         for (const v of ["--paper-texture", "--font-chinese", ...SIZE_FIELDS.map((f) => `--ui-${f}`)]) el.style.removeProperty(v)
+        applyAccentTo(el, appearanceBoot.resolveTheme(themePref()), accentPref(), highlightPref())
         return
     }
+    // the dialog carries the draft's theme, so the accent goes on it too
+    applyAccentTo(el, appearanceBoot.resolveTheme(shown.theme()), shown.accent(), shown.highlight())
     if (draft.theme) el.dataset.theme = appearanceBoot.resolveTheme(draft.theme)
     if (draft.texture) el.style.setProperty("--paper-texture", textureCss(draft.texture))
     if (draft.hanzi) {
@@ -126,6 +134,7 @@ function refreshAppearanceControls() {
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
     if (d.motion) localStorage.setItem(PREF_KEYS.collectionMotion, d.motion)
+    if (d.accent !== undefined || d.highlight !== undefined) saveAccent(d.accent !== undefined ? d.accent || null : accentPref(), d.highlight ?? highlightPref())
     const pinyinChanged = !!d.pinyin && d.pinyin !== pinyinStyle()
     if (d.pinyin) setPinyinStyle(d.pinyin)
     if (d.recorded !== undefined) {
@@ -184,6 +193,8 @@ export function applyTheme(preview?: string) {
         else delete el.dataset.theme
     }
     applyHanziStyle()
+    // the accent over the theme (a dark theme lightens it), and the highlight
+    applyAccentTo(root, root.dataset.theme!, accentPref(), highlightPref())
     if (!preview) renderThemeSwatches()
 }
 ;(window as any).cycleChineseFont = () => {
@@ -347,6 +358,7 @@ export function themeChip(id: string) {
         : `<i class="theme-chip" data-theme="${id}"></i>`
 }
 export function renderThemeSwatches() {
+    renderAccentControls() // its neighbour in Settings, drawn with it
     const list = document.getElementById("theme-swatches")
     if (!list) return
     const current = shown.theme()
@@ -709,3 +721,34 @@ document.getElementById("settings-modal")?.addEventListener("close", () => {
     document.documentElement.removeAttribute("data-settings-open")
     ;(window as any).renderSidebar?.()
 })
+
+// ── Accent colour and highlight (accent.ts) ─────────────────────────────────
+function renderAccentControls() {
+    const box = document.getElementById("accent-swatches")
+    if (!box) return
+    const on = shown.accent()
+    const sw = (hex: string | null, name: string) =>
+        `<button type="button" role="radio" class="accent-sw${hex ? "" : " is-theme"}" ${hex ? `style="background:${hex}"` : ""} aria-checked="${on === hex}" aria-label="${name}" title="${name}" onclick="window.setAccent('${hex ?? ""}')"></button>`
+    const html = sw(null, "The theme's own") + ACCENTS.map(([n, h]) => sw(h, n)).join("")
+    if (box.innerHTML !== html) box.innerHTML = html
+    const step = shown.highlight()
+    const r = document.getElementById("ap-highlight") as HTMLInputElement | null
+    if (r && document.activeElement !== r) r.value = String(step)
+    // the label from the colours the dialog shows (its draft theme and accent)
+    const dlg = settingsDialog()
+    const t = themeColoursFor(appearanceBoot.resolveTheme(shown.theme()))
+    const action = dlg ? getComputedStyle(dlg).getPropertyValue("--action").trim() : ""
+    const out = document.getElementById("ap-highlight-value")
+    if (out) out.textContent = highlightLabel(step, /^#[0-9a-f]{6}$/i.test(action) ? action : t.action, t.card, t.ink)
+}
+;(window as any).setAccent = (hex: string) => {
+    if (inSettings()) return changeDraft({ accent: hex })
+    saveAccent(hex || null, highlightPref())
+    applyTheme()
+}
+;(window as any).setHighlight = (v: string) => {
+    const n = Math.max(0, Math.min(9, Math.round(Number(v))))
+    if (inSettings()) return changeDraft({ highlight: n })
+    saveAccent(accentPref(), n)
+    applyTheme()
+}
