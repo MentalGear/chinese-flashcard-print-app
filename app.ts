@@ -14,7 +14,7 @@ import { ensureEntriesFor, loadDictionary } from "./dictionary.ts"
 import { app, getMyCards } from "./state.ts"
 import * as storage from "./storage.ts"
 import { PREF_KEYS, PRINT_SIZES, printSizeText } from "./prefs.ts"
-import { isIOS, openMeanings, setupFieldClear } from "./ui.ts"
+import { isIOS, openMeanings, setupFieldClear, trackStickyHead } from "./ui.ts"
 import { PAGE_DEPTH, instantly, runTransition, type TransitionKind } from "./transitions.ts"
 import { adoptState, currentState, ensureIds, onSaved, saveState } from "./persist.ts"
 import { mergeIncoming } from "./merge.ts"
@@ -447,6 +447,7 @@ export function setupEventListeners() {
     setupSayTargets()
     setupNewCollection()
     setupFieldClear()
+    trackStickyHead() // the top scroll hint starts below a sticky header (ui.ts)
     setupListDetail()
     forgetKokoro()
 

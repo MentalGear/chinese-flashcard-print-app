@@ -235,6 +235,20 @@ function draw() {
     setFoot(NEXT_HTML, answered && nextShown())
     if (!answered && item.kind === "listen") sayWord(c.simp)
     if (answered) focusNext()
+    requestAnimationFrame(markOverflow)
+}
+// When the question and its answers are taller than the stage (a very short
+// window), the stage scrolls; overlay scrollbars (macOS, Firefox) don't show
+// that, so the stage's foot fades out (a mask: nothing is drawn over the
+// answers) while there is more below, and not once scrolled to the end.
+function markOverflow() {
+    const st = $("study-stage")
+    if (!st) return
+    st.classList.toggle("is-overflowing", st.scrollHeight - st.clientHeight - st.scrollTop > 2 && !!st.querySelector(".quiz"))
+}
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("scroll", (e) => (e.target as HTMLElement)?.id === "study-stage" && markOverflow(), true)
+    window.addEventListener("resize", () => requestAnimationFrame(markOverflow))
 }
 
 // ── The sheet's footer (#quiz-foot) ─────────────────────────────────────────

@@ -3140,6 +3140,100 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     await ctx.close()
     check("bar search: the first word added to an empty collection shows in its row, below the mode strip (not under it), marked", !!added && added.hit && added.belowStrip && added.marked, JSON.stringify(added))
 }
+// The quiz on a short window (the Firefox report: answers 3 and 4 cut off
+// under a flat band): every answer is uncovered at its centre (nothing drawn
+// over the stage), the four fit inside the stage where the hanzi answers
+// scale down, and where they still can't (a very short window) the stage
+// scrolls and says so (its foot fades: is-overflowing).
+for (const [width, height, kind] of [[978, 580, "hanzi"], [978, 580, "meaning"], [1950, 700, "hanzi"], [1950, 1160, "meaning"]]) {
+    const { p, ctx } = await freshPage({ width, height, init: (k) => { localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify([k])) } })
+    await p.evaluate((k) => { localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify([k])) }, kind)
+    await p.evaluate(() => window.openCollection("Food and drink")); await p.waitForTimeout(800)
+    await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz-option", { timeout: 60000 }); await p.waitForTimeout(800)
+    const r = await p.evaluate(() => {
+        const st = document.getElementById("study-stage"), sr = st.getBoundingClientRect()
+        const opts = [...document.querySelectorAll("#study-stage .quiz-option")].map((o) => { const b = o.getBoundingClientRect(); const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { hit: !!at && o.contains(at), inside: b.bottom <= sr.bottom + 0.5 } })
+        return { opts, overflowing: st.classList.contains("is-overflowing"), scrolls: st.scrollHeight > st.clientHeight + 1 }
+    })
+    await ctx.close()
+    const fits = r.opts.every((o) => o.inside)
+    check(`quiz (${width}×${height}, ${kind} answers): nothing covers an answer; ${kind === "hanzi" ? "all four fit in the stage" : "they fit, or the stage scrolls and its foot fades"}`, r.opts.length === 4 && r.opts.every((o) => o.hit) && (kind === "hanzi" ? fits && !r.scrolls : fits || (r.scrolls && r.overflowing)), JSON.stringify(r))
+}
+
+// Layers (index.html LAYERS): with the card open over a list scrolled so its
+// header sticks, the card is never covered by the header (at the card's
+// top-left, and wherever a header cell runs under it), and each header cell
+// is itself at its centre, not a scroll hint (nor faded), scrolled down and
+// sideways.
+for (const [width, height] of [[1920, 1000], [900, 1000]]) {
+    const { p, ctx } = await freshPage({ width, height })
+    await p.evaluate(() => { window.openCollection("Numbers"); window.setCollectionView("list") }); await p.waitForTimeout(900)
+    await p.click(".ld-row >> nth=3"); await p.waitForTimeout(900)
+    await p.evaluate(() => { const c = document.getElementById("main-canvas"); c.scrollTop = 200; c.scrollLeft = 40 }); await p.waitForTimeout(500)
+    const r = await p.evaluate(() => {
+        const pane = document.getElementById("ld-pane"), pr = pane.getBoundingClientRect()
+        const hit = (x, y) => document.elementFromPoint(x, y)
+        const paneTop = hit(pr.left + 24, pr.top + 24)
+        const head = document.querySelector(".ld-list .ld-head"), hr = head.getBoundingClientRect()
+        const cells = [...head.children].filter((c) => c.getBoundingClientRect().width > 0)
+        const under = [], own = []
+        for (const c of cells) {
+            const b = c.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2
+            if (x >= pr.left && x <= pr.right) under.push(pane.contains(hit(x, y)))
+            else if (x > 0 && x < innerWidth) { const at = hit(x, y); own.push(!!at && (c.contains(at) || at === c)) }
+        }
+        // where the header's band runs under the card's left edge
+        if (hr.right > pr.left + 10 && hr.bottom > pr.top) under.push(pane.contains(hit(pr.left + 10, Math.max(hr.top, pr.top) + 6)))
+        return { paneTop: pane.contains(paneTop), under, own, stuck: Math.round(hr.top), opacity: getComputedStyle(head).opacity }
+    })
+    await ctx.close()
+    check(`layers (${width}px): the open card is above the list's sticky header (its top-left, and any header cell under it); the header cells are on top of the scroll hints, unfaded`, r.paneTop && r.under.every(Boolean) && r.own.length > 0 && r.own.every(Boolean) && r.opacity === "1", JSON.stringify(r))
+}
+// Opening and closing the card leaves the page's scroll extent as it was
+// (a scroll hint reached past the list's 12px right padding: 12px of
+// sideways scroll appeared once the card had closed).
+for (const [width, height, mobile] of [[1440, 900, false], [900, 900, false], [390, 844, true]]) {
+    const { p, ctx } = await freshPage({ width, height, mobile })
+    await p.evaluate(() => { window.openCollection("Food and drink"); window.setCollectionView("list") }); await p.waitForTimeout(900)
+    const m = () => p.evaluate(() => { const c = document.getElementById("main-canvas"), d = document.documentElement; return [c.scrollWidth - c.clientWidth, c.scrollLeft, d.scrollWidth - d.clientWidth, d.scrollLeft] })
+    await p.evaluate(() => document.querySelector("[data-ld=close-pane]")?.click()); await p.waitForTimeout(700)
+    const before = await m()
+    await p.click(".ld-row >> nth=2"); await p.waitForTimeout(900)
+    await p.evaluate(() => (document.body.classList.contains("word-open") ? document.querySelector("[data-ld=close]") : document.querySelector("[data-ld=close-pane]"))?.click()); await p.waitForTimeout(1000)
+    const after = await m()
+    await ctx.close()
+    check(`list (${width}px): opening and closing the card leaves no sideways scroll behind`, JSON.stringify(before) === JSON.stringify(after) && before[0] === 0 && before[2] === 0, JSON.stringify({ before, after }))
+}
+
+// Search: with the field focused, a real press and release on a result's
+// + Add adds it on the first click (the press takes the field's focus; the
+// results mustn't move between the press and the release). Also a tap on
+// a phone.
+for (const [width, mobile] of [[1440, false], [900, false], [390, true]]) {
+    const { p, ctx } = await freshPage({ width, height: mobile ? 844 : 900, mobile })
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(800)
+    const count = () => p.evaluate(() => Number((document.querySelector("#card-count, .ch-count")?.textContent ?? "").match(/\d+/)?.[0] ?? NaN))
+    const before = await count()
+    if (mobile) { await p.evaluate(() => window.startSearch()); await p.waitForTimeout(600); await p.tap("#search-page-input"); await p.keyboard.type("water", { delay: 60 }) }
+    else { await p.click("#bar-search"); await p.keyboard.type("water", { delay: 60 }) }
+    await p.waitForSelector("#my-cards-grid [data-sr='add']", { timeout: 20000 }); await p.waitForTimeout(900)
+    // the first + Add that can be pressed where it is (at a tablet's width the
+    // floating card covers the rows' end: its own + Add is the one there)
+    await p.evaluate(() => { const all = [...document.querySelectorAll("#my-cards-grid [data-sr='add']")]; const ok = all.find((b) => { const r = b.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width && at && b.contains(at) }); ok?.setAttribute("data-first-add", "") })
+    const sel = "[data-first-add]"
+    const box = async () => p.evaluate((sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b && [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] }, sel)
+    const focused = await p.evaluate(() => /search/.test(document.activeElement?.id ?? ""))
+    const key = await p.evaluate((sel) => document.querySelector(sel).dataset.key, sel)
+    const b0 = await box()
+    let b1
+    if (mobile) { await p.touchscreen.tap(b0[0] + b0[2] / 2, b0[1] + b0[3] / 2); b1 = null }
+    else { await p.mouse.move(b0[0] + b0[2] / 2, b0[1] + b0[3] / 2); await p.mouse.down(); await p.waitForTimeout(120); b1 = await box(); await p.mouse.up() }
+    await p.waitForTimeout(1000)
+    const added = (await count()) === before + 1
+    await ctx.close()
+    check(`search (${width}px): with the field focused, the first ${mobile ? "tap" : "click"} on + Add adds the word; ${mobile ? "" : "the button doesn't move between press and release"}`, focused && added && (mobile || JSON.stringify(b0) === JSON.stringify(b1)), JSON.stringify({ focused, added, before, b0, b1, key }))
+}
+
 // A word card's data rows (card-rows.ts): one table under the pinyin on
 // every surface, rows with nothing to say left out; Settings → Appearance
 // hides Measure word / Traditional / Notes on screen (Reset brings them

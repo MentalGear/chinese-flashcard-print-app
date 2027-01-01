@@ -84,6 +84,15 @@
   --tag-ink:   #3f3731;
   --overlay:   rgba(42, 36, 32, 0.35);
 
+  /* LAYERS, defined once. Inside the cards' grid (a stacking context of its
+     own, #my-cards-grid): rows, then the list's sticky header and the
+     search strip, then the floating card, which nothing in the list may
+     cover. Outside it, on the page's scroller: the scroll hints, above the
+     grid's rows (they fade them), kept off the header (they start below it)
+     and off the card (clipped at its edge). Then the bars, overlays, study. */
+  --z-list-head: 2;
+  --z-list-pane: 3;
+  --z-scroll-hint: 30;
   /* TEXT SIZES: one named scale for the interface (tests/tokens.test.ts
      holds new rules to it). A card's own hanzi, pinyin and meanings scale
      with Settings → Text size (--ui-*) and are sized apart. */
@@ -621,15 +630,20 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .bar-search-key { width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 4px; display: grid; place-items: center; font: 600 var(--text-caption) var(--font-body); color: var(--label); }
 .bar-search:focus-within .bar-search-key { visibility: hidden; }
 :root[data-panes] #add-search { display: none; }
-.sr-groups { display: flex; flex-direction: column; padding-top: 8px; transition: padding-top .14s ease; }
-/* the tone strip, under the focused field, never covers the results' first line */
-:root[data-panes] body:has(#bar-search:focus-within) .sr-groups { padding-top: 68px; }
+.sr-groups { display: flex; flex-direction: column; padding-top: 8px; }
+/* The tone strip, under the focused field, never covers the results' first
+   line: its room is kept for the whole search, focused or not. (It was
+   there only while the field had focus, so pressing a result's + Add, which
+   takes the focus, moved every result up 60px between the press and the
+   release: the click landed on nothing and the first Add did nothing.
+   Nothing in the search's layout may depend on focus.) */
+:root[data-panes] .sr-groups { padding-top: 68px; }
 /* the HSK levels wrap clear of the floating card */
 :root[data-panes] body:has(#ld-pane:not([hidden])) .sr-group-head { flex-wrap: wrap; row-gap: 4px; }
 /* Search mode, said where the eye is: a strip across the top of the list
    with what the page is now and Done; the bar's field keeps an accent ring
    and its key hint turns to Esc while it lasts. */
-.sr-mode { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 8px 8px 8px 16px; border-radius: var(--radius); background: var(--wash); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--action) 35%, transparent); }
+.sr-mode { position: sticky; top: 0; z-index: var(--z-list-head); display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 8px 8px 8px 16px; border-radius: var(--radius); background: var(--wash); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--action) 35%, transparent); }
 .sr-mode > svg { flex: none; color: var(--focus); }
 /* Rows under the sticky mode strip: a row brought into view (a word just
    added, search-page.ts addFromBar) stops below the strip, never under it;
@@ -1924,6 +1938,8 @@ dialog.overlay::backdrop { background: transparent; }
    when they still don't the stage scrolls, its content never centred past
    its top edge ("safe": overflow only downwards, where scrolling reaches). */
 .is-quiz .study-stage { container: quiz-stage / size; place-items: safe center; align-content: safe center; }
+/* more below than the stage shows (quiz.ts markOverflow): its foot fades */
+.is-quiz .study-stage.is-overflowing { mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); }
 .quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: 0 auto; align-self: start; }
 .quiz-loading { color: var(--label); text-align: center; margin-top: 30px; }
 .quiz-card {
@@ -1981,8 +1997,14 @@ dialog.overlay::backdrop { background: transparent; }
 /* Characters to choose from: a 2 × 2 grid of tiles, the characters large
    and centred, the number in the corner and the mark in the other. */
 .quiz-options.is-hanzi { grid-template-columns: 1fr 1fr; }
-.quiz-options.is-hanzi .quiz-option { position: relative; justify-content: center; min-height: 104px; padding: 14px 10px; }
-.quiz-options.is-hanzi .quiz-option .quiz-text { font-size: 2.4rem; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+/* A hanzi answer's box and characters scale with the stage's height (the
+   stage is a size container, cqh), so all four fit under the question on a
+   short screen: 104px tall where there is room, down to 52px. (It was a
+   fixed 104px that outranked the short-stage rule below, so on a short
+   screen the answers ran past the stage, which scrolled without showing it:
+   the third and fourth looked cut off.) */
+.quiz-options.is-hanzi .quiz-option { position: relative; justify-content: center; min-height: clamp(52px, 17cqh, 104px); padding: clamp(6px, 2cqh, 14px) 10px; }
+.quiz-options.is-hanzi .quiz-option .quiz-text { font-size: min(2.4rem, 7.5cqh); line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
 .quiz-options.is-hanzi .quiz-key { position: absolute; left: 10px; top: 8px; width: auto; }
 .quiz-options.is-hanzi .quiz-option::after { position: absolute; right: 12px; top: 8px; margin: 0; }
 .quiz-key { flex: none; width: 22px; font-size: var(--text-caption); color: var(--label); }
@@ -2175,10 +2197,16 @@ dialog.overlay::backdrop { background: transparent; }
 /* (the quiz on a short stage: after the quiz rules, which it narrows) */
 @container quiz-stage (height < 620px) {
   .quiz { gap: 10px; }
-  .quiz-card { padding-top: 46px; }
+  .quiz-card { padding-top: clamp(40px, 11cqh, 46px); padding-bottom: clamp(8px, 2.5cqh, 16px); }
   .quiz-hanzi { font-size: min(calc(4.2rem * var(--ui-hanzi, 1)), 13cqh); }
   .quiz-options { gap: 6px; }
-  .quiz-option { min-height: 46px; }
+  .quiz-option { min-height: max(44px, min(46px, 11cqh)); }
+}
+/* A very short stage: the line "Pick the answer below" (a hint; the keys
+   line says it too) gives its room to the answers, so all four still fit. */
+@container quiz-stage (height < 460px) {
+  .quiz { gap: 8px; }
+  .quiz-hint { display: none; }
 }
 /* END SCREENS (end-screen.ts): the end of a Flashcards session and of a
    quiz round, one layout. A big ring that closes once as it appears (the
@@ -2469,32 +2497,39 @@ dialog.overlay::backdrop { background: transparent; }
    flex gap where the scroller is a flex column), their opacity run by the
    scroller's own scroll position. Without scroll-driven animations they
    stay hidden: nothing is shown rather than a hint that can be wrong. */
-:is(.canvas, .side-scroll, .modal-body) { --sh-h: 28px; --sh-gap: 0px; --sh-bg: var(--bg); --sh-x: 0px; }
+:is(.canvas, .side-scroll, .modal-body) { --sh-h: 28px; --sh-gap: 0px; --sh-bg: var(--bg); --sh-xl: 0px; --sh-xr: 0px; }
 /* each scroller's top and bottom padding, so the hints sit on its edges
    (a sticky element stops at the padding, not the edge) */
 .canvas { --sh-pt: 0px; --sh-pb: 24px; }
 .side-scroll { --sh-gap: 4px; --sh-pt: 16px; --sh-pb: 12px; }
 .modal-body { --sh-pt: 10px; --sh-pb: 10px; }
 .settings-body { --sh-pt: 0px; --sh-pb: 0px; }
-.canvas { --sh-x: 24px; }
+/* the hints reach across the scroller's side padding, each side exactly as
+   far as that side's padding (a wider reach overflowed the page sideways:
+   beside a list the right padding is 12px, and the hints reached 24px) */
+.canvas { --sh-xl: var(--gutter-l, 24px); --sh-xr: var(--gutter-r, 24px); }
 .modal-body { --sh-bg: var(--card-bg); }
 :root[data-vp="wide"] #settings-modal .settings-body { --sh-bg: var(--bg); }
 :is(.canvas, .side-scroll, .modal-body)::before,
 :is(.canvas, .side-scroll, .modal-body)::after {
-  content: ""; display: block; flex: none; position: sticky; z-index: 30; height: var(--sh-h); pointer-events: none; opacity: 0;
-  margin-inline: calc(-1 * var(--sh-x)); 
+  content: ""; display: block; flex: none; position: sticky; z-index: var(--z-scroll-hint); height: var(--sh-h); pointer-events: none; opacity: 0;
+  margin-inline: calc(-1 * var(--sh-xl)) calc(-1 * var(--sh-xr));
 }
 :is(.canvas, .side-scroll, .modal-body)::before,
 :is(.canvas, .side-scroll, .modal-body)::after { background-color: var(--sh-bg); background-image: var(--sh-tex, none); background-attachment: fixed; } /* the ground itself, texture and all, faded by a mask */
 .canvas { --sh-tex: var(--paper-texture, none); }
-:is(.canvas, .side-scroll, .modal-body)::before { top: calc(-1 * var(--sh-pt)); margin-bottom: calc(-1 * var(--sh-h) - var(--sh-gap)); -webkit-mask-image: linear-gradient(var(--ink), transparent); mask-image: linear-gradient(var(--ink), transparent); }
+:is(.canvas, .side-scroll, .modal-body)::before { top: calc(var(--sh-head, 0px) - var(--sh-pt)); margin-bottom: calc(-1 * var(--sh-h) - var(--sh-gap)); -webkit-mask-image: linear-gradient(var(--ink), transparent); mask-image: linear-gradient(var(--ink), transparent); }
 :is(.canvas, .side-scroll, .modal-body)::after { bottom: calc(-1 * var(--sh-pb)); margin-top: calc(-1 * var(--sh-h) - var(--sh-gap)); -webkit-mask-image: linear-gradient(transparent, var(--ink)); mask-image: linear-gradient(transparent, var(--ink)); }
 .side-scroll::before, .side-scroll::after { margin-inline: -16px -12px; }
 /* In the block-laid canvas a block's negative margin would collapse with
    the first child's top margin (moving the page by it): floated, the hints
    keep their margins to themselves, and at no height they push nothing. */
-.canvas::before, .canvas::after { float: left; width: calc(100% + 2 * var(--sh-x)); }
+.canvas::before, .canvas::after { float: left; width: calc(100% + var(--sh-xl) + var(--sh-xr)); }
 .canvas::after { clear: both; }
+/* the floating card open: the hints stop at its left edge (it sits 12px
+   from the right; the hints reach 12px past the canvas's right padding) */
+:root[data-vp="wide"] body:has(:is(#collection-view, #allcards-view):not([style*="none"]) .list-detail > #ld-pane:not([hidden])) .canvas::before,
+:root[data-vp="wide"] body:has(:is(#collection-view, #allcards-view):not([style*="none"]) .list-detail > #ld-pane:not([hidden])) .canvas::after { clip-path: inset(0 calc(var(--sheet-w) + 24px) 0 0); }
 @supports (animation-timeline: scroll()) {
   :is(.canvas, .side-scroll, .modal-body)::before { animation: sh-in linear both; animation-timeline: scroll(nearest block); animation-range: 0 48px; }
   :is(.canvas, .side-scroll, .modal-body)::after { animation: sh-out linear both; animation-timeline: scroll(nearest block); animation-range: calc(100% - 48px) 100%; }
@@ -2972,7 +3007,7 @@ dialog.overlay::backdrop { background: transparent; }
    right side, 12px in from the page's edges, and its top lines up with the
    first row's (12px + 52px = 16px + 36px header + 12px). Rows: word,
    pinyin over level, meaning, memory ("Fit A"). */
-:root[data-vp="wide"] body:has(.list-detail) .canvas { --sh-pt: 16px; --sh-pb: 16px; padding: 16px 12px 16px 24px; }
+:root[data-vp="wide"] body:has(.list-detail) .canvas { --sh-pt: 16px; --sh-pb: 16px; padding: 16px 12px 16px 24px; --sh-xl: 24px; --sh-xr: 12px; }
 .cards-grid:has(> :is(.list-detail, .el-cards)) { display: block; } /* the list spans the page at every width (not one card's track) */
 :root[data-vp="wide"] #collection-view:has(.list-detail) { padding-top: 0; }
 :root[data-vp="wide"] #collection-view:has(.list-detail) > .add-search:not(.open) { height: 0; margin: 0; overflow: hidden; }
@@ -3003,7 +3038,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-close { display: none; }
 /* The floating card: fixed over the page's right side, under the top bar. */
 :root[data-vp="wide"] .ld-pane {
-  position: fixed; z-index: 30; top: calc(60px + env(safe-area-inset-top) + 12px); right: 12px; bottom: 12px; width: 468px; height: auto;
+  position: fixed; z-index: var(--z-list-pane); top: calc(60px + env(safe-area-inset-top) + 12px); right: 12px; bottom: 12px; width: 468px; height: auto;
   padding: 28px 24px 0; border-radius: 14px; background: var(--accent); box-shadow: var(--el-over);
   transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s;
 }
@@ -3084,12 +3119,13 @@ dialog.overlay::backdrop { background: transparent; }
 /* ── STICKY LIST HEADERS ─────────────────────────────────────────────────
    Every list's header (a collection's words, All my cards, the collections,
    Edit list) stays under the top bar while its rows scroll, on the page's
-   own ground so no row shows through. Above the scroll hints (z-index 30,
-   SCROLL HINTS), whose top fade it would otherwise wear; a hairline under
+   own ground so no row shows through. The top scroll hint starts below it
+   (--sh-head, set by ui.ts trackStickyHead), so it fades the rows going
+   under the header, never the header itself (LAYERS, :root); a hairline under
    it shows once the page has scrolled. Nothing between it and the canvas
    may scroll (see above). */
 .ld-head:not(.el-cards > .ld-head) {
-  position: sticky; top: calc(-1 * var(--sh-pt, 0px)); z-index: 31; /* the canvas's top edge, over its padding */
+  position: sticky; top: calc(-1 * var(--sh-pt, 0px)); z-index: var(--z-list-head); /* the canvas's top edge, over its padding */
   background-color: var(--sh-bg, var(--bg)); background-image: var(--sh-tex, none); background-attachment: fixed;
   box-shadow: 0 1px 0 transparent;
 }
@@ -3129,7 +3165,7 @@ dialog.overlay::backdrop { background: transparent; }
 .ld-foot .ld-remove { margin-left: auto; }
 .ld-foot-in { flex-wrap: wrap; }
 .ld-foot-in > span { font: 600 var(--text-caption) var(--font-body); color: var(--label); margin-right: 4px; }
-:root[data-vp="wide"] body:has(#allcards-view:not([style*="none"])) .canvas { --sh-pt: 16px; --sh-pb: 16px; padding: 16px 12px 16px 24px; background: var(--list-ground); --sh-bg: var(--list-ground); --sh-tex: none; }
+:root[data-vp="wide"] body:has(#allcards-view:not([style*="none"])) .canvas { --sh-pt: 16px; --sh-pb: 16px; padding: 16px 12px 16px 24px; --sh-xl: 24px; --sh-xr: 12px; background: var(--list-ground); --sh-bg: var(--list-ground); --sh-tex: none; }
 :root[data-vp="wide"] #all-cards-grid:has(> .list-detail) { display: block; }
 .ld-foot-edit { display: inline-flex; align-items: center; gap: 6px; }
 .ld-slider .card.ui-card-combined > .ld-foot ~ * { display: none; }
@@ -3736,7 +3772,7 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-ygp2vh1e.js"></script></head>
+<script type="module" crossorigin src="./index-tecb2wmz.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">

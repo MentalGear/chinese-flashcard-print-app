@@ -139,3 +139,28 @@ function patchKids(into: Node, from: Node) {
     })
     while (into.childNodes.length > want.length) into.lastChild!.remove()
 }
+
+/** The page's top scroll hint starts below whatever sticks to the top of the
+ *  page's scroller (a list's header, the search's strip), so it fades the
+ *  rows going under it, never the header itself (index.html LAYERS, SCROLL
+ *  HINTS): --sh-head on the scroller is where that sticky element ends. */
+export function trackStickyHead() {
+    const canvas = document.getElementById("main-canvas")
+    if (!canvas) return
+    let watched: Element | null = null
+    const sizes = new ResizeObserver(() => update())
+    const update = () => {
+        const el = [...canvas.querySelectorAll<HTMLElement>(".ld-head:not(.el-cards > .ld-head), .sr-mode")].find((e) => e.offsetParent !== null && getComputedStyle(e).position === "sticky")
+        if (el !== watched) {
+            if (watched) sizes.unobserve(watched)
+            if (el) sizes.observe(el)
+            watched = el ?? null
+        }
+        if (!el) return canvas.style.removeProperty("--sh-head")
+        const pt = parseFloat(getComputedStyle(canvas).paddingTop) || 0
+        const stuckAt = (parseFloat(getComputedStyle(el).top) || 0) + pt // from the scroller's top edge
+        canvas.style.setProperty("--sh-head", `${Math.max(0, Math.round(stuckAt + el.offsetHeight))}px`)
+    }
+    new MutationObserver(() => requestAnimationFrame(update)).observe(canvas, { childList: true, subtree: true })
+    update()
+}
