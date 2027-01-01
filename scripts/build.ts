@@ -49,6 +49,28 @@ const workerFile = (await readdir(outdir)).find((f) => /^dictionary-worker-[a-z0
 if (!workerFile) throw new Error("dictionary worker not built")
 await $`bun build index.html --outdir ${outdir} --minify --splitting --define ${`__DICT_WORKER__=${JSON.stringify(workerFile)}`}`.cwd(root)
 await $`cp manifest.json ${outdir}/ && cp -r app-icons ${outdir}/`.cwd(root)
+// The pinyin font (Andika, Settings → Appearance → Pinyin font), self-hosted:
+// each file copied under a content-hashed name (the service worker keeps
+// hashed files across versions) and the page's @font-face pointed at it. The
+// page only asks for it when --font-pinyin names it; the service worker
+// precaches it with every other built file, for offline.
+{
+    const { mkdir, copyFile } = await import("node:fs/promises")
+    const dir = join(root, "fonts/andika")
+    await mkdir(join(outdir, "fonts"), { recursive: true })
+    const page = join(outdir, "index.html")
+    let html = await readFile(page, "utf8")
+    for (const f of (await readdir(dir)).filter((f) => f.endsWith(".woff2"))) {
+        const bytes = await readFile(join(dir, f))
+        const hashed = f.replace(/\.woff2$/, `-${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}.woff2`)
+        await copyFile(join(dir, f), join(outdir, "fonts", hashed))
+        const ref = `./fonts/andika/${f}`
+        if (!html.includes(ref)) throw new Error(`index.html: @font-face for ${f} not found`)
+        html = html.replaceAll(ref, `./fonts/${hashed}`)
+    }
+    await copyFile(join(dir, "OFL.txt"), join(outdir, "fonts", "Andika-OFL.txt"))
+    await writeFile(page, html)
+}
 // Tell GitHub Pages to serve the files as they are (no Jekyll processing).
 await writeFile(join(outdir, ".nojekyll"), "")
 

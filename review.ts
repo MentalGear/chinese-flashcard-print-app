@@ -458,6 +458,19 @@ function shuffle<T>(a: T[]): T[] {
 // Speech lives in voice.ts.
 export { chineseVoice, speak } from "./voice.ts"
 
+/** Whole calendar days from today to `due` (0 today, negative overdue). */
+export function dueDays(due: Date, now = new Date()): number {
+    const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    return Math.round((startOfDay(due) - startOfDay(now)) / 86400000)
+}
+/** A word's next review as a list's Memory column says it, the one
+ *  formatter for it: "due today" (today or overdue, never negative), "due
+ *  tomorrow", "due in N days"; a word never studied, `null`: "not studied". */
+export function dueLabel(days: number | null): string {
+    if (days === null) return "not studied"
+    return days <= 0 ? "due today" : days === 1 ? "due tomorrow" : `due in ${days} days`
+}
+
 /** When a review comes due, in words ("in 3 minutes", "tomorrow at 9:00"). */
 export function whenText(d: Date): string {
     const now = new Date()

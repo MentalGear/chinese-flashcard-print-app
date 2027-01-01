@@ -5,18 +5,52 @@ import { cardMeanings } from "./meanings.ts"
 import { leaveSyncTab, showSyncTab } from "./sync-ui.ts"
 import { app, getMyCards } from "./state.ts"
 import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
-import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { OVERLAY_FADE_MS, closeOverlay, confirmDialog, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { confirmInButton } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { applyListScale, cardHtml, rerenderCurrentView, updateToggles } from "./render.ts"
-import { showUndo } from "./toast.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
 import { fitBacks, fitPrintArea } from "./print-fit.ts"
-import { ROWS, SCREEN_ROW_KEYS, applyRowsTo, printRows, saveScreenRows, screenRows, type RowName, type RowsShown } from "./card-rows.ts"
+import { ROWS, SCREEN_ROW_KEYS, applyRowsTo, hasEveryRow, printRows, saveScreenRows, screenRows, type RowName, type RowsShown } from "./card-rows.ts"
 import { ACCENTS, ACCENT_KEYS, accentPref, applyAccentTo, highlightLabel, highlightPref, saveAccent, themeColoursFor } from "./accent.ts"
 
+// ── Leaving Settings with changes not saved ────────────────────────────────
+// Every way out but Done (✕, Escape, Back, the sidebar) comes through here:
+// with nothing changed (compared by value, settingsChanged) it closes; else
+// the app's confirm asks "Save your changes?": Save (as Done), Discard, or
+// Keep editing (and Escape). `then` runs after it has closed, either way.
+export function leaveSettings(then: () => void = () => {}) {
+    if (!settingsChanged()) {
+        closeSettings()
+        return then()
+    }
+    confirmDialog({
+        title: "Save your changes?",
+        desc: "Your changes to Settings aren't saved yet.",
+        confirmLabel: "Save",
+        onConfirm: () => {
+            ;(window as any).saveSettings()
+            then()
+        },
+        altLabel: "Discard",
+        onAlt: () => {
+            closeSettings()
+            then()
+        },
+        cancelLabel: "Keep editing",
+    })
+}
+;(window as any).leaveSettings = leaveSettings
+;(window as any).settingsChanged = () => settingsChanged()
+export const settingsOpen = () => !!document.getElementById("settings-modal")?.classList.contains("open")
 ;(window as any).toggleSettingsModal = () => {
+    if (settingsOpen()) return leaveSettings()
+    openSettings()
+}
+/** Closes Settings as it is (a draft is dropped: the dialog's close event). */
+function closeSettings() {
     const modal = document.getElementById("settings-modal")
     if (modal?.classList.contains("open")) {
         closeOverlay("settings-modal")
@@ -24,15 +58,16 @@ import { ACCENTS, ACCENT_KEYS, accentPref, applyAccentTo, highlightLabel, highli
         document.documentElement.removeAttribute("data-settings-open")
         // next frame: a sidebar click that closed it still has its button
         requestAnimationFrame(() => (window as any).renderSidebar?.())
-    } else {
-        // beside the sidebar Settings is a page: the sidebar stays usable
-        openOverlay("settings-modal", !document.documentElement.hasAttribute("data-panes"))
-        pushDialogEntry("settings")
-        askVersion() // for Backup's version line
-        ;(window as any).showSettingsTab("appearance")
-        document.documentElement.setAttribute("data-settings-open", "")
-        ;(window as any).renderSidebar?.()
     }
+}
+function openSettings() {
+    // beside the sidebar Settings is a page: the sidebar stays usable
+    openOverlay("settings-modal", !document.documentElement.hasAttribute("data-panes"))
+    pushDialogEntry("settings")
+    askVersion() // for Backup's version line
+    ;(window as any).showSettingsTab("appearance")
+    document.documentElement.setAttribute("data-settings-open", "")
+    ;(window as any).renderSidebar?.()
 }
 
 // ── Changes in Settings wait for Done ───────────────────────────────────────
@@ -45,6 +80,7 @@ interface Draft {
     theme?: string
     texture?: Texture
     hanzi?: HanziStyle
+    pinyinFont?: PinyinFont
     english?: "list" | "inline"
     sizes?: Record<SizeField, number>
     voice?: string // "auto" or a voiceURI
@@ -54,26 +90,75 @@ interface Draft {
     accent?: string // a preset's hex (accent.ts; Ochre by default)
     highlight?: number // 0–8 wash, 9 solid
     rows?: RowsShown // the card's secondary rows shown on screen (card-rows.ts)
+    /** Reset appearance: every look from its default (lookDefaults), changes
+     *  made after it on top; Done clears the stored looks (APPEARANCE_KEYS). */
+    reset?: true
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
 const inSettings = () => !!settingsDialog()?.classList.contains("open")
+/** The saved values, as the app uses them: what a draft is compared with. */
+const saved = {
+    theme: () => themePref(),
+    texture: () => texturePref(),
+    hanzi: () => effectiveHanziStyle(),
+    pinyinFont: () => pinyinFontPref(),
+    english: () => englishLayout(),
+    sizes: () => textSizes.screen,
+    voice: () => voicePref(),
+    rate: () => ratePref(),
+    recorded: () => recordingsOn(),
+    pinyin: () => pinyinStyle(),
+    accent: () => accentPref(),
+    highlight: () => highlightPref(),
+    rows: () => screenRows(),
+    scales: () => [localStorage.getItem(PREF_KEYS.listScale), localStorage.getItem(PREF_KEYS.cardScale)],
+}
+type Look = { [K in keyof typeof saved]: ReturnType<(typeof saved)[K]> }
+/** Every look's default: the same getters, read with nothing stored. */
+function lookDefaults(): Partial<Look> {
+    const kept = APPEARANCE_KEYS.map((k) => [k, localStorage.getItem(k)] as const)
+    for (const [k] of kept) localStorage.removeItem(k)
+    try {
+        return { theme: themePref(), texture: texturePref(), hanzi: effectiveHanziStyle(), pinyinFont: pinyinFontPref(), english: englishLayout(), sizes: defaultSizes().screen, pinyin: "syllables", accent: accentPref(), highlight: highlightPref(), rows: screenRows(), scales: [null, null] }
+    } finally {
+        for (const [k, v] of kept) if (v !== null) localStorage.setItem(k, v)
+    }
+}
+let defaultsNow: Partial<Look> | null = null // while a reset draft is tried
+/** What Settings shows for each value: the draft's, else (after Reset) the
+ *  default, else the saved one. */
+const pick = <K extends keyof Look>(k: K): Look[K] => {
+    const d = (draft as any)?.[k]
+    if (d !== undefined && d !== "") return d
+    if (draft?.reset && defaultsNow && k in defaultsNow) return defaultsNow[k] as Look[K]
+    return saved[k]() as Look[K]
+}
 const shown = {
-    theme: () => draft?.theme ?? themePref(),
-    texture: () => draft?.texture ?? texturePref(),
-    hanzi: () => draft?.hanzi ?? effectiveHanziStyle(),
-    english: () => draft?.english ?? englishLayout(),
-    sizes: () => draft?.sizes ?? textSizes.screen,
-    voice: () => draft?.voice ?? voicePref(),
-    rate: () => draft?.rate ?? ratePref(),
-    recorded: () => draft?.recorded ?? recordingsOn(),
-    pinyin: () => draft?.pinyin ?? pinyinStyle(),
-    accent: () => (draft?.accent || accentPref()),
-    highlight: () => draft?.highlight ?? highlightPref(),
-    rows: () => draft?.rows ?? screenRows(),
+    theme: () => pick("theme"),
+    texture: () => pick("texture"),
+    hanzi: () => pick("hanzi"),
+    pinyinFont: () => pick("pinyinFont"),
+    english: () => pick("english"),
+    sizes: () => pick("sizes"),
+    voice: () => pick("voice"),
+    rate: () => pick("rate"),
+    recorded: () => pick("recorded"),
+    pinyin: () => pick("pinyin"),
+    accent: () => pick("accent"),
+    highlight: () => pick("highlight"),
+    rows: () => pick("rows"),
+    scales: () => pick("scales"),
+}
+/** Whether Settings holds changes Done would save: each value shown
+ *  compared with the saved one, so a change made and undone is none. */
+export function settingsChanged(): boolean {
+    if (!draft) return false
+    return (Object.keys(saved) as (keyof Look)[]).some((k) => JSON.stringify(shown[k]()) !== JSON.stringify(saved[k]()))
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
+    if (!change.reset) resetConfirm?.() // a look changed: the reset button says Reset again
     const apply = () => {
         applyDraftTo(settingsDialog())
         refreshAppearanceControls()
@@ -92,22 +177,22 @@ function applyDraftTo(el: HTMLElement | null) {
     if (!draft) {
         delete el.dataset.theme
         delete el.dataset.english
-        for (const v of ["--paper-texture", "--font-chinese", ...SIZE_FIELDS.map((f) => `--ui-${f}`)]) el.style.removeProperty(v)
+        for (const v of ["--paper-texture", "--font-chinese", "--font-pinyin", ...SIZE_FIELDS.map((f) => `--ui-${f}`)]) el.style.removeProperty(v)
         applyRowsTo(el, null)
         applyAccentTo(el, appearanceBoot.resolveTheme(themePref()), accentPref(), highlightPref())
         return
     }
-    // the dialog carries the draft's theme, so the accent goes on it too
+    // the dialog carries the draft's look, every value of it (a reset draft
+    // changes them all), so the accent goes on it too
     applyAccentTo(el, appearanceBoot.resolveTheme(shown.theme()), shown.accent(), shown.highlight())
-    if (draft.theme) el.dataset.theme = appearanceBoot.resolveTheme(draft.theme)
-    if (draft.texture) el.style.setProperty("--paper-texture", textureCss(draft.texture))
-    if (draft.hanzi) {
-        if (draft.hanzi === "book") el.style.setProperty("--font-chinese", "var(--hanzi-book)")
-        else el.style.setProperty("--font-chinese", "var(--hanzi-clean)")
-    }
-    if (draft.english) el.dataset.english = draft.english
-    if (draft.rows) applyRowsTo(el, draft.rows)
-    if (draft.sizes) for (const f of SIZE_FIELDS) el.style.setProperty(`--ui-${f}`, String(draft.sizes[f] / 100))
+    el.dataset.theme = appearanceBoot.resolveTheme(shown.theme())
+    el.style.setProperty("--paper-texture", textureCss(shown.texture()))
+    el.style.setProperty("--font-chinese", shown.hanzi() === "book" ? "var(--hanzi-book)" : "var(--hanzi-clean)")
+    el.style.setProperty("--font-pinyin", PINYIN_FONTS[shown.pinyinFont()])
+    el.dataset.english = shown.english()
+    applyRowsTo(el, shown.rows())
+    const sizes = shown.sizes()
+    for (const f of SIZE_FIELDS) el.style.setProperty(`--ui-${f}`, String(sizes[f] / 100))
 }
 // The controls show the draft's values.
 function refreshAppearanceControls() {
@@ -116,6 +201,8 @@ function refreshAppearanceControls() {
     for (const t of Object.keys(TEXTURES)) pressed(`texture-${t}`, t === shown.texture())
     pressed("hanzi-clean", shown.hanzi() === "clean")
     pressed("hanzi-book", shown.hanzi() === "book")
+    pressed("pinyin-font-standard", shown.pinyinFont() === "standard")
+    pressed("pinyin-font-andika", shown.pinyinFont() === "andika")
     pressed("english-list", shown.english() === "list")
     pressed("english-inline", shown.english() === "inline")
     pressed("pinyin-syllables", shown.pinyin() === "syllables")
@@ -132,11 +219,22 @@ function refreshAppearanceControls() {
 ;(window as any).saveSettings = () => {
     const d = draft
     draft = null
-    ;(window as any).toggleSettingsModal()
+    closeSettings()
     if (!d) return
+    if (d.reset) {
+        // Reset appearance, saved: every stored look cleared (its default),
+        // then what was changed after it
+        for (const k of APPEARANCE_KEYS) localStorage.removeItem(k)
+        setPinyinStyle("syllables")
+        localStorage.removeItem(PREF_KEYS.pinyin)
+        textSizes.screen = { ...defaultSizes().screen }
+        localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
+        defaultsNow = null
+    }
     if (d.theme) localStorage.setItem(PREF_KEYS.theme, d.theme)
     if (d.texture) localStorage.setItem(PREF_KEYS.texture, d.texture)
     if (d.hanzi) localStorage.setItem(PREF_KEYS.hanzi, d.hanzi)
+    if (d.pinyinFont) d.pinyinFont === "andika" ? localStorage.setItem(PREF_KEYS.pinyinFont, "andika") : localStorage.removeItem(PREF_KEYS.pinyinFont)
     if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
     if (d.rows) saveScreenRows(d.rows)
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
@@ -160,16 +258,19 @@ function refreshAppearanceControls() {
             applyHanziStyle()
             applyEnglishLayout()
             applyTextSizes()
+            if (d.reset) applyListScale()
             updateToggles()
-            if (pinyinChanged) rerenderCurrentView() // the words themselves change
+            if (pinyinChanged || d.reset) rerenderCurrentView() // the words themselves change
         }, "theme")
     }, OVERLAY_FADE_MS + 20) // after the fade, or runTransition leaves the crossfade out
 }
 // Closed without Done (✕, Escape, Back): the draft is dropped.
 settingsDialog()?.addEventListener("close", () => {
     if (!draft) return
-    const accentTried = draft.accent !== undefined || draft.highlight !== undefined
+    const accentTried = draft.accent !== undefined || draft.highlight !== undefined || !!draft.reset
     draft = null
+    defaultsNow = null
+    resetConfirm?.()
     applyDraftTo(settingsDialog())
     refreshAppearanceControls()
     if (accentTried) applyTheme() // the page's accent back to the saved one
@@ -429,6 +530,29 @@ export function applyHanziStyle() {
     }
     document.getElementById("hanzi-clean")?.setAttribute("aria-pressed", String(shown.hanzi() === "clean"))
     document.getElementById("hanzi-book")?.setAttribute("aria-pressed", String(shown.hanzi() === "book"))
+    applyPinyinFont() // the other typeface setting, applied wherever the hanzi style is
+}
+
+// Pinyin font: "standard" (the body face, the default) or "andika" (a and g
+// as learners write them). Only --font-pinyin changes (index.html PINYIN);
+// the faces are defined there (--pinyin-standard, --pinyin-andika).
+export type PinyinFont = "standard" | "andika"
+export const PINYIN_FONTS: Record<PinyinFont, string> = { standard: "var(--pinyin-standard)", andika: "var(--pinyin-andika)" }
+export const pinyinFontPref = (): PinyinFont => (localStorage.getItem(PREF_KEYS.pinyinFont) === "andika" ? "andika" : "standard")
+export function applyPinyinFont() {
+    const font = pinyinFontPref()
+    for (const el of [document.documentElement, document.getElementById("print-area"), document.getElementById("preview-print")]) {
+        if (!el) continue
+        if (font === "andika") el.style.setProperty("--font-pinyin", PINYIN_FONTS.andika)
+        else el.style.removeProperty("--font-pinyin")
+    }
+    document.getElementById("pinyin-font-standard")?.setAttribute("aria-pressed", String(shown.pinyinFont() === "standard"))
+    document.getElementById("pinyin-font-andika")?.setAttribute("aria-pressed", String(shown.pinyinFont() === "andika"))
+}
+;(window as any).setPinyinFont = (font: PinyinFont) => {
+    if (inSettings()) return changeDraft({ pinyinFont: font })
+    font === "andika" ? localStorage.setItem(PREF_KEYS.pinyinFont, "andika") : localStorage.removeItem(PREF_KEYS.pinyinFont)
+    applyPinyinFont()
 }
 ;(window as any).setHanziStyle = (style: HanziStyle) => {
     if (inSettings()) return changeDraft({ hanzi: style })
@@ -498,7 +622,7 @@ export function updateSizeControls() {
 // voice, the print settings or Cards/List (what is shown, not how it looks).
 // No confirmation: it is applied at once, with Undo, which puts every one of
 // them back as it was. A draft being tried in Settings is dropped with it.
-const APPEARANCE_KEYS = [PREF_KEYS.theme, PREF_KEYS.texture, PREF_KEYS.hanzi, PREF_KEYS.english, PREF_KEYS.pinyin, PREF_KEYS.listScale, PREF_KEYS.cardScale, ...SCREEN_ROW_KEYS, ...ACCENT_KEYS]
+const APPEARANCE_KEYS = [PREF_KEYS.theme, PREF_KEYS.texture, PREF_KEYS.hanzi, PREF_KEYS.pinyinFont, PREF_KEYS.english, PREF_KEYS.pinyin, PREF_KEYS.listScale, PREF_KEYS.cardScale, ...SCREEN_ROW_KEYS, ...ACCENT_KEYS]
 function applyAppearance(stored: Record<string, string | null>, screenSizes: Record<SizeField, number>) {
     for (const [k, v] of Object.entries(stored)) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)
     setPinyinStyle(stored[PREF_KEYS.pinyin] === "words" ? "words" : "syllables") // its cache, then its key as it was
@@ -520,11 +644,21 @@ function applyAppearance(stored: Record<string, string | null>, screenSizes: Rec
     }, "theme")
 }
 ;(window as any).resetAppearance = () => {
-    const before = Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, localStorage.getItem(k)]))
-    const sizesBefore = { ...textSizes.screen }
+    // In Settings, a draft like every other change there (Done saves it;
+    // leaving without Done asks, and Discard is its undo); the button itself
+    // says it happened (ui.ts confirmInButton), no toast.
+    if (inSettings()) {
+        if (document.getElementById("btn-reset-appearance")?.getAttribute("aria-disabled") === "true") return
+        defaultsNow = lookDefaults()
+        draft = { voice: draft?.voice, rate: draft?.rate, recorded: draft?.recorded, reset: true } // every look from its default; voice isn't a look
+        changeDraft({ reset: true }, true)
+        const b = document.getElementById("btn-reset-appearance")
+        if (b) resetConfirm = confirmInButton(b, "Appearance reset to defaults", 2500)
+        return
+    }
     applyAppearance(Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, null])), defaultSizes().screen)
-    showUndo("Appearance reset to defaults", () => applyAppearance(before, sizesBefore))
 }
+let resetConfirm: (() => void) | null = null
 ;(window as any).resetTextSizes = (t: SizeTarget) => {
     if (t === "screen" && inSettings()) {
         changeDraft({ sizes: defaultSizes().screen })
@@ -538,12 +672,16 @@ function applyAppearance(stored: Record<string, string | null>, screenSizes: Rec
     else renderPrintPreview() // redrawn: which words reach the card's width may change
 }
 
-// The previews always show a card with several meanings and a note, so
-// every option (translation layout, text sizes, notes on the back) makes a
-// visible difference: one of the user's own if one qualifies, else a sample.
-const SAMPLE_CARD = { id: "preview", simp: "学习", pinyin: "xuéxí", trad: "學習", english: "to learn; to study; learning", hsk: 1, notes: "我在学习中文 — I'm learning Chinese" }
+// The previews always show a card with several meanings and every row that
+// can be switched (Measure word, Traditional, Notes: card-rows.ts
+// hasEveryRow, the card's own test for each row), so every option makes a
+// visible difference: one of the user's own if one qualifies, else a sample
+// that does. (学习 was the sample: no measure word, so its switch did nothing.)
+// The sample is CC-CEDICT's entry: 電話 电话 [dian4 hua4] /telephone/CL:部[bu4]/
+// phone call/CL:通[tong1]/phone number/.
+export const SAMPLE_CARD = { id: "preview", simp: "电话", pinyin: "diànhuà", trad: "電話", english: "telephone; phone call; phone number; CL:部[bu4]; CL:通[tong1]", hsk: 1, notes: "给我打电话 — give me a call" }
 export function previewCard(): any {
-    const shows = (c: any) => inUse(c) && !!c.notes && cardMeanings(c).length >= 2
+    const shows = (c: any) => inUse(c) && cardMeanings(c).length >= 2 && hasEveryRow(c)
     const fromCollection = getMyCards().find(shows)
     const anyCard = Object.values(app.collections)
         .flatMap((col) => col.cards)

@@ -14,6 +14,10 @@
 - iOS: safe areas on every edge, keyboard-aware layout, swipes drawn on the GPU
 
 ## Backlog
+- **Word composition: show what a word is made of.**
+  - (1) *Tap a character*: in a multi-character word (e.g. 邮件), each character on the card is tappable and shows a small tooltip/popover with that character's pinyin and main meaning. This works everywhere the card shows, study mode included, without revealing the answer early: on the question side it shows only if the user taps, and tapping doesn't count as an answer. The characters are peer entries in the dictionary (about 99% present), so no new data is needed.
+  - (2) *Character composition*: each character's components/radicals (e.g. 件 = 亻 person + 牛 ox) with their meanings. This needs a decomposition data source; research options, licence and size (e.g. Make Me a Hanzi dictionary.txt, CJK-decomp, Unihan kRSUnicode radicals) before building.
+  - Open questions: whether the character tooltip competes with the hanzi tap-to-speak target (split it: speak button vs per-character taps), touch behaviour, and whether the composition belongs in the detail card only.
 - **Reorder list columns** (asked 2026-12-31): drag a column's header (Word, Pinyin, HSK, Meaning, Memory) to move it, kept per device. Every word list draws its cells from one place (render.ts wordCells) and one grid, so the order can be one list of keys driving both; keyboard: move a focused header with Alt+← / →.
 - **Match, a Mahjong-style pairing game** (after the three-pane redesign; design on the canvas's Study page): a third Study mode next to Flashcards and Quiz, playing the open collection.
   - Plain cards, not Mahjong tiles (the "simple" style on the design canvas).

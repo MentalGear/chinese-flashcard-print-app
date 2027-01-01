@@ -22,16 +22,16 @@ import { initSync, scheduleSend } from "./sync.ts"
 import { offerPairingFromLink } from "./sync-ui.ts"
 import { rememberSaved } from "./changes.ts"
 import { OVERLAY_CLOSERS, closeOverlay, collectionFromHash, confirmDialog, finishDialogPop, pageState, pushDialogEntry, goUp, pushHistory, replaceHistory, studyFromHash, topOverlay } from "./dialogs.ts"
-import { leaveStudy } from "./study.ts"
+import { leaveStudy, setStudyIntro } from "./study.ts"
 import { setStudyMode } from "./study-prefs.ts"
 import { applyListScale, renderCollectionGrid, renderCollections, renderMyCards, rerenderCurrentView, updateToggles, viewSwitchHtml } from "./render.ts"
 import { togglePrintSelection } from "./print.ts"
-import { endSearch, setupSearchPage, setupBarSearch, setupToneStrip } from "./search-page.ts"
+import { addFromHash, endSearch, openSearchAt, setupSearchPage, setupBarSearch, setupToneStrip } from "./search-page.ts"
 import { setupUpdates } from "./update.ts"
 import { deferUntilEditorCloses, dictionaryEntryFor, externalPending, finishCollectionEditing, finishEditing, setupCardEditor, startEditing, type FocusTarget } from "./editor.ts"
 import { findCopiedEdits, restoreFromDictionary } from "./repair.ts"
 import { speak, chineseVoice } from "./review.ts"
-import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, applyTheme, setupThemePicker, trackViewport } from "./appearance.ts"
+import { applyEnglishLayout, applyHanziStyle, applyTextSizes, applyTexture, applyTheme, settingsOpen, setupThemePicker, trackViewport } from "./appearance.ts"
 import { updateStorageStatus } from "./backup.ts"
 import "./prefs.ts"
 import "./ui.ts"
@@ -189,9 +189,18 @@ export async function init() {
     // Study's address ("…&study=quiz"): Study again, over its page, at once.
     if (studyAt && (studyAt.all || app.currentView === "collection")) {
         app.studyScope = studyAt.all ? "all" : "collection"
+        setStudyIntro(studyAt.intro && !studyAt.all && app.currentView === "collection")
         setStudyMode(studyAt.mode)
         ;(window as any).openStudy(false, "load")
     } else if (studyAt) history.replaceState(pageState(), "", "#start") // its collection is gone
+    // The search's address ("…&add=words", search-page.ts): the collection's
+    // own entry under it, then the search on those words, its entry on top
+    // (so Back ends it, on the collection, as it would have).
+    const addAt = addFromHash(window.location.hash)
+    if (addAt !== null && !studyAt) {
+        history.replaceState(pageState(), "", `#collection=${encodeURIComponent(app.currentCollection ?? "")}`)
+        if (app.currentView === "collection") openSearchAt(addAt)
+    }
     hideSplash()
 
     // Start the dictionary (in its worker, off the main thread) once the app
@@ -214,6 +223,15 @@ export async function init() {
         // Back while editing a card keeps the edits and closes the editor.
         // A dialog closed itself: its entry is gone and the page is unchanged.
         if (finishDialogPop()) return
+        // Back (Escape, Forward) off Settings' entry with changes not saved:
+        // its entry back, and the question asked (appearance.ts leaveSettings:
+        // Keep editing leaves it all as it was; Save or Discard close it,
+        // going back over the entry again)
+        if (settingsOpen() && history.state?.modal !== "settings" && (window as any).settingsChanged?.()) {
+            pushDialogEntry("settings")
+            ;(window as any).leaveSettings()
+            return
+        }
         // Back (or Forward) off Study's entry: Study slides away, the page
         // under it stays. Onto its entry (Forward): Study comes back.
         const to = event.state
@@ -223,6 +241,7 @@ export async function init() {
             if (onPage) return
         } else if (!app.studying && to?.study && onPage) {
             app.studyScope = to.scope === "all" ? "all" : "collection"
+            setStudyIntro(!!to.intro)
             setStudyMode(to.study)
             ;(window as any).openStudy(false, "history")
             return
@@ -235,6 +254,12 @@ export async function init() {
         // Back while searching ends the search, on the same collection.
         if (app.searching) {
             endSearch()
+            return
+        }
+        // Forward onto the search's entry: the same search again, its words
+        // from the entry (search-page.ts openSearchAt, without a new entry)
+        if (to?.modal === "add" && onPage && app.currentView === "collection") {
+            openSearchAt(String(to.term ?? ""), false)
             return
         }
         if (app.editingCollection) {
@@ -293,6 +318,12 @@ export async function init() {
             if (fromHash !== null && collectionExists(fromHash)) {
                 app.currentCollection = fromHash
                 showView("collection")
+                // a link into its search (…&add=words): as on load
+                const addAt = addFromHash(h)
+                if (addAt !== null) {
+                    history.replaceState(pageState(), "", `#collection=${encodeURIComponent(fromHash)}`)
+                    openSearchAt(addAt)
+                }
             } else if (h === "#archive") {
                 showView("archive")
             } else if (h === "#progress") {

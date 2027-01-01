@@ -31,9 +31,11 @@ export function beforeCovering(id: string) {
     for (const f of beforeOverlay) f(id)
 }
 /** Study in an address: "#collection=…&study=quiz", or Quiz all's "#all&study=quiz". */
-export function studyFromHash(hash: string): { mode: "cards" | "quiz"; all: boolean } | null {
+/** (…&scope=all: every collection, chosen from a collection's page; …&intro:
+ *  the question before a collection's round, study.ts studyCollection.) */
+export function studyFromHash(hash: string): { mode: "cards" | "quiz"; all: boolean; intro: boolean } | null {
     const m = hash.match(/[#&]study=(cards|quiz)\b/)
-    return m ? { mode: m[1] as "cards" | "quiz", all: hash.startsWith("#all") } : null
+    return m ? { mode: m[1] as "cards" | "quiz", all: hash.startsWith("#all") || /&scope=all\b/.test(hash), intro: /&intro\b/.test(hash) } : null
 }
 // ── Dialogs change size smoothly ───────────────────────────────────────────
 // A dialog's height follows its content, which CSS can't transition. So each
@@ -216,8 +218,13 @@ export function setConfirmAction(action: (() => void) | null) {
     sharedConfirmAction = action
 }
 
-// General confirmation using the shared confirm dialog.
-export function confirmDialog(o: { title: string; desc: string; confirmLabel: string; onConfirm: () => void }) {
+// General confirmation using the shared confirm dialog: Cancel (or Escape)
+// and the main action, and optionally a third answer between them (Save
+// your changes?: Keep editing / Discard / Save). onCancel runs when it is
+// closed without an answer.
+let sharedCancel: (() => void) | null = null
+let sharedAlt: (() => void) | null = null
+export function confirmDialog(o: { title: string; desc: string; confirmLabel: string; onConfirm: () => void; cancelLabel?: string; onCancel?: () => void; altLabel?: string; onAlt?: () => void }) {
     const set = (id: string, text: string) => {
         const el = document.getElementById(id)
         if (el) el.textContent = text
@@ -229,17 +236,37 @@ export function confirmDialog(o: { title: string; desc: string; confirmLabel: st
     const hint = document.getElementById("confirm-modal-hint")
     if (hint) hint.style.display = "none"
     set("btn-confirm-shared", o.confirmLabel)
+    set("btn-confirm-cancel", o.cancelLabel ?? "Cancel")
+    const alt = document.getElementById("btn-confirm-alt")
+    if (alt) {
+        alt.hidden = !o.altLabel
+        alt.textContent = o.altLabel ?? ""
+    }
     sharedConfirmAction = o.onConfirm
+    sharedCancel = o.onCancel ?? null
+    sharedAlt = o.onAlt ?? null
     openOverlay("shared-confirm-modal")
 }
 ;(window as any).closeConfirmModal = () => {
     closeOverlay("shared-confirm-modal")
     sharedConfirmAction = null
+    sharedAlt = null
+    const cancel = sharedCancel
+    sharedCancel = null
+    cancel?.()
 }
 
 document.getElementById("btn-confirm-shared")?.addEventListener("click", () => {
     if (sharedConfirmAction) {
-        sharedConfirmAction()
+        const act = sharedConfirmAction
+        sharedCancel = null
         window.closeConfirmModal()
+        act()
     }
+})
+document.getElementById("btn-confirm-alt")?.addEventListener("click", () => {
+    const act = sharedAlt
+    sharedCancel = null
+    window.closeConfirmModal()
+    act?.()
 })

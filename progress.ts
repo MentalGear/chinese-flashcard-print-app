@@ -155,7 +155,7 @@ export function renderProgress() {
     const pct = p.remembered30 === null ? "–" : `${Math.round(p.remembered30 * 100)}%`
     el.innerHTML = goalHtml() + `
         <div class="pg-tiles">
-            ${tile(`${p.week.shown}/${WEEK_GOAL}`, "weekly goal", "days at your goal")}
+            ${tile(`${p.week.shown}/${WEEK_GOAL}`, "weekly goal", "days completed")}
             ${tile(String(p.reviews30), "answers in 30 days")}
             ${tile(pct, "remembered", "of answers in 30 days")}
             ${tile(String(p.words.known), p.words.known === 1 ? "word known" : "words known")}
@@ -182,7 +182,7 @@ export const tileProgressOn = () => localStorage.getItem(PREF_KEYS.tileProgress)
 // goal as a ring (cards today of today's set, flashcards and quiz alike:
 // review.ts goalToday), what is left to reach it, what that does for the
 // week, and Study now (Keep going once it is reached); under a rule, the
-// weekly goal (weekly-goal.ts: N/5 days at your goal) and this week, Monday
+// weekly goal (weekly-goal.ts: N/5 days completed) and this week, Monday
 // first, a ring a day (a goal day filled, with a check; a short one
 // part-drawn, its count inside; a rest day a moon; days to come dashed),
 // each explained on hover and on tap. No vocabulary totals: Progress keeps those.
@@ -242,9 +242,9 @@ export function goalLine(n: number, target: number): string {
     return `${left} more ${left === 1 ? "card" : "cards"} to reach today's goal of ${target}`
 }
 const DAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }
-/** The weekly goal, as the card shows it: N/5, then Weekly goal / days at your goal. */
+/** The weekly goal, as the card shows it: N/5, then Weekly goal / days completed. */
 export const weekGoalHtml = (w: WeekSummary) =>
-    `<div class="td-weekgoal" role="img" aria-label="Weekly goal: ${w.shown} of ${WEEK_GOAL} days at your goal"><span class="td-count" aria-hidden="true"><b>${w.shown}</b><span>/${WEEK_GOAL}</span></span><span aria-hidden="true"><span class="td-wg-title">Weekly goal</span><span class="td-wg-sub">days at your goal</span></span></div>`
+    `<div class="td-weekgoal" role="img" aria-label="Weekly goal: ${w.shown} of ${WEEK_GOAL} days completed"><span class="td-count" aria-hidden="true"><b>${w.shown}</b><span>/${WEEK_GOAL}</span></span><span aria-hidden="true"><span class="td-wg-title">Weekly goal</span><span class="td-wg-sub">days completed</span></span></div>`
 /** A day of the week: its ring, as a button whose tooltip says what the day
  *  was (on hover, on focus and on tap: index.html .td-tip; the tap's toggle
  *  is below), and its name. */
@@ -253,8 +253,14 @@ function weekDayHtml(d: WeekDay, i: number): string {
     const cls = `td-day${d.when === "today" ? " is-today" : ""}${d.when === "future" ? " is-future" : ""}`
     if (d.when === "future") return `<li class="${cls}">${dayRing(d, i)}${name}</li>`
     const tip = `td-tip-${i}`
-    return `<li class="${cls}"><button type="button" class="td-daybtn" aria-describedby="${tip}" data-day-tip>${dayRing(d, i)}<span class="td-tip" role="tooltip" id="${tip}">${dayExplanation(d, i)}</span></button>${name}</li>`
+    // today's ring starts Study, as the card's Study button does (the same
+    // handler, TODAY_STUDY); what the day was stays its description and tooltip
+    const act = d.when === "today" ? `onclick="${TODAY_STUDY}" aria-label="Study"` : "data-day-tip"
+    return `<li class="${cls}"><button type="button" class="td-daybtn${d.when === "today" ? " td-study-link" : ""}" aria-describedby="${tip}" ${act}>${dayRing(d, i)}<span class="td-tip" role="tooltip" id="${tip}">${dayExplanation(d, i)}</span></button>${name}</li>`
 }
+/** What the Today card's Study button does; today's ring and today's day in
+ *  the week do the same (one handler). */
+const TODAY_STUDY = "window.quizAll()"
 export const weekHtml = (days: WeekDay[]) => `<ol class="td-week" aria-label="This week">${days.map(weekDayHtml).join("")}</ol>`
 /** The week's summary now (weekly-goal.ts), for every place that says it. */
 export const thisWeek = (now = new Date()) => weekSummary(weekDays(now))
@@ -287,9 +293,9 @@ export function homeProgressHtml(now = new Date()): string {
     const reached = !g.rest && n >= g.target
     return `<section class="today${reached ? " is-reached" : ""}" aria-label="Today" data-week="${w.state}">
         <div class="td-top">
-            <div class="td-goal">${goalRing(n, g.target)}<span>Today</span></div>
-            <div class="td-text"><p class="td-line">${w.line}</p><p class="td-sub">${w.sub}</p></div>
-            <button type="button" class="btn ${w.quiet ? "btn-secondary" : "btn-primary"} td-study" onclick="window.quizAll()">${w.quiet ? "Keep going" : "Study now"}</button>
+            <button type="button" class="td-goal td-study-link" onclick="${TODAY_STUDY}" aria-label="Study" aria-describedby="td-line">${goalRing(n, g.target)}<span aria-hidden="true">Today</span></button>
+            <div class="td-text"><p class="td-line" id="td-line">${w.line}</p><p class="td-sub">${w.sub}</p></div>
+            <button type="button" class="btn ${w.quiet ? "btn-secondary" : "btn-primary"} td-study" onclick="${TODAY_STUDY}">${w.quiet ? "Keep going" : "Study now"}</button>
         </div>
         <div class="td-foot">
             ${weekGoalHtml(w)}
@@ -348,6 +354,10 @@ function calibrationHtml(): string {
     if (c.n < CALIBRATION_MIN) return `<p class="pg-calib">How well the schedule fits you: not enough reviews yet (${c.n} of ${CALIBRATION_MIN}).</p>`
     return `<p class="pg-calib">How well the schedule fits you: it expected you to remember ${Math.round(c.predicted * 100)}% of ${c.n} reviews; you remembered ${Math.round(c.actual * 100)}%.</p>`
 }
+/** A study-plan question, one pattern for each: its heading, then what it
+ *  means (the explainer), then the control. */
+const planQuestion = (id: string, title: string, note: string, control: string) =>
+    `<div class="pg-q"><h3 id="${id}">${title}</h3><p class="pg-note pg-q-note">${note}</p>${control}</div>`
 function goalHtml(): string {
     const g = goalToday()
     const now = dailyGoal()
@@ -355,20 +365,12 @@ function goalHtml(): string {
     // Today, then the two choices, each a question with its answers and what
     // the chosen one means; how well the schedule fits, quietly, at the foot.
     return `<section class="pg-goal" aria-label="Daily goal">
-        <div class="pg-today"><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> cards today${g.done ? " · the day's goal is done" : ""} · this week <b>${thisWeek().shown} of ${WEEK_GOAL}</b> days at your goal`}</p></div>
+        <div class="pg-today"><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> cards today${g.done ? " · the day's goal is done" : ""} · this week <b>${thisWeek().shown} of ${WEEK_GOAL}</b> days completed`}</p></div>
         <div class="wk" aria-label="This week">${weekDots()}</div>
         <div class="pg-plan" role="group" aria-labelledby="pg-plan-h">
         <div class="pg-plan-head"><h2 id="pg-plan-h">Study plan</h2><p>What Study asks you each day. A choice here applies from your next session.</p></div>
-        <div class="pg-q">
-            <h3 id="pg-practise">What do you want to practise?</h3>
-            <div class="pg-opts" role="radiogroup" aria-labelledby="pg-practise">${PRACTISE_OPTS.map(practiseOpt).join("")}</div>
-            <p class="pg-note">${PRACTISE_NOTE[practise()]}</p>
-        </div>
-        <div class="pg-q">
-            <h3 id="pg-goal-q">Words a day</h3>
-            <div class="pg-q-row"><div class="seg-control pg-goals" role="radiogroup" aria-labelledby="pg-goal-q">${GOALS.map(chip).join("")}</div>
-            <p class="pg-note">Reviews come first; new words fill the rest, up to ${Math.floor(now / 2)} a day.${now === g.g ? "" : ` <b>From tomorrow: ${now} a day.</b>`}</p></div>
-        </div>
+        ${planQuestion("pg-practise", "What do you want to practise?", PRACTISE_NOTE[practise()], `<div class="pg-opts" role="radiogroup" aria-labelledby="pg-practise">${PRACTISE_OPTS.map(practiseOpt).join("")}</div>`)}
+        ${planQuestion("pg-goal-q", "Words a day", `Reviews come first; new words fill the rest, up to ${Math.floor(now / 2)} a day.${now === g.g ? "" : ` <b>From tomorrow: ${now} a day.</b>`}`, `<div class="seg-control pg-goals" role="radiogroup" aria-labelledby="pg-goal-q">${GOALS.map(chip).join("")}</div>`)}
         </div>
         ${calibrationHtml()}
     </section>`

@@ -19,7 +19,56 @@ import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
 import { keepOwn, restoreOwn, wordKey } from "./memory.ts"
 import { newCardMeanings, shownList } from "./meanings.ts"
-import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
+import { popDialogEntry, pushHistory, replaceHistory } from "./dialogs.ts"
+
+// ── The search's address ────────────────────────────────────────────────────
+// Search is a mode of the collection's page (README: "Search has an address"), with
+// an address of its own, "#collection=<name>&add=<words>", kept by its
+// history entry: the words typed are written there as they change (setTerm,
+// the one place the search's words are set), so a reload, a link, Back and
+// Forward all land in the same search with the same results.
+const collectionUrl = () => `#collection=${encodeURIComponent(app.currentCollection ?? "")}`
+export const searchUrl = (term: string) => `${collectionUrl()}&add=${encodeURIComponent(term)}`
+/** The words of a "…&add=…" address ("" for an empty search), or null. */
+export function addFromHash(hash: string): string | null {
+    const m = /[#&]add=([^&]*)/.exec(hash)
+    if (!m) return null
+    try {
+        return decodeURIComponent(m[1]!)
+    } catch {
+        return null
+    }
+}
+/** The search's own history entry, with its address. */
+function pushSearchEntry(term = "") {
+    pushHistory({ view: "collection", name: app.currentCollection, modal: "add", term }, searchUrl(term))
+}
+/** The words searched for: the state, and the address with it. */
+function setTerm(term: string) {
+    app.searchTerm = term
+    if (history.state?.modal === "add") replaceHistory({ ...history.state, term }, searchUrl(term.trim() ? term : ""))
+}
+/** Opens the search on `term` in whichever form fits the window (the bar's,
+ *  or the slide-in field): a reload or a link to its address (push), or
+ *  Forward onto its entry (no push: the entry is there). */
+export function openSearchAt(term: string, push = true) {
+    if (!app.currentCollection || readOnly() || app.searching) return
+    if (barSearch()) {
+        startBarSearch(push)
+        const f = document.getElementById("bar-search-input") as HTMLInputElement | null
+        if (f) f.value = term
+        setTerm(term)
+        renderMyCards()
+        return
+    }
+    ;(window as any).startSearch(push)
+    setTimeout(() => {
+        const input = document.getElementById("search-page-input") as HTMLInputElement | null
+        if (input) input.value = term
+        setTerm(term)
+        renderMyCards()
+    }, 400)
+}
 
 export const SEARCH_DELAY_MS = 250
 const MAX_RESULTS = 60
@@ -212,7 +261,7 @@ function removeWord(key: string) {
 /** How many words this search has put in the collection (for Done). */
 export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.has(c.id)).length
 
-;(window as any).startSearch = () => {
+;(window as any).startSearch = (push = true) => {
     if (!app.currentCollection || app.searching || readOnly()) return
     loadDictionary().catch(() => {})
     // to tell the collection's own words among the results (inCollection)
@@ -234,7 +283,7 @@ export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.
     }, "cards") // the collection's own cards keep their names (render.ts): they glide down under the field, nothing blinks
     // An entry of its own, so Back ends the search and stays on the
     // collection (without one, Back left the collection too).
-    pushDialogEntry("add")
+    if (push) pushSearchEntry()
     setTimeout(() => document.getElementById("search-page-input")?.focus({ preventScroll: true }), 60)
 }
 /** The search above the first row: slides in (and out), empty each time. */
@@ -278,7 +327,7 @@ function showAddSearch(on: boolean) {
 
 /** Ends the search (Done, Escape, leaving the page). `animate`: false when
  *  the page is being replaced anyway. */
-export function endSearch(animate = true) {
+export function endSearch(animate = true, after?: () => void) {
     if (!app.searching) return
     clearTimeout(inputTimer)
     const end = () => {
@@ -287,18 +336,21 @@ export function endSearch(animate = true) {
         app.currentFilterHsk = "all"
         app.searchAdded = new Set()
         removedHere.clear()
+        addedHere = new Set()
+        addedFor = ""
         app.searchView = null // the collection's own view again
         results = null
         asking = ""
         showAddSearch(false)
         clearBarField()
         if (app.currentView === "collection") renderMyCards()
+        after?.()
     }
     popDialogEntry("add") // its history entry, if it is still the current one
     if (animate) runTransition(end, "cards")
     else end()
 }
-;(window as any).endSearch = () => endSearch()
+;(window as any).endSearch = (after?: () => void) => endSearch(true, after)
 
 export function setupSearchPage() {
     document.addEventListener("input", (e) => {
@@ -307,7 +359,7 @@ export function setupSearchPage() {
             clearTimeout(inputTimer)
             const value = (t as HTMLInputElement).value
             inputTimer = setTimeout(() => {
-                app.searchTerm = value
+                setTerm(value)
                 renderMyCards()
             }, SEARCH_DELAY_MS)
         }
@@ -371,6 +423,12 @@ function levelOk(e: any): boolean {
 }
 let previewKey: string | null = null
 let previewPicked = false // chosen by the person, not the first result
+// Words added from the dictionary's results while these results show: they
+// stay where they are, marked as added, their + Add now Remove, until the
+// words typed or the levels change (or the search ends). Nothing moves
+// under the pointer, and the row that was pressed is still there.
+let addedHere = new Set<string>()
+let addedFor = ""
 
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f\u200b\s']/g, "").toLowerCase()
 function ownMatches(term: string): any[] {
@@ -395,14 +453,14 @@ function rowName(card: any, own: boolean): string {
     rowNames.add(n)
     return ` style="--vt-name: ${n}"`
 }
-function srRow(card: any, key: string, own: boolean, entry?: Entry): string {
+function srRow(card: any, key: string, own: boolean, entry?: Entry, added = false): string {
     const on = previewKey === key
     const meanings = entry ? shownList(entry.definitions).slice(0, 4).join("; ") : cardFace(card).face.join("; ") || (card.customEnglish ?? "")
     const status = own
         ? `<span class="sr-onlist"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On list</span>`
-        : `<button type="button" class="sr-add" data-sr="add" data-key="${esc(key)}" aria-label="Add ${esc(card.simp)} to ${esc(app.currentCollection ?? "")}">+ Add</button>`
+        : `<button type="button" class="sr-add${added ? " is-added" : ""}" data-sr="${added ? "unadd" : "add"}" data-key="${esc(key)}" aria-label="${added ? "Remove" : "Add"} ${esc(card.simp)} ${added ? "from" : "to"} ${esc(app.currentCollection ?? "")}"><span class="btn-swap" aria-hidden="true"><span class="btn-label">+ Add</span><span class="btn-label">Remove</span></span></button>`
     // the row's action at its end, where the eye finishes reading it
-    return `<div class="list-row ld-row sr-row" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}"${rowName(card, own)}>
+    return `<div class="list-row ld-row sr-row${added ? " sr-added" : ""}" role="button" tabindex="0" data-sr-pick="${esc(key)}" aria-current="${on}" aria-label="${esc(card.simp)}"${rowName(card, own)}>
         ${wordCells(card, meanings)}
         <div class="sr-status">${status}</div>
     </div>`
@@ -416,7 +474,9 @@ export function searchPanesHtml(): { list: string; card: string } {
     shown.clear()
     rowNames.clear()
     const term = app.searchTerm.trim()
-    const own = ownMatches(term)
+    // (a word added from these results is shown where it was found, below)
+    const addedWords = new Set(addedFor === results?.key ? [...addedHere].map((k) => k.split("#")[0]) : [])
+    const own = ownMatches(term).filter((c: any) => !addedWords.has(wordKey(c)))
     const ownKeys = new Set(own.map((c: any) => `id:${c.id}`))
     // nothing typed: say what the field is for, where results will come
     let dict = term ? "" : note("Type a word to add", "Characters, pinyin (tones optional) or English.")
@@ -425,10 +485,11 @@ export function searchPanesHtml(): { list: string; card: string } {
         if (results?.key !== w.key) ask()
         if (!results) dict = note(searchFailed ? "The dictionary didn't load" : dictionaryReady() ? "Searching…" : "Getting the dictionary…", searchFailed ? "Check the connection, then search again." : "One moment.")
         else {
-            const others = results.list.filter((e) => !inCollection(e) && levelOk(e))
+            if (addedFor !== results.key) (addedHere = new Set()), (addedFor = results.key)
+            const others = results.list.filter((e) => (!inCollection(e) || addedHere.has(keyOf(e))) && levelOk(e))
             for (const e of others) shown.set(keyOf(e), e)
             dict = others.length
-                ? others.map((e) => srRow({ ...cardFor(e), id: `sr-${keyOf(e)}` }, keyOf(e), false, e)).join("")
+                ? others.map((e) => srRow({ ...cardFor(e), id: `sr-${keyOf(e)}` }, keyOf(e), false, e, addedHere.has(keyOf(e)) && !!inCollection(e))).join("")
                 : note(`No other words found for “${esc(term)}”`, levels().size < LEVELS.length ? "Try more HSK levels, or English, or pinyin without tones." : "Try English, pinyin without tones, or fewer letters.")
         }
     }
@@ -447,7 +508,7 @@ export function searchPanesHtml(): { list: string; card: string } {
     const mode = `<div class="sr-mode${entering ? " is-entering" : ""}" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><span>Finding words for <b>${esc(quoted(app.currentCollection ?? ""))}</b></span><button type="button" class="btn btn-primary sr-done" data-sr="done" title="Back to the list (Esc)">Done</button></div>`
     const list = `${mode}<div class="sr-groups">
         ${own.length ? head("In this list") + `<div class="ld-rows">${own.map((c: any) => srRow(c, `id:${c.id}`, true)).join("")}</div>` : ""}
-        ${head("Add from the dictionary", levelBoxes())}<div class="ld-rows">${dict}</div>
+        ${head("Dictionary Level", levelBoxes())}<div class="ld-rows">${dict}</div>
     </div>`
     return { list, card: previewCardHtml() }
 }
@@ -455,8 +516,10 @@ function previewCardHtml(): string {
     if (!previewKey) return ""
     const e = shown.get(previewKey)
     if (!e) return ""
-    const own = previewKey.startsWith("id:")
-    const card = own ? e : { ...cardFor(e), id: `sr-${previewKey}` }
+    // a word added from these results: the collection's own card now
+    const mine = previewKey.startsWith("id:") ? e : inCollection(e)
+    const own = !!mine
+    const card = own ? mine : { ...cardFor(e), id: `sr-${previewKey}` }
     // (its actions go on its bottom edge: list-detail.ts addFooters)
     return cardHtml(card, "both", { preview: !own })
 }
@@ -468,16 +531,17 @@ function addFromBar(key: string) {
     const col = app.collections[name]!
     const card = cardFor(e)
     restoreOwn(app.memory, card)
+    addedHere.add(key) // it stays where it is in these results
     col.cards = [card, ...col.cards]
     col.lastModified = Date.now()
     saveState()
-    previewKey = `id:${card.id}`
+    previewKey = key // its row, where it stays; the card shows the collection's new card (previewCardHtml)
     previewPicked = true
     runTransition(() => {
         renderMyCards()
         // its row, in "In this list": brought into view below the sticky
         // mode strip (index.html, scroll-margin), and marked for a moment
-        const row = document.querySelector<HTMLElement>(`.sr-groups [data-sr-pick="id:${CSS.escape(card.id)}"]`)
+        const row = document.querySelector<HTMLElement>(`.sr-groups [data-sr-pick="${CSS.escape(key)}"]`)
         if (!row) return
         row.scrollIntoView({ block: "nearest" })
         row.classList.add("sr-row-added")
@@ -521,7 +585,7 @@ export function removeFromBar(id: string) {
     })
 }
 /** Starts the bar's search quietly: the field keeps its focus and caret. */
-function startBarSearch() {
+function startBarSearch(push = true) {
     if (!app.currentCollection || app.searching) return
     loadDictionary().catch(() => {})
     ensureEntriesFor(getMyCards()).catch((err) => console.warn("Dictionary lookup failed:", err))
@@ -535,7 +599,7 @@ function startBarSearch() {
     removedHere.clear()
     startCards = [...getMyCards()]
     app.searchView = null
-    pushDialogEntry("add")
+    if (push) pushSearchEntry()
 }
 /** Empties the bar's field (the search ended some other way). */
 /** The window crossed the three-panes width while searching: the search
@@ -545,22 +609,7 @@ export function searchFormChanged() {
     if (!app.searching || app.currentView !== "collection") return
     const term = app.searchTerm
     endSearch(false)
-    if (barSearch()) {
-        startBarSearch()
-        const f = document.getElementById("bar-search-input") as HTMLInputElement | null
-        if (f) f.value = term
-        app.searchTerm = term
-        renderMyCards()
-    } else {
-        ;(window as any).startSearch()
-        // (its field is cleared as it opens: the words go in once it is shown)
-        setTimeout(() => {
-            const input = document.getElementById("search-page-input") as HTMLInputElement | null
-            if (input) input.value = term
-            app.searchTerm = term
-            renderMyCards()
-        }, 400)
-    }
+    openSearchAt(term)
 }
 export function clearBarField() {
     const f = document.getElementById("bar-search-input") as HTMLInputElement | null
@@ -580,7 +629,7 @@ export function setupBarSearch() {
         }
         if (!app.searching) startBarSearch()
         inputTimer = setTimeout(() => {
-            app.searchTerm = value
+            setTerm(value)
             previewKey = null
             previewPicked = false
             if (barSearch()) runTransition(() => renderMyCards(), "cards")
@@ -606,6 +655,15 @@ export function setupBarSearch() {
         if (add) {
             e.stopImmediatePropagation()
             return addFromBar(add.dataset.key || "")
+        }
+        // a word just added from these results, taken out again, where it is
+        const unadd = t.closest<HTMLElement>("[data-sr='unadd']")
+        if (unadd) {
+            e.stopImmediatePropagation()
+            const k = unadd.dataset.key || ""
+            const mine = getMyCards().find((c: any) => wordKey(c) === k.split("#")[0])
+            if (mine) removeFromBar(mine.id)
+            return
         }
         const row = t.closest<HTMLElement>("[data-sr-pick]")
         if (row?.dataset.srPick) {

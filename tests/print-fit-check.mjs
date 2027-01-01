@@ -69,6 +69,14 @@ check("measurement sees overflow (fitting off, 4× text)", bad(guard.rows).lengt
 const fitted = await measure(false, false)
 check("print: no back text outside its card, no line cut through", bad(fitted.rows).length === 0, bad(fitted.rows).join(" | ") + JSON.stringify(fitted.whyAll))
 check("print: long backs are fitted (smaller, or ending with a fade)", fitted.rows.some((r) => / fit0\./.test(r)) && fitted.rows.some((r) => /faded/.test(r)))
+// The same with the pinyin in Andika (Settings → Pinyin font): a face of
+// its own widths, so the backs are fitted again, still inside the card.
+await page.evaluate(() => window.setPinyinFont("andika"))
+await page.evaluate(() => document.fonts.load('20px Andika', "lǜ sè guǎng gào")); await page.waitForTimeout(300)
+const andika = await measure(false, false)
+const inAndika = await page.evaluate(() => { const el = document.querySelector("#print-area .pinyin-value"); return !!el && getComputedStyle(el).fontFamily.replace(/"/g, "").startsWith("Andika") && document.fonts.check("20px Andika", "ǎ") })
+check("print, pinyin in Andika: no back text outside its card, no line cut through", inAndika && bad(andika.rows).length === 0, `${inAndika} ` + bad(andika.rows).join(" | "))
+await page.evaluate(() => window.setPinyinFont("standard"))
 // The print dialog says which cards are fitted, and shows one.
 await page.emulateMedia({ media: "screen" })
 await page.evaluate(() => window.openPrintDialog()); await page.waitForTimeout(800)
@@ -80,7 +88,7 @@ const preview = await page.evaluate(() => {
     const spill = [...(outer?.querySelectorAll(".definition-item, .card-field-value, .card-row-value, .card-row-label") ?? [])].filter((e) => e.getBoundingClientRect().bottom > card.bottom + 1).length
     return { word: document.querySelector("#preview-print .big-char")?.textContent, spill }
 })
-check("print dialog: names the fitted cards; the preview is the sample card, as it prints", /prints a little smaller/.test(note) && /ends early/.test(note) && preview.word === "学习" && preview.spill === 0, `${JSON.stringify(preview)} ${note.slice(0, 120)}`)
+check("print dialog: names the fitted cards; the preview is the sample card, as it prints", /prints a little smaller/.test(note) && /ends early/.test(note) && preview.word === "电话" && preview.spill === 0, `${JSON.stringify(preview)} ${note.slice(0, 120)}`)
 await browser.close()
 const passed = results.filter(Boolean).length
 console.log(`\n${passed}/${results.length} passed`)

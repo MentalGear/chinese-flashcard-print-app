@@ -29,7 +29,7 @@ import { saveState } from "./persist.ts"
 import { dirOf, itemId, goalToday, setPractising, setNextSession, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, resetGains, type Answer } from "./review.ts"
 import { endActs, endRing, endWeekHtml, gainsChips, weekSentence } from "./end-screen.ts"
 import { restartUnansweredQuiz, setEndFoot, startQuiz, stopQuiz } from "./quiz.ts"
-import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
+import { QUIZ_KINDS, STUDY_ROWS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, setStudyRow, soundsOn, studyMode, studyRowOn, type StudyMode, type StudyRow } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
 import { inUse } from "./pending-delete.ts"
 
@@ -48,21 +48,36 @@ import { inUse } from "./pending-delete.ts"
 }
 let lastAll = false // the session open is every word (Study all), not the day's
 const SPEAKER = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`
-/** Options' button counts the question types switched on in its panel (the
- *  Quiz's Meaning, Tones, Characters, Listening checkboxes: all four, 4), so
- *  what the quiz asks is seen without opening it. The sound switches below
- *  them are not counted, and Cards, which has no question types, shows no
- *  number. */
+/** Options' button counts what its panel has switched on for the mode: in
+ *  Quiz the question types (Meaning, Tones, Characters, Listening: all four,
+ *  4), in Flashcards the rows shown on the answer (Show traditional, Show
+ *  measure word), so it is seen without opening it. The sound switches are
+ *  not counted; nothing on, no number. */
 function updateOptionsBadge() {
     const b = $("study-options-btn")
     if (!b) return
-    const n = studyMode() === "quiz" ? quizKinds().length : 0
-    // no count (Cards): no badge and no room for one, so the label sits in
-    // the button's even padding; the end group is aligned to the header's
-    // edge, so the centred mode switch doesn't move between the modes
+    const quiz = studyMode() === "quiz"
+    const n = quiz ? quizKinds().length : STUDY_ROWS.filter(studyRowOn).length
+    // no count: no badge and no room for one, so the label sits in the
+    // button's even padding; the end group is aligned to the header's edge,
+    // so the centred mode switch doesn't move between the modes
     const html = n ? `Options<span class="opt-badge" aria-hidden="true">${n}</span>` : "Options"
     if (b.innerHTML !== html) b.innerHTML = html
-    b.setAttribute("aria-label", n ? `Options, ${n} question ${n === 1 ? "type" : "types"} on` : "Options")
+    b.setAttribute("aria-label", !n ? "Options" : quiz ? `Options, ${n} question ${n === 1 ? "type" : "types"} on` : `Options, ${n} ${n === 1 ? "row" : "rows"} shown on the answer`)
+}
+/** Flashcards' answer rows, as Options has them: on the study page, the
+ *  nearest ancestor saying data-row-*, so the page's own (Settings) don't
+ *  apply here (card-rows.ts). */
+function applyStudyRows() {
+    const page = document.getElementById("study-page") // (run as the module loads: before $ below)
+    if (!page) return
+    for (const r of STUDY_ROWS) page.setAttribute(`data-row-${r}`, studyRowOn(r) ? "on" : "off")
+}
+applyStudyRows()
+;(window as any).setStudyRowOption = (r: StudyRow, on: boolean) => {
+    setStudyRow(r, on)
+    applyStudyRows()
+    updateOptionsBadge()
 }
 function renderStudyOptions() {
     queueMicrotask(updateOptionsBadge)
@@ -75,6 +90,12 @@ function renderStudyOptions() {
     if (sayName) sayName.textContent = quizMode ? "Say the word after each answer" : "Say the word when its pinyin shows"
     const quizPart = $("so-quiz")
     if (quizPart) quizPart.hidden = !quizMode
+    const cardsPart = $("so-cards")
+    if (cardsPart) cardsPart.hidden = quizMode
+    for (const r of STUDY_ROWS) {
+        const sw = $(`opt-row-${r}`) as HTMLInputElement | null
+        if (sw) sw.checked = studyRowOn(r)
+    }
     const note = $("so-kinds-note")
     if (note) note.textContent = ""
     const box = $("opt-kinds")
@@ -237,6 +258,16 @@ const cardById = (id: string) => findCard(id)
     page0?.classList.toggle("is-quiz", mode === "quiz")
     updateOptionsBadge()
     canSay().then((v) => $("study-page")?.classList.toggle("has-voice", v))
+    // From a collection, with something due both there and across them all:
+    // first the question, which queue (studyCollection)
+    page0?.classList.toggle("is-intro", introPending)
+    if (introPending) {
+        session = null
+        stopQuiz()
+        page0?.classList.remove("is-finished", "is-empty")
+        showStudy(how, drawIntro)
+        return
+    }
     if (mode === "quiz") {
         session = null
         page0?.classList.remove("is-finished", "is-empty")
@@ -274,8 +305,15 @@ const cardById = (id: string) => findCard(id)
 /** How Study came to be shown: opened (a new history entry), by Back or
  *  Forward onto its entry, or by loading its address. */
 type Arrival = "push" | "history" | "load"
-const studyUrl = () => `${app.studyScope === "all" ? "#all" : `#collection=${encodeURIComponent(app.currentCollection)}`}&study=${studyMode()}`
-const studyEntry = (extra: Record<string, unknown> = {}) => ({ ...pageState(), modal: "study", study: studyMode(), scope: app.studyScope, ...extra })
+// (every collection chosen from a collection's page: that page stays under
+// Study, so its address is the collection's with "&scope=all"; the
+// question before a collection's round: "&intro", so a reload asks again)
+const studyUrl = () => {
+    const fromPage = app.currentView === "collection"
+    const base = app.studyScope === "all" && !fromPage ? "#all" : `#collection=${encodeURIComponent(app.currentCollection)}`
+    return `${base}&study=${studyMode()}${app.studyScope === "all" && fromPage ? "&scope=all" : ""}${introPending ? "&intro" : ""}`
+}
+const studyEntry = (extra: Record<string, unknown> = {}) => ({ ...pageState(), modal: "study", study: studyMode(), scope: app.studyScope, intro: introPending, ...extra })
 /** The address of the page under Study. */
 const pageUrl = () => (app.currentView === "collection" ? `#collection=${encodeURIComponent(app.currentCollection)}` : `#${app.currentView}`)
 let returnFocus: HTMLElement | null = null
@@ -337,6 +375,8 @@ function hideStudy(animate: boolean) {
         closeStudyOptions()
         closeQuizSetup()
         app.studyScope = "collection"
+        introPending = false
+        page.classList.remove("is-intro")
         if (app.currentView === "collection") (window as any).rerenderAfterStudy?.()
         else (window as any).renderCollections?.()
         const back = returnFocus?.isConnected ? returnFocus : document.getElementById("btn-study")
@@ -857,10 +897,64 @@ document.addEventListener("keydown", (e) => {
 
 // The Study button's badge: how many cards are waiting.
 // Entry points: a collection's Study button, and Quiz all on the home page.
+// ── Which queue, from a collection (the intro) ─────────────────────────────
+// A collection's Study asks first, when there is a real choice: this
+// collection or every collection, each with what it has due (studyOutlook,
+// the badges' count). No choice (one collection, or one side with nothing
+// due): the side with cards starts at once; both empty: the nothing-due
+// screen. The sidebar's Study and Quiz all never ask (every collection).
+let introPending = false
+/** Study's address or entry said the question was showing (app.ts). */
+export const setStudyIntro = (on: boolean) => {
+    introPending = on
+}
 ;(window as any).studyCollection = () => {
-    app.studyScope = "collection"
+    const n = studyOutlook(studyPool("collection")).toStudy
+    const m = studyOutlook(studyPool("all")).toStudy
+    const choice = Object.keys(app.collections).length > 1 && n > 0 && m > 0
+    app.studyScope = !choice && n === 0 && m > 0 ? "all" : "collection"
+    introPending = choice
     ;(window as any).openStudy(false)
 }
+function drawIntro() {
+    const stage = $("study-stage")
+    if (!stage) return
+    const n = studyOutlook(studyPool("collection")).toStudy
+    const m = studyOutlook(studyPool("all")).toStudy
+    const choice = (scope: string, name: string, due: number) =>
+        `<button type="button" class="si-choice" data-study-scope="${scope}"><span class="si-name">${esc(name)}</span><span class="si-count">${due} due</span></button>`
+    stage.innerHTML = `<div class="study-intro" role="group" aria-labelledby="si-title">
+        <h2 id="si-title">What would you like to study?</h2>
+        <div class="si-choices">${choice("collection", app.currentCollection ?? "", n)}${choice("all", "All collections", m)}</div>
+    </div>`
+    const count = $("study-count")
+    if (count) count.textContent = ""
+    requestAnimationFrame(() => stage.querySelector<HTMLElement>(".si-choice")?.focus({ preventScroll: true }))
+}
+/** A choice made: its queue starts in place, the question fading out and
+ *  the round's first card fading in (the page and its header stay). */
+function chooseScope(scope: "collection" | "all") {
+    const stage = $("study-stage")
+    const go = () => {
+        introPending = false
+        app.studyScope = scope
+        ;(window as any).openStudy(false)
+        if (!stage || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+        stage.style.opacity = "0"
+        void stage.offsetWidth
+        stage.style.transition = "opacity .2s ease"
+        stage.style.opacity = ""
+        setTimeout(() => (stage.style.transition = ""), 250)
+    }
+    const intro = stage?.querySelector<HTMLElement>(".study-intro")
+    if (!intro || matchMedia("(prefers-reduced-motion: reduce)").matches) return go()
+    intro.classList.add("is-leaving")
+    setTimeout(go, 160)
+}
+document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("#study-stage [data-study-scope]")
+    if (b && introPending) chooseScope(b.dataset.studyScope === "all" ? "all" : "collection")
+})
 /** Every word of every collection, shuffled (the schedule as usual): "Study all again" from Home. */
 ;(window as any).studyAllWords = () => {
     app.studyScope = "all"

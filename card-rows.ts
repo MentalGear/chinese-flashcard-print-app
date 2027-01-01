@@ -132,6 +132,20 @@ const measureValue = (c: CardLike) =>
 const tradValue = (t: string) => `<span class="card-row-zh" lang="zh-Hant">${esc(t)}</span>`
 const notesValue = (c: CardLike) => `<div class="card-row-note" data-field="note">${esc(c.notes ?? "")}</div>`
 
+/** A row's value for a card, as the card draws it ("" when it has nothing
+ *  to say and is left out). The one test of whether a card has a row: the
+ *  previews (appearance.ts previewCard) use it to pick a card that shows
+ *  every row that can be switched, so a new row kind is required there too. */
+export function rowValue(c: CardLike, r: RowName): string {
+    if (r === "measure") return measureValue(c)
+    if (r === "trad") {
+        const t = tradOf(c)
+        return t ? tradValue(t) : ""
+    }
+    return c.notes ? notesValue(c) : ""
+}
+export const hasEveryRow = (c: CardLike) => ROWS.every((r) => !!rowValue(c, r))
+
 export interface RowsOptions {
     /** The Meaning row's value, as this surface writes it (a list with its
      *  chip on screen, the editor's checkboxes, an inline line on A8).
@@ -155,14 +169,14 @@ export interface RowsOptions {
 export function cardRowsHtml(c: CardLike, o: RowsOptions = {}): string {
     const rows: string[] = []
     if (o.meaning) rows.push(rowHtml("meaning", "Meaning", o.meaning, o.edit))
-    const measure = measureValue(c)
+    const measure = rowValue(c, "measure")
     if (measure) rows.push(rowHtml("measure", ROW_LABELS.measure, measure, o.edit))
-    const trad = tradOf(c)
+    const trad = rowValue(c, "trad")
     const tradUnknown = !tradKnown(c)
-    if (trad) rows.push(rowHtml("trad", ROW_LABELS.trad, tradValue(trad), o.edit))
+    if (trad) rows.push(rowHtml("trad", ROW_LABELS.trad, trad, o.edit))
     else if (tradUnknown) askLater(c)
     if (o.notes !== undefined ? o.notes && (c.notes || o.notesAlways) : c.notes)
-        rows.push((o.wrapNotes ?? ((r: string) => r))(rowHtml(o.edit ? "notes-edit" : "notes", ROW_LABELS.notes, o.notes ?? notesValue(c), o.edit)))
+        rows.push((o.wrapNotes ?? ((r: string) => r))(rowHtml(o.edit ? "notes-edit" : "notes", ROW_LABELS.notes, o.notes ?? rowValue(c, "notes"), o.edit)))
     if (!rows.length && !tradUnknown) return ""
     const tag = o.edit ? "div" : "dl"
     const wait = tradUnknown ? ` data-trad-wait="${esc(c.simp)}\t${esc(c.pinyin)}"` : ""

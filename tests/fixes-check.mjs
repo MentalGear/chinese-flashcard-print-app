@@ -27,6 +27,19 @@ const clickOrSay = (pg, sel) => pg.click(sel, { timeout: 8000 }).catch(async (er
     throw err
 })
 
+// Closes Settings without Done, dropping its changes: a change asks first
+// (appearance.ts leaveSettings), and Discard answers.
+const discardSettings = async (pg, how = () => pg.evaluate(() => window.toggleSettingsModal())) => {
+    await how(); await pg.waitForTimeout(450)
+    if (await pg.evaluate(() => document.getElementById("shared-confirm-modal").classList.contains("open"))) { await pg.click("#btn-confirm-alt"); await pg.waitForTimeout(400) }
+}
+// A collection's Study asks which queue first when both it and every
+// collection have something due (study.ts studyCollection): these checks
+// study the collection, as its Study did before the question.
+const pickThisCollection = async (pg) => {
+    await pg.waitForTimeout(700)
+    if (await pg.$(".study-intro")) { await pg.click('.si-choice[data-study-scope="collection"]'); await pg.waitForTimeout(600) }
+}
 const check = (name, ok, extra = "") => {
     results.push({ name, ok })
     console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`)
@@ -282,7 +295,7 @@ await other.close(); await page.bringToFront()
 
 // 19. Study mode: answer every card by key; reviews are saved, the end shows.
 await page.evaluate(() => window.openCollection("Two cards")); await page.waitForTimeout(500)
-await page.click("#btn-study"); await page.waitForTimeout(500)
+await page.click("#btn-study"); await page.waitForTimeout(500); await pickThisCollection(page)
 const total = await page.evaluate(() => Number(document.getElementById("study-count").textContent.split("/")[1]))
 await page.keyboard.press(" "); await page.waitForTimeout(200)
 const revealed = await page.evaluate(() => document.getElementById("study-top")?.classList.contains("show-1"))
@@ -306,7 +319,7 @@ check("study: Escape leaves and the collection shows again", await page.evaluate
 // waiting under it (inert, still drawn), Back leaves it, a reload keeps it.
 {
     const at = () => page.evaluate(() => ({ hash: location.hash, shown: !document.getElementById("study-page").hidden, inert: document.querySelector(".app").hasAttribute("inert"), under: document.getElementById("collection-view").style.display !== "none", top: document.elementFromPoint(innerWidth / 2, 5)?.closest("#study-page") !== null, len: history.length }))
-    await page.click("#btn-study"); await page.waitForTimeout(700)
+    await page.click("#btn-study"); await page.waitForTimeout(700); await pickThisCollection(page)
     const open = await at()
     await page.goBack(); await page.waitForTimeout(700)
     const back = await at()
@@ -316,7 +329,7 @@ check("study: Escape leaves and the collection shows again", await page.evaluate
     const reloaded = await at()
     await page.click("#study-back"); await page.waitForTimeout(700)
     const closed = await at()
-    const ok = open.shown && open.inert && open.under && open.top && /^#collection=Two%20cards&study=cards$/.test(open.hash) &&
+    const ok = open.shown && open.inert && open.under && open.top && /^#collection=Two%20cards&study=cards(&scope=all)?$/.test(open.hash) && // (nothing left due in it: every collection's queue, with no question: study.ts studyCollection)
         !back.shown && !back.inert && back.hash === "#collection=Two%20cards" && forward.shown &&
         reloaded.shown && reloaded.hash === open.hash && !closed.shown && closed.hash === "#collection=Two%20cards"
     check("study: a page with its own address; Back leaves it, Forward and a reload bring it back, ✕ goes up", ok, JSON.stringify({ open, back, forward, reloaded, closed }))
@@ -347,7 +360,7 @@ await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab
 await page.click('[data-theme-id="slate"]'); await page.waitForTimeout(500)
 const inDialog = await page.evaluate(() => document.getElementById("settings-modal").dataset.theme)
 const pageDuring = await rootTheme()
-await page.keyboard.press("Escape"); await page.waitForTimeout(500)
+await discardSettings(page, () => page.keyboard.press("Escape")); await page.waitForTimeout(200)
 const afterEscape = await rootTheme()
 await page.evaluate(() => { window.toggleSettingsModal(); window.showSettingsTab("appearance") }); await page.waitForTimeout(400)
 await page.click('[data-theme-id="slate"]'); await page.waitForTimeout(300)
@@ -444,7 +457,7 @@ await page.click("#study-mode-quiz"); await page.waitForTimeout(1200)
 const quizHead = await headAt()
 // the switch changes Study's address in place (no new history entry)
 const switched = await page.evaluate((n) => ({ hash: location.hash, same: history.length === n }), lenBefore)
-check("study: Cards / Quiz changes the address in place", /&study=quiz$/.test(switched.hash) && switched.same, JSON.stringify(switched))
+check("study: Cards / Quiz changes the address in place", /&study=quiz(&scope=all)?$/.test(switched.hash) && switched.same, JSON.stringify(switched))
 const panelClosed = await page.evaluate(() => document.getElementById("study-options").hidden)
 await page.click("#study-options-btn"); await page.waitForTimeout(200)
 const quizPanel = await page.evaluate(() => ({ quizPart: !document.getElementById("so-quiz").hidden, tiles: document.querySelectorAll("#opt-kinds .so-kind").length }))
@@ -838,7 +851,7 @@ const coverage = await page.evaluate(() => new Promise((res) => {
     }
     requestAnimationFrame(tick)
 }))
-await page.evaluate(() => window.toggleSettingsModal()); await page.waitForTimeout(600)
+await discardSettings(page); await page.waitForTimeout(300)
 check("settings: a theme preview never uncovers the screen (no flash)", coverage.seen > 0 && coverage.min >= 0.99, JSON.stringify(coverage))
 
 // Home: the heading, its rule and its button share the collection grid's edges.
@@ -1680,7 +1693,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
     const sizes = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.bottom)] }), sel)
     const bar = await sizes("#bar-main-actions > .btn:not(.ch-back)") // the way back is a square
-    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForTimeout(900)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await pickThisCollection(p); await p.waitForTimeout(900)
     const answers = await sizes(".study-actions > .btn")
     await p.evaluate(() => window.setStudyMode("quiz"))
     await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(400)
@@ -1750,7 +1763,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
 {
     const { p, ctx } = await designPage({ width: 390, height: 844, mobile: true })
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
-    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForTimeout(900)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await pickThisCollection(p); await p.waitForTimeout(900)
     // the shadow last, without a focus ring the study card may have
     const look = (sel) => p.evaluate((sel) => { const el = document.querySelector(sel); el.blur(); const c = getComputedStyle(el); return [c.borderRadius, c.borderTopWidth, c.borderTopColor, c.boxShadow.split(/,(?![^(]*\))/).pop().trim()].join(" | ") }, sel)
     const card = await look(".study-card.is-top")
@@ -2272,7 +2285,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     }
     const layout = await p.evaluate(() => { const g = [...document.querySelectorAll("#print-modal .ap-controls > .ap-group")]; const n = document.querySelector("#pd-notes"); return { slidersFirst: g.findIndex((x) => x.dataset.sizeGroup === "print") < g.findIndex((x) => x.querySelector("#pd-notes")), label: n.parentElement.textContent.trim(), notesOffWhenUnusable: n.disabled && !n.checked, sampleNote: [...document.querySelectorAll('#preview-print .print-back .card-row[data-row="notes"]')].some((r) => getComputedStyle(r).display !== "none") } })
     await ctx.close()
-    check(`print dialog (${width}px): sample card preview, sliders before the checkboxes, "Add card notes" (off when no card has a note), no sideways scroll`, r.portrait.word === "学习" && r.landscape.word === "学习" && !r.portrait.sideways.length && !r.landscape.sideways.length && layout.slidersFirst && layout.label === "Add card notes" && layout.notesOffWhenUnusable && !layout.sampleNote, JSON.stringify({ r, layout }))
+    check(`print dialog (${width}px): sample card preview, sliders before the checkboxes, "Add card notes" (off when no card has a note), no sideways scroll`, r.portrait.word === "电话" && r.landscape.word === "电话" && !r.portrait.sideways.length && !r.landscape.sideways.length && layout.slidersFirst && layout.label === "Add card notes" && layout.notesOffWhenUnusable && !layout.sampleNote, JSON.stringify({ r, layout }))
 }
 // Quiz: after a wrong answer, the right one (shown) goes on as Next does;
 // the other options are done.
@@ -2411,7 +2424,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
         study: [...document.querySelectorAll("#side-nav .side-scroll > button")].slice(0, 2).map((b) => (b.querySelector(".side-study-text > span") ?? b).textContent.trim().replace(/\d+$/, "")).join() === "Study,Custom Study",
         current: document.querySelector('#side-nav [aria-current="page"] .side-label')?.textContent,
         arrow: document.getElementById("side-nav").classList.contains("has-arrow"),
-        back: !!document.querySelector(".bar .ch-back"),
+        back: [...document.querySelectorAll(".bar .ch-back")].some((b) => b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().width > 1),
         bottom: getComputedStyle(document.getElementById("bar-secondary")).display,
     }))
     const rowsAt = () => p.evaluate(() => [...document.querySelectorAll(".ld-row")].map((r) => [Math.round(r.getBoundingClientRect().left), Math.round(r.getBoundingClientRect().width)]))
@@ -2436,13 +2449,13 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await q.keyboard.press("/"); await q.keyboard.type("xie"); await q.waitForSelector(".sr-row [data-sr=add]", { timeout: 30000 }); await q.waitForTimeout(400)
     const found = await q.evaluate(() => ({ focused: document.activeElement?.id, heads: [...document.querySelectorAll(".sr-group-head h2")].map((h) => h.textContent), onList: document.querySelectorAll(".sr-onlist").length, adds: document.querySelectorAll(".sr-row [data-sr=add]").length, preview: !!document.querySelector("#ld-slider [data-sr=add]"), count: document.getElementById("card-count").textContent }))
     await q.locator(".sr-row [data-sr=add]").first().click(); await q.waitForTimeout(800)
-    const added = await q.evaluate(() => ({ count: document.getElementById("card-count").textContent, onList: document.querySelectorAll(".sr-onlist").length, toast: document.querySelector("#toast.is-on")?.textContent }))
+    const added = await q.evaluate(() => ({ count: document.getElementById("card-count").textContent, onList: document.querySelectorAll(".sr-onlist").length, inPlace: document.querySelectorAll(".sr-row.sr-added [data-sr=unadd]").length, toast: document.querySelector("#toast.is-on")?.textContent }))
     await q.click("[data-toast-undo]"); await q.waitForTimeout(800)
     const undone = await q.evaluate(() => document.getElementById("card-count").textContent)
     await q.keyboard.press("Escape"); await q.waitForTimeout(700)
     const ended = await q.evaluate(() => ({ searching: !!document.querySelector(".sr-groups"), field: document.getElementById("bar-search-input").value }))
     await ctx2.close()
-    check("three panes: search in the bar; In this list, then the dictionary; + Add at once, with Undo; Escape ends it", found.focused === "bar-search-input" && found.heads.join() === "In this list,Add from the dictionary" && found.onList >= 1 && found.adds > 3 && found.preview && added.count !== found.count && added.onList === found.onList + 1 && /Added .+ to “Greetings”/.test(added.toast ?? "") && undone === found.count && !ended.searching && ended.field === "", JSON.stringify({ found, added, undone, ended }))
+    check("three panes: search in the bar; In this list, then the dictionary; + Add at once, the word staying where it was found, with Undo; Escape ends it", found.focused === "bar-search-input" && found.heads.join() === "In this list,Dictionary Level" && found.onList >= 1 && found.adds > 3 && found.preview && added.count !== found.count && added.onList === found.onList && added.inPlace === 1 && /Added .+ to “Greetings”/.test(added.toast ?? "") && undone === found.count && !ended.searching && ended.field === "", JSON.stringify({ found, added, undone, ended }))
     // Edit list: ticks, the selection bar, Move to… with Undo; a word removed from its card: Undo over its row
     const ctx3 = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 } })
     const r = await ctx3.newPage()
@@ -2579,7 +2592,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     // (the page scrolls sideways, not the list: the list's header sticks under the bar)
     const xs = await w.evaluate(() => { const l = document.getElementById("main-canvas"); return { sw: l.scrollWidth, cw: l.clientWidth, minRow: Math.round(document.querySelector(".ld-row").getBoundingClientRect().width) } })
     const slider = await w.evaluate(() => !!document.querySelector("#view-menu #vm-rows"))
-    await w.evaluate(() => { localStorage.setItem("cc-study-mode", "cards"); window.studyCollection() }); await w.waitForSelector("#study-top"); await w.waitForTimeout(600)
+    await w.evaluate(() => { localStorage.setItem("cc-study-mode", "cards"); window.studyCollection() }); await pickThisCollection(w); await w.waitForSelector("#study-top"); await w.waitForTimeout(600)
     for (let i = 0; i < 30; i++) { if (await w.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await w.keyboard.press(i === 1 ? "ArrowDown" : "ArrowUp"); await w.waitForTimeout(450) }
     const end = await w.evaluate(() => ({ acts: [...document.querySelectorAll(".study-end-actions button")].map((b) => b.textContent.trim()), more: [...document.querySelectorAll(".study-end .end-more button")].map((b) => b.textContent.trim()), tally: document.querySelector(".study-tally")?.textContent }))
     await w.locator(".study-end .end-more button").first().click(); await w.waitForTimeout(900)
@@ -2627,7 +2640,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     const w = await ctx.newPage()
     w.on("pageerror", (e) => errors.push("side: " + String(e)))
     await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
-    const study = await w.evaluate(() => ({ line: document.querySelector(".side-study small")?.textContent, bar: !!document.querySelector(".side-study .side-study-bar"), note: !!document.querySelector(".side-note") }))
+    const study = await w.evaluate(() => ({ line: document.getElementById(document.querySelector(".side-study")?.getAttribute("aria-describedby"))?.textContent, bar: !!document.querySelector(".side-study .side-study-bar"), note: !!document.querySelector(".side-note") }))
     await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(800)
     const names = () => w.evaluate(() => [...document.querySelectorAll("#collections-grid .ld-row.coll-row .coll-name")].map((n) => n.firstChild.textContent.trim()).join("|"))
     const before = await names()
@@ -2705,7 +2718,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await ctx.close()
     check("lists: HSK is its own sortable column; the add row ends a collection's words", list.head === "Word|Pinyin|HSK|Meaning|Memory" && /^1+$/.test(list.levels) && list.addLast, JSON.stringify(list))
     check("search: on, it says so (strip with Done, a ring on the field) and shows the list's words before anything is typed; Done leaves", srch.strip && srch.own === 6 && srch.ring && left, JSON.stringify({ srch, left }))
-    check("Cards view: its own size apart from the rows'; Edit ticks cards (no editors) with the same bar as Edit list", scales.card === "0.8" && scales.list === "1" && edit.cards === 6 && edit.ticked === 1 && edit.editors === 0, JSON.stringify({ scales, edit }))
+    check("Cards view: its own size apart from the rows'; Edit ticks cards (no editors) with the same bar as Edit list", scales.card === "0.775" && scales.list === "1" && edit.cards === 6 && edit.ticked === 1 && edit.editors === 0, JSON.stringify({ scales, edit }))
     check("New collection from a collection: one transition, into the mode; the example's panel points at its tile; Create names it without a count and fits its words", nc.n === 1 && nc.creating && Math.abs(notch.x - notch.want) < 3 && notch.before !== "none" && /^Create “.+”$/.test(notch.label) && notch.wide, JSON.stringify({ nc, notch }))
     check("Archive: the tile is quiet and dated (no grey banner; a tap opens it to read)", !arch.banner && /Archived/.test(arch.meta) && !/Restore or delete/.test(arch.meta) && /^\d+ cards?$/.test(arch.count ?? ""), JSON.stringify(arch))
     check("Settings: the page's ground, Done at its foot, the preview boxed, no collection-motion option", set.ground && set.footInside && set.footBelow && set.stageRadius && !set.motion, JSON.stringify(set))
@@ -2851,24 +2864,74 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     const ok = (x) => x.none || (x.listAbove ? x.top === 0 && x.onTop && !/rgba\(0, 0, 0, 0\)|transparent/.test(x.bg) : x.onTop)
     check("sticky list headers: a collection's words, Edit list, All my cards and the collections keep their header under the bar, opaque", [words, edit, all].every((x) => !x.none && x.listAbove && ok(x)) && ok(colls), JSON.stringify({ words, edit, all, colls }))
 }
-// Reset appearance: every look preference back to its default at once, no
-// confirmation, with Undo that puts them back.
+// Reset appearance: every look back to its default in Settings' draft (the
+// dialog shows it at once; Done saves it, clearing every stored look), the
+// button saying so in its own label (no toast, its width unchanged), back
+// to "Reset appearance" after a while or at once when a look changes.
 {
     const { p, ctx } = await freshPage({ width: 1440 })
-    await p.evaluate(() => { localStorage.setItem("chinese-flashcards-theme", "slate"); localStorage.setItem("chinese-flashcards-texture", "strong"); localStorage.setItem("cc-accent", "#3d5a80"); localStorage.setItem("chinese-flashcards-font", "book"); localStorage.setItem("chinese-flashcards-list-scale", "130"); localStorage.setItem("chinese-cards-pinyin", "words") })
+    await p.evaluate(() => { localStorage.setItem("chinese-flashcards-theme", "slate"); localStorage.setItem("chinese-flashcards-texture", "strong"); localStorage.setItem("cc-accent", "#3d5a80"); localStorage.setItem("chinese-flashcards-font", "book"); localStorage.setItem("chinese-flashcards-list-scale", "130"); localStorage.setItem("chinese-cards-pinyin", "words"); localStorage.setItem("chinese-cards-pinyin-font", "andika") })
     await p.reload(); await p.waitForSelector(".collection-card"); await p.waitForTimeout(700)
-    const keys = ["chinese-flashcards-theme", "chinese-flashcards-texture", "cc-accent", "chinese-flashcards-font", "chinese-flashcards-list-scale", "chinese-cards-pinyin"]
-    const read = () => p.evaluate((keys) => ({ stored: keys.map((k) => localStorage.getItem(k)), theme: document.documentElement.dataset.theme, scale: getComputedStyle(document.documentElement).getPropertyValue("--list-scale").trim() }), keys)
+    const keys = ["chinese-flashcards-theme", "chinese-flashcards-texture", "cc-accent", "chinese-flashcards-font", "chinese-flashcards-list-scale", "chinese-cards-pinyin", "chinese-cards-pinyin-font"]
+    const read = () => p.evaluate((keys) => ({ stored: keys.map((k) => localStorage.getItem(k)), theme: document.documentElement.dataset.theme, dialogTheme: document.getElementById("settings-modal").dataset.theme, scale: getComputedStyle(document.documentElement).getPropertyValue("--list-scale").trim() }), keys)
     const before = await read()
     await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(700)
-    const btn = await p.evaluate(() => { const b = document.getElementById("btn-reset-appearance"); const sec = document.getElementById("settings-appearance"); return b && { text: b.textContent.trim(), last: sec.querySelector(".ap-controls").lastElementChild.contains(b), h: Math.round(b.getBoundingClientRect().height) } })
-    await p.click("#btn-reset-appearance"); await p.waitForTimeout(700)
-    const reset = await read()
-    const toast = await p.evaluate(() => ({ on: !!document.querySelector("#toast.is-on"), text: document.getElementById("toast")?.textContent ?? "", confirm: !!document.querySelector(".overlay.open:not(#settings-modal)") }))
-    await p.click("#toast [data-toast-undo]"); await p.waitForTimeout(700)
-    const undone = await read()
+    const btn = () => p.evaluate(() => { const b = document.getElementById("btn-reset-appearance"); const sec = document.getElementById("settings-appearance"); const shownLabel = [...b.querySelectorAll(".cib-label")].find((l) => getComputedStyle(l).opacity === "1"); return { text: (shownLabel ?? b).textContent.trim(), w: Math.round(b.getBoundingClientRect().width), last: sec.querySelector(".ap-controls").lastElementChild.contains(b), h: Math.round(b.getBoundingClientRect().height), disabled: b.getAttribute("aria-disabled"), live: b.querySelector("[aria-live]")?.textContent ?? "" } })
+    const b0 = await btn()
+    const press = async () => { const box = await p.evaluate(() => { const b = document.getElementById("btn-reset-appearance"); b.scrollIntoView({ block: "center" }); return b.getBoundingClientRect().toJSON() }); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.up() }
+    await press(); await p.waitForTimeout(700)
+    const b1 = await btn()
+    const drafted = await read()
+    const toast = await p.evaluate(() => !!document.querySelector("#toast.is-on"))
+    await p.waitForTimeout(2400)
+    const b2 = await btn()
+    // a look changed after a reset: the label is back at once
+    await press(); await p.waitForTimeout(400)
+    await p.click("#texture-strong"); await p.waitForTimeout(300)
+    const b3 = await btn()
+    await p.click("#texture-subtle"); await p.waitForTimeout(200)
+    await p.evaluate(() => window.saveSettings()); await p.waitForTimeout(1200)
+    const saved = await read()
     await ctx.close()
-    check("Settings → Appearance: Reset appearance to defaults (last, 44px) clears every look preference at once, no confirmation, with an Undo toast that restores them", btn && btn.text === "Reset appearance to defaults" && btn.last && btn.h >= 44 && before.stored.every((v) => v !== null) && reset.stored.every((v) => v === null || v === "syllables") && reset.scale === "1" && toast.on && /Undo/.test(toast.text) && !toast.confirm && JSON.stringify(undone.stored) === JSON.stringify(before.stored) && undone.theme === before.theme, JSON.stringify({ btn, before, reset, toast, undone }))
+    check("Settings → Appearance: Reset appearance (last, 44px) resets every look in the draft, the button saying \"Appearance reset to defaults\" in place (same width, aria-disabled, announced, no toast), back after ~2.5s or at once on a change; Done clears every stored look", b0.text === "Reset appearance" && b0.last && b0.h >= 44 && before.stored.every((v) => v !== null) && b1.text === "Appearance reset to defaults" && b1.w === b0.w && b1.disabled === "true" && /reset to defaults/.test(b1.live) && !toast && JSON.stringify(drafted.stored) === JSON.stringify(before.stored) && drafted.theme === before.theme && drafted.dialogTheme !== before.theme && b2.text === "Reset appearance" && !b2.disabled && b3.text === "Reset appearance" && saved.stored.every((v, i) => v === null || (i === 1 && v === "subtle")) && saved.scale === "1", JSON.stringify({ b0, b1, b2, b3, before, drafted, toast, saved }))
+}
+// Leaving Settings with changes not saved asks first (the app's confirm):
+// Escape → "Save your changes?"; Keep editing keeps it open with the change;
+// Discard closes it unchanged; Save saves; no change, or a change undone,
+// closes without asking; Back and ✕ ask too.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    const open = async () => { await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(700) }
+    const state = () => p.evaluate(() => ({ settings: document.getElementById("settings-modal").classList.contains("open"), ask: document.getElementById("shared-confirm-modal").classList.contains("open") ? [...document.querySelectorAll("#shared-confirm-modal .btn:not([hidden])")].map((b) => b.textContent.trim()).join("|") + " " + document.getElementById("confirm-modal-title").textContent : null, texture: localStorage.getItem("chinese-flashcards-texture"), pressed: document.getElementById("texture-strong").getAttribute("aria-pressed") }))
+    await open()
+    await p.click("#texture-strong"); await p.waitForTimeout(300)
+    await p.keyboard.press("Escape"); await p.waitForTimeout(700)
+    const asked = await state()
+    await p.keyboard.press("Escape"); await p.waitForTimeout(600) // Escape = Keep editing
+    const kept = await state()
+    await p.click("#settings-modal .modal-close"); await p.waitForTimeout(600) // ✕ asks too
+    const askedX = await state()
+    await p.click("#btn-confirm-alt"); await p.waitForTimeout(900) // Discard
+    const discarded = await state()
+    await open()
+    await p.click("#texture-strong"); await p.waitForTimeout(300)
+    await p.goBack(); await p.waitForTimeout(800) // Back asks, its entry kept
+    const askedBack = await state()
+    await p.click("#btn-confirm-cancel"); await p.waitForTimeout(500) // Keep editing
+    const keptBack = { ...(await state()), entry: await p.evaluate(() => history.state?.modal) }
+    await p.keyboard.press("Escape"); await p.waitForTimeout(700)
+    await p.click("#btn-confirm-shared"); await p.waitForTimeout(1200) // Save
+    const savedIt = await state()
+    await open()
+    await p.click("#texture-subtle"); await p.waitForTimeout(200); await p.click("#texture-strong"); await p.waitForTimeout(200) // changed and back
+    await p.keyboard.press("Escape"); await p.waitForTimeout(800)
+    const backAgain = await state()
+    await open()
+    await p.keyboard.press("Escape"); await p.waitForTimeout(800)
+    const none = await state()
+    await ctx.close()
+    const Q = "Keep editing|Discard|Save Save your changes?"
+    check("Settings: leaving with changes not saved asks \"Save your changes?\" (Escape, ✕, Back); Keep editing keeps them (and Back's entry); Discard drops them; Save saves; no change, or one undone, closes without asking", asked.ask === Q && kept.settings && !kept.ask && kept.pressed === "true" && askedX.ask === Q && !discarded.settings && !discarded.ask && discarded.texture === null && askedBack.ask === Q && keptBack.settings && !keptBack.ask && keptBack.entry === "settings" && !savedIt.settings && savedIt.texture === "strong" && !backAgain.settings && !backAgain.ask && !none.settings && !none.ask, JSON.stringify({ asked, kept, askedX, discarded, askedBack, keptBack, savedIt, backAgain, none }))
 }
 // Text sizes come from the named scale: Sync's intro is a lead.
 {
@@ -2947,7 +3010,7 @@ for (const [width, height, mobile] of [[1440, 900, false], [768, 1000, false], [
     })
     await ctx.close()
     const order = t && t.days.split(",")
-    check(`home (${width}px): the Today card: goal ring, what is left (or a new week), what it does for the week, Study now; the weekly goal N/5 and this week from Monday, days to come dashed, fitting without scrolling${width === 1440 ? "; 56px to Collections" : ""}`, !!t && t.ring && t.today === "Today" && (/today's goal of \d+/.test(t.line) || t.line === "A new week starts today") && /5/.test(t.sub ?? "") && t.study === "Study now" && /^[0-5] ?\/5 Weekly goal days at your goal$/.test(t.wg) && order.length === 7 && (order[0] === "Mon" || order[0] === "Today") && order.includes("Today") && t.ghosts && t.fits && !t.totals && (width !== 1440 || t.gap === 56), JSON.stringify(t))
+    check(`home (${width}px): the Today card: goal ring, what is left (or a new week), what it does for the week, Study now; the weekly goal N/5 and this week from Monday, days to come dashed, fitting without scrolling${width === 1440 ? "; 56px to Collections" : ""}`, !!t && t.ring && t.today === "Today" && (/today's goal of \d+/.test(t.line) || t.line === "A new week starts today") && /5/.test(t.sub ?? "") && t.study === "Study now" && /^[0-5] ?\/5 Weekly goal days completed$/.test(t.wg) && order.length === 7 && (order[0] === "Mon" || order[0] === "Today") && order.includes("Today") && t.ghosts && t.fits && !t.totals && (width !== 1440 || t.gap === 56), JSON.stringify(t))
 }
 // End screens: Flashcards at the day's goal (ring closed with a check, the
 // heading, this week, what the session did to the words), the buttons in the page when wide and
@@ -2958,7 +3021,7 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     // the sidebar's Study before the goal: its line and its height (kept once the line goes)
     const sideH = await p.evaluate(() => Math.round(document.querySelector(".side-study")?.getBoundingClientRect().height ?? 0))
     await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
-    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await pickThisCollection(p); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
     for (let i = 0; i < 30; i++) { if (await p.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await p.keyboard.press("ArrowUp"); await p.waitForTimeout(450) }
     await p.waitForTimeout(400)
     const where = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((b) => b.offsetParent && getComputedStyle(b).visibility !== "hidden").map((b) => b.textContent.trim()), sel)
@@ -2966,7 +3029,7 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     const fcPage = await where(".study-end .study-end-actions .btn"), fcFoot = await where("#quiz-foot .btn")
     await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(700)
     await p.evaluate(() => window.showStartView()); await p.waitForTimeout(800)
-    const home = await p.evaluate(() => ({ line: document.querySelector(".today .td-line")?.textContent, done: !!document.querySelector(".today .td-day.is-today .td-done .td-badge"), weekgoal: document.querySelector(".today .td-count b")?.textContent, study: document.querySelector(".today .td-study")?.textContent.trim(), sub: document.querySelector(".today .td-sub")?.textContent, side: (() => { const b = document.querySelector(".side-study"); if (!b) return null; const s = b.querySelector("small"); return { shown: [...s.childNodes].filter((n) => !n.classList?.contains("sr-only")).map((n) => n.textContent).join("").trim(), said: s.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), bar: getComputedStyle(b.querySelector(".side-study-bar")).getPropertyValue("--goal").trim() } })() }))
+    const home = await p.evaluate(() => ({ line: document.querySelector(".today .td-line")?.textContent, done: !!document.querySelector(".today .td-day.is-today .td-done .td-badge"), weekgoal: document.querySelector(".today .td-count b")?.textContent, study: document.querySelector(".today .td-study")?.textContent.trim(), sub: document.querySelector(".today .td-sub")?.textContent, side: (() => { const b = document.querySelector(".side-study"); if (!b) return null; const d = document.getElementById(b.getAttribute("aria-describedby")); return { shown: b.querySelector(".side-study-text").innerText.trim(), said: d?.textContent.trim(), title: b.title, badge: b.querySelector(".side-badge").textContent, h: Math.round(b.getBoundingClientRect().height), bar: getComputedStyle(b.querySelector(".side-study-bar")).getPropertyValue("--goal").trim() } })() }))
     await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(800)
     const quizRound = async () => {
         await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(400)
@@ -2983,14 +3046,14 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     await ctx.close()
     const wide = width > 600
     const buttonsRight = (pg, ft) => (wide ? pg.length > 0 && ft.length === 0 : pg.length === 0 && ft.length > 0)
-    check(`end screens (${width}px): Flashcards at the goal (closing ring with a check, "Today's N done", this week's goal, "N learned better · N to work on · N unchanged"); buttons ${wide ? "in the page" : "in the foot"}; the Today card then shows the goal reached${wide ? "; the sidebar's Study drops its line, same height, full bar" : ""}`, /today's goal reached/.test(fc.ring ?? "") && fc.check && fc.anim === "end-pop" && /^Today's \d+ done$/.test(fc.h ?? "") && fc.week === 7 && /^(\d+ (learned better|to work on|unchanged))( · \d+ (learned better|to work on|unchanged))*$/.test(fc.moves) && /learned better/.test(fc.moves) && !/[↑↓]|moved|slipped/.test(fc.moves + fc.chips.join(" ")) && /^This week: \d of 5 days\. \w+ more to make it\.$|5 of 5 days/.test(fc.sub) && (wide ? fcPage : fcFoot).at(-1) === "Done for today" && buttonsRight(fcPage, fcFoot) && home.line === "Today's goal reached" && home.done && Number(home.weekgoal) >= 1 && home.study === "Keep going" && (/^This week: \d of 5 days\. \w+ more to make it\.$/.test(home.sub ?? "") || home.sub === "5 of 5 days. Anything more is extra.") && (!wide || (home.side && home.side.shown === "" && home.side.said === "Today's goal done" && home.side.h === sideH && home.side.bar === "100.0%")), JSON.stringify({ fc, fcPage, fcFoot, home, sideH }))
+    check(`end screens (${width}px): Flashcards at the goal (closing ring with a check, "Today's N done", this week's goal, "N learned better · N to work on · N unchanged"); buttons ${wide ? "in the page" : "in the foot"}; the Today card then shows the goal reached${wide ? "; the sidebar's Study: a ✓, Today's goal reached said and in its title, the same compact height, full bar" : ""}`, /today's goal reached/.test(fc.ring ?? "") && fc.check && fc.anim === "end-pop" && /^Today's \d+ done$/.test(fc.h ?? "") && fc.week === 7 && /^(\d+ (learned better|to work on|unchanged))( · \d+ (learned better|to work on|unchanged))*$/.test(fc.moves) && /learned better/.test(fc.moves) && !/[↑↓]|moved|slipped/.test(fc.moves + fc.chips.join(" ")) && /^This week: \d of 5 days\. \w+ more to make it\.$|5 of 5 days/.test(fc.sub) && (wide ? fcPage : fcFoot).at(-1) === "Done for today" && buttonsRight(fcPage, fcFoot) && home.line === "Today's goal reached" && home.done && Number(home.weekgoal) >= 1 && home.study === "Keep going" && (/^This week: \d of 5 days\. \w+ more to make it\.$/.test(home.sub ?? "") || home.sub === "5 of 5 days. Anything more is extra.") && (!wide || (home.side && home.side.shown === "Study" && /^Today's goal reached( · \d+ more due)?$/.test(home.side.said ?? "") && home.side.title === home.side.said && home.side.badge === "✓" && home.side.h === sideH && sideH < 52 && home.side.bar === "100.0%")), JSON.stringify({ fc, fcPage, fcFoot, home, sideH }))
     check(`end screens (${width}px): a quiz round (score ring, missed words as small cards, Practise these / New round / Done ${wide ? "in the page" : "in the foot"}); the next round compares with it`, /^\d+ of \d+ right$/.test(q1.ring ?? "") && (q1.missed === 0 || (/to see again/.test(q1.says) && q1.note === "Next time, these will show up again." && q1.noteAlign === "center")) && buttonsRight(qPage, qFoot) && [...(wide ? qPage : qFoot)].includes("New round") && [...(wide ? qPage : qFoot)].at(-1) === "Done" && /last time/i.test(q2.sub + q2.h) && !/last time/i.test(q1.sub), JSON.stringify({ q1, qPage, qFoot, q2 }))
 }
 // Reduced motion: the end's ring is drawn closed, not animated.
 {
     const { p, ctx } = await freshPage({ width: 1440, reduce: true, init: () => localStorage.setItem("cc-daily-goal", "10") })
     await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
-    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await pickThisCollection(p); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
     for (let i = 0; i < 30; i++) { if (await p.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await p.keyboard.press("ArrowUp"); await p.waitForTimeout(300) }
     const still = await p.evaluate(() => { const r = document.querySelector(".study-end .end-ring"), a = document.querySelector(".study-end .end-arc"); return r && { ring: getComputedStyle(r).animationName, arc: a ? getComputedStyle(a).animationName : "none", dash: a ? getComputedStyle(a).strokeDasharray : "" } })
     await ctx.close()
@@ -3006,11 +3069,16 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     const tipShown = () => p.evaluate((sel) => { const t = document.querySelector(sel + " .td-tip"); const cs = getComputedStyle(t); return cs.visibility === "visible" && Number(cs.opacity) > 0.5 }, sel)
     const first = await p.evaluate((sel) => { const b = document.querySelector(sel); const r = b?.getBoundingClientRect(); const tip = b?.querySelector(".td-tip"); return b && { w: Math.round(r.width), h: Math.round(r.height), role: tip.getAttribute("role"), linked: b.getAttribute("aria-describedby") === tip.id, text: tip.textContent, sublines: [...document.querySelectorAll("#home-progress .td-day")].every((d) => d.children.length === 2), streak: /in a row|streak/i.test(document.querySelector("#home-progress").textContent) } }, sel)
     const before = await tipShown()
-    if (mobile) await p.tap(sel); else await p.hover(sel)
+    // (today's ring starts Study on a tap, as the Study button does: its day
+    // is said on hover and focus; on a phone another day's tap shows its own)
+    const past = "#home-progress .td-day:not(.is-today):not(.is-future) .td-daybtn"
+    const pastTip = () => p.evaluate((sel) => { const t = document.querySelector(sel + " .td-tip"); const cs = getComputedStyle(t); return cs.visibility === "visible" && Number(cs.opacity) > 0.5 }, past)
+    const hasPast = !!(await p.$(past))
+    if (mobile && hasPast) await p.tap(past); else if (!mobile) await p.hover(sel)
     await p.waitForTimeout(300)
-    const shown = await tipShown()
+    const shown = mobile ? (hasPast ? await pastTip() : true) : await tipShown()
     await p.keyboard.press("Escape"); await p.mouse.move(2, 2); await p.waitForTimeout(300)
-    const after = await tipShown()
+    const after = mobile && hasPast ? await pastTip() : await tipShown()
     await ctx.close()
     check(`weekly goal (${width}px): a day's ring is a 44px button whose tooltip (on ${mobile ? "tap" : "hover"}) says what the day was, hidden until then and after; no sublines, no streak`, !!first && first.w >= 40 && first.h >= 40 && (mobile || first.w >= 44) && first.role === "tooltip" && first.linked && /^Today: /.test(first.text) && first.sublines && !first.streak && !before && shown && !after, JSON.stringify({ first, before, shown, after }))
 }
@@ -3021,7 +3089,7 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
 for (const [width, mobile] of [[1440, false], [390, true]]) {
     const { p, ctx } = await freshPage({ width, height: mobile ? 844 : 900, mobile, init: () => localStorage.setItem("chinese-cards-quiz-set-up", "1") })
     await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
-    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForSelector("#study-top"); await p.waitForTimeout(700)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await pickThisCollection(p); await p.waitForSelector("#study-top"); await p.waitForTimeout(700)
     const pads = () => p.evaluate(() => {
         const b = document.getElementById("study-options-btn"), r = b.getBoundingClientRect()
         const t = [...b.childNodes].find((n) => n.nodeType === 3), range = document.createRange(); range.selectNodeContents(t)
@@ -3136,7 +3204,7 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     const flicker = await p.evaluate(() => { window.__srStop = true; return { min: window.__srMin, entering: [...window.__srNodes].slice(1).filter((n) => n.classList.contains("is-entering")).length, text: document.querySelector(".sr-mode")?.textContent.trim() } })
     check("bar search: the mode strip stays steady while typing (no fade-in on each redraw)", flicker.min > 0.95 && flicker.entering === 0 && /Finding words for/.test(flicker.text ?? ""), JSON.stringify(flicker))
     await p.click(".sr-groups [data-sr='add']"); await p.waitForTimeout(1200)
-    const added = await p.evaluate(() => { const row = document.querySelector(".sr-groups .ld-rows [data-sr-pick^='id:']"); if (!row) return null; const b = row.getBoundingClientRect(), m = document.querySelector(".sr-mode").getBoundingClientRect(); const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { hit: !!at && (at === row || row.contains(at)), belowStrip: b.top >= m.bottom - 1, marked: row.classList.contains("sr-row-added") } })
+    const added = await p.evaluate(() => { const row = document.querySelector(".sr-groups .sr-row.sr-added"); if (!row) return null; const b = row.getBoundingClientRect(), m = document.querySelector(".sr-mode").getBoundingClientRect(); const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { hit: !!at && (at === row || row.contains(at)), belowStrip: b.top >= m.bottom - 1, marked: row.classList.contains("sr-row-added") } })
     await ctx.close()
     check("bar search: the first word added to an empty collection shows in its row, below the mode strip (not under it), marked", !!added && added.hit && added.belowStrip && added.marked, JSON.stringify(added))
 }
@@ -3221,7 +3289,8 @@ for (const [width, mobile] of [[1440, false], [900, false], [390, true]]) {
     // floating card covers the rows' end: its own + Add is the one there)
     await p.evaluate(() => { const all = [...document.querySelectorAll("#my-cards-grid [data-sr='add']")]; const ok = all.find((b) => { const r = b.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width && at && b.contains(at) }); ok?.setAttribute("data-first-add", "") })
     const sel = "[data-first-add]"
-    const box = async () => p.evaluate((sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return b && [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] }, sel)
+    // (where its layout puts it: its box without its own press transform, a button's :active scale)
+    const box = async () => p.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const t = el.style.cssText; el.style.transition = "none"; el.style.transform = "none"; el.style.scale = "none"; el.style.translate = "none"; const b = el.getBoundingClientRect(); el.style.cssText = t; return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] }, sel)
     const focused = await p.evaluate(() => /search/.test(document.activeElement?.id ?? ""))
     const key = await p.evaluate((sel) => document.querySelector(sel).dataset.key, sel)
     const b0 = await box()
@@ -3232,6 +3301,283 @@ for (const [width, mobile] of [[1440, false], [900, false], [390, true]]) {
     const added = (await count()) === before + 1
     await ctx.close()
     check(`search (${width}px): with the field focused, the first ${mobile ? "tap" : "click"} on + Add adds the word; ${mobile ? "" : "the button doesn't move between press and release"}`, focused && added && (mobile || JSON.stringify(b0) === JSON.stringify(b1)), JSON.stringify({ focused, added, before, b0, b1, key }))
+}
+
+// The Today card: today's ring, and today's in the week, start Study as its
+// Study button does; another day's ring shows its tooltip and goes nowhere.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    const studying = () => p.evaluate(() => !document.getElementById("study-page").hidden)
+    const goal = await p.evaluate(() => { const b = document.querySelector("#home-progress .td-goal"); const r = b.getBoundingClientRect(); return { tag: b.tagName, label: b.getAttribute("aria-label"), w: r.width, h: r.height, same: b.getAttribute("onclick") === document.querySelector("#home-progress .td-study").getAttribute("onclick") } })
+    await p.click("#home-progress .td-goal"); await p.waitForTimeout(1200)
+    const fromRing = await studying()
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(1000)
+    await p.click("#home-progress .td-day.is-today .td-daybtn"); await p.waitForTimeout(1200)
+    const fromWeek = await studying()
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(1000)
+    const other = await p.$("#home-progress .td-day:not(.is-today):not(.is-future) .td-daybtn")
+    let otherDay = null
+    if (other) { await other.click(); await p.waitForTimeout(400); otherDay = await p.evaluate(() => ({ open: !!document.querySelector(".td-daybtn.is-open"), studying: !document.getElementById("study-page").hidden })) }
+    await ctx.close()
+    check("Today card: today's ring and today's day in the week start Study (the Study button's own handler, a 44px button named Study); another day shows its tooltip and goes nowhere", goal.tag === "BUTTON" && goal.label === "Study" && goal.w >= 44 && goal.h >= 44 && goal.same && fromRing && fromWeek && (!otherDay || (otherDay.open && !otherDay.studying)), JSON.stringify({ goal, fromRing, fromWeek, otherDay }))
+}
+// The size slider: 12 steps of 7.5% (it had 9), 100% still one; a size kept
+// at an old step lands on the nearest new one.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => localStorage.setItem("chinese-flashcards-list-scale", "80") })
+    const r = await p.evaluate(() => ({ list: document.documentElement.style.getPropertyValue("--list-scale") }))
+    await p.evaluate(() => { window.openCollection("Numbers"); window.setCollectionView("list") }); await p.waitForTimeout(800)
+    await p.evaluate(() => document.querySelector("[data-view-menu], .view-menu-btn, #view-menu-btn, button[aria-label*='View']")?.click()); await p.waitForTimeout(400)
+    const slider = await p.evaluate(() => { const s = document.getElementById("vm-rows"); return s && { min: +s.min, max: +s.max, step: +s.step, value: +s.value } })
+    await ctx.close()
+    const steps = slider ? (slider.max - slider.min) / slider.step : 0
+    check("size slider: 12 steps of 7.5% between 70% and 160% (100% one of them); a stored 80% lands on 77.5%", r.list === "0.775" && (!slider || (steps === 12 && slider.value === 77.5 && (100 - slider.min) % slider.step === 0)), JSON.stringify({ r, slider, steps }))
+}
+// The study plan's questions: heading, then what it means, then the control.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(900)
+    const qs = await p.evaluate(() => [...document.querySelectorAll(".pg-q")].map((q) => { const h = q.querySelector("h3").getBoundingClientRect(), n = q.querySelector(".pg-note").getBoundingClientRect(), c = q.querySelector("[role=radiogroup]").getBoundingClientRect(); return { title: q.querySelector("h3").textContent, order: h.bottom <= n.top + 1 && n.bottom <= c.top + 1 } }))
+    await ctx.close()
+    check("study plan: each question's explainer sits between its heading and its control", qs.length >= 2 && qs.every((q) => q.order), JSON.stringify(qs))
+}
+
+// Search: a word added stays exactly where it was found (its row changes
+// state, + Add becomes Remove; nothing else moves); its card then offers
+// "Show in list", which ends the search on that word in the list.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => { window.openCollection("Numbers"); window.setCollectionView("list") }); await p.waitForTimeout(800)
+    await p.click("#bar-search"); await p.keyboard.type("water", { delay: 40 }); await p.waitForSelector(".sr-row [data-sr=add]", { timeout: 20000 }); await p.waitForTimeout(800)
+    // a word not in the collection: its card offers Add, not Show in list
+    await p.click(".sr-groups .sr-row:has([data-sr=add]) .ld-cell, .sr-groups .sr-row:has([data-sr=add])"); await p.waitForTimeout(700)
+    const notOwn = await p.evaluate(() => ({ add: !!document.querySelector("#ld-slider [data-sr=add]"), show: !!document.querySelector("#ld-slider [data-ld=show]") }))
+    const rows = () => p.evaluate(() => [...document.querySelectorAll(".sr-groups .sr-row")].map((r) => { const b = r.getBoundingClientRect(); return { key: r.dataset.srPick, top: Math.round(b.top), added: r.classList.contains("sr-added"), btn: r.querySelector(".sr-add")?.getAttribute("aria-label")?.split(" ")[0] ?? "" } }))
+    const before = await rows()
+    const third = before.filter((r) => r.btn === "Add")[2]
+    await p.click(`.sr-row[data-sr-pick="${third.key}"] [data-sr=add]`); await p.waitForTimeout(900)
+    const after = await rows()
+    const at = after.findIndex((r) => r.key === third.key)
+    const same = before.every((r, i) => after[i]?.key === r.key && after[i].top === r.top)
+    const card = await p.evaluate(() => ({ show: !!document.querySelector("#ld-slider [data-ld=show]"), edit: !!document.querySelector("#ld-slider [data-ld=edit]"), labels: [...document.querySelectorAll(".sr-add.is-added .btn-label")].map((l) => getComputedStyle(l).opacity).join() }))
+    await p.click("#ld-slider [data-ld=show]"); await p.waitForTimeout(1300)
+    const shown = await p.evaluate((k) => ({ searching: !!document.querySelector(".sr-groups"), row: document.querySelector('.ld-row[aria-current="true"]')?.textContent.replace(/\s+/g, "").slice(0, 6), pane: !document.getElementById("ld-pane")?.hidden }), third.key)
+    await ctx.close()
+    check("search: an added word stays where it was found (same place, its neighbours too), + Add now Remove (one label shown); its card says Show in list, which ends the search on it in the list; a word not in it keeps Add", notOwn.add && !notOwn.show && at === before.indexOf(third) && after[at].added && after[at].btn === "Remove" && same && card.show && !card.edit && card.labels === "0,1" && !shown.searching && shown.pane && shown.row?.startsWith(third.key.split("|")[0]), JSON.stringify({ notOwn, third, at, same, card, shown }))
+    // Cards view: Show in list ends the search on that card, in view and marked
+    const c2 = await freshPage({ width: 1440 })
+    await c2.p.evaluate(() => { window.openCollection("Numbers"); window.setCollectionView("cards") }); await c2.p.waitForTimeout(800)
+    await c2.p.click("#bar-search"); await c2.p.keyboard.type("water", { delay: 40 }); await c2.p.waitForSelector(".sr-row [data-sr=add]", { timeout: 20000 }); await c2.p.waitForTimeout(800)
+    await c2.p.click(".sr-groups .sr-row [data-sr=add]"); await c2.p.waitForTimeout(900)
+    await c2.p.click("#ld-slider [data-ld=show]"); await c2.p.waitForTimeout(1000)
+    const inCards = await c2.p.evaluate(() => { const c = document.querySelector(".card-wrapper.is-shown-here"); if (!c) return null; const r = c.getBoundingClientRect(); return { searching: !!document.querySelector(".sr-groups"), inView: r.top >= 0 && r.bottom <= innerHeight } })
+    await c2.ctx.close()
+    check("search, Cards view: Show in list ends the search with that card in view, marked", !!inCards && !inCards.searching && inCards.inView, JSON.stringify(inCards))
+}
+
+// The Memory column says when each word is due (review.ts dueLabel), whole,
+// never cut; its header sorts by it (never studied last).
+for (const width of [1440, 1100]) {
+    const { p, ctx } = await designPage({ width, list: true })
+    await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(900)
+    const cells = () => p.evaluate(() => [...document.querySelectorAll(".ld-rows .ld-row:has(.ld-mem)")].map((r) => { const m = r.querySelector(".ld-mem"), t = m.querySelector(".ld-due"); return { word: r.querySelector(".ld-word, .ld-hz, [lang]")?.textContent.trim(), text: t?.textContent, whole: !!t && t.scrollWidth <= t.clientWidth + 1 && t.getBoundingClientRect().right <= m.getBoundingClientRect().right + 1 && getComputedStyle(t).opacity === "1" } }))
+    const open = await cells()
+    await p.keyboard.press("Escape"); await p.waitForTimeout(700)
+    const closed = await cells()
+    await p.click(".ld-head .ld-sort[onclick*=memory]"); await p.waitForTimeout(700)
+    const sorted = (await cells()).map((c) => c.text)
+    await ctx.close()
+    const ok = (list) => list.length === 6 && list.every((c) => /^(due today|due tomorrow|due in \d+ days|not studied)$/.test(c.text ?? "") && c.whole)
+    const rank = (t) => (t === "due today" ? 0 : t === "due tomorrow" ? 1 : t === "not studied" ? 1e9 : Number(t.match(/\d+/)[0]))
+    check(`list (${width}px): each row's Memory reads due today / due tomorrow / due in N days (or not studied), whole with the card open and shut; sorting by Memory goes by when it is due`, ok(open) && ok(closed) && closed.some((c) => c.text === "due today") && closed.some((c) => c.text === "due in 3 days") && sorted.every((t, i) => i === 0 || rank(sorted[i - 1]) <= rank(t)), JSON.stringify({ open, closed, sorted }))
+}
+
+// Flashcards' Options: Show traditional and Show measure word, off by
+// default; on, the answer shows them for a word that has them, and nothing
+// for one that doesn't; the Options badge counts them; kept.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => {
+        if (sessionStorage.getItem("seeded")) return
+        sessionStorage.setItem("seeded", "1")
+        localStorage.clear()
+        localStorage.setItem("chinese-cards-study-mode", "cards")
+        localStorage.setItem("chinese-flashcards-v2", JSON.stringify({ currentCollection: "", archivedCollections: {}, collections: { "Rows": { lastModified: 1, cards: [
+            { id: "r1", simp: "电脑", trad: "電腦", pinyin: "diàn nǎo", english: "computer; PC; CL:臺|台[tai2]", hsk: 1 },
+            { id: "r2", simp: "好", pinyin: "hǎo", english: "good; well", hsk: 1 },
+        ] } } }))
+    } })
+    const top = () => p.evaluate(() => { const c = document.getElementById("study-top"); return c && { id: c.dataset.id, rows: ["trad", "measure"].filter((r) => { const el = c.querySelector(`.card-row[data-row="${r}"]`); return !!el && getComputedStyle(el).display !== "none" }).join() } })
+    const badge = () => p.evaluate(() => { const b = document.getElementById("study-options-btn"); return b.textContent.trim() + "|" + b.getAttribute("aria-label") })
+    const reveal = async () => { await p.click("#study-top"); await p.waitForTimeout(250); await p.click("#study-top"); await p.waitForTimeout(500) }
+    const toggle = async () => { await p.click("#study-options-btn"); await p.waitForTimeout(300); await p.click("#opt-row-trad"); await p.click("#opt-row-measure"); await p.waitForTimeout(200); await p.click("#study-options-btn"); await p.waitForTimeout(300) }
+    await p.evaluate(() => window.openCollection("Rows")); await p.waitForTimeout(600)
+    await p.click("#btn-study"); await p.waitForTimeout(900); await pickThisCollection(p)
+    await reveal()
+    const a = { off: await top(), badge: await badge() }
+    await toggle()
+    a.on = await top(); a.badgeOn = await badge()
+    await p.keyboard.press("ArrowUp"); await p.waitForTimeout(800)
+    await reveal()
+    const b = { on: await top() }
+    await toggle()
+    b.off = await top()
+    await toggle() // on again, to be kept
+    await p.reload(); await p.waitForTimeout(1200)
+    const kept = await p.evaluate(() => ["trad", "measure"].map((r) => document.getElementById("study-page").getAttribute(`data-row-${r}`)).join())
+    await ctx.close()
+    const want = (x) => (x.id === "r1" ? "trad,measure" : "")
+    check("flashcards: Show traditional / Show measure word off by default (no rows); on, 电脑 shows 電腦 and 台, 好 nothing; the badge counts them; kept", !!a.off && !!b.on && a.off.id !== b.on.id && a.off.rows === "" && a.badge.startsWith("Options|") && a.on.rows === want(a.on) && a.badgeOn.startsWith("Options2|Options, 2 rows") && b.on.rows === want(b.on) && b.off.rows === "" && kept === "on,on", JSON.stringify({ a, b, kept }))
+}
+
+// Settings' preview card shows every row that can be switched (card-rows.ts
+// hasEveryRow), so each row option visibly changes it: the row is there,
+// then gone (the example words have no card with all of them: the sample).
+for (const [width, mobile] of [[1440, false], [390, true]]) {
+    const { p, ctx } = await freshPage({ width, height: mobile ? 844 : 900, mobile })
+    await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(900)
+    const rows = () => p.evaluate(() => [...document.querySelectorAll("#preview-screen .card-row")].filter((r) => getComputedStyle(r).display !== "none").map((r) => r.dataset.row))
+    const seen = {}
+    for (const r of ["measure", "trad", "notes"]) {
+        const before = await rows()
+        await p.click(`#row-${r}`); await p.waitForTimeout(300)
+        const after = await rows()
+        seen[r] = before.includes(r) && !after.includes(r)
+    }
+    const word = await p.evaluate(() => document.querySelector("#preview-screen .hz-ink")?.textContent)
+    await ctx.close()
+    check(`settings (${width}px): the preview card has every switchable row, and each row option takes its row off the preview`, Object.values(seen).every(Boolean), JSON.stringify({ seen, word }))
+}
+
+// The top bar's height is one token (--bar-h): the bar, the sidebar's logo
+// band and the floating card's top read it; the search field's text is at
+// least --text-body-lg and the field 48px; the list header sticks at the bar.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => { window.openCollection("Numbers"); window.setCollectionView("list") }); await p.waitForTimeout(900)
+    await p.click(".ld-row"); await p.waitForTimeout(700)
+    await p.evaluate(() => { document.getElementById("main-canvas").scrollTop = 400 }); await p.waitForTimeout(400)
+    const m = await p.evaluate(() => {
+        const css = getComputedStyle(document.documentElement), px = (v) => parseFloat(v)
+        const probe = document.createElement("div"); probe.style.cssText = "position:absolute;height:var(--bar-h);font-size:var(--text-body-lg)"; document.body.append(probe)
+        const barH = probe.getBoundingClientRect().height, bodyLg = px(getComputedStyle(probe).fontSize); probe.remove()
+        const bar = document.getElementById("bar-main").getBoundingClientRect(), brand = document.querySelector(".side-brand").getBoundingClientRect()
+        const field = document.getElementById("bar-search").getBoundingClientRect(), input = document.getElementById("bar-search-input")
+        const head = document.querySelector(".ld-head").getBoundingClientRect(), pane = document.getElementById("ld-pane").getBoundingClientRect()
+        const acts = [...document.querySelectorAll("#bar-main-actions button")].filter((b) => b.offsetParent && getComputedStyle(b).visibility === "visible").map((b) => { const r = b.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (bar.top + bar.bottom) / 2) <= 1 && r.height >= 44 })
+        return { barH, bar: bar.height, brand: brand.height, font: px(getComputedStyle(input).fontSize), bodyLg, field: field.height, fieldMid: Math.abs((field.top + field.bottom) / 2 - (bar.top + bar.bottom) / 2), head: Math.round(head.top - bar.bottom), pane: Math.round(pane.top - bar.bottom), acts }
+    })
+    await ctx.close()
+    check("top bar: one height (--bar-h) for the bar and the sidebar's logo band; search text ≥ --text-body-lg in a 44px field, centred, as tall as the 44px buttons; the list header sticks under the bar, the card 12px below it; actions centred", m.barH >= 64 && Math.abs(m.bar - m.barH) <= 1 && Math.abs(m.brand - m.barH) <= 1 && m.font >= m.bodyLg && m.field === 44 && m.fieldMid <= 1 && Math.abs(m.head) <= 1 && Math.abs(m.pane - 12) <= 1 && m.acts.every(Boolean), JSON.stringify(m))
+}
+// Settings → Appearance → Pinyin font: Standard (default) or Andika. Only
+// --font-pinyin changes; every pinyin reads it; Andika is fetched only when
+// chosen, and is then loaded.
+for (const font of ["standard", "andika"]) {
+    const { p, ctx } = await freshPage({ width: 1440, init: font === "andika" ? () => localStorage.setItem("chinese-cards-pinyin-font", "andika") : undefined })
+    await p.evaluate(() => { window.openCollection("Numbers"); window.setCollectionView("list") }); await p.waitForTimeout(900)
+    await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600)
+    const r = await p.evaluate(() => {
+        const els = [...document.querySelectorAll('[lang="zh-Latn-pinyin"]')].filter((e) => e.offsetParent)
+        const andika = [...document.fonts].filter((f) => f.family.replace(/"/g, "") === "Andika")
+        return { n: els.length, families: [...new Set(els.map((e) => getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g, "").trim()))], token: getComputedStyle(document.documentElement).getPropertyValue("--font-pinyin").trim(), status: andika.map((f) => f.status), check: document.fonts.check("20px Andika", "lǜ") }
+    })
+    await ctx.close()
+    const ok = font === "andika" ? r.families.join() === "Andika" && r.status.includes("loaded") && r.check : r.families.join() === "Source Sans 3" && !r.status.includes("loaded")
+    check(`pinyin font (${font}): every pinyin shown reads --font-pinyin (${font === "andika" ? "Andika, loaded" : "Source Sans 3; Andika not fetched"})`, r.n > 3 && ok, JSON.stringify(r))
+}
+{
+    // chosen in Settings: a draft (both options show their own face), kept with Done, undone by Reset appearance
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(700)
+    const samples = await p.evaluate(() => ["standard", "andika"].map((f) => getComputedStyle(document.querySelector(`#pinyin-font-${f} .pinyin-sample`)).fontFamily.split(",")[0].replace(/"/g, "").trim()))
+    await p.click("#pinyin-font-andika"); await p.waitForTimeout(300)
+    const draft = await p.evaluate(() => ({ dialog: getComputedStyle(document.querySelector("#preview-screen [lang='zh-Latn-pinyin']")).fontFamily.split(",")[0].replace(/"/g, ""), page: getComputedStyle(document.documentElement).getPropertyValue("--font-pinyin").trim() }))
+    await p.evaluate(() => window.saveSettings()); await p.waitForTimeout(1200)
+    const saved = await p.evaluate(() => ({ stored: localStorage.getItem("chinese-cards-pinyin-font"), token: document.documentElement.style.getPropertyValue("--font-pinyin") }))
+    await ctx.close()
+    check("pinyin font in Settings: each option previews in its own face; a draft (the preview changes, the page not) until Done; kept", samples.join() === "Source Sans 3,Andika" && draft.dialog === "Andika" && !/andika/.test(draft.page) && saved.stored === "andika" && /andika/.test(saved.token), JSON.stringify({ samples, draft, saved }))
+}
+
+// The sidebar's Study: one line in every state, the same compact height;
+// while working, the count to study and "N of M cards today"; nothing due,
+// no badge, a quieter fill and "Nothing due today" (the done state: the end
+// screens' check above).
+{
+    const working = await freshPage({ width: 1440 })
+    const read = (p) => p.evaluate(() => { const b = document.querySelector(".side-study"), d = document.getElementById(b.getAttribute("aria-describedby")); const badge = b.querySelector(".side-badge"); return { h: Math.round(b.getBoundingClientRect().height), text: b.querySelector(".side-study-text").innerText.trim(), said: d?.textContent, title: b.title, badge: getComputedStyle(badge).visibility === "hidden" ? "" : badge.textContent, fill: getComputedStyle(b).backgroundColor } })
+    const w = await read(working.p)
+    await working.ctx.close()
+    const rest = await freshPage({ width: 1440, init: () => {
+        if (sessionStorage.getItem("seeded")) return
+        sessionStorage.setItem("seeded", "1")
+        localStorage.clear()
+        localStorage.setItem("chinese-flashcards-v2", JSON.stringify({ currentCollection: "", archivedCollections: {}, collections: { "Empty": { lastModified: 1, cards: [] } } })) // nothing to study
+    } })
+    const r = await read(rest.p)
+    await rest.ctx.close()
+    check("sidebar Study: one line (\"Study\"), the same compact height (<52px) working and with nothing due; working: the count and \"N of M cards today\"; nothing due: no badge, a quieter fill, \"Nothing due today\" (described and in its title)", w.text === "Study" && r.text === "Study" && w.h === r.h && w.h < 52 && /^\d+$/.test(w.badge) && /^\d+ of \d+ cards today$/.test(w.said ?? "") && w.title === w.said && r.badge === "" && r.said === "Nothing due today" && r.title === r.said && r.fill !== w.fill, JSON.stringify({ w, r }))
+}
+
+// Search has an address: "#collection=…&add=…" opens the search with its
+// words and results; typing writes them there; reload keeps it; Back ends
+// it on the collection; Forward brings it back.
+for (const [width, mobile] of [[1440, false], [390, true]]) {
+    const { p, ctx } = await freshPage({ width, height: mobile ? 844 : 900, mobile })
+    const field = mobile ? "#search-page-input" : "#bar-search-input"
+    const state = () => p.evaluate((field) => ({ hash: decodeURIComponent(location.hash), searching: !!document.querySelector(".sr-groups, #collection-view.is-adding"), value: document.querySelector(field)?.value ?? null, results: document.querySelectorAll(".sr-row, .sr-card, .sr-ghost").length }), field)
+    await p.goto(BASE + "#collection=" + encodeURIComponent("Numbers") + "&add=water"); await p.waitForTimeout(2500)
+    await p.waitForFunction(() => document.querySelectorAll(".sr-row, .sr-card, .sr-ghost").length > 2, null, { timeout: 30000 }).catch(() => {})
+    const linked = await state()
+    await p.fill(field, "tea"); await p.waitForTimeout(900)
+    const typed = await state()
+    await p.reload(); await p.waitForTimeout(2500)
+    await p.waitForFunction(() => document.querySelectorAll(".sr-row, .sr-card, .sr-ghost").length > 2, null, { timeout: 30000 }).catch(() => {})
+    const reloaded = await state()
+    await p.goBack(); await p.waitForTimeout(1000)
+    const back = await state()
+    await p.goForward(); await p.waitForTimeout(1500)
+    const forward = await state()
+    await ctx.close()
+    check(`search address (${width}px): a link opens the search with its words and results; typing writes them in the address; reload keeps it; Back ends it on the collection; Forward brings it back`, linked.searching && linked.value === "water" && linked.results > 2 && typed.hash.endsWith("&add=tea") && reloaded.searching && reloaded.value === "tea" && reloaded.results > 2 && !back.searching && back.hash === "#collection=Numbers" && forward.searching && forward.value === "tea" && forward.hash.endsWith("&add=tea"), JSON.stringify({ linked, typed, reloaded, back, forward }))
+}
+
+// Study from a collection asks which queue first, when there is a choice:
+// "What would you like to study?", this collection · N due or All
+// collections · M due, one neutral style for both, focus on the collection.
+// Each starts its own queue (its address saying so, kept by a reload); one
+// side with nothing due, or the sidebar's Study: no question.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("chinese-cards-study-mode", "cards") } } })
+    const intro = () => p.evaluate(() => { const c = [...document.querySelectorAll(".si-choice")]; if (!c.length) return null; const st = (b) => { const cs = getComputedStyle(b); return [cs.backgroundColor, cs.color, cs.boxShadow, Math.round(b.getBoundingClientRect().height)].join("|") }; return { h: document.querySelector(".study-intro h2")?.textContent, choices: c.map((b) => b.innerText.replace(/\s+/g, " ").trim()), same: st(c[0]) === st(c[1]), tall: c.every((b) => b.getBoundingClientRect().height >= 44), focus: document.activeElement?.dataset.studyScope ?? null, hash: decodeURIComponent(location.hash) } })
+    const round = () => p.evaluate(() => ({ hash: decodeURIComponent(location.hash), intro: !!document.querySelector(".study-intro"), shown: !document.getElementById("study-page").hidden, total: Number((document.getElementById("study-count")?.textContent ?? "").split("/")[1]) || 0, top: !!document.getElementById("study-top") }))
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.click("#btn-study"); await p.waitForTimeout(1200)
+    const asked = await intro()
+    await p.reload(); await p.waitForTimeout(1800)
+    const askedAgain = await intro()
+    const due = (i) => Number(asked.choices[i].match(/(\d+) due$/)?.[1])
+    await p.click('.si-choice[data-study-scope="collection"]'); await p.waitForTimeout(1000)
+    const mine = await round()
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(900)
+    await p.click("#btn-study"); await p.waitForTimeout(1200)
+    await p.click('.si-choice[data-study-scope="all"]'); await p.waitForTimeout(1000)
+    const all = await round()
+    await p.reload(); await p.waitForTimeout(1800)
+    const kept = await round()
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(900)
+    const backTo = await p.evaluate(() => ({ hash: decodeURIComponent(location.hash), title: document.querySelector(".bar .ch-title")?.textContent }))
+    // the sidebar's Study: every collection, no question
+    await p.click("#side-nav .side-study"); await p.waitForTimeout(1200)
+    const side = await round()
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(900)
+    // a collection with nothing due: no question, every collection's queue
+    await p.evaluate(() => window.newCollection()); await p.waitForTimeout(900)
+    await p.fill("#col-name-input", "Nothing here"); await p.evaluate(() => window.createNewCollection()); await p.waitForTimeout(1200)
+    await p.evaluate(() => window.openCollection("Nothing here")); await p.waitForTimeout(800)
+    await p.evaluate(() => window.studyCollection()); await p.waitForTimeout(1200)
+    const empty = await round()
+    await ctx.close()
+    check("study scope: from a collection with both due, \"What would you like to study?\" with the collection · N due and All collections · M due, the same neutral style, ≥44px, focus on the collection; a reload asks again; each choice starts its own queue (its address, kept by a reload; back to the collection); one side empty or the sidebar's Study: no question", !!asked && asked.h === "What would you like to study?" && /^Greetings \d+ due$/.test(asked.choices[0]) && /^All collections \d+ due$/.test(asked.choices[1]) && asked.same && asked.tall && asked.focus === "collection" && /&intro$/.test(asked.hash) && !!askedAgain && askedAgain.choices.join() === asked.choices.join() && !mine.intro && mine.top && mine.total === due(0) && mine.hash === "#collection=Greetings&study=cards" && !all.intro && all.total === due(1) && all.hash === "#collection=Greetings&study=cards&scope=all" && kept.shown && !kept.intro && kept.hash === all.hash && backTo.hash === "#collection=Greetings" && backTo.title === "Greetings" && side.shown && !side.intro && !empty.intro && empty.shown, JSON.stringify({ asked, askedAgain, mine, all, kept, backTo, side, empty }))
 }
 
 // A word card's data rows (card-rows.ts): one table under the pinyin on

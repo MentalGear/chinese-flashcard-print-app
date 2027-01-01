@@ -8,7 +8,7 @@ g.window ??= g
 g.__appearance ??= new Proxy({}, { get: (_t, k) => (typeof k === "string" ? `test-${k}` : undefined) })
 g.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} }
 const { app } = await import("../state.ts")
-const { answerCard, applyAnswer: recordAnswer, dueAt, isDue, studyDay, answeredToday: ratedToday, stabilityOf } = await import("../review.ts")
+const { answerCard, applyAnswer: recordAnswer, dueAt, dueDays, dueLabel, isDue, studyDay, answeredToday: ratedToday, stabilityOf } = await import("../review.ts")
 
 const word = { id: "w", simp: "水", pinyin: "shuǐ" }
 const local = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min)
@@ -72,4 +72,21 @@ test("two old lapses don't keep a word struggling once its memory holds 21 days 
     app.memory["水|shuǐ"] = { at: 0, review: { due: new Date(now.getTime() + 150 * 864e5).toISOString(), stability: 200, difficulty: 5, elapsed_days: 10, scheduled_days: 160, reps: 12, lapses: 2, learning_steps: 0, state: 2, last_review: new Date(now.getTime() - 10 * 864e5).toISOString() } }
     expect(isStruggling(word, now)).toBe(false)
     expect(isKnown(word, now)).toBe(true)
+})
+
+// The list's Memory column (render.ts pickCells): one formatter for when a
+// word is due, never negative.
+test("dueLabel: due today (0 and overdue), due tomorrow, due in N days, not studied", () => {
+    expect(dueLabel(0)).toBe("due today")
+    expect(dueLabel(-3)).toBe("due today")
+    expect(dueLabel(1)).toBe("due tomorrow")
+    expect(dueLabel(2)).toBe("due in 2 days")
+    expect(dueLabel(30)).toBe("due in 30 days")
+    expect(dueLabel(null)).toBe("not studied")
+})
+test("dueDays counts calendar days, whatever the hour", () => {
+    expect(dueDays(local(2026, 3, 6, 0, 5), local(2026, 3, 5, 23, 50))).toBe(1)
+    expect(dueDays(local(2026, 3, 5, 8), local(2026, 3, 5, 23))).toBe(0)
+    expect(dueDays(local(2026, 3, 2, 8), local(2026, 3, 5, 9))).toBe(-3)
+    expect(dueDays(local(2026, 4, 4, 8), local(2026, 3, 5, 9))).toBe(30)
 })

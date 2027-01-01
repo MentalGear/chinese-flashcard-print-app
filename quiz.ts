@@ -393,7 +393,7 @@ function emptyHtml(): string {
     const visible = studyPool().filter(inUse).length
     return `<div class="study-end">
         <h3>${visible < 2 ? "A quiz needs at least two cards" : "Nothing due for a quiz"}</h3>
-        <p>${visible < 2 ? "Add a few more cards to this collection." : "Every card is up to date."}</p>
+        <p>${visible < 2 ? "Add a few more cards to this collection." : "You've reviewed everything due today."}</p>
         ${endActs(emptyFootHtml())}
     </div>`
 }

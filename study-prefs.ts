@@ -18,6 +18,8 @@ const KEYS = {
     say: "chinese-cards-say-pinyin",
     sounds: "chinese-cards-study-sounds",
     setUp: "chinese-cards-quiz-set-up",
+    showTrad: "chinese-cards-study-show-trad",
+    showMeasure: "chinese-cards-study-show-measure",
 }
 
 const read = (key: string) => {
@@ -63,3 +65,11 @@ export const setSayOnPinyin = (on: boolean) => write(KEYS.say, on ? "on" : "off"
 /** A sound for each answer, right or wrong (sounds.ts); on unless switched off. */
 export const soundsOn = () => read(KEYS.sounds) !== "off"
 export const setSoundsOn = (on: boolean) => write(KEYS.sounds, on ? "on" : "off")
+
+/** Flashcards' own rows on the answer side (Options: Show traditional, Show
+ *  measure word), off unless switched on. Study's alone: Settings → On the
+ *  cards and Print options keep theirs (card-rows.ts). */
+export type StudyRow = "trad" | "measure"
+export const STUDY_ROWS: StudyRow[] = ["trad", "measure"]
+export const studyRowOn = (r: StudyRow) => read(r === "trad" ? KEYS.showTrad : KEYS.showMeasure) === "on"
+export const setStudyRow = (r: StudyRow, on: boolean) => write(r === "trad" ? KEYS.showTrad : KEYS.showMeasure, on ? "on" : "off")

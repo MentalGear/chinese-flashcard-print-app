@@ -132,6 +132,8 @@ const memoryOf = (p) => p.evaluate(() => new Promise((res) => {
 }))
 await a.evaluate(() => window.openCollection("Numbers")); await a.waitForTimeout(400)
 await a.evaluate(() => { localStorage.setItem("chinese-cards-study-mode", "quiz"); localStorage.setItem("chinese-cards-quiz-set-up", "1"); window.studyCollection() })
+// (the question which queue, when there is a choice: this collection)
+await a.waitForTimeout(700); if (await a.$(".study-intro")) await a.click('.si-choice[data-study-scope="collection"]')
 await a.waitForSelector(".quiz-option", { timeout: 15000 })
 await a.keyboard.press("1"); await a.waitForTimeout(400)
 await a.evaluate(() => window.closeStudy()); await a.waitForTimeout(300)

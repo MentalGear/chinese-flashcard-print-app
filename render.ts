@@ -7,7 +7,7 @@ import { barSearch, searchPageHtml, searchPanesHtml } from "./search-page.ts"
 import { renderBars, viewButton } from "./bars.ts"
 import { clearSelection, editCardHtml, editHeadHtml, editListShown, editRowHtml, markMixed, selectionBarHtml } from "./edit-list.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
-import { oneCardPerWord, dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
+import { oneCardPerWord, dueAt, dueDays, dueLabel, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, currentColl, getMyCards, listShown, readOnly } from "./state.ts"
 import type { Collection } from "./storage.ts"
@@ -64,7 +64,7 @@ export function cardHtml(
         <div class="flashcard-back" data-hsk="${officialHsk(c.simp) ?? ""}">
             <div class="card-field">
                 <div class="card-field-label">Pinyin</div>
-                <div class="card-field-value pinyin-value" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
+                <div class="card-field-value pinyin-value" lang="zh-Latn-pinyin" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
             </div>
             ${cardRowsHtml(c, { meaning: `<div class="english-value">${formatEnglish(c, false)}</div>` })}
         </div>
@@ -84,7 +84,7 @@ export function cardHtml(
                 <div class="a8-flashcard-back">
                     <div class="card-field" style="flex-shrink:0">
                         <div class="card-field-label">Pinyin</div>
-                        <div class="card-field-value pinyin-value" style="font-size:2.2rem">${esc(pinyinToShow)}</div>
+                        <div class="card-field-value pinyin-value" lang="zh-Latn-pinyin" style="font-size:2.2rem">${esc(pinyinToShow)}</div>
                     </div>
                     ${cardRowsHtml(c, { meaning: defsHtml ? `<span class="a8-def-text">${defsHtml}</span>` : "" })}
                 </div>
@@ -108,7 +108,7 @@ export function cardHtml(
         // UI Single Card Combined View
         const isSelected = isCardSelectedForPrint(c.id)
         const checkboxMode = app.printSelectionMode && !preview
-        const editable = !checkboxMode && !preview && !still && !readOnly() // an archived collection is read, not edited
+        const editable = !checkboxMode && !preview && !still && !readOnly() && !app.searching // an archived collection is read, not edited; while searching its own words offer Show in list (list-detail.ts addFooters)
         // Hearing and saying a word are not editing: every card has them, a
         // dictionary word's preview included (it showed less than a card of
         // the collection's own). Only the Edit button needs an editable card.
@@ -282,20 +282,15 @@ export function cardListHtml(c: any, result?: SearchResult): string {
 }
 /** The card floats over the words: any screen wider than a phone. */
 const panes = () => document.documentElement.dataset.vp === "wide"
-/** When a word is next due, short: "today", "tomorrow", "in 3 days". */
-function dueShort(c: any): string {
-    if (recallNow(c) === null) return "not studied"
-    const d = dueAt(c), now = new Date()
-    const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-    const days = Math.round((day(d) - day(now)) / 86400000)
-    return days <= 0 ? "today" : days === 1 ? "tomorrow" : days < 60 ? `in ${days} days` : `in ${Math.round(days / 30)} months`
-}
+/** Days until a word is next due (review.ts dueDays), null if never studied:
+ *  what the Memory column says and sorts by. */
+const dueIn = (c: any): number | null => (recallNow(c) === null ? null : dueDays(dueAt(c)))
 /** A row beside the floating card (three panes): it only picks its word.
  *  Word, pinyin over its level, the meanings on one line, memory and when
  *  it is next due (the "Fit A" columns). */
 function pickCells(c: any): string {
     return wordCells(c, cardFace(c).face.join("; ") || (c.customEnglish ?? "")) +
-        `<div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span>${dueShort(c)}</span></div>`
+        `<div class="ld-mem">${recallNow(c) === null ? `<span class="mem mem-new" title="Not studied yet"><span class="mem-bar"><span style="width: 0%"></span></span></span>` : memoryMeterHtml(c)}<span class="ld-due">${dueLabel(dueIn(c))}</span></div>`
 }
 /** A word's own columns, the same in every list (a collection, All my
  *  cards, Edit list, search): word, pinyin, HSK level, meaning. */
@@ -340,7 +335,7 @@ function sortCards(cards: any[]): any[] {
     const { key, dir } = listSort()
     if (key === "added") return cards
     const val = (c: any): string | number =>
-        key === "word" ? c.simp : key === "pinyin" ? readable(c.customPinyin || c.pinyin || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : key === "level" ? (Number(String(hskLabel(c)).match(/\d+/)?.[0]) || 99) : key === "meaning" ? (cardFace(c).face[0] ?? "").toLowerCase() : (memoryStrength(c) ?? -1)
+        key === "word" ? c.simp : key === "pinyin" ? readable(c.customPinyin || c.pinyin || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() : key === "level" ? (Number(String(hskLabel(c)).match(/\d+/)?.[0]) || 99) : key === "meaning" ? (cardFace(c).face[0] ?? "").toLowerCase() : (dueIn(c) ?? 1e9) // Memory: by when it is due (never studied last)
     return [...cards].sort((a, b) => {
         const x = val(a), y = val(b)
         return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh")) * dir
@@ -449,9 +444,19 @@ const canAdd = () => !app.showStruggling && !readOnly()
 // other (percent): the list's rows (characters, text, padding) and the Cards
 // view's cards. Separate from the card text sizes in Settings.
 const SCALE_KEY = { list: PREF_KEYS.listScale, card: PREF_KEYS.cardScale } as const
+/** The size slider's range and steps, one definition for the View menu's
+ *  slider and the old row-size toolbar: 70% to 160% in 7.5% steps (12
+ *  steps; it was 9 of 10%). 100% stays a step, the default. */
+export const VIEW_SCALE = { min: 70, max: 160, step: 7.5 } as const
+/** A stored size on the nearest step (sizes kept at the old 10% steps land
+ *  on the closest new one). */
+export const snapScale = (v: number) => {
+    const { min, max, step } = VIEW_SCALE
+    return Math.min(max, Math.max(min, min + Math.round((v - min) / step) * step))
+}
 export function viewScale(view: "list" | "card"): number {
     const v = Number(localStorage.getItem(SCALE_KEY[view]))
-    return v >= 70 && v <= 200 ? v : 100
+    return v >= 70 && v <= 200 ? snapScale(v) : 100
 }
 export const listScale = () => viewScale("list")
 export function applyListScale() {
@@ -471,7 +476,7 @@ export function applyListScale() {
 }
 export const listToolbar = () => `<div class="cl-toolbar">
     <label for="list-scale">Row size</label>
-    <input type="range" id="list-scale" min="70" max="160" step="10" value="${listScale()}" oninput="window.setListScale(this.value)">
+    <input type="range" id="list-scale" min="${VIEW_SCALE.min}" max="${VIEW_SCALE.max}" step="${VIEW_SCALE.step}" value="${listScale()}" oninput="window.setListScale(this.value)">
     <output id="list-scale-out" for="list-scale">${listScale()}%</output>
 </div>`
 

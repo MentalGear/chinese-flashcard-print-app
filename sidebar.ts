@@ -33,16 +33,25 @@ const ordered = (map: Record<string, Collection>) =>
     Object.keys(map).sort((a, b) => (map[b]!.createdAt || 0) - (map[a]!.createdAt || 0) || a.localeCompare(b))
 
 let drawn = ""
-/** Study (every collection), with the day's goal in it: "3 of 10 cards today"
- *  under the word and a thin bar along its foot that fills as the day's
- *  words are done (after that, the full bar alone). */
+/** What the sidebar's Study says of the day (its title, and the status a
+ *  screen reader hears): the one source for both. */
+export function studyStatus(toStudy: number, goal: ReturnType<typeof goalToday>): { state: "working" | "done" | "rest"; text: string } {
+    if (goal.done) return { state: "done", text: toStudy ? `Today's goal reached · ${toStudy} more due` : "Today's goal reached" }
+    if (goal.rest || !toStudy) return { state: "rest", text: "Nothing due today" }
+    return { state: "working", text: `${goal.counted} of ${goal.target} cards today` }
+}
+/** Study (every collection), with the day's goal in it: the icon, "Study"
+ *  and a bar under it that fills as the day's words are done, and a badge:
+ *  the count to study while working toward the goal, a ✓ once it is
+ *  reached, none (and a quieter fill) with nothing due. One line, the same
+ *  height in every state (the badge's slot is kept); what the day is, in
+ *  words, is its title and an sr-only description. */
 function studyButton(toStudy: number, goal: ReturnType<typeof goalToday>): string {
     const share = goal.rest ? 1 : Math.min(1, goal.counted / Math.max(1, goal.target))
-    // the goal reached: no line (the full bar says it); its room is kept, so
-    // the button keeps its height, and it is still said to a screen reader
-    const line = goal.rest ? "Nothing due today" : goal.done ? `<span class="sr-only">Today's goal done</span>&nbsp;` : `${goal.counted} of ${goal.target} cards today`
-    return `<button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection" aria-describedby="side-goal">
-        ${ICON_STUDY_S}<span class="side-study-text"><span>Study</span><small id="side-goal">${line}</small><span class="side-study-bar" aria-hidden="true" style="--goal:${(share * 100).toFixed(1)}%"></span></span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}
+    const { state, text } = studyStatus(toStudy, goal)
+    const badge = state === "working" ? String(toStudy) : state === "done" ? "✓" : ""
+    return `<button type="button" class="side-study is-${state}" onclick="window.studyEverything()" title="${esc(text)}" aria-describedby="side-goal">
+        ${ICON_STUDY_S}<span class="side-study-text"><span>Study</span><span class="side-study-bar" aria-hidden="true" style="--goal:${(share * 100).toFixed(1)}%"></span></span><span class="side-badge" aria-hidden="true">${badge}</span><span class="sr-only" id="side-goal">${esc(text)}</span>
     </button>`
 }
 export function renderSidebar() {
@@ -94,8 +103,10 @@ function placeArrow() {
 }
 if (typeof window !== "undefined") window.addEventListener("resize", () => requestAnimationFrame(placeArrow))
 
-// Leaving the Settings page by the sidebar closes it first (unsaved changes
-// dropped, as ✕ does); Settings' own item toggles it as before.
+// Leaving the Settings page by the sidebar leaves Settings first, as ✕ does
+// (appearance.ts leaveSettings: asked first if there are changes not saved,
+// the click then carried on once it has closed); Settings' own item toggles
+// it as before.
 if (typeof document !== "undefined")
     document.addEventListener(
         "click",
@@ -103,7 +114,11 @@ if (typeof document !== "undefined")
             if (!document.documentElement.hasAttribute("data-settings-open")) return
             const b = (e.target as HTMLElement).closest<HTMLElement>("#side-nav button")
             if (!b || b.getAttribute("onclick") === "window.toggleSettingsModal()" || b.classList.contains("side-add")) return
-            ;(window as any).toggleSettingsModal()
+            const leave = (window as any).leaveSettings as (then?: () => void) => void
+            if (!(window as any).settingsChanged?.()) return leave()
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            leave(() => b.click())
         },
         true,
     )

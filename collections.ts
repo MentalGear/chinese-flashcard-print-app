@@ -2,7 +2,7 @@ import { keepOwn, restoreOwn } from "./memory.ts"
 import { app } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { saveState } from "./persist.ts"
-import { closeOverlay, openOverlay, popDialogEntry, pushDialogEntry, replaceHistory, setConfirmAction, OVERLAY_FADE_MS } from "./dialogs.ts"
+import { closeOverlay, confirmDialog, openOverlay, popDialogEntry, pushDialogEntry, replaceHistory, OVERLAY_FADE_MS } from "./dialogs.ts"
 import { renderCollections, renderMyCards } from "./render.ts"
 import { renderSidebar } from "./sidebar.ts"
 import { runTransition } from "./transitions.ts"
@@ -77,21 +77,9 @@ export let isRenameMode = false
     setTimeout(() => document.getElementById("col-rename-input")?.focus(), 50)
 }
 ;(window as any).duplicateCollection = (name: string) => {
-    const titleEl = document.getElementById("confirm-modal-title")
-    const descEl = document.getElementById("confirm-modal-desc")
-    const hanziEl = document.getElementById("confirm-card-hanzi")
-    const englishEl = document.getElementById("confirm-card-english")
-    const hintEl = document.getElementById("confirm-modal-hint")
-    const confirmBtn = document.getElementById("btn-confirm-shared")
-
-    if (titleEl) titleEl.textContent = "Duplicate Collection?"
-    if (descEl) descEl.textContent = `Create a copy of "${name}"?`
-    if (hanziEl) hanziEl.textContent = ""
-    if (englishEl) englishEl.textContent = ""
-    if (hintEl) hintEl.style.display = "none"
-    if (confirmBtn) confirmBtn.textContent = "Duplicate"
-
-    setConfirmAction(() => {
+    // Close original modal to prevent intercepting pointer events during confirmation
+    window.closeCollectionNameModal()
+    confirmDialog({ title: "Duplicate Collection?", desc: `Create a copy of "${name}"?`, confirmLabel: "Duplicate", onConfirm: () => {
         let newName = name + " (Copy)"
         let i = 1
         // A name is used once, archived collections included.
@@ -116,11 +104,7 @@ export let isRenameMode = false
         setTimeout(() => {
             ;(window as any).renameCollection(newName)
         }, 400)
-    })
-
-    // Close original modal to prevent intercepting pointer events during confirmation
-    window.closeCollectionNameModal()
-    openOverlay("shared-confirm-modal")
+    } })
 }
 ;(window as any).editCurrentCollection = () => {
     if (app.currentCollection) (window as any).startCollectionEditing()

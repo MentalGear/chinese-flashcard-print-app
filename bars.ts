@@ -9,7 +9,7 @@
 import { tileProgressOn } from "./progress.ts"
 import { app, getMyCards, readOnly } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
-import { pageHead, viewScale, viewSwitchHtml } from "./render.ts"
+import { VIEW_SCALE, pageHead, viewScale, viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT, checkButton } from "./ui.ts"
 import { addedCount, barSearch } from "./search-page.ts"
 import { updatePrintSelectionButton } from "./print.ts"
@@ -85,7 +85,6 @@ function searchBarHtml(): string {
 const doneLabel = (n: number) => `Done${n ? `<span class="study-badge search-added" aria-hidden="true">+${n}</span>` : ""}`
 const doneName = (n: number) => (n ? `Done, ${n} added` : "Done")
 
-const SEP = `<span class="bar-sep" aria-hidden="true"></span>`
 // Both sets of a collection's actions in one cell, the other one hidden: the
 // cell is as wide as the wider, so Edit, before them, stays where it is when
 // it becomes Done and Study and Add become Duplicate and Archive.
@@ -159,7 +158,8 @@ function mainActions(edit = "", back = ""): string {
         // Three panes: Edit list, the collection's ⋯ menu, Add, Study.
         // (editing: Done alone; the collection's actions are in ⋯ again after)
         if (isPanes() && edit) return app.editingCollection ? edit : viewButton() + edit + collMenuButton() + studyBtn
-        if (edit) return edit + SEP + actionFaces(app.editingCollection ? "edit" : "use", use, tools)
+        // (no divider: Edit is a secondary action before the primary ones, in the same trailing group)
+        if (edit) return edit + actionFaces(app.editingCollection ? "edit" : "use", use, tools)
         return back + (app.editingCollection ? tools : use)
     }
     if (v === "start" || v === "progress") {
@@ -298,8 +298,10 @@ export function renderBars() {
     // While searching, the title and its count stay (the count is how added
     // words show); the way back goes (Done ends the search).
     const mainHead = !narrow
-    // Three panes: the sidebar is the way back.
-    swapContent(navM, mainHead && !searching && !panes ? head.nav : "")
+    // The way back, in the leading slot: in the three panes only while the
+    // sidebar is hidden (index.html, #bar-main-nav: the same state as the
+    // sidebar's), so it is always drawn and CSS shows it with the sidebar gone
+    swapContent(navM, mainHead && !searching ? head.nav : "")
     setHead(headM, mainHead ? head.head : "")
     // On a phone the way back is in the bottom bar, with the main actions,
     // under the thumb; the top keeps the title (and the app's name at home).
@@ -352,7 +354,7 @@ export function renderBars() {
 /** One slider for the size of the view shown: rows in List, cards in Cards
  *  (each remembered apart, render.ts viewScale). */
 const sizeSlider = () =>
-    `<label class="vm-size" for="vm-rows"><span>${app.collectionListView ? "Row size" : "Card size"}</span><input type="range" id="vm-rows" min="70" max="160" step="10" oninput="window.setViewScale(this.value)"></label>`
+    `<label class="vm-size" for="vm-rows"><span>${app.collectionListView ? "Row size" : "Card size"}</span><input type="range" id="vm-rows" min="${VIEW_SCALE.min}" max="${VIEW_SCALE.max}" step="${VIEW_SCALE.step}" oninput="window.setViewScale(this.value)"></label>`
 /** The hanzi style as a two-way switch (the View menu): Clean | Book. */
 function hanziSegHtml(): string {
     const book = document.documentElement.style.getPropertyValue("--font-chinese").includes("book")

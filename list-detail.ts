@@ -154,9 +154,14 @@ function addFooters() {
             return card.insertAdjacentHTML("beforeend", `<div class="ld-foot"><button type="button" class="btn btn-primary" data-sr="add" data-key="${id.slice(3)}">+ Add to ${esc(quoted(app.currentCollection ?? ""))}</button></div>`)
         // an archived collection, read: its cards have nothing to edit or remove
         if (readOnly()) return
+        // while searching, a word of the collection's is shown in the list,
+        // not edited here: Show in list ends the search on it
+        const main = app.searching
+            ? `<button type="button" class="btn btn-secondary ld-foot-edit" data-ld="show" data-for="${id}"><span>Show in list</span></button>`
+            : `<button type="button" class="btn btn-secondary ld-foot-edit" data-ld="edit" data-for="${id}">${ICON_EDIT}<span>Edit word</span></button>`
         card.insertAdjacentHTML(
             "beforeend",
-            `<div class="ld-foot"><button type="button" class="btn btn-secondary ld-foot-edit" data-ld="edit" data-for="${id}">${ICON_EDIT}<span>Edit word</span></button><button type="button" class="btn-link ld-remove" data-ld="remove" data-for="${id}">Remove from list</button></div>`,
+            `<div class="ld-foot">${main}<button type="button" class="btn-link ld-remove" data-ld="remove" data-for="${id}">Remove from list</button></div>`,
         )
     })
 }
@@ -272,6 +277,21 @@ export function setupListDetail() {
         if (act === "close") return closePage()
         if (act === "close-pane") return setPaneClosed(true)
         if (act === "edit") return (window as any).openEditModal?.(id)
+        if (act === "show") {
+            // the search ends (as Done) with this word picked: in List its row
+            // marked and in view with its card open; in Cards its card in view,
+            // marked for a moment
+            picked = id
+            revealRow = true
+            return (window as any).endSearch?.(() => {
+                if (listDetailShown()) return openCard()
+                const card = document.querySelector<HTMLElement>(`#my-cards-grid .card-wrapper[data-id="${CSS.escape(id)}"]`)
+                if (!card) return
+                card.scrollIntoView({ block: "center", behavior: reduce() ? "auto" : "smooth" })
+                card.classList.add("is-shown-here")
+                setTimeout(() => card.classList.remove("is-shown-here"), 1600)
+            })
+        }
         if (act === "remove") {
             // while searching: out at once, like adding, with Undo (search-page.ts)
             if (app.searching && panes()) return removeFromBar(id)

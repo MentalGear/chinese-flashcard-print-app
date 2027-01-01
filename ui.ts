@@ -164,3 +164,29 @@ export function trackStickyHead() {
     new MutationObserver(() => requestAnimationFrame(update)).observe(canvas, { childList: true, subtree: true })
     update()
 }
+
+/** A button that says what it just did, in its own place: its label
+ *  crossfades to `text` (the two stacked in one cell, so the button keeps
+ *  the longer one's size and nothing moves), aria-disabled meanwhile and
+ *  said by a polite live region, then back after `ms`. Returns a function
+ *  that puts the label back at once (a later change undoes the message). */
+export function confirmInButton(btn: HTMLElement, text: string, ms: number): () => void {
+    if (!btn.querySelector(":scope > .cib")) {
+        const label = btn.textContent?.trim() ?? ""
+        btn.innerHTML = `<span class="cib"><span class="cib-label">${esc(label)}</span><span class="cib-label cib-done" aria-hidden="true"></span></span><span class="sr-only cib-live" aria-live="polite"></span>`
+    }
+    const done = btn.querySelector<HTMLElement>(".cib-done")!, live = btn.querySelector<HTMLElement>(".cib-live")!
+    done.textContent = text
+    live.textContent = ""
+    requestAnimationFrame(() => (live.textContent = text))
+    btn.classList.add("is-confirming")
+    btn.setAttribute("aria-disabled", "true")
+    const timer = setTimeout(back, ms)
+    function back() {
+        clearTimeout(timer)
+        btn.classList.remove("is-confirming")
+        btn.removeAttribute("aria-disabled")
+        live.textContent = ""
+    }
+    return back
+}

@@ -9,6 +9,7 @@ export const appearanceBoot = (window as any).__appearance as {
 export const PREF_KEYS = {
     theme: appearanceBoot.themeKey,
     hanzi: "chinese-flashcards-font",
+    pinyinFont: "chinese-cards-pinyin-font", // "andika": pinyin in Andika (appearance.ts); else the standard face
     english: "chinese-flashcards-english",
     textSizes: "chinese-flashcards-sizes",
     listView: "chinese-flashcards-list-view",
