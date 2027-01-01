@@ -16,7 +16,9 @@ describe("sync crypto", async () => {
     test("labels hide ids and differ per pairing", async () => {
         const l = await labelFor(keys, "c1")
         expect(l).toMatch(/^[A-Za-z0-9_-]{22}$/)
-        expect(l).not.toContain("c1")
+        // a long id, so a random label can't contain it by chance (2 letters could)
+        const id = "collection-4f2a9c"
+        expect(await labelFor(keys, id)).not.toContain(id)
         expect(await labelFor(await deriveKeys(newSecret()), "c1")).not.toBe(l)
     })
 

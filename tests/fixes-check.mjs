@@ -36,7 +36,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 // A tablet-wide window: the bars, the way back and the bottom bar, as most of
 // these checks were written for. The three panes (sidebar.ts) have their own
 // checks below, at 1440 wide.
-const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 1024, height: 768 } })
+const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 760, height: 768 } }) // (below a tablet's sidebar: the bars, as most checks were written for)
 const page = await context.newPage()
 // Safari's swipe back, played in Chrome: with window.__swipeNext set, the
 // next popstate reaches the app as one Safari marks as animated already.
@@ -568,7 +568,8 @@ await page.evaluate(() => window.openCollection("Two cards")); await page.waitFo
     const before = await pinyinOf(ids[0])
     await page.evaluate((id) => window.openEditModal(id), ids[0]); await page.waitForTimeout(800)
     await page.fill("#my-cards-grid .is-editing .ce-pinyin", "typed here")
-    const box = await page.evaluate(() => { const r = document.getElementById("main-canvas").getBoundingClientRect(); return { x: r.right - 30, y: r.bottom - 30 } })
+    // outside: the page's left gutter, where nothing is (its corner can be the Add card)
+    const box = await page.evaluate(() => { const r = document.getElementById("main-canvas").getBoundingClientRect(); return { x: r.left + 8, y: r.bottom - 30 } })
     await page.mouse.click(box.x, box.y); await page.waitForTimeout(500)
     const outside = await page.evaluate(() => ({ open: !!document.querySelector("#my-cards-grid .is-editing"), text: document.querySelector("#my-cards-grid .is-editing .ce-pinyin")?.textContent }))
     await page.locator(`#my-cards-grid [data-id="${ids[1]}"] .card-edit-btn`).click(); await page.waitForTimeout(900)
@@ -1789,7 +1790,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     check("phone chrome: 44px, quiet icon buttons in their surface's ink, switch boxed, speak 44px, … chip 24px", chrome.barH.every((h) => h === 44) && chrome.headH.every((h) => h === 44) && chrome.quiet && chrome.barInk && chrome.headInk && chrome.switchBoxed && chrome.speak.every((h) => h === 44) && !!chip && chip.up && chip.down && !chip.onPrev, JSON.stringify({ chrome, chip }))
 }
 // ── Design round 2 ──────────────────────────────────────────────────────────
-const r2Page = async ({ width = 1024, height = 800, list = false, mobile = false } = {}) => {
+const r2Page = async ({ width = 760, height = 800, list = false, mobile = false } = {}) => {
     const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
     const p = await ctx.newPage()
     p.on("pageerror", (e) => errors.push("round 2: " + String(e)))
@@ -2083,7 +2084,7 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
 // A bar is its band plus the safe area: on an iPad the bottom bar's buttons
 // are centred above the home indicator, not in what was left of 54px.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 1366 }, hasTouch: true, isMobile: true })
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 760, height: 1024 }, hasTouch: true, isMobile: true })
     const p = await ctx.newPage()
     const cdp = await ctx.newCDPSession(p)
     const emulated = await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 24, bottom: 20, left: 0, right: 0 } }).then(() => true, () => false)
@@ -2128,7 +2129,7 @@ const faceOf = (p, id) => p.evaluate((id) => [...document.querySelectorAll(`#my-
 }
 // Study's bar is the app's top bar: as wide and as tall, its way back
 // where the bar's is, on a computer and on a phone.
-for (const [width, height, mobile] of [[1024, 800, false], [390, 844, true]]) { // (three panes have no way back in the bar)
+for (const [width, height, mobile] of [[760, 800, false], [390, 844, true]]) { // (three panes have no way back in the bar)
     const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.click(".collection-card"); await p.waitForTimeout(1000)
@@ -2214,7 +2215,7 @@ for (const [width, mobile] of [[1200, false], [390, true]]) {
 // seconds, the page never frozen long (a card measured, then marked, made
 // the browser lay the page out once per card: 17 seconds).
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 860 } }) // (the bars; three panes are checked on their own)
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 760, height: 860 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
     await p.evaluate(() => window.newCollection()); await p.waitForSelector("#start-view.is-creating #col-name-input:not([inert] *)"); await p.waitForTimeout(400)
@@ -2231,7 +2232,7 @@ for (const [width, mobile] of [[1200, false], [390, true]]) {
 // it never shrinks by their height for a frame and grows back, and each
 // meaning stays where it was.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 900 } }) // (the bars; three panes are checked on their own)
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 760, height: 900 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
     await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(1200)
@@ -2271,7 +2272,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
 // Quiz: after a wrong answer, the right one (shown) goes on as Next does;
 // the other options are done.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 800 } }) // (the bars; three panes are checked on their own)
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 760, height: 800 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.goto(BASE); await p.evaluate(() => localStorage.setItem("chinese-cards-quiz-set-up", "1")); await p.goto(BASE)
     await p.waitForSelector(".collection-card"); await p.waitForTimeout(1200)
@@ -2299,7 +2300,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
 // goes up to Home in its own place. A collection grows out of its card and
 // shrinks back into it; Progress slides in.
 {
-    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1024, height: 800 } }) // (the bars; three panes are checked on their own)
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 760, height: 800 } }) // (the bars; three panes are checked on their own)
     const p = await ctx.newPage()
     await p.addInitScript(() => {
         window.__vt = []
@@ -2708,6 +2709,78 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     check("scroll hints on the page and the sidebar; the logo's hover is the Collections heading's shape", hints.every(Boolean) && logo, JSON.stringify({ hints, logo }))
 }
 
+// A tablet (900, 1024): the sidebar as on a wide screen; it slides away
+// while the word's card is open (mid-way part out, the page beside it
+// following) and back in when it shuts, or when Back leaves the list.
+// Three panes (1440) and a phone (390) don't change.
+for (const [width, height, mobile] of [[900, 800, false], [1024, 768, false], [1440, 900, false], [390, 844, true]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, isMobile: mobile, hasTouch: mobile })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card, .ld-row.coll-row"); await p.waitForTimeout(800)
+    const st = () => p.evaluate(() => { const s = document.getElementById("side-nav").getBoundingClientRect(), c = document.getElementById("main-canvas").getBoundingClientRect(), pane = document.getElementById("ld-pane"); return { left: Math.round(s.left), right: Math.round(s.right), w: Math.round(s.width), canvas: Math.round(c.left), vis: getComputedStyle(document.getElementById("side-nav")).visibility, pane: !!pane && !pane.hidden } })
+    const home = await st()
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(900)
+    const open = await st()
+    let closing = null, shut = null, back = null
+    if (width > 600) {
+        await p.click(".ld-close"); await p.waitForTimeout(140)
+        closing = await st(); await p.waitForTimeout(600)
+        shut = await st()
+        await p.locator(".ld-row").nth(2).click(); await p.waitForTimeout(700)
+        await p.goBack(); await p.waitForTimeout(900)
+        back = await st()
+    }
+    await ctx.close()
+    const tablet = width > 600 && width < 1100
+    const ok = mobile ? home.w === 0 && open.w === 0
+        : tablet ? home.left === 0 && home.w === 248 && open.pane && open.vis === "hidden" && open.right <= 0 && open.canvas === 0 && closing.left < 0 && closing.right > 0 && Math.abs(closing.right - closing.canvas) <= 1 && shut.left === 0 && shut.vis === "visible" && shut.canvas === 248 && back.left === 0 && back.vis === "visible"
+        : [home, open, closing, shut, back].every((x) => x.left === 0 && x.w === 248 && x.vis === "visible")
+    check(`tablet sidebar (${width}px): ${mobile ? "a phone has none" : tablet ? "there by default, slides away while the card is open and back as it shuts (and on Back)" : "three panes keep it put"}`, ok, JSON.stringify({ home, open, closing, shut, back }))
+}
+// The quiz: every answer is always reachable, on a tall desktop, a laptop
+// and a short phone: inside the window, or brought into it by the stage's
+// own scroll (never cut off with nothing to scroll).
+for (const [width, height, mobile] of [[1440, 800, false], [1970, 1090, false], [390, 700, true]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, isMobile: mobile, hasTouch: mobile })
+    await ctx.addInitScript(() => { localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["meaning", "tones", "hanzi"])) })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card, .ld-row.coll-row"); await p.waitForTimeout(700)
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(700)
+    await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(500)
+    const reach = await p.evaluate(() => {
+        const st = document.getElementById("study-stage"), opts = [...st.querySelectorAll(".quiz-option")]
+        return opts.map((o) => {
+            st.scrollTop = 0
+            o.scrollIntoView({ block: "nearest" })
+            const r = o.getBoundingClientRect(), s = st.getBoundingClientRect()
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            return r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && r.bottom <= innerHeight && o.contains(hit)
+        })
+    })
+    await ctx.close()
+    check(`quiz (${width}×${height}): all four answers can be seen and tapped`, reach.length === 4 && reach.every(Boolean), JSON.stringify(reach))
+}
+// The page itself never scrolls (only the canvas): the collection (cards and
+// list), All my cards, Home and Progress, on a desktop and a phone.
+for (const [width, height, mobile] of [[1440, 900, false], [390, 844, true]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, isMobile: mobile, hasTouch: mobile })
+    const p = await ctx.newPage()
+    await p.goto(BASE); await p.waitForSelector(".collection-card, .ld-row.coll-row"); await p.waitForTimeout(700)
+    const doc = (label) => p.evaluate((label) => { const d = document.scrollingElement; window.scrollTo(0, 50); const moved = d.scrollTop; window.scrollTo(0, 0); return { label, over: d.scrollHeight - d.clientHeight, moved } }, label)
+    const out = [await doc("home")]
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.evaluate(() => window.setCollectionView("card")); await p.waitForTimeout(600)
+    out.push(await doc("cards"))
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(800)
+    out.push(await doc("list"))
+    await p.evaluate(() => window.showAllCards()); await p.waitForTimeout(800)
+    out.push(await doc("all cards"))
+    await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(800)
+    out.push(await doc("progress"))
+    await ctx.close()
+    check(`the page never scrolls, only its canvas (${width}px): collection cards and list, All my cards, Home, Progress`, out.every((x) => x.over === 0 && x.moved === 0), JSON.stringify(out))
+}
 // ── This round: archive read-only, sticky headers, reset appearance, text
 // tokens, the example panel's motion, the speakable hanzi, the quiz's
 // Options count, the home Today card, the end screens ─────────────────────
@@ -2877,6 +2950,8 @@ for (const [width, height, mobile] of [[1440, 900, false], [768, 1000, false], [
 // cards) and the next round compared with it; the Today card then done.
 for (const [width, mobile] of [[1440, false], [390, true]]) {
     const { p, ctx } = await freshPage({ width, height: mobile ? 844 : 900, mobile, init: () => { localStorage.setItem("cc-daily-goal", "10"); localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["meaning"])) } })
+    // the sidebar's Study before the goal: its line and its height (kept once the line goes)
+    const sideH = await p.evaluate(() => Math.round(document.querySelector(".side-study")?.getBoundingClientRect().height ?? 0))
     await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
     await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
     for (let i = 0; i < 30; i++) { if (await p.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await p.keyboard.press("ArrowUp"); await p.waitForTimeout(450) }
@@ -2886,7 +2961,7 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     const fcPage = await where(".study-end .study-end-actions .btn"), fcFoot = await where("#quiz-foot .btn")
     await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(700)
     await p.evaluate(() => window.showStartView()); await p.waitForTimeout(800)
-    const home = await p.evaluate(() => ({ line: document.querySelector(".today .td-line")?.textContent, done: !!document.querySelector(".today .td-day.is-today .td-done .td-badge"), streak: document.querySelector(".today .td-streak b")?.textContent }))
+    const home = await p.evaluate(() => ({ line: document.querySelector(".today .td-line")?.textContent, done: !!document.querySelector(".today .td-day.is-today .td-done .td-badge"), streak: document.querySelector(".today .td-streak b")?.textContent, side: (() => { const b = document.querySelector(".side-study"); if (!b) return null; const s = b.querySelector("small"); return { shown: [...s.childNodes].filter((n) => !n.classList?.contains("sr-only")).map((n) => n.textContent).join("").trim(), said: s.textContent.trim(), h: Math.round(b.getBoundingClientRect().height), bar: getComputedStyle(b.querySelector(".side-study-bar")).getPropertyValue("--goal").trim() } })() }))
     await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(800)
     const quizRound = async () => {
         await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(400)
@@ -2903,7 +2978,7 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     await ctx.close()
     const wide = width > 600
     const buttonsRight = (pg, ft) => (wide ? pg.length > 0 && ft.length === 0 : pg.length === 0 && ft.length > 0)
-    check(`end screens (${width}px): Flashcards at the goal (closing ring with a check, "Today's N done", this week, what moved up); buttons ${wide ? "in the page" : "in the foot"}; the Today card then shows the goal reached`, /today's goal reached/.test(fc.ring ?? "") && fc.check && fc.anim === "end-pop" && /^Today's \d+ done$/.test(fc.h ?? "") && fc.week === 7 && fc.chips.some((c) => /moved up/.test(c)) && (wide ? fcPage : fcFoot).at(-1) === "Done for today" && buttonsRight(fcPage, fcFoot) && /reached/.test(home.line ?? "") && home.done && Number(home.streak) >= 1, JSON.stringify({ fc, fcPage, fcFoot, home }))
+    check(`end screens (${width}px): Flashcards at the goal (closing ring with a check, "Today's N done", this week, what moved up); buttons ${wide ? "in the page" : "in the foot"}; the Today card then shows the goal reached${wide ? "; the sidebar's Study drops its line, same height, full bar" : ""}`, /today's goal reached/.test(fc.ring ?? "") && fc.check && fc.anim === "end-pop" && /^Today's \d+ done$/.test(fc.h ?? "") && fc.week === 7 && fc.chips.some((c) => /moved up/.test(c)) && (wide ? fcPage : fcFoot).at(-1) === "Done for today" && buttonsRight(fcPage, fcFoot) && /reached/.test(home.line ?? "") && home.done && Number(home.streak) >= 1 && (!wide || (home.side && home.side.shown === "" && home.side.said === "Today's goal done" && home.side.h === sideH && home.side.bar === "100.0%")), JSON.stringify({ fc, fcPage, fcFoot, home, sideH }))
     check(`end screens (${width}px): a quiz round (score ring, missed words as small cards, Practise these / New round / Done ${wide ? "in the page" : "in the foot"}); the next round compares with it`, /^\d+ of \d+ right$/.test(q1.ring ?? "") && (q1.missed === 0 || /to see again/.test(q1.says)) && buttonsRight(qPage, qFoot) && [...(wide ? qPage : qFoot)].includes("New round") && [...(wide ? qPage : qFoot)].at(-1) === "Done" && /last time/i.test(q2.sub + q2.h) && !/last time/i.test(q1.sub), JSON.stringify({ q1, qPage, qFoot, q2 }))
 }
 // Reduced motion: the end's ring is drawn closed, not animated.

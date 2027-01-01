@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f1ebe2">
 <link rel="manifest" href="./manifest-xsmrp2p7.json">
-<link rel="icon" href="./favicon-fx3qbtt6.ico" sizes="any">
-<link rel="apple-touch-icon" href="./apple-touch-icon-hsw0ae2p.png">
+<link rel="icon" href="./favicon-qd5a7mtb.ico" sizes="any">
+<link rel="apple-touch-icon" href="./apple-touch-icon-kvxqjshw.png">
 
 <title>Chinese Cards</title>
 <script>
@@ -321,6 +321,11 @@
 }
 
 html, body { height: 100%; background: var(--bg); font-family: var(--font-body); color: var(--ink); }
+/* The page itself never scrolls: the app is a fixed frame (APP SHELL) and
+   its canvas is the one scroller. Anything that pokes past the frame (a
+   shadow, a hint, a sheet mid-slide) would otherwise let the whole page,
+   bars and all, move by a few pixels. (Print has its own flow: see PRINT.) */
+@media screen { html, body { overflow: hidden; overscroll-behavior: none; } }
 
 .sans { font-family: var(--font-body) !important; }
 .big-char, .big-char-ui, #delete-card-hanzi { font-family: var(--font-chinese), var(--font-head); }
@@ -348,6 +353,23 @@ html, body { height: 100%; background: var(--bg); font-family: var(--font-body);
 :root[data-panes] .bar-main { grid-column: 2; grid-row: 1; padding-left: 24px; }
 :root[data-panes] .canvas { grid-column: 2; grid-row: 2; }
 :root[data-panes] .bar-secondary { display: none; }
+/* A tablet (768–1099px, viewport.ts sidebarTucks: :root[data-tuck]): the
+   sidebar is there as on a wide screen, but the open card needs its room.
+   While the card is open (the one state: the sheet in the page, not hidden,
+   however it opened or shut: ✕, Esc, a row, Back) the sidebar slides out to
+   the left as its column closes, the list taking the width, and slides back
+   as the card shuts: one transition both ways, the sidebar keeping its own
+   width (it moves, it doesn't squeeze). Reduced motion: at once. */
+:root[data-panes] { --side-col: 248px; }
+:root[data-tuck]:has(:is(#collection-view, #allcards-view):not([style*="none"]) .list-detail > #ld-pane:not([hidden])) { --side-col: 0px; --side-w: 0px; }
+:root[data-panes] .app { grid-template-columns: var(--side-col) minmax(0, 1fr); }
+:root[data-panes] .side-nav { width: 248px; box-sizing: border-box; }
+:root[data-tuck] .app { transition: grid-template-columns .32s cubic-bezier(.2,.8,.2,1); }
+:root[data-tuck] .side-nav { transition: translate .32s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+:root[data-tuck]:has(:is(#collection-view, #allcards-view):not([style*="none"]) .list-detail > #ld-pane:not([hidden])) .side-nav {
+  translate: -100% 0; visibility: hidden; transition: translate .32s cubic-bezier(.2,.8,.2,1), visibility 0s linear .32s;
+}
+@media (prefers-reduced-motion: reduce) { :root[data-tuck] :is(.app, .side-nav) { transition: none !important; } }
 .side-brand { height: 60px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 20px; border: 0; border-bottom: 1px solid var(--bar-border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; }
 /* Hover: the same rounded fill as the sidebar's Collections heading
    (.side-head-btn), drawn inset in the band, not the band itself. */
@@ -539,6 +561,10 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .ab-text { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; color: var(--secondary); }
 .ab-text b { color: var(--ink); font-weight: 600; }
 .ab-restore { flex: none; min-height: 44px; }
+/* the bar beside the sidebar is narrower on a tablet: the search gives up
+   room before the collection's name does */
+:root[data-tuck] body:has(#collection-view:not([style*="none"])) #bar-search { flex-basis: 240px; min-width: 150px; }
+:root[data-tuck] body:has(#collection-view:not([style*="none"])) .bar-main > .bar-head { min-width: 110px; }
 .bar-search { position: relative; }
 /* The tone marks, under the field while it has focus: the next vowel typed
    gets the mark chosen (two at once for ü with a tone). */
@@ -693,7 +719,7 @@ input:focus-visible + .ui-check-box { outline: 2px solid var(--focus); outline-o
 .ld-row.is-pending-delete > :not(.ld-undo) { opacity: .3; }
 .ld-row.is-pending-delete > .ld-mem { visibility: hidden; }
 :root:not([data-vp="narrow"]) .ld-row.is-pending-delete { background: var(--card-bg); }
-:root[data-panes] .toast { left: calc(248px + (100vw - 248px) / 2); }
+:root[data-panes] .toast { left: calc(var(--side-col, 248px) + (100vw - var(--side-col, 248px)) / 2); }
 .ld-undo { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 14px; font-size: var(--text-label); font-weight: 600; color: color-mix(in srgb, var(--danger-ink) 70%, var(--ink)); }
 .ld-undo-btn { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius); background: var(--danger-ink); color: var(--on-danger); font: 700 var(--text-label) var(--font-body); cursor: pointer; }
 .ld-undo-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -1798,7 +1824,12 @@ dialog.overlay::backdrop { background: transparent; }
    nothing moves and nothing scrolls sideways; up, it reaches into the gap
    above, so the content box's centre stays near the stage's. */
 .is-quiz .study-stage { overflow-y: auto; touch-action: pan-y; /* (Flashcards take the gestures; the quiz scrolls) */ margin: -20px -16px 0; padding: 32px 16px 40px; }
-.quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: auto; align-self: start; }
+/* Every answer is always there: the question's characters shrink with the
+   stage's height (a size container) so the four choices fit under them, and
+   when they still don't the stage scrolls, its content never centred past
+   its top edge ("safe": overflow only downwards, where scrolling reaches). */
+.is-quiz .study-stage { container: quiz-stage / size; place-items: safe center; align-content: safe center; }
+.quiz { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(100%, 460px); margin: 0 auto; align-self: start; }
 .quiz-loading { color: var(--label); text-align: center; margin-top: 30px; }
 .quiz-card {
   position: relative; width: 100%; padding: 56px 20px 16px; text-align: center; border-radius: var(--stage-radius);
@@ -2044,6 +2075,14 @@ dialog.overlay::backdrop { background: transparent; }
   padding: 6px 14px; border-radius: 999px; background: var(--tint-focus-solid); color: var(--focus); font-weight: 700; opacity: 0; }
 .study-cheer.show { animation: study-cheer 1.6s ease-out forwards; }
 @keyframes study-cheer { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.85); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 25% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+/* (the quiz on a short stage: after the quiz rules, which it narrows) */
+@container quiz-stage (height < 620px) {
+  .quiz { gap: 10px; }
+  .quiz-card { padding-top: 46px; }
+  .quiz-hanzi { font-size: min(calc(4.2rem * var(--ui-hanzi, 1)), 13cqh); }
+  .quiz-options { gap: 6px; }
+  .quiz-option { min-height: 46px; }
+}
 /* END SCREENS (end-screen.ts): the end of a Flashcards session and of a
    quiz round, one layout. A big ring that closes once as it appears (the
    stroke from nothing to its share; reduced motion: closed at once), the
@@ -2196,7 +2235,7 @@ dialog.overlay::backdrop { background: transparent; }
    works, and leaving by it drops unsaved changes as ✕ does. On a phone it was
    already a page of its own (.dialog-sheet). */
 :root[data-vp="wide"] #settings-modal { background: var(--bg); backdrop-filter: none; align-items: stretch; justify-content: stretch; z-index: 260; }
-:root[data-panes] #settings-modal { inset: 0 0 0 248px; width: auto; }
+:root[data-panes] #settings-modal { inset: 0 0 0 var(--side-col, 248px); width: auto; }
 :root[data-vp="wide"] #settings-modal > .modal-settings {
   width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none;
   background: var(--bg); transform: none; display: flex; flex-direction: column;
@@ -2903,7 +2942,8 @@ dialog.overlay::backdrop { background: transparent; }
    space beside it is all on the right: --sheet-free, the view's width less
    its padding and the list's cap. Only the rest is padded. */
 :root[data-vp="wide"] { --sheet-w: 468px; --side-w: 0px; --sheet-free: max(0px, 100vw - var(--side-w) - 36px - var(--page-max)); }
-:root[data-panes] { --side-w: 248px; }
+:root[data-panes]:not([data-tuck]) { --side-w: 248px; }
+:root[data-tuck] { --side-w: var(--side-col); } /* the sidebar's column, 0 while it gives way to the card */
 :root[data-vp="wide"]:not([data-panes]) { --sheet-w: 400px; }
 :root[data-vp="wide"] .cards-grid:has(> .list-detail) { margin-left: 0; }
 :root[data-vp="wide"] body:has(.list-detail) .canvas { transition: padding-right .26s cubic-bezier(.4,0,.6,1); } /* only on a list: other pages take their padding at once */
@@ -3593,11 +3633,11 @@ back already landscape */
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 </style>
-<script type="module" crossorigin src="./index-jk0rggj8.js"></script></head>
+<script type="module" crossorigin src="./index-xk8x2bqd.js"></script></head>
 <body>
 <!-- Splash: the icon and name while the app opens; app.ts hideSplash fades it out after the first screen is drawn. -->
 <div class="splash" id="splash" aria-hidden="true">
-  <img class="splash-icon" src="./icon-192-1nmv02hs.png" alt="" width="96" height="96">
+  <img class="splash-icon" src="./icon-192-j1rczxdr.png" alt="" width="96" height="96">
   <p class="splash-title">Chinese Cards</p>
 </div>
 <div class="app">

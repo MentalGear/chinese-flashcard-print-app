@@ -32,3 +32,14 @@ test("Android: the page shrinks with the keyboard, and it still counts as open",
     // nothing measured yet: not assumed open
     expect(keyboardOpen(true, 400, 0)).toBe(false)
 })
+
+test("the sidebar from a tablet's width up; below three panes' width it gives way to the card", async () => {
+    const { panesFit, sidebarTucks } = await import("../viewport.ts")
+    expect(panesFit(390, 844)).toBe(false) // a phone
+    expect(panesFit(700, 900)).toBe(false) // a small tablet keeps the bars
+    expect(panesFit(900, 700)).toBe(true)
+    expect(sidebarTucks(900, 700)).toBe(true)
+    expect(sidebarTucks(1024, 768)).toBe(true)
+    expect(panesFit(1440, 900) && !sidebarTucks(1440, 900)).toBe(true) // three panes, the sidebar stays
+    expect(panesFit(1024, 500)).toBe(false) // too short: the landscape layout
+})
