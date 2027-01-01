@@ -33,14 +33,14 @@ const ordered = (map: Record<string, Collection>) =>
     Object.keys(map).sort((a, b) => (map[b]!.createdAt || 0) - (map[a]!.createdAt || 0) || a.localeCompare(b))
 
 let drawn = ""
-/** Study (every collection), with the day's goal in it: "3 of 10 today"
+/** Study (every collection), with the day's goal in it: "3 of 10 cards today"
  *  under the word and a thin bar along its foot that fills as the day's
  *  words are done (after that, the full bar alone). */
 function studyButton(toStudy: number, goal: ReturnType<typeof goalToday>): string {
     const share = goal.rest ? 1 : Math.min(1, goal.counted / Math.max(1, goal.target))
     // the goal reached: no line (the full bar says it); its room is kept, so
     // the button keeps its height, and it is still said to a screen reader
-    const line = goal.rest ? "Nothing due today" : goal.done ? `<span class="sr-only">Today's goal done</span>&nbsp;` : `${goal.counted} of ${goal.target} today`
+    const line = goal.rest ? "Nothing due today" : goal.done ? `<span class="sr-only">Today's goal done</span>&nbsp;` : `${goal.counted} of ${goal.target} cards today`
     return `<button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection" aria-describedby="side-goal">
         ${ICON_STUDY_S}<span class="side-study-text"><span>Study</span><small id="side-goal">${line}</small><span class="side-study-bar" aria-hidden="true" style="--goal:${(share * 100).toFixed(1)}%"></span></span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}
     </button>`

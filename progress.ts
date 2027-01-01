@@ -6,6 +6,7 @@ import { currentLog, type Counts } from "./reviewlog.ts"
 import { allCards, dueAt, isKnown, isNew, isStruggling, oneCardPerWord, studyOutlook, studyPool, GOALS, dailyGoal, goalToday, targetOf, setDailyGoal, studyDay, practise, setPractise, type Practise } from "./review.ts"
 import { PREF_KEYS } from "./prefs.ts"
 import { inUse } from "./pending-delete.ts"
+import { WEEK_GOAL, dayExplanation, weekSummary, type WeekSummary } from "./weekly-goal.ts"
 
 const pad = (n: number) => String(n).padStart(2, "0")
 const keyOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -25,20 +26,8 @@ export function answersByDay(): Map<string, Counts> {
 }
 const total = (c?: Counts) => (c ? c[0] + c[1] + c[2] + c[3] : 0)
 
-/** Days in a row with at least one answer, ending today (or yesterday, so a
- *  streak isn't lost before today's study). */
-export function streak(byDay: Map<string, Counts>, today = new Date()): number {
-    let d = total(byDay.get(keyOf(today))) ? today : addDays(today, -1)
-    let n = 0
-    while (total(byDay.get(keyOf(d)))) {
-        n++
-        d = addDays(d, -1)
-    }
-    return n
-}
-
 export interface ProgressData {
-    streak: number
+    week: WeekSummary
     days: { key: string; date: Date; total: number; again: number; fresh: number }[]
     reviews30: number
     remembered30: number | null
@@ -85,7 +74,7 @@ export function progressData(now = new Date()): ProgressData {
         if (coming[i]) coming[i]!.count++
     }
     return {
-        streak: streak(byDay, now),
+        week: weekSummary(weekDays(now)),
         days,
         reviews30,
         // retention: the first answer of the day on words already studied (the
@@ -166,7 +155,7 @@ export function renderProgress() {
     const pct = p.remembered30 === null ? "–" : `${Math.round(p.remembered30 * 100)}%`
     el.innerHTML = goalHtml() + `
         <div class="pg-tiles">
-            ${tile(String(p.streak), p.streak === 1 ? "day in a row" : "days in a row")}
+            ${tile(`${p.week.shown}/${WEEK_GOAL}`, "weekly goal", "days at your goal")}
             ${tile(String(p.reviews30), "answers in 30 days")}
             ${tile(pct, "remembered", "of answers in 30 days")}
             ${tile(String(p.words.known), p.words.known === 1 ? "word known" : "words known")}
@@ -190,11 +179,13 @@ export const tileProgressOn = () => localStorage.getItem(PREF_KEYS.tileProgress)
 
 // ── Today, on the home page ────────────────────────────────────────────────
 // One card above the collections (the approved "Today" design): the day's
-// goal as a ring (words answered today of today's set, flashcards and quiz
-// alike: review.ts goalToday), what is left to reach it and Study now; under
-// a rule, the days in a row at the goal and this week, Monday first, a ring a
-// day (a finished one filled, with a check; a short one part-drawn with its
-// count; days to come dashed). No vocabulary totals: Progress keeps those.
+// goal as a ring (cards today of today's set, flashcards and quiz alike:
+// review.ts goalToday), what is left to reach it, what that does for the
+// week, and Study now (Keep going once it is reached); under a rule, the
+// weekly goal (weekly-goal.ts: N/5 days at your goal) and this week, Monday
+// first, a ring a day (a goal day filled, with a check; a short one
+// part-drawn, its count inside; a rest day a moon; days to come dashed),
+// each explained on hover and on tap. No vocabulary totals: Progress keeps those.
 const CIRC = (r: number) => 2 * Math.PI * r
 /** Words answered per study day (review.ts studyDay), every direction one. */
 function wordsByStudyDay(): Map<number, Set<string>> {
@@ -223,38 +214,16 @@ export function weekDays(now = new Date(), byDay = wordsByStudyDay()): WeekDay[]
         return { name, full: full[i]!, day, when, words, target, rest, done: when !== "future" && !rest && words >= target }
     })
 }
-/** Days in a row at the goal: today once it is reached, and the days before
- *  it that reached theirs. A rest day (nothing was due) neither counts nor
- *  breaks it; a day short of its goal ends it. */
-export function goalStreak(now = new Date(), byDay = wordsByStudyDay()): number {
-    const today = studyDay(now)
-    let n = goalToday(now).done ? 1 : 0
-    for (let d = today - 1; d > today - 800; d--) {
-        const target = targetFor(d)
-        if (target === 0) continue
-        if ((byDay.get(d)?.size ?? 0) >= target) n++
-        else break
-    }
-    return n
-}
-/** The longest run of days at the goal up to `upTo` (a study day), for
- *  "your longest yet". Rest days neither count nor break a run. */
-export function longestGoalStreak(upTo: number, byDay = wordsByStudyDay()): number {
-    let best = 0, run = 0
-    for (let d = upTo - 800; d <= upTo; d++) {
-        const target = targetFor(d)
-        if (target === 0) continue
-        if ((byDay.get(d)?.size ?? 0) >= target) best = Math.max(best, ++run)
-        else run = 0
-    }
-    return best
-}
 const CHECK_BADGE = `<span class="td-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>`
+const MOON = `<path class="td-moon" d="M24 14.5a7 7 0 1 0 1.5 11 5.5 5.5 0 0 1-1.5-11z"/>`
 /** A day's ring: filled with a check once its goal is done, a part-drawn
- *  ring with its count short of it, a dashed ghost for a day to come. */
-export function dayRing(d: WeekDay): string {
+ *  ring with its count short of it, a moon for a rest day with nothing
+ *  studied, a dashed ghost for a day to come. What it means is its label,
+ *  and its tooltip (weekDayHtml). */
+export function dayRing(d: WeekDay, i = DAY_INDEX[d.name] ?? 0): string {
     if (d.when === "future") return `<span class="td-ring-sm td-ghost" aria-hidden="true"></span>`
-    const label = `${d.when === "today" ? "Today" : d.full}: ${d.rest ? `rest day${d.words ? `, ${d.words} ${d.words === 1 ? "word" : "words"}` : ""}` : d.done ? `goal reached, ${d.words} ${d.words === 1 ? "word" : "words"}` : `${d.words} of ${d.target}`}`
+    const label = dayExplanation(d, i)
+    if (d.rest && !d.words) return `<span class="td-ring-sm td-rest"><svg viewBox="0 0 40 40" role="img" aria-label="${label}"><circle class="td-rest-disc" cx="20" cy="20" r="17" stroke-width="2"/>${MOON}</svg></span>`
     if (d.done) return `<span class="td-ring-sm td-done"><svg viewBox="0 0 40 40" role="img" aria-label="${label}"><circle class="td-fill-disc" cx="20" cy="20" r="19"/><text x="20" y="24.5" text-anchor="middle" font-size="13" font-weight="700">${d.words}</text></svg>${CHECK_BADGE}</span>`
     const frac = d.target ? Math.min(1, d.words / d.target) : 0
     const c = CIRC(17)
@@ -272,11 +241,40 @@ export function goalLine(n: number, target: number): string {
     const left = target - n
     return `${left} more ${left === 1 ? "card" : "cards"} to reach today's goal of ${target}`
 }
-/** The streak, as the card shows it: the number, then Days / in a row. */
-export const streakHtml = (n: number) =>
-    `<div class="td-streak"><b>${n}</b><span><span class="td-days">${n === 1 ? "Day" : "Days"}</span><span class="td-inrow">in a row</span></span></div>`
-export const weekHtml = (days: WeekDay[]) =>
-    `<ol class="td-week" aria-label="This week">${days.map((d) => `<li class="td-day${d.when === "today" ? " is-today" : ""}${d.when === "future" ? " is-future" : ""}">${dayRing(d)}<span class="td-name">${d.when === "today" ? "Today" : d.name}</span></li>`).join("")}</ol>`
+const DAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }
+/** The weekly goal, as the card shows it: N/5, then Weekly goal / days at your goal. */
+export const weekGoalHtml = (w: WeekSummary) =>
+    `<div class="td-weekgoal" role="img" aria-label="Weekly goal: ${w.shown} of ${WEEK_GOAL} days at your goal"><span class="td-count" aria-hidden="true"><b>${w.shown}</b><span>/${WEEK_GOAL}</span></span><span aria-hidden="true"><span class="td-wg-title">Weekly goal</span><span class="td-wg-sub">days at your goal</span></span></div>`
+/** A day of the week: its ring, as a button whose tooltip says what the day
+ *  was (on hover, on focus and on tap: index.html .td-tip; the tap's toggle
+ *  is below), and its name. */
+function weekDayHtml(d: WeekDay, i: number): string {
+    const name = `<span class="td-name">${d.when === "today" ? "Today" : d.name}</span>`
+    const cls = `td-day${d.when === "today" ? " is-today" : ""}${d.when === "future" ? " is-future" : ""}`
+    if (d.when === "future") return `<li class="${cls}">${dayRing(d, i)}${name}</li>`
+    const tip = `td-tip-${i}`
+    return `<li class="${cls}"><button type="button" class="td-daybtn" aria-describedby="${tip}" data-day-tip>${dayRing(d, i)}<span class="td-tip" role="tooltip" id="${tip}">${dayExplanation(d, i)}</span></button>${name}</li>`
+}
+export const weekHtml = (days: WeekDay[]) => `<ol class="td-week" aria-label="This week">${days.map(weekDayHtml).join("")}</ol>`
+/** The week's summary now (weekly-goal.ts), for every place that says it. */
+export const thisWeek = (now = new Date()) => weekSummary(weekDays(now))
+// A day's tooltip opens on tap too (a touch screen has no hover), one at a
+// time; a tap elsewhere or Escape closes it.
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    const closeAll = (but?: Element | null) => document.querySelectorAll(".td-daybtn.is-open").forEach((b) => b !== but && b.classList.remove("is-open"))
+    document.addEventListener("click", (e) => {
+        const b = (e.target as Element)?.closest?.("[data-day-tip]")
+        closeAll(b)
+        b?.classList.toggle("is-open")
+    })
+    // Escape hides it, a focused day's too, until focus leaves (WCAG 1.4.13)
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return
+        closeAll()
+        ;(document.activeElement as Element | null)?.closest?.(".td-daybtn")?.classList.add("is-dismissed")
+    })
+    document.addEventListener("focusout", (e) => (e.target as Element)?.classList?.remove?.("is-dismissed"))
+}
 
 export function homeProgressHtml(now = new Date()): string {
     // a card for the day once there are words to study
@@ -284,16 +282,18 @@ export function homeProgressHtml(now = new Date()): string {
     const byDay = wordsByStudyDay()
     const g = goalToday(now)
     const n = byDay.get(studyDay(now))?.size ?? 0
+    const days = weekDays(now, byDay)
+    const w = weekSummary(days)
     const reached = !g.rest && n >= g.target
-    return `<section class="today${reached ? " is-reached" : ""}" aria-label="Today">
+    return `<section class="today${reached ? " is-reached" : ""}" aria-label="Today" data-week="${w.state}">
         <div class="td-top">
             <div class="td-goal">${goalRing(n, g.target)}<span>Today</span></div>
-            <p class="td-line">${goalLine(n, g.target)}</p>
-            <button type="button" class="btn btn-primary td-study" onclick="window.quizAll()">${reached ? "Study more" : "Study now"}</button>
+            <div class="td-text"><p class="td-line">${w.line}</p><p class="td-sub">${w.sub}</p></div>
+            <button type="button" class="btn ${w.quiet ? "btn-secondary" : "btn-primary"} td-study" onclick="window.quizAll()">${w.quiet ? "Keep going" : "Study now"}</button>
         </div>
         <div class="td-foot">
-            ${streakHtml(goalStreak(now, byDay))}
-            ${weekHtml(weekDays(now, byDay))}
+            ${weekGoalHtml(w)}
+            ${weekHtml(days)}
             <button type="button" class="btn-link td-progress" onclick="window.showProgressView()">Progress</button>
         </div>
     </section>`
@@ -313,22 +313,11 @@ export function collectionProgressHtml(cards: any[], now = new Date()): string {
 /** Seven dots, Monday to Sunday (study days): filled, the goal done; half,
  *  studied short of it; ring, a rest day; empty, nothing. Said, not cheered. */
 function weekDots(): string {
-    const now = new Date(), today = studyDay(now)
-    const dow = (new Date(now.getTime() - 4 * 3600e3).getDay() + 6) % 7 // Monday 0
+    const now = new Date()
     const g = goalToday(now)
-    const byDay = new Map<number, Set<string>>()
-    for (const part of Object.values(currentLog())) for (const [sec, k] of part.ans ?? []) {
-        const d = studyDay(new Date(sec * 1000))
-        ;(byDay.get(d) ?? byDay.set(d, new Set()).get(d)!).add(k.split("#")[0]!)
-    }
-    const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    return names.map((n, i) => {
-        const d = today - dow + i
-        const words = byDay.get(d)?.size ?? 0
-        // a past day against its own target, as it was fixed (else the goal now)
-        const target = targetOf(d) ?? dailyGoal()
-        const state = d > today ? "future" : d === today ? (g.rest ? "rest" : g.done ? "done" : words ? "part" : "none") : target === 0 ? "rest" : words >= target ? "done" : words ? "part" : "none"
-        return `<span class="wk-day" data-state="${state}" title="${n}: ${state === "done" ? "goal done" : state === "part" ? `${words} words` : state === "rest" ? "rest day" : state === "future" ? "" : "nothing"}"><i aria-hidden="true"></i>${n.slice(0, 2)}</span>`
+    return weekDays(now).map((d, i) => {
+        const state = d.when === "future" ? "future" : d.when === "today" ? (g.rest ? "rest" : g.done ? "done" : d.words ? "part" : "none") : d.rest ? "rest" : d.done ? "done" : d.words ? "part" : "none"
+        return `<span class="wk-day" data-state="${state}" title="${d.when === "future" ? "" : dayExplanation(d, i)}"><i aria-hidden="true"></i>${d.name.slice(0, 2)}</span>`
     }).join("")
 }
 // What each choice of directions costs, at a goal of 20 (SRS design D5, lab/sim3.ts)
@@ -366,7 +355,7 @@ function goalHtml(): string {
     // Today, then the two choices, each a question with its answers and what
     // the chosen one means; how well the schedule fits, quietly, at the foot.
     return `<section class="pg-goal" aria-label="Daily goal">
-        <div class="pg-today"><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> words${g.done ? " · the day's goal is done" : ""}`}</p></div>
+        <div class="pg-today"><h2>Today</h2><p>${g.rest ? "Nothing was due: a rest day." : `<b>${g.counted} of ${g.target}</b> cards today${g.done ? " · the day's goal is done" : ""} · this week <b>${thisWeek().shown} of ${WEEK_GOAL}</b> days at your goal`}</p></div>
         <div class="wk" aria-label="This week">${weekDots()}</div>
         <div class="pg-plan" role="group" aria-labelledby="pg-plan-h">
         <div class="pg-plan-head"><h2 id="pg-plan-h">Study plan</h2><p>What Study asks you each day. A choice here applies from your next session.</p></div>

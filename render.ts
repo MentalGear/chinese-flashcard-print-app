@@ -12,7 +12,8 @@ import { hskLabel, officialHsk } from "./hsk.ts"
 import { app, currentColl, getMyCards, listShown, readOnly } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings, quoted, measureHtml } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings, quoted } from "./ui.ts"
+import { cardRowsHtml } from "./card-rows.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -56,7 +57,6 @@ export function cardHtml(
     `
 
     const pinyinToShow = readable(c.customPinyin || c.pinyin || "") // a syllable at a time (pinyin.ts)
-    const hasNotes = !!c.notes
 
     const isPrint = side === "front" || side === "back"
 
@@ -66,19 +66,7 @@ export function cardHtml(
                 <div class="card-field-label">Pinyin</div>
                 <div class="card-field-value pinyin-value" style="font-size: 2.2rem">${esc(pinyinToShow)}</div>
             </div>
-            <div class="card-rule"></div>
-            <div class="card-field">
-                <div class="card-field-label">Meaning</div>
-                <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(c, false)}</div>
-            </div>
-            ${measureHtml(c)}
-            <div class="card-rule" ${side === "both" ? 'style="display:none"' : ""}></div>
-            <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
-                <div class="card-sig" style="${isPrint && app.includeNotesInPrint && c.notes ? "" : "display:none"}">
-                    <div class="card-sig-label">Note</div>
-                    <div class="card-sig-value" style="font-size: calc(0.85rem * var(--p-notes, 1) * var(--fit, 1)); font-style: italic; min-height: 40px; margin-top: 4px;">${esc(c.notes || "")}</div>
-                </div>
-            </div>
+            ${cardRowsHtml(c, { meaning: `<div class="english-value">${formatEnglish(c, false)}</div>` })}
         </div>
     `
 
@@ -88,7 +76,6 @@ export function cardHtml(
         const defsHtml = defs
             .map((d: string) => `<span class="a8-def-item">${esc(d)}</span>`)
             .join('<span class="a8-def-bullet"> • </span>')
-        const showNotes = app.includeNotesInPrint && !!c.notes
 
         return `
         <div class="card-wrapper mode-back">
@@ -99,19 +86,7 @@ export function cardHtml(
                         <div class="card-field-label">Pinyin</div>
                         <div class="card-field-value pinyin-value" style="font-size:2.2rem">${esc(pinyinToShow)}</div>
                     </div>
-                    <div class="card-rule" style="flex-shrink:0"></div>
-                    <div class="a8-def-wrapper">
-                        <div class="a8-def-text">${defsHtml}</div>
-                    </div>
-                    ${
-                        showNotes
-                            ? `<div class="a8-notes">
-                        <hr class="a8-notes-rule">
-                        <div class="card-sig-label">Note</div>
-                        <div class="a8-notes-value">${esc(c.notes || "")}</div>
-                    </div>`
-                            : ""
-                    }
+                    ${cardRowsHtml(c, { meaning: defsHtml ? `<span class="a8-def-text">${defsHtml}</span>` : "" })}
                 </div>
             </div>
         </div>`
@@ -157,12 +132,7 @@ export function cardHtml(
                     <div class="card-field-label">Pinyin</div>
                     <div class="card-field-value" lang="zh-Latn-pinyin" data-field="pinyin" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
-                <div class="card-field">
-                    <div class="card-field-label">Meaning</div>
-                    <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(c, true, openMeanings.has(c.id))}</div>
-                </div>
-                ${measureHtml(c)}
-                ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
+                ${cardRowsHtml(c, { meaning: `<div class="english-ui" data-field="translation">${formatEnglish(c, true, openMeanings.has(c.id))}</div>` })}
                 ${result ? resultPillHtml(result, c.simp) : ""}
                 ${editable && !deleting && !result ? `<button type="button" class="card-edit-btn" data-ld="edit" data-for="${cardId}" title="Edit word" aria-label="Edit ${esc(c.simp)}">${ICON_EDIT_CARD}<span>Edit</span></button>` : ""}
             </div>`}

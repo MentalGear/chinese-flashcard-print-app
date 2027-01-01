@@ -77,7 +77,7 @@ const note = await page.evaluate(() => document.getElementById("preview-print-fi
 // The preview is always the sample card, its back inside the card as printed.
 const preview = await page.evaluate(() => {
     const outer = document.querySelector("#preview-print .print-back .print-card-outer"), card = outer?.querySelector(".card")?.getBoundingClientRect()
-    const spill = [...(outer?.querySelectorAll(".definition-item, .card-field-value, .notes-value") ?? [])].filter((e) => e.getBoundingClientRect().bottom > card.bottom + 1).length
+    const spill = [...(outer?.querySelectorAll(".definition-item, .card-field-value, .card-row-value, .card-row-label") ?? [])].filter((e) => e.getBoundingClientRect().bottom > card.bottom + 1).length
     return { word: document.querySelector("#preview-print .big-char")?.textContent, spill }
 })
 check("print dialog: names the fitted cards; the preview is the sample card, as it prints", /prints a little smaller/.test(note) && /ends early/.test(note) && preview.word === "学习" && preview.spill === 0, `${JSON.stringify(preview)} ${note.slice(0, 120)}`)

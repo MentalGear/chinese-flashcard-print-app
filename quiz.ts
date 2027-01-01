@@ -26,7 +26,7 @@ import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { chineseVoice, dirOf, findCard, itemId, practisingNow, recordAnswer, resetGains, sessionCards, setNextSession, setPractising, speak, studyPool } from "./review.ts"
-import { countWord, endActs, endRing, gainsChips, keepRound } from "./end-screen.ts"
+import { countWord, endActs, endRing, gainsChips, keepRound, weekSentence } from "./end-screen.ts"
 import { quizPool, type Entry } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
 import { readable, syllables, toneVariants } from "./pinyin.ts"
@@ -407,13 +407,14 @@ function resultsHtml(): string {
     const generic = head === `${q.right} of ${q.asked} right`
     const sub = generic ? (vs ? vs.slice(2, 3).toUpperCase() + vs.slice(3) + "." : "") + tail : `${q.right} of ${q.asked} right${vs}.${tail}`
     const n = missed.length
+    const week = q.practice ? "" : weekSentence() // today's goal reached: this week's place in it, as Flashcards says
     q.result = `<div class="study-end is-quiz-end">
         ${endRing(q.asked ? q.right / q.asked : 0, `${q.right} of ${q.asked} right`, { n: q.right, of: `of ${q.asked}` })}
-        <div class="end-head"><h3>${head}</h3>${sub.trim() ? `<p class="end-sub">${sub.trim()}</p>` : ""}</div>
+        <div class="end-head"><h3>${head}</h3>${sub.trim() ? `<p class="end-sub">${sub.trim()}</p>` : ""}${week ? `<p class="end-week-line">${week}</p>` : ""}</div>
         ${n ? `<section class="end-again" aria-labelledby="end-again-h">
             <h4 id="end-again-h">${countWord(n)} to see again</h4>
             <ul class="qe-words">${missed.map(missedRow).join("")}</ul>
-            ${q.practice ? "" : `<p class="end-note">${n === 1 ? "It comes" : "They come"} back in your next review, sooner than the rest.</p>`}
+            ${q.practice ? "" : `<p class="end-note">Next time, these will show up again.</p>`}
         </section>` : gainsChips(null)}
         ${endActs(resultsFootHtml())}
     </div>`

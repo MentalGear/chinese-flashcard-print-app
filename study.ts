@@ -13,6 +13,7 @@
 // heading to; let go past the line (or with a quick flick) and it flies off,
 // otherwise it springs back. The cards below move up as the stack advances.
 // Answers are saved as they are given (review.ts schedules each card).
+import { cardRowsHtml } from "./card-rows.ts"
 import { pinyinStyle, readable, syllables as pinyinSyllables } from "./pinyin.ts"
 import { canSay, sayWord } from "./audio.ts"
 import { scopeAttrs } from "./say-target.ts"
@@ -26,7 +27,7 @@ import { beforeCovering, pageState, popDialogEntry, pushHistory, replaceHistory 
 import { runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { dirOf, itemId, goalToday, setPractising, setNextSession, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, resetGains, type Answer } from "./review.ts"
-import { endActs, endRing, endWeekHtml, gainsChips, streakSentence } from "./end-screen.ts"
+import { endActs, endRing, endWeekHtml, gainsChips, weekSentence } from "./end-screen.ts"
 import { restartUnansweredQuiz, setEndFoot, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
@@ -56,9 +57,10 @@ function updateOptionsBadge() {
     const b = $("study-options-btn")
     if (!b) return
     const n = studyMode() === "quiz" ? quizKinds().length : 0
-    // the badge's place is kept when there is no count (Cards), so the button
-    // keeps its width and the header doesn't move between the modes
-    const html = `Options<span class="opt-badge${n ? "" : " is-none"}" aria-hidden="true">${n || 0}</span>`
+    // no count (Cards): no badge and no room for one, so the label sits in
+    // the button's even padding; the end group is aligned to the header's
+    // edge, so the centred mode switch doesn't move between the modes
+    const html = n ? `Options<span class="opt-badge" aria-hidden="true">${n}</span>` : "Options"
     if (b.innerHTML !== html) b.innerHTML = html
     b.setAttribute("aria-label", n ? `Options, ${n} question ${n === 1 ? "type" : "types"} on` : "Options")
 }
@@ -385,7 +387,7 @@ function cardFace(c: any): string {
         <div lang="zh-Hans" class="sc-hanzi" ${scopeAttrs(c.simp)} style="font-size: calc(${size} * var(--ui-hanzi, 1))">${esc(c.simp)}</div>
         <div lang="zh-Latn-pinyin" class="sc-pinyin" aria-hidden="${reveal < 1}">${syllables.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join(pinyinStyle() === "words" ? "" : " ")}</div>
         <ul class="sc-meaning" aria-hidden="${reveal < 2}">${meanings.map((m, i) => `<li style="--i:${i}">${esc(m)}</li>`).join("")}</ul>
-        ${c.notes ? `<p class="sc-note" aria-hidden="${reveal < 2}">${esc(c.notes)}</p>` : ""}
+        ${cardRowsHtml(c, { className: "sc-rows", attrs: `aria-hidden="${reveal < 2}"` }) /* the card's other rows, with the meanings */}
         <p class="sc-hint">${reveal === 0 ? "Tap to see the pinyin" : reveal === 1 ? "Tap again for the meaning" : ""}</p>
         <span class="sc-tint" data-tint="knew" aria-hidden="true"></span>
         <span class="sc-tint" data-tint="again" aria-hidden="true"></span>
@@ -453,7 +455,7 @@ function focusSoon(el: HTMLElement | null) {
 function goalLine(): string {
     const g = goalToday()
     if (g.rest) return `<p class="study-goal">Nothing was due today: a rest day.</p>`
-    return `<p class="study-goal"><b>${g.counted} of ${g.target}</b> today${g.done ? ": the day's goal is done." : "."}</p>`
+    return `<p class="study-goal"><b>${g.counted} of ${g.target}</b> cards today${g.done ? ": the day's goal is done." : "."}</p>`
 }
 /** Nothing due: practise every word anyway, or Custom Study's choices. */
 const afterGoal = () =>
@@ -505,7 +507,7 @@ function emptyHtml(): string {
 
 /** A finished session (the approved "Today's goal reached" screen): the day's
  *  goal as a ring that closes (a check once reached), the heading, the day's
- *  place in this week's streak, what moved up, and the buttons: Keep going
+ *  place in this week's goal, what the session did to the words, and the buttons: Keep going
  *  while more is due, Done for today; the replays and Custom Study under
  *  them. The grades stay in a line for screen readers. */
 function resultsHtml(): string {
@@ -518,7 +520,7 @@ function resultsHtml(): string {
     const due = studyOutlook(studyPool()).toStudy
     const head = g.done ? `Today's ${g.target} done` : `${s.total} card${s.total === 1 ? "" : "s"} studied`
     const sub = g.done
-        ? streakSentence()
+        ? weekSentence()
         : g.rest
           ? "Nothing was due today: a rest day."
           : `${g.target - n} more to reach today's goal of ${g.target}.`
@@ -631,7 +633,7 @@ function revealMore() {
     top.setAttribute("aria-label", `${c.simp}: ${reveal === 1 ? readable(c.customPinyin || c.pinyin || "") : "meaning shown"}`)
     top.querySelector(".sc-pinyin")?.setAttribute("aria-hidden", String(reveal < 1))
     top.querySelector(".sc-meaning")?.setAttribute("aria-hidden", String(reveal < 2))
-    top.querySelector(".sc-note")?.setAttribute("aria-hidden", String(reveal < 2))
+    top.querySelector(".sc-rows")?.setAttribute("aria-hidden", String(reveal < 2))
     const hint = top.querySelector(".sc-hint")
     if (hint) hint.textContent = reveal === 1 ? "Tap again for the meaning" : ""
     if (autoplay && !autoStepping) autoNext() // a tap: the ring starts over from here

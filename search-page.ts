@@ -8,7 +8,7 @@
 // with Add, which puts back the very card, edits and all. Done keeps it all;
 // Cancel undoes this session's adds and removes; Escape or leaving the page
 // is Done.
-import { openCard } from "./list-detail.ts"
+import { openCard, stepOffRemoved } from "./list-detail.ts"
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
 import { app, getMyCards, listShown, readOnly } from "./state.ts"
 import { checkBox, esc, quoted } from "./ui.ts"
@@ -490,6 +490,7 @@ export function removeFromBar(id: string) {
     const c = name ? app.collections[name] : null
     const at = c ? c.cards.findIndex((x: any) => x.id === id) : -1
     if (!c || at === -1) return
+    stepOffRemoved(id) // the card shown moves to the next one (list-detail.ts)
     const [card] = c.cards.splice(at, 1)
     keepOwn(app.memory, card)
     c.lastModified = Date.now()

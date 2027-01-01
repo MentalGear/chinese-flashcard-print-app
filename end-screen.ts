@@ -2,11 +2,12 @@
 // The approved end screens (designs "Today's goal reached" and "Quiz round
 // finished"): a big ring that closes once (index.html END SCREENS; reduced
 // motion shows it closed), the heading, the day's place in this week's
-// streak, what the session moved up, and the buttons. The buttons sit with
+// goal (weekly-goal.ts), what the session did to the words, and the buttons. The buttons sit with
 // the text on a wide screen and in the foot, under the thumb, on a phone
 // (index.html: .study-end-actions in the page, #quiz-foot on a phone).
 import { goalToday, gains, studyDay } from "./review.ts"
-import { goalStreak, weekDays, longestGoalStreak } from "./progress.ts"
+import { thisWeek, weekDays } from "./progress.ts"
+import { WEEK_GOAL } from "./weekly-goal.ts"
 
 const CIRC = 2 * Math.PI * 32
 const CHECK = `<path class="end-check" d="m26 39 8 8 16-18"/>`
@@ -37,28 +38,33 @@ export function endWeekHtml(now = new Date()): string {
         .join("")}</ol>`
 }
 
-/** Today's place in the streak of days at the goal: said once the goal is
- *  reached ("That's 3 days in a row, your longest yet."), else nothing. */
-export function streakSentence(now = new Date()): string {
+/** Today's place in this week's goal (weekly-goal.ts): said once today's
+ *  goal is reached ("This week: 3 of 5 days. Two more to make it."), else
+ *  nothing. Never a loss. */
+export function weekSentence(now = new Date()): string {
     if (!goalToday(now).done) return ""
-    const n = goalStreak(now)
-    if (n < 1) return ""
-    if (n === 1) return `That's <b>day one</b> of a new streak.`
-    const best = n >= 3 && n > longestGoalStreak(studyDay(now) - n - 1)
-    return `That's <b>${n} days in a row</b>${best ? ", your longest yet" : ""}.`
+    const w = thisWeek(now)
+    if (w.state === "week-made") return w.goalDays === WEEK_GOAL ? `That's <b>${WEEK_GOAL} of ${WEEK_GOAL} days</b>: this week's goal is done.` : "This week's goal is already done. Anything more is extra."
+    return w.sub.replace(/^This week: (\d+ of \d+ days)\./, "This week: <b>$1</b>.")
 }
 
-/** What the session moved up: words that will come back later, words now
- *  known, and when the next review is (only what is so; none of it made up). */
+/** What the session did to the words answered, in one line: "2 learned
+ *  better · 1 to work on · 5 unchanged" (a part that is 0 is left out, and
+ *  the line too when all are); then words now known and when the next
+ *  review is, as chips (only what is so; none of it made up). The one
+ *  source for Flashcards' and Quiz's ends. */
+export function movesLine(g = gains()): string {
+    return [g.up ? `${g.up} learned better` : "", g.down ? `${g.down} to work on` : "", g.same ? `${g.same} unchanged` : ""].filter(Boolean).join(" · ")
+}
 export function gainsChips(next: string | null): string {
     const g = gains()
+    const moves = movesLine(g)
     const chip = (text: string, cls = "") => `<span class="end-chip${cls}">${text}</span>`
     const chips = [
-        g.up ? chip(`${g.up} ${g.up === 1 ? "word" : "words"} moved up`) : "",
         g.known ? chip(`${g.known} now known`) : "",
         next ? chip(`Next review ${next}`, " is-quiet") : "",
     ].join("")
-    return chips ? `<div class="end-chips">${chips}</div>` : ""
+    return (moves ? `<p class="end-moves">${moves}</p>` : "") + (chips ? `<div class="end-chips">${chips}</div>` : "")
 }
 
 /** The end's buttons in the page (wide screens; a phone has them in the foot). */
@@ -88,9 +94,9 @@ export function keepRound(right: number, asked: number, now = new Date()): { bef
     const past = rounds()
     const before = past.at(-1) ?? null
     const week = weekDays(now)[0]!.day // Monday's study day
-    const thisWeek = past.filter((r) => studyDay(new Date(r.at)) >= week)
+    const sameWeek = past.filter((r) => studyDay(new Date(r.at)) >= week)
     const share = asked ? right / asked : 0
-    const bestThisWeek = thisWeek.length > 0 && thisWeek.every((r) => r.right / r.asked < share)
+    const bestThisWeek = sameWeek.length > 0 && sameWeek.every((r) => r.right / r.asked < share)
     try {
         localStorage.setItem(ROUNDS_KEY, JSON.stringify([...past, { at: now.getTime(), right, asked }].slice(-60)))
     } catch (err) {

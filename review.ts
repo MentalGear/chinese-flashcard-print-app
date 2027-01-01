@@ -278,13 +278,24 @@ export function applyAnswer(card: any, answer: Answer, now = new Date()): { move
     return { moved: true, answer }
 }
 /** Custom Study's "Practise freely": answers count in the day, not in the schedule. */
-/** What a session's answers did (the end screens, end-screen.ts): the
- *  words whose memory grew (FSRS stability: they come back later), and
- *  those that became known. Practice changes no schedule, so adds none.
- *  Each session or quiz round starts it afresh (resetGains). */
-const gained = { up: new Set<string>(), known: new Set<string>() }
-export const resetGains = () => (gained.up.clear(), gained.known.clear())
-export const gains = () => ({ up: gained.up.size, known: gained.known.size })
+/** What a session's answers did (the end screens, end-screen.ts): each
+ *  word answered, its memory (FSRS stability) before its first answer of
+ *  the session and after its last; from these, the words learned better
+ *  (it grew: they come back later), those to work on (it shrank) and those
+ *  unchanged; and those that became known. Practice changes no schedule,
+ *  so adds none. Each session or quiz round starts it afresh (resetGains). */
+const gained = { from: new Map<string, number>(), to: new Map<string, number>(), known: new Set<string>() }
+export const resetGains = () => (gained.from.clear(), gained.to.clear(), gained.known.clear())
+export function gains() {
+    let up = 0, down = 0, same = 0
+    for (const [k, was] of gained.from) {
+        const now = gained.to.get(k) ?? was
+        if (now > was) up++
+        else if (now < was) down++
+        else same++
+    }
+    return { up, down, same, known: gained.known.size }
+}
 let practising = false
 export const setPractising = (on: boolean) => (practising = on)
 export const practisingNow = () => practising
@@ -302,7 +313,8 @@ export function recordAnswer(card: any, answer: Answer, now = new Date()) {
     const r = applyAnswer(card, answer, now)
     // what the answer did for the word, for the session's end (gains)
     const k = card.simp + "|" + (card.pinyin ?? "")
-    if (stabilityOf(card) > before.stability) gained.up.add(k)
+    if (!gained.from.has(k)) gained.from.set(k, before.stability)
+    gained.to.set(k, stabilityOf(card))
     if (!before.known && isKnown(card, now)) gained.known.add(k)
     if (r.moved) saveState()
     // the day's counts, and for a rated answer the history (reviewlog.ts)

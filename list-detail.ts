@@ -130,7 +130,8 @@ const detailShown = () => app.currentView === "allcards" || listDetailShown() ||
 export function afterListDetail() {
     if (!detailShown()) return closePage(false)
     addFooters()
-    markPicked(false)
+    markPicked(revealRow) // after a removal: the new current row scrolled into view
+    revealRow = false
     scrollToPicked(false)
     watch()
 }
@@ -175,6 +176,36 @@ function setPaneClosed(closed: boolean) {
     else setTimeout(() => (picked ? document.querySelector<HTMLElement>(`:is(#my-cards-grid, #all-cards-grid) [data-row="${CSS.escape(picked)}"]`) : null)?.focus({ preventScroll: true }), 50)
 }
 export const cardPaneOpen = () => panes() && detailShown() && !paneClosed
+
+// ── Removing the card that is shown ──────────────────────────────────────
+// However a card is removed (its card's Remove, a row's, Delete in the
+// editor, the bar's search), the card or page showing it stays open and
+// moves to the card that takes its place (the next in the list, or the one
+// before when it was the last); only an empty collection closes it. Called
+// before the redraw, which then shows the new card (the usual crossfade)
+// and scrolls its row into view. Undo changes nothing here: the card comes
+// back in its place and the card shown stays as it is.
+let revealRow = false
+/** Returns whether the removed card was the one shown (its row is then
+ *  under the card, or off the page on a phone: the caller offers Undo in a
+ *  toast as well). */
+export function stepOffRemoved(id: string): boolean {
+    if (picked !== id) return false
+    const shown = wordPageOpen || (panes() && detailShown() && !paneClosed)
+    const s = slider()
+    const ids = s ? [...s.querySelectorAll<HTMLElement>(":scope > [data-id]")].filter((w) => !w.classList.contains("is-pending-delete")).map((w) => w.dataset.id!) : []
+    const at = ids.indexOf(id)
+    const next = at === -1 ? null : (ids[at + 1] ?? ids[at - 1] ?? null)
+    if (next) {
+        picked = next
+        revealRow = true
+        return shown
+    }
+    // the last card: nothing left to show
+    if (wordPageOpen) closePage()
+    else if (panes() && !paneClosed) setPaneClosed(true)
+    return shown
+}
 
 /** Every way of choosing a word to see (a list row, a search result) opens
  *  the card if it was closed: the card is where a chosen word is shown. */
@@ -244,8 +275,8 @@ export function setupListDetail() {
         if (act === "remove") {
             // while searching: out at once, like adding, with Undo (search-page.ts)
             if (app.searching && panes()) return removeFromBar(id)
-            // the card closes; its row says it was removed, with Undo over it
-            if (panes()) setPaneClosed(true)
+            // the card stays open on the next one (removeCard: stepOffRemoved);
+            // the removed one's row says so, with Undo over it
             return (window as any).removeCard?.(id)
         }
     })

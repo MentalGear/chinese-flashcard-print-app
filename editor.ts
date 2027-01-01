@@ -2,14 +2,16 @@ import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictiona
 import { readable, sameReading } from "./pinyin.ts"
 import { hskLabel } from "./hsk.ts"
 import { app, getMyCards, readOnly } from "./state.ts"
-import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, measureHtml, openMeanings } from "./ui.ts"
+import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings, quoted } from "./ui.ts"
+import { cardRowsHtml } from "./card-rows.ts"
 import { cardFace, cardMeanings, composeMeanings, editorLines, newCardMeanings, type Line } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
 import { onOverlayOpen, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { memoryMeterHtml, redrawCard, renderMyCards } from "./render.ts"
 import { markForDelete, undoDelete } from "./pending-delete.ts"
-import { listDetailShown, pickWord, pickedWord, wordPageOpen } from "./list-detail.ts"
+import { showUndo } from "./toast.ts"
+import { listDetailShown, pickWord, pickedWord, stepOffRemoved, wordPageOpen } from "./list-detail.ts"
 
 ;(window as any).removeCard = (cardId: string) => {
     const colName = app.currentCollection
@@ -17,8 +19,14 @@ import { listDetailShown, pickWord, pickedWord, wordPageOpen } from "./list-deta
     // No question first: the card waits, faded, with Undo over it, and goes
     // for good when the collection is left (pending-delete.ts).
     if (app.editingCardId === cardId) finishEditing(true, false)
+    // the card shown moves on to the next one (list-detail.ts); its row,
+    // where Undo waits, is under the card (or off a phone's page), so Undo
+    // is offered in a toast too
+    const wasShown = stepOffRemoved(cardId)
     markForDelete(cardId, colName)
     runTransition(renderMyCards, "cards")
+    const card = getMyCards().find((c) => c.id === cardId)
+    if (wasShown && card) showUndo(`Removed ${card.simp} from ${quoted(colName)}`, () => (window as any).undoDelete(cardId))
 }
 ;(window as any).undoDelete = (cardId: string) => {
     undoDelete(cardId)
@@ -59,7 +67,7 @@ function meaningsEditorHtml(c: any, now?: CardEdits): string {
     if (!entry && entriesFetched(c)) return `<ul class="definition-list ce-defs ce-own-only">${(now ? now.main.filter((l): l is string => typeof l === "string") : cardMeanings(c)).map(ownRow).join("")}</ul>${addMeaningHtml()}`
     // The dictionary couldn't be asked (offline before it loaded): as shown.
     if (!entry)
-        return `<div class="card-field-value english-ui ce-static">${formatEnglish(c, true)}</div>
+        return `<div class="ce-static">${formatEnglish(c, true)}</div>
            <p class="ce-hint">The dictionary isn't loaded, so the meanings can't be changed right now.</p>`
     const defs: string[] = entry.definitions
     let state: MeaningsState
@@ -484,15 +492,14 @@ export function cardEditorHtml(c: any): string {
                 <div class="card-field-label">Pinyin</div>
                 ${pinyinEditorHtml(c, "calc(2rem * var(--ui-pinyin, 1))")}
             </div>
-            <div class="card-field">
-                <div class="card-field-label">Meaning</div>
-                <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
-            </div>
-            ${measureHtml(c) /* as on the card, so nothing under it moves as the editor opens */}
-            ${(c.notes ? (h: string) => h : (h: string) => reveal(h, "ce-note-reveal"))(`<div class="card-field" style="margin-top:5px">
-                <div class="card-field-label">Note</div>
-                ${noteEditorHtml(c, "calc(1.1rem * var(--ui-notes, 1))")}
-            </div>`)}
+            ${cardRowsHtml(c, {
+                edit: true,
+                // as on the card, so nothing under the meanings moves as the editor opens
+                meaning: `<div class="english-ui" data-field="translation">${meaningsEditorHtml(c)}</div>`,
+                notes: noteEditorHtml(c, "inherit"),
+                notesAlways: true,
+                wrapNotes: c.notes ? undefined : (row) => reveal(row, "ce-note-reveal"),
+            })}
             ${actionsHtml(c)}
         </div>`
 }

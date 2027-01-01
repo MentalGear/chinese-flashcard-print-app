@@ -7,6 +7,7 @@ import { fitPrintPreview, renderPrintPreview, updateSizeControls } from "./appea
 import { cardHtml, renderMyCards } from "./render.ts"
 import { inUse } from "./pending-delete.ts"
 import { fitPrintArea } from "./print-fit.ts"
+import { applyRowsTo, printRows, savePrintRow } from "./card-rows.ts"
 
 export function updatePrintArea() {
     const printArea = document.getElementById("print-area")
@@ -72,6 +73,7 @@ export function updatePrintArea() {
         }
         html += "</div>"
     }
+    applyRowsTo(printArea, printRows(app.includeNotesInPrint)) // the rows Print options leave on (card-rows.ts)
     printArea.innerHTML = html
 }
 
@@ -111,6 +113,11 @@ export function updatePrintDialog() {
     // ticked and unusable; the saved choice is kept for cards that have notes)
     if (notes) notes.checked = app.includeNotesInPrint && getMyCards().filter(inUse).some((c: any) => String(c.notes ?? "").trim())
     if (cuts) cuts.checked = app.showCutLines
+    const rows = printRows(app.includeNotesInPrint)
+    for (const n of ["measure", "trad"] as const) {
+        const box = document.getElementById(`pd-${n}`) as HTMLInputElement | null
+        if (box) box.checked = rows[n]
+    }
     const printed = getMyCards().filter(inUse)
     const n = printed.length
     // Options that would change nothing for these cards are switched off,
@@ -197,6 +204,17 @@ export function updatePrintSelectionButton() {
     updatePrintArea()
     updatePrintDialog()
 }
+;(window as any).togglePrintRow = (name: "measure" | "trad", val: boolean) => {
+    savePrintRow(name, val)
+    updatePrintArea()
+    updatePrintDialog()
+}
+// A Traditional row filled in after the print preview was drawn (its word's
+// entry came from the worker, card-rows.ts): the preview is fitted again.
+document.addEventListener("card-rows-filled", (e) => {
+    const filled = (e as CustomEvent<HTMLElement[]>).detail
+    if (filled.some((el) => el.closest("#preview-print, #print-area")) && document.getElementById("print-modal")?.classList.contains("open")) renderPrintPreview()
+})
 ;(window as any).toggleCutLines = (val: boolean) => {
     app.showCutLines = val
     localStorage.setItem(PREF_KEYS.cutLines, val ? "1" : "0")

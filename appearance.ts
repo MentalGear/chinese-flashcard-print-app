@@ -13,6 +13,7 @@ import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
 import { fitBacks, fitPrintArea } from "./print-fit.ts"
+import { ROWS, SCREEN_ROW_KEYS, applyRowsTo, printRows, saveScreenRows, screenRows, type RowName, type RowsShown } from "./card-rows.ts"
 import { ACCENTS, ACCENT_KEYS, accentPref, applyAccentTo, highlightLabel, highlightPref, saveAccent, themeColoursFor } from "./accent.ts"
 
 ;(window as any).toggleSettingsModal = () => {
@@ -52,6 +53,7 @@ interface Draft {
     pinyin?: PinyinStyle // a syllable at a time, or as words (pinyin.ts)
     accent?: string // a preset's hex (accent.ts; Ochre by default)
     highlight?: number // 0–8 wash, 9 solid
+    rows?: RowsShown // the card's secondary rows shown on screen (card-rows.ts)
 }
 let draft: Draft | null = null
 const settingsDialog = () => document.getElementById("settings-modal")
@@ -68,6 +70,7 @@ const shown = {
     pinyin: () => draft?.pinyin ?? pinyinStyle(),
     accent: () => (draft?.accent || accentPref()),
     highlight: () => draft?.highlight ?? highlightPref(),
+    rows: () => draft?.rows ?? screenRows(),
 }
 function changeDraft(change: Draft, crossfade = false) {
     draft = { ...draft, ...change }
@@ -90,6 +93,7 @@ function applyDraftTo(el: HTMLElement | null) {
         delete el.dataset.theme
         delete el.dataset.english
         for (const v of ["--paper-texture", "--font-chinese", ...SIZE_FIELDS.map((f) => `--ui-${f}`)]) el.style.removeProperty(v)
+        applyRowsTo(el, null)
         applyAccentTo(el, appearanceBoot.resolveTheme(themePref()), accentPref(), highlightPref())
         return
     }
@@ -102,6 +106,7 @@ function applyDraftTo(el: HTMLElement | null) {
         else el.style.setProperty("--font-chinese", "var(--hanzi-clean)")
     }
     if (draft.english) el.dataset.english = draft.english
+    if (draft.rows) applyRowsTo(el, draft.rows)
     if (draft.sizes) for (const f of SIZE_FIELDS) el.style.setProperty(`--ui-${f}`, String(draft.sizes[f] / 100))
 }
 // The controls show the draft's values.
@@ -115,6 +120,11 @@ function refreshAppearanceControls() {
     pressed("english-inline", shown.english() === "inline")
     pressed("pinyin-syllables", shown.pinyin() === "syllables")
     pressed("pinyin-words", shown.pinyin() === "words")
+    const rows = shown.rows()
+    for (const n of ROWS) {
+        const box = document.getElementById(`row-${n}`) as HTMLInputElement | null
+        if (box) box.checked = rows[n]
+    }
     updateSizeControls()
     renderScreenPreview()
 }
@@ -128,6 +138,7 @@ function refreshAppearanceControls() {
     if (d.texture) localStorage.setItem(PREF_KEYS.texture, d.texture)
     if (d.hanzi) localStorage.setItem(PREF_KEYS.hanzi, d.hanzi)
     if (d.english) localStorage.setItem(PREF_KEYS.english, d.english)
+    if (d.rows) saveScreenRows(d.rows)
     if (d.voice) localStorage.setItem(PREF_KEYS.voice, d.voice)
     if (d.rate) localStorage.setItem(PREF_KEYS.voiceRate, String(d.rate))
     if (d.accent !== undefined || d.highlight !== undefined) saveAccent(d.accent !== undefined ? d.accent || null : accentPref(), d.highlight ?? highlightPref())
@@ -429,9 +440,12 @@ export function applyHanziStyle() {
 export function englishLayout(): "list" | "inline" {
     return localStorage.getItem(PREF_KEYS.english) === "inline" ? "inline" : "list"
 }
+/** How a card's text is laid out on the page: its meanings (list or one
+ *  line) and which of its secondary rows show (card-rows.ts). */
 export function applyEnglishLayout() {
     const layout = englishLayout()
     document.documentElement.dataset.english = layout
+    applyRowsTo(document.documentElement, screenRows())
     document.getElementById("english-list")?.setAttribute("aria-pressed", String(shown.english() === "list"))
     document.getElementById("english-inline")?.setAttribute("aria-pressed", String(shown.english() === "inline"))
 }
@@ -440,6 +454,14 @@ export function applyEnglishLayout() {
     localStorage.setItem(PREF_KEYS.english, layout)
     applyEnglishLayout()
     renderAppearancePreviews()
+}
+/** Shows or hides one of a card's secondary rows on screen (Measure word,
+ *  Traditional, Notes). In Settings it is a draft, as the other looks are. */
+;(window as any).setCardRow = (name: RowName, on: boolean) => {
+    const rows = { ...shown.rows(), [name]: on }
+    if (inSettings()) return changeDraft({ rows })
+    saveScreenRows(rows)
+    applyEnglishLayout()
 }
 
 export function updateSizeControls() {
@@ -471,11 +493,12 @@ export function updateSizeControls() {
 // ── Reset appearance (the foot of Settings → Appearance) ────────────────────
 // Every preference of how the app looks, back to its default at once: theme,
 // accent and highlight, texture, the on-screen text sizes, hanzi style, how
-// meanings and pinyin are written, and the size of rows and cards. Not the
+// meanings and pinyin are written, which of a card's rows show, and the size
+// of rows and cards. Not the
 // voice, the print settings or Cards/List (what is shown, not how it looks).
 // No confirmation: it is applied at once, with Undo, which puts every one of
 // them back as it was. A draft being tried in Settings is dropped with it.
-const APPEARANCE_KEYS = [PREF_KEYS.theme, PREF_KEYS.texture, PREF_KEYS.hanzi, PREF_KEYS.english, PREF_KEYS.pinyin, PREF_KEYS.listScale, PREF_KEYS.cardScale, ...ACCENT_KEYS]
+const APPEARANCE_KEYS = [PREF_KEYS.theme, PREF_KEYS.texture, PREF_KEYS.hanzi, PREF_KEYS.english, PREF_KEYS.pinyin, PREF_KEYS.listScale, PREF_KEYS.cardScale, ...SCREEN_ROW_KEYS, ...ACCENT_KEYS]
 function applyAppearance(stored: Record<string, string | null>, screenSizes: Record<SizeField, number>) {
     for (const [k, v] of Object.entries(stored)) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)
     setPinyinStyle(stored[PREF_KEYS.pinyin] === "words" ? "words" : "syllables") // its cache, then its key as it was
@@ -518,7 +541,7 @@ function applyAppearance(stored: Record<string, string | null>, screenSizes: Rec
 // The previews always show a card with several meanings and a note, so
 // every option (translation layout, text sizes, notes on the back) makes a
 // visible difference: one of the user's own if one qualifies, else a sample.
-const SAMPLE_CARD = { id: "preview", simp: "学习", pinyin: "xuéxí", english: "to learn; to study; learning", hsk: 1, notes: "我在学习中文 — I'm learning Chinese" }
+const SAMPLE_CARD = { id: "preview", simp: "学习", pinyin: "xuéxí", trad: "學習", english: "to learn; to study; learning", hsk: 1, notes: "我在学习中文 — I'm learning Chinese" }
 export function previewCard(): any {
     const shows = (c: any) => inUse(c) && !!c.notes && cardMeanings(c).length >= 2
     const fromCollection = getMyCards().find(shows)
@@ -561,6 +584,7 @@ export function renderPrintPreview() {
     // one, where "Add card notes" is off and can't be turned on)
     const anyNote = getMyCards().some((c: any) => inUse(c) && String(c.notes ?? "").trim())
     draw(anyNote ? SAMPLE_CARD : { ...SAMPLE_CARD, notes: "" })
+    applyRowsTo(print, printRows(app.includeNotesInPrint)) // the rows as they print (Print options)
     const carryOver = () =>
         print.querySelectorAll<HTMLElement>(".pp-card").forEach((c, i) => {
             const w = was[i]
