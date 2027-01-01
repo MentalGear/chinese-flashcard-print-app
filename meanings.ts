@@ -91,12 +91,37 @@ export function chosenLines(c: CardLike): Line[] | null {
     return lines as Line[]
 }
 
+// ── The dictionary's notation, for reading ─────────────────────────────────
+// CC-CEDICT writes a word as traditional|simplified[pinyin] (间 as 間|间[jiān])
+// and a measure word as "CL:" followed by such words. A person reads the
+// simplified form and its pinyin in brackets; a measure word is not a
+// meaning at all but a fact about the noun, shown on its own line.
+const isMeasure = (m: string) => /^cl:/i.test(m.trim())
+const CJK = "[\u3400-\u9fff\uf900-\ufaff]+"
+const WORD = new RegExp(`(?:${CJK}\\|)?(${CJK})(?:\\[([^\\]]+)\\])?`, "g")
+/** One meaning in plain words: 為|为 → 为, 盤|盘[pán] → 盘 (pán). */
+export const readableMeaning = (m: string) => m.replace(WORD, (_, simp: string, py?: string) => (py ? `${simp} (${py})` : simp))
+/** A word's measure words, from its meanings ("CL:杯[bēi],壺|壶[hú]"). */
+export function measureWords(c: HasMeanings): { word: string; pinyin: string }[] {
+    const out: { word: string; pinyin: string }[] = []
+    for (const m of cardMeanings(c).filter(isMeasure))
+        for (const x of m.replace(/^cl:\s*/i, "").matchAll(WORD)) if (!out.some((o) => o.word === x[1])) out.push({ word: x[1]!, pinyin: x[2] ?? "" })
+    return out
+}
+/** A list of meanings as shown: measure words out, notation made plain. */
+export const shownList = (list: string[]) => list.filter((m) => !isMeasure(m)).map(readableMeaning)
+
 /** What a card shows: `face`, its meanings in order, and `rest`, those
  *  behind its "…" chip. Chosen lines are the face, whole and in their
  *  order; the chip holds the meanings stored after them. A card
  *  that never chose (added before choosing was kept, or from a topic list)
  *  shows its own meanings and its main dictionary ones, at most MAX_SHOWN. */
 export function cardFace(c: CardLike): { face: string[]; rest: string[] } {
+    const { face, rest } = cardFaceRaw(c)
+    // measure words have their own line (measureWords); the notation is made plain
+    return { face: shownList(face), rest: shownList(rest) }
+}
+function cardFaceRaw(c: CardLike): { face: string[]; rest: string[] } {
     const list = cardMeanings(c)
     const lines = chosenLines(c)
     if (lines) return { face: list.slice(0, lines.length), rest: list.slice(lines.length) }
@@ -146,7 +171,8 @@ export function editorLines(c: CardLike, defs: string[]): { on: Line[]; off: num
     else {
         const own = ownOf(c)
         const used = new Set<number>()
-        on = cardFace(c).face.map((m) => {
+        // the stored text, not the readable one: it is matched to the dictionary's
+        on = cardFaceRaw(c).face.map((m) => {
             const k = own.indexOf(m)
             if (k !== -1) {
                 own.splice(k, 1)

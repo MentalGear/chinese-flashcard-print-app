@@ -7,12 +7,13 @@ import { app, getMyCards } from "./state.ts"
 import { PREF_KEYS, PRINT_SIZES, appearanceBoot, printSizeText } from "./prefs.ts"
 import { OVERLAY_FADE_MS, closeOverlay, openOverlay, popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
-import { cardHtml, rerenderCurrentView, updateToggles } from "./render.ts"
+import { applyListScale, cardHtml, rerenderCurrentView, updateToggles } from "./render.ts"
+import { showUndo } from "./toast.ts"
 import { updateStorageStatus } from "./backup.ts"
 import { SAMPLE_TEXT, ratePref, speak, voicePanelHtml, voicePref } from "./voice.ts"
 import { inUse } from "./pending-delete.ts"
 import { fitBacks, fitPrintArea } from "./print-fit.ts"
-import { ACCENTS, accentPref, applyAccentTo, highlightLabel, highlightPref, saveAccent, themeColoursFor } from "./accent.ts"
+import { ACCENTS, ACCENT_KEYS, accentPref, applyAccentTo, highlightLabel, highlightPref, saveAccent, themeColoursFor } from "./accent.ts"
 
 ;(window as any).toggleSettingsModal = () => {
     const modal = document.getElementById("settings-modal")
@@ -49,7 +50,7 @@ interface Draft {
     rate?: number
     recorded?: boolean // recorded voice where available (audio.ts)
     pinyin?: PinyinStyle // a syllable at a time, or as words (pinyin.ts)
-    accent?: string // a preset's hex, or "" for the theme's own (accent.ts)
+    accent?: string // a preset's hex (accent.ts; Ochre by default)
     highlight?: number // 0–8 wash, 9 solid
 }
 let draft: Draft | null = null
@@ -65,7 +66,7 @@ const shown = {
     rate: () => draft?.rate ?? ratePref(),
     recorded: () => draft?.recorded ?? recordingsOn(),
     pinyin: () => draft?.pinyin ?? pinyinStyle(),
-    accent: () => (draft?.accent !== undefined ? draft.accent || null : accentPref()),
+    accent: () => (draft?.accent || accentPref()),
     highlight: () => draft?.highlight ?? highlightPref(),
 }
 function changeDraft(change: Draft, crossfade = false) {
@@ -298,7 +299,7 @@ export function loadSizes() {
     return sizes
 }
 export let textSizes = loadSizes()
-const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Hanzi", pinyin: "Pinyin", english: "Translation", notes: "Notes" }
+const SIZE_LABELS: Record<SizeField, string> = { hanzi: "Hanzi", pinyin: "Pinyin", english: "Meaning", notes: "Notes" }
 
 // The sliders for one target, in a [data-size-group] element: Settings holds
 // the screen set, the Print dialog the print set. Written from SIZE_FIELDS,
@@ -464,6 +465,40 @@ export function updateSizeControls() {
     updateSizeControls()
     if (t === "screen") fitScreenPreview()
     else renderPrintPreview() // redrawn: which words reach the card's width may change
+}
+// ── Reset appearance (the foot of Settings → Appearance) ────────────────────
+// Every preference of how the app looks, back to its default at once: theme,
+// accent and highlight, texture, the on-screen text sizes, hanzi style, how
+// meanings and pinyin are written, and the size of rows and cards. Not the
+// voice, the print settings or Cards/List (what is shown, not how it looks).
+// No confirmation: it is applied at once, with Undo, which puts every one of
+// them back as it was. A draft being tried in Settings is dropped with it.
+const APPEARANCE_KEYS = [PREF_KEYS.theme, PREF_KEYS.texture, PREF_KEYS.hanzi, PREF_KEYS.english, PREF_KEYS.pinyin, PREF_KEYS.listScale, PREF_KEYS.cardScale, ...ACCENT_KEYS]
+function applyAppearance(stored: Record<string, string | null>, screenSizes: Record<SizeField, number>) {
+    for (const [k, v] of Object.entries(stored)) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)
+    setPinyinStyle(stored[PREF_KEYS.pinyin] === "words" ? "words" : "syllables") // its cache, then its key as it was
+    if (stored[PREF_KEYS.pinyin] === null) localStorage.removeItem(PREF_KEYS.pinyin)
+    textSizes.screen = { ...screenSizes }
+    localStorage.setItem(PREF_KEYS.textSizes, JSON.stringify(textSizes))
+    draft = null
+    runTransition(() => {
+        applyDraftTo(settingsDialog())
+        applyTheme()
+        applyTexture()
+        applyHanziStyle()
+        applyEnglishLayout()
+        applyTextSizes()
+        applyListScale()
+        refreshAppearanceControls()
+        updateToggles()
+        rerenderCurrentView() // pinyin and meanings are written into the words
+    }, "theme")
+}
+;(window as any).resetAppearance = () => {
+    const before = Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, localStorage.getItem(k)]))
+    const sizesBefore = { ...textSizes.screen }
+    applyAppearance(Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, null])), defaultSizes().screen)
+    showUndo("Appearance reset to defaults", () => applyAppearance(before, sizesBefore))
 }
 ;(window as any).resetTextSizes = (t: SizeTarget) => {
     if (t === "screen" && inSettings()) {
@@ -724,9 +759,9 @@ function renderAccentControls() {
     const box = document.getElementById("accent-swatches")
     if (!box) return
     const on = shown.accent()
-    const sw = (hex: string | null, name: string) =>
-        `<button type="button" role="radio" class="accent-sw${hex ? "" : " is-theme"}" ${hex ? `style="background:${hex}"` : ""} aria-checked="${on === hex}" aria-label="${name}" title="${name}" onclick="window.setAccent('${hex ?? ""}')"></button>`
-    const html = sw(null, "The theme's own") + ACCENTS.map(([n, h]) => sw(h, n)).join("")
+    const sw = (hex: string, name: string) =>
+        `<button type="button" role="radio" class="accent-sw" style="background:${hex}" aria-checked="${on === hex.toLowerCase()}" aria-label="${name}" title="${name}" onclick="window.setAccent('${hex}')"></button>`
+    const html = ACCENTS.map(([n, h]) => sw(h, n)).join("")
     if (box.innerHTML !== html) box.innerHTML = html
     const step = shown.highlight()
     const r = document.getElementById("ap-highlight") as HTMLInputElement | null

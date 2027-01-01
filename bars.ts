@@ -7,7 +7,7 @@
 // state alone: every screen gets the same bars, and no part of a bar can be
 // left showing what the previous screen needed.
 import { tileProgressOn } from "./progress.ts"
-import { app, getMyCards } from "./state.ts"
+import { app, getMyCards, readOnly } from "./state.ts"
 import { ICON_STUDY, quizAllBadge, studyBadge } from "./study.ts"
 import { pageHead, viewScale, viewSwitchHtml } from "./render.ts"
 import { ICON_ARROW_LEFT, checkButton } from "./ui.ts"
@@ -101,6 +101,15 @@ const collMenuButton = () =>
 const menuItem = (label: string, icon: string, act: string, cls = "") =>
     `<button type="button" class="btn btn-secondary bar-btn${cls}" role="menuitem" data-coll-menu="${act}">${icon}<span class="bar-label">${label}</span></button>`
 function collMenuHtml(): string {
+    // an archived collection, read: nothing to change in it, only to keep or drop
+    if (readOnly())
+        return (
+            menuItem("Print or save as PDF", ICON_PRINT, "print") +
+            menuItem("Export collection", ICON_DOWNLOAD, "export") +
+            `<span class="menu-sep" role="separator"></span>` +
+            menuItem("Restore collection", ICON_ARCHIVE, "restore") +
+            menuItem("Delete collection", ICON_TRASH, "delete", " menu-danger")
+        )
     return (
         menuItem("Print or save as PDF", ICON_PRINT, "print") +
         menuItem("Export collection", ICON_DOWNLOAD, "export") +
@@ -133,6 +142,12 @@ function mainActions(edit = "", back = ""): string {
     // Editing the collection: Cancel is in the way back's place, Done in Edit's
     // (the bar's end; on a phone, in the top bar); the rest of the bar holds
     // what can be done to the collection.
+    // An archived collection, read (state.ts readOnly): Study, and nothing
+    // that edits it (no Edit, no Add, no search); Restore is on its banner.
+    if (v === "collection" && readOnly()) {
+        const study = button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() })
+        return isPanes() ? viewButton() + collMenuButton() + study : back + study
+    }
     if (v === "collection") {
         const studyBtn = button({ id: "btn-study", label: "Study", icon: ICON_STUDY, kind: "study", onclick: "window.studyCollection()", title: studyTitle(getMyCards(), "Study these cards"), extra: studyBadge() })
         const addBtn = button({ id: "btn-add-cards", label: "Add", icon: ICON_PLUS, kind: "create", onclick: "window.openAddModal()", title: "Add cards" })
@@ -180,8 +195,10 @@ function secondaryActions(): { start: string; end: string } {
                       extra: app.showStruggling ? "" : `<span class="study-badge struggle-badge">${struggling}</span>`,
                   })
                 : ""
+        // an archived collection, read: Delete beside Print (three panes: in its ⋯)
+        const del = readOnly() ? button({ id: "btn-delete-archived-open", label: "Delete", icon: ICON_TRASH, onclick: "window.deleteOpenCollection()" }) : ""
         return {
-            start: start + button({ id: "btn-print-main", label: "Print", icon: ICON_PRINT, onclick: "window.openPrintDialog()", attrs: 'aria-haspopup="dialog"' }),
+            start: start + button({ id: "btn-print-main", label: "Print", icon: ICON_PRINT, onclick: "window.openPrintDialog()", attrs: 'aria-haspopup="dialog"' }) + del,
             end: struggle + viewSwitchHtml() + hanziToggleHtml(),
         }
     }
@@ -273,6 +290,9 @@ export function renderBars() {
     // own buttons then go in its ⋯ menu.
     const narrow = isNarrow()
     const panes = isPanes()
+    // an archived collection is open, read only: the bar's search and every
+    // editing control are gone (index.html :root[data-readonly])
+    document.documentElement.toggleAttribute("data-readonly", readOnly())
     renderSidebar()
     const head = pageHead()
     // While searching, the title and its count stay (the count is how added
@@ -396,7 +416,8 @@ if (typeof document !== "undefined") {
         else if (act === "export") w.exportCollection(name)
         else if (act === "duplicate") w.duplicateCollection(name)
         else if (act === "archive") w.archiveCollection(name)
-        else if (act === "delete") w.deleteCollection(name)
+        else if (act === "restore") w.restoreCollection(name)
+        else if (act === "delete") (readOnly() ? w.deleteArchivedCollection : w.deleteCollection)(name)
     })
     // The layout changed between phone and wider: the top bar is the other one.
     new MutationObserver(() => renderBars()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-vp", "data-panes"] })

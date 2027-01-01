@@ -275,13 +275,15 @@ export let collectionPendingDelete: { name: string; archived: boolean } | null =
             alert(`A collection called "${name}" already exists. Rename it before restoring this one.`)
             return
         }
-        // its tile leaves the Archive and its row arrives in the sidebar
+        // its tile leaves the Archive and its row arrives in the sidebar; read
+        // on its own page, the page stays and its editing comes back
         collectionChange(() => {
             app.collections[name] = app.archivedCollections[name]!
             app.collections[name]!.lastModified = Date.now()
             delete app.archivedCollections[name]
             saveState()
-            ;(window as any).renderArchivedCollections()
+            if (app.currentView === "collection" && app.currentCollection === name) renderMyCards()
+            else (window as any).renderArchivedCollections()
         })
     }
 }
@@ -302,6 +304,11 @@ export function askDeleteCollection(name: string, archived: boolean) {
     openOverlay("delete-collection-modal")
 }
 ;(window as any).deleteArchivedCollection = (name: string) => askDeleteCollection(name, true)
+/** Delete, from the open collection's own page (an archived one's too). */
+;(window as any).deleteOpenCollection = () => {
+    const name = app.currentCollection
+    if (name) askDeleteCollection(name, !Object.hasOwn(app.collections, name) && Object.hasOwn(app.archivedCollections, name))
+}
 ;(window as any).deleteCollection = (name: string) => askDeleteCollection(name, false)
 ;(window as any).closeDeleteCollectionModal = () => {
     closeOverlay("delete-collection-modal")
@@ -320,10 +327,12 @@ document
                 delete map[pending.name]
                 saveState()
             }
-            if (!pending.archived && app.currentCollection === pending.name) {
+            if (app.currentView === "collection" && app.currentCollection === pending.name) {
+                // from its own page: back to where it was listed (an archived
+                // one, read on its page, to the Archive)
                 drop()
                 app.currentCollection = ""
-                ;(window as any).showStartView()
+                ;(window as any)[pending.archived ? "showArchiveView" : "showStartView"]()
             } else
                 // on Home or in the Archive: its tile scales out, the rest close up
                 collectionChange(() => {

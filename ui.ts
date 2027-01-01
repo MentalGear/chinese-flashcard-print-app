@@ -1,4 +1,4 @@
-import { cardFace } from "./meanings.ts"
+import { cardFace, measureWords } from "./meanings.ts"
 
 
 
@@ -52,6 +52,13 @@ export function uiIconButton(
  *  "…" chip that slides them open (`open`: they are showing, kept across
  *  redraws); in print and prompts they are left out, so a printed card is
  *  exactly the card on screen. */
+/** A noun's measure words as their own field under its meanings (the
+ *  dictionary's "CL:…", meanings.ts measureWords). Empty when it has none. */
+export function measureHtml(c: Parameters<typeof cardFace>[0]): string {
+    const words = measureWords(c)
+    if (!words.length) return ""
+    return `<div class="card-field card-measure"><div class="card-field-label">Measure word</div><div class="card-field-value">${words.map((w) => `<span lang="zh-Hans">${esc(w.word)}</span>${w.pinyin ? ` <span class="card-measure-py" lang="zh-Latn-pinyin">${esc(w.pinyin)}</span>` : ""}`).join('<span class="card-measure-sep" aria-hidden="true"> · </span>')}</div></div>`
+}
 export function formatEnglish(c: Parameters<typeof cardFace>[0], chip: boolean, open = false): string {
     const { face, rest } = cardFace(c)
     if (!face.length) return ""

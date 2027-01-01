@@ -25,8 +25,9 @@ import { ICON_SPEAKER, esc } from "./ui.ts"
 import { beforeCovering, pageState, popDialogEntry, pushHistory, replaceHistory } from "./dialogs.ts"
 import { runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
-import { dirOf, itemId, goalToday, setPractising, setNextSession, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, type Answer } from "./review.ts"
-import { restartUnansweredQuiz, startQuiz, stopQuiz } from "./quiz.ts"
+import { dirOf, itemId, goalToday, setPractising, setNextSession, recordAnswer, findCard, studyPool, chineseVoice, studyOutlook, gradeKnown, nextDue, sessionCards, speak, resetGains, type Answer } from "./review.ts"
+import { endActs, endRing, endWeekHtml, gainsChips, streakSentence } from "./end-screen.ts"
+import { restartUnansweredQuiz, setEndFoot, startQuiz, stopQuiz } from "./quiz.ts"
 import { QUIZ_KINDS, quizKinds, quizSetUp, sayOnPinyin, setQuizKinds, setQuizSetUp, setSayOnPinyin, setSoundsOn, setStudyMode, soundsOn, studyMode, type StudyMode } from "./study-prefs.ts"
 import { playCue } from "./sounds.ts"
 import { inUse } from "./pending-delete.ts"
@@ -46,17 +47,20 @@ import { inUse } from "./pending-delete.ts"
 }
 let lastAll = false // the session open is every word (Study all), not the day's
 const SPEAKER = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>`
-/** Options' button counts the options changed from their defaults in this
- *  mode (sounds, saying the word, and in Quiz the kinds asked), so a changed
- *  setup is seen without opening it; none: no number. */
+/** Options' button counts the question types switched on in its panel (the
+ *  Quiz's Meaning, Tones, Characters, Listening checkboxes: all four, 4), so
+ *  what the quiz asks is seen without opening it. The sound switches below
+ *  them are not counted, and Cards, which has no question types, shows no
+ *  number. */
 function updateOptionsBadge() {
     const b = $("study-options-btn")
     if (!b) return
-    const defKinds = QUIZ_KINDS.filter((k) => k.on).map((k) => k.id).join()
-    const n = (soundsOn() ? 0 : 1) + (sayOnPinyin() ? 0 : 1) + (studyMode() === "quiz" && quizKinds().join() !== defKinds ? 1 : 0)
-    const html = `Options${n ? `<span class="opt-badge" aria-hidden="true">${n}</span>` : ""}`
+    const n = studyMode() === "quiz" ? quizKinds().length : 0
+    // the badge's place is kept when there is no count (Cards), so the button
+    // keeps its width and the header doesn't move between the modes
+    const html = `Options<span class="opt-badge${n ? "" : " is-none"}" aria-hidden="true">${n || 0}</span>`
     if (b.innerHTML !== html) b.innerHTML = html
-    b.setAttribute("aria-label", n ? `Options, ${n} changed` : "Options")
+    b.setAttribute("aria-label", n ? `Options, ${n} question ${n === 1 ? "type" : "types"} on` : "Options")
 }
 function renderStudyOptions() {
     queueMicrotask(updateOptionsBadge)
@@ -241,6 +245,7 @@ const cardById = (id: string) => findCard(id)
         return
     }
     stopQuiz()
+    resetGains() // what this session moves up, for its end
     const cards = sessionCards(studyPool(), all)
     session = {
         collection: app.currentCollection,
@@ -409,9 +414,12 @@ function render() {
 
     if (left === 0) {
         stage.innerHTML = session.total === 0 ? emptyHtml() : resultsHtml()
+        // the same buttons in the foot, where a phone shows them (index.html END SCREENS)
+        setEndFoot(stage.querySelector(".study-end-actions")?.innerHTML ?? "")
         focusSoon(stage.querySelector<HTMLElement>(".btn-cta"))
         return
     }
+    setEndFoot("")
     // The top card and up to two under it (the stack you see behind).
     const ids = session.queue.slice(0, 3)
     stage.innerHTML = ids
@@ -495,28 +503,44 @@ function emptyHtml(): string {
     </div>`
 }
 
+/** A finished session (the approved "Today's goal reached" screen): the day's
+ *  goal as a ring that closes (a check once reached), the heading, the day's
+ *  place in this week's streak, what moved up, and the buttons: Keep going
+ *  while more is due, Done for today; the replays and Custom Study under
+ *  them. The grades stay in a line for screen readers. */
 function resultsHtml(): string {
     const s = session!
     lastItems = s.items
     lastMissed = [...s.missed]
-    const known = s.tally.easy + s.tally.good + s.tally.hard
-    const share = s.total ? s.done.size / s.total : 0
-    const r = 34
-    const len = 2 * Math.PI * r
+    const g = goalToday()
+    const n = Math.min(g.counted, g.target)
     const next = nextDue(studyPool())
-    return `<div class="study-end">
-        <svg class="study-ring" width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
-            <circle cx="46" cy="46" r="${r}" class="ring-track"/>
-            <circle cx="46" cy="46" r="${r}" class="ring-fill" style="--len:${len.toFixed(1)}; --off:${(len * (1 - share)).toFixed(1)}"/>
-        </svg>
-        <h3>${s.total} card${s.total === 1 ? "" : "s"} studied</h3>
-        <p class="study-tally">${(["easy", "good", "hard", "again"] as Answer[])
+    const due = studyOutlook(studyPool()).toStudy
+    const head = g.done ? `Today's ${g.target} done` : `${s.total} card${s.total === 1 ? "" : "s"} studied`
+    const sub = g.done
+        ? streakSentence()
+        : g.rest
+          ? "Nothing was due today: a rest day."
+          : `${g.target - n} more to reach today's goal of ${g.target}.`
+    const ring = g.rest
+        ? endRing(1, `${s.total} studied`, { n: s.total, of: "studied" })
+        : endRing(g.target ? n / g.target : 0, g.done ? `${g.target} of ${g.target}: today's goal reached` : `${n} of ${g.target} today`, g.done ? { check: true } : { n, of: `of ${g.target}` })
+    const missed = s.missed.size
+    return `<div class="study-end${g.done ? " is-reached" : ""}">
+        ${ring}
+        <div class="end-head"><h3>${head}</h3>${sub ? `<p class="end-sub">${sub}</p>` : ""}</div>
+        ${g.rest ? "" : endWeekHtml()}
+        ${gainsChips(next ? whenText(next) : null)}
+        <p class="study-tally sr-only">${(["easy", "good", "hard", "again"] as Answer[])
             .filter((a) => s.tally[a])
             .map((a) => `<span>${s.tally[a]} ${GRADE_TEXT[a].toLowerCase()}</span>`)
-            .join("")}</p>
-        ${goalLine()}
-        <p>${known === s.total && s.tally.again === 0 ? "Every one on the first try." : "Cards you missed come back another day."}${next ? ` Next review ${whenText(next)}.` : ""}</p>
-        ${endActions(s)}
+            .join(", ")}</p>
+        ${endActs(`${due ? `<button type="button" class="btn btn-secondary" onclick="window.openStudy(${s.all ? "true" : "false"}, 'history')">Keep going: ${due} more due</button>` : ""}<button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done for today</button>`)}
+        <div class="end-more">
+            <button type="button" class="btn-link" onclick="window.replayStudy('${missed ? "missed" : "all"}')">${missed ? `Practise the ${missed} you missed` : "Go through them again"}</button>
+            <button type="button" class="btn-link" onclick="window.replayStudy('quiz')">Quiz these words</button>
+            <button type="button" class="btn-link" onclick="window.closeStudy(); window.openCustomStudy()">Custom Study</button>
+        </div>
     </div>`
 }
 

@@ -27,6 +27,10 @@ function box(): HTMLElement {
 }
 export function showUndo(text: string, undo: () => void, ms = 6000) {
     const el = box()
+    // over a window open as a modal (Settings on a phone, say) it would sit
+    // under it, in the page: it goes inside that window instead
+    const host = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].filter((d) => d.matches(":modal")).at(-1) ?? document.body
+    if (el.parentElement !== host) host.appendChild(el)
     undoing = undo
     el.innerHTML = `<span>${esc(text)}</span><button type="button" class="toast-undo" data-toast-undo>Undo</button>`
     el.classList.add("is-on")

@@ -57,6 +57,16 @@ export const app = {
  *  searching, else the saved Cards/List choice. */
 export const listShown = () => (app.searching && app.searchView ? app.searchView === "list" : app.collectionListView)
 
+/** An archived collection open on its own page: shown as it is, to read,
+ *  study and print, never edited (Restore brings it back to edit). */
+export const viewingArchived = () =>
+    !!app.currentCollection && !Object.hasOwn(app.collections, app.currentCollection) && Object.hasOwn(app.archivedCollections, app.currentCollection)
+/** The open collection: an active one, or an archived one being read. */
+export const currentColl = (): Collection | undefined =>
+    !app.currentCollection ? undefined : Object.hasOwn(app.collections, app.currentCollection) ? app.collections[app.currentCollection] : viewingArchived() ? app.archivedCollections[app.currentCollection] : undefined
+/** The collection page can't be edited: an archived collection is open. */
+export const readOnly = () => app.currentView === "collection" && viewingArchived()
+
 export function getMyCards(): any[] {
-    return app.currentCollection ? app.collections[app.currentCollection]?.cards || [] : []
+    return currentColl()?.cards || []
 }

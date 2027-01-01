@@ -1,8 +1,8 @@
 import { dictionaryEntryFor, ensureEntriesFor, entriesFetched } from "./dictionary.ts"
 import { readable, sameReading } from "./pinyin.ts"
 import { hskLabel } from "./hsk.ts"
-import { app, getMyCards } from "./state.ts"
-import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, openMeanings } from "./ui.ts"
+import { app, getMyCards, readOnly } from "./state.ts"
+import { ICON_RESET, ICON_TRASH, MORE_DOTS, esc, formatEnglish, measureHtml, openMeanings } from "./ui.ts"
 import { cardFace, cardMeanings, composeMeanings, editorLines, newCardMeanings, type Line } from "./meanings.ts"
 import { animateCards, runTransition } from "./transitions.ts"
 import { saveState } from "./persist.ts"
@@ -393,7 +393,7 @@ export function keepEditorAcrossRedraw(): () => void {
 // as a text field; Save keeps all of it, Cancel none. Each card keeps only
 // Hide and Delete (they act at once; Delete can be undone).
 export function startCollectionEditing() {
-    if (app.editingCollection || !app.currentCollection) return
+    if (app.editingCollection || !app.currentCollection || readOnly()) return // an archived collection is read, not edited
     if (app.editingCardId) finishEditing(true, false)
     app.editingCollection = true
     app.editorOpen = false
@@ -485,9 +485,10 @@ export function cardEditorHtml(c: any): string {
                 ${pinyinEditorHtml(c, "calc(2rem * var(--ui-pinyin, 1))")}
             </div>
             <div class="card-field">
-                <div class="card-field-label">Translation</div>
+                <div class="card-field-label">Meaning</div>
                 <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${meaningsEditorHtml(c)}</div>
             </div>
+            ${measureHtml(c) /* as on the card, so nothing under it moves as the editor opens */}
             ${(c.notes ? (h: string) => h : (h: string) => reveal(h, "ce-note-reveal"))(`<div class="card-field" style="margin-top:5px">
                 <div class="card-field-label">Note</div>
                 ${noteEditorHtml(c, "calc(1.1rem * var(--ui-notes, 1))")}
@@ -521,7 +522,7 @@ export interface FocusTarget {
     offset: number
 }
 export async function startEditing(cardId: string, focus?: FocusTarget) {
-    if (app.editingCardId === cardId) return
+    if (app.editingCardId === cardId || readOnly()) return
     // The card being edited closes as it always does (sliding shut) while
     // this one opens: only the two cards change. Opening another card
     // without Save leaves the first one as it was: its edits are discarded.

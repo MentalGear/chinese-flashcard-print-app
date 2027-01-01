@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { MAX_SHOWN, isMinorMeaning, shownMeanings, completedMeanings } from "../meanings.ts"
+import { MAX_SHOWN, isMinorMeaning, shownMeanings, completedMeanings, measureWords } from "../meanings.ts"
 
 describe("which meanings a card shows", () => {
     test("一: the main four, in order; notes about the word are left out", () => {
@@ -69,12 +69,17 @@ describe("the meanings a person chose, in their order", async () => {
         const card = newCardMeanings(CAI)
         expect(cardFace(card).face).toEqual(["dish (type of food)", "vegetable", "cuisine", "(coll.) (one's) type"])
         const off = CAI.filter((_, i) => !card.meaningLines.includes(i))
-        expect(cardFace(card).rest).toEqual(off)
-        expect(cardFace(card).rest).toContain("CL:盤|盘[pán],道[dào]")
-        // ticking the measure word puts it on the face, at the end, and out of the chip
+        expect(cardFace(card).rest).toEqual(off.filter((m) => !m.startsWith("CL:"))) // (measure words: their own line)
+        expect(cardFace(card).rest.some((m) => /CL:/.test(m))).toBe(false) // measure words have their own line
+        expect(measureWords(card)).toEqual([{ word: "盘", pinyin: "pán" }, { word: "道", pinyin: "dào" }])
+        // a ticked measure word still is not a meaning: the face is the same,
+        // the chip leaves it out, and it stays on its own "Measure word" line
         const ticked = composeMeanings(CAI, {}, [...card.meaningLines, 3])
-        expect(cardFace(ticked).face.at(-1)).toBe("CL:盤|盘[pán],道[dào]")
-        expect(cardFace(ticked).rest).toEqual(off.filter((m) => m !== "CL:盤|盘[pán],道[dào]"))
+        expect(cardFace(ticked).face).toEqual(cardFace(card).face)
+        expect(cardFace(ticked).rest).toEqual(off.filter((m) => !m.startsWith("CL:")))
+        expect(measureWords(ticked)).toEqual(measureWords(card))
+        // the editor still finds the stored line, notation and all
+        expect(editorLines(ticked, CAI).on).toEqual([...card.meaningLines, 3])
     })
     test("a card stored with meanings left out gets them all behind its chip, its face as it was (一)", () => {
         const YI = ["one", "1", "single", "a (article)", "as soon as", "entire", "whole", "all", "throughout", '"one" radical in Chinese characters (Kangxi radical 1)', "also pr. [yāo] for greater clarity when spelling out numbers digit by digit"]

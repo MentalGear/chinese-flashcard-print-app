@@ -25,7 +25,8 @@ import { playCue } from "./sounds.ts"
 import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
-import { chineseVoice, dirOf, findCard, itemId, recordAnswer, sessionCards, setNextSession, setPractising, speak, studyPool } from "./review.ts"
+import { chineseVoice, dirOf, findCard, itemId, practisingNow, recordAnswer, resetGains, sessionCards, setNextSession, setPractising, speak, studyPool } from "./review.ts"
+import { countWord, endActs, endRing, gainsChips, keepRound } from "./end-screen.ts"
 import { quizPool, type Entry } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
 import { readable, syllables, toneVariants } from "./pinyin.ts"
@@ -50,6 +51,9 @@ interface Quiz {
     asked: number
     missed: Map<string, any>
     all: boolean
+    marks: boolean[] // each first answer, right or not, in order ("5 in a row at the end")
+    practice: boolean // practice: no schedule change, so not kept as a round to compare
+    result?: string // the end, drawn once (its ring closes once; a redraw keeps it)
 }
 let quiz: Quiz | null = null
 let hasVoice = false // a Chinese voice on this device
@@ -143,7 +147,8 @@ export async function startQuiz(all = false) {
     // a direction asks its own way: listening from the sound, speaking from the meaning
     const kindsFor = (c: any): QuizKind[] => (dirOf(c) === "listen" ? ["listen"] : dirOf(c) === "speak" ? ["hanzi"] : kinds)
     const questions = pick.map((c) => question(c, kindsFor(c), cards)).filter((q): q is Question => !!q)
-    quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all }
+    resetGains() // what this round moves up, for its end
+    quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all, marks: [], practice: practisingNow() }
     draw()
 }
 
@@ -186,8 +191,8 @@ function draw() {
     const q = quiz
     if (!stage || !q) return
     progress()
-    if (!q.questions.length) return void ((stage.innerHTML = emptyHtml()), setFoot(emptyFootHtml()))
-    if (q.at >= q.questions.length) return void ((stage.innerHTML = resultsHtml()), setFoot(resultsFootHtml()))
+    if (!q.questions.length) return void ((stage.innerHTML = emptyHtml()), setEndFoot(emptyFootHtml()))
+    if (q.at >= q.questions.length) return void ((stage.innerHTML = resultsHtml()), setEndFoot(resultsFootHtml()))
     const item = q.questions[q.at]!
     const c = item.card
     const answered = q.chosen !== null
@@ -240,8 +245,16 @@ const foot = () => $("quiz-foot")
 function setFoot(html: string, next = false) {
     const f = foot()
     if (!f) return
+    $("study-page")?.classList.remove("has-end") // an end's buttons only by setEndFoot
     if (f.innerHTML !== html) f.innerHTML = html
     showNext(next)
+}
+/** An end screen's buttons in the foot (a phone shows them there, the page
+ *  on a wider screen: index.html END SCREENS), or none. Flashcards' end
+ *  uses it too. */
+export function setEndFoot(html: string) {
+    setFoot(html)
+    $("study-page")?.classList.toggle("has-end", !!html)
 }
 function showNext(on: boolean) {
     const f = foot()
@@ -315,6 +328,7 @@ function choose(i: number) {
     if (!item.retry) {
         q.asked++
         if (right) q.right++
+        q.marks.push(right)
         // Counts toward the schedule; a retry doesn't count twice.
         const card = findCard(itemId(item.card)) // in its direction
         if (card) recordAnswer(card, right ? "good" : "again")
@@ -357,9 +371,6 @@ const QUIZ_LEAVE_MS = 160 // matches .quiz.is-leaving in index.html
 const QUIZ_NEXT_MS = 2000 // after a right answer
 let leaveTimer: ReturnType<typeof setTimeout> | null = null
 
-// An end screen's buttons sit with its text on a wide screen (endActs, in
-// the page); a phone has them in the bar under the thumb (the foot) instead.
-const endActs = (html: string) => `<div class="study-end-actions quiz-end-acts">${html}</div>`
 function emptyHtml(): string {
     const visible = studyPool().filter(inUse).length
     return `<div class="study-end">
@@ -374,35 +385,52 @@ function emptyFootHtml(): string {
             ${visible >= 2 && !quiz?.all ? `<button type="button" class="btn btn-primary btn-cta" data-quiz="all">Quiz every word anyway</button>` : ""}`
 }
 
+/** A finished round (the approved "Quiz round finished" screen): the score
+ *  as a ring that closes, the heading (the best round this week, when it
+ *  is), how it compares with the round before (only when there is one),
+ *  the right answers in a row it ended on, and the missed words as small
+ *  cards to see again. Drawn once per round: a redraw shows the same. */
 function resultsHtml(): string {
     const q = quiz!
-    const r = 34
-    const len = 2 * Math.PI * r
-    const share = q.asked ? q.right / q.asked : 0
+    if (q.result) return q.result
     const missed = [...q.missed.values()]
-    return `<div class="study-end">
-        <svg class="study-ring" width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
-            <circle cx="46" cy="46" r="${r}" class="ring-track"/>
-            <circle cx="46" cy="46" r="${r}" class="ring-fill" style="--len:${len.toFixed(1)}; --off:${(len * (1 - share)).toFixed(1)}"/>
-        </svg>
-        <h3>${q.right} of ${q.asked} right</h3>
-        <p>${missed.length ? `${missed.length === 1 ? "One word" : `${missed.length} words`} to look at again.` : "Every one right on the first try."}</p>
+    const cmp = q.practice ? { before: null, bestThisWeek: false } : keepRound(q.right, q.asked)
+    let run = 0
+    for (let i = q.marks.length - 1; i >= 0 && q.marks[i]; i--) run++
+    const head = cmp.bestThisWeek ? "Your best round this week" : q.right === q.asked ? "Every one right" : `${q.right} of ${q.asked} right`
+    const b = cmp.before
+    const vs = !b ? "" : b.asked === q.asked
+        ? q.right > b.right ? `, up from ${b.right} last time` : q.right < b.right ? `, down from ${b.right} last time` : ", the same as last time"
+        : (() => { const now = Math.round((q.right / q.asked) * 100), was = Math.round((b.right / b.asked) * 100); return now > was ? `, up from ${was}% last time` : now < was ? `, down from ${was}% last time` : ", the same as last time" })()
+    // the score is said once: in the heading, or first here when the heading says something else
+    const tail = run >= 3 && run < q.asked ? ` <b>${run} in a row</b> at the end.` : ""
+    const generic = head === `${q.right} of ${q.asked} right`
+    const sub = generic ? (vs ? vs.slice(2, 3).toUpperCase() + vs.slice(3) + "." : "") + tail : `${q.right} of ${q.asked} right${vs}.${tail}`
+    const n = missed.length
+    q.result = `<div class="study-end is-quiz-end">
+        ${endRing(q.asked ? q.right / q.asked : 0, `${q.right} of ${q.asked} right`, { n: q.right, of: `of ${q.asked}` })}
+        <div class="end-head"><h3>${head}</h3>${sub.trim() ? `<p class="end-sub">${sub.trim()}</p>` : ""}</div>
+        ${n ? `<section class="end-again" aria-labelledby="end-again-h">
+            <h4 id="end-again-h">${countWord(n)} to see again</h4>
+            <ul class="qe-words">${missed.map(missedRow).join("")}</ul>
+            ${q.practice ? "" : `<p class="end-note">${n === 1 ? "It comes" : "They come"} back in your next review, sooner than the rest.</p>`}
+        </section>` : gainsChips(null)}
         ${endActs(resultsFootHtml())}
-        ${missed.length ? `<ul class="qe-words" aria-label="To look at again">${missed.map(missedRow).join("")}</ul>` : ""}
     </div>`
+    return q.result
 }
-/** A missed word: its characters, then its pinyin over its meanings. */
+/** A missed word, as a small card: its characters, its pinyin over its meanings. */
 const missedRow = (c: any) => `<li class="qe-word">
         <span class="qe-hanzi" lang="zh-Hans">${esc(c.simp)}</span>
         <span class="qe-text"><b lang="zh-Latn-pinyin">${esc(readable(c.customPinyin || c.pinyin || ""))}</b><span>${esc(cardFace(c).face.join("; ") || c.customEnglish || "")}</span></span>
     </li>`
 /** After a round: practise the missed words now (practice, no schedule
- *  change), else another round; Done. */
+ *  change), a new round, Done. */
 const resultsFootHtml = () => {
     const n = quiz?.missed.size ?? 0
-    return `<button type="button" class="btn btn-secondary" onclick="window.closeStudy()">Done</button>
-            ${n ? `<button type="button" class="btn btn-secondary" data-quiz="again">Another round</button>` : ""}
-            <button type="button" class="btn btn-primary btn-cta" data-quiz="${n ? "missed" : "again"}">${n ? `Practise the ${n === 1 ? "one" : n} missed` : "Another round"}</button>`
+    return `${n ? `<button type="button" class="btn btn-secondary" data-quiz="missed">Practise ${n === 1 ? "this one" : `these ${n}`}</button>` : ""}
+            <button type="button" class="btn btn-secondary" data-quiz="again">New round</button>
+            <button type="button" class="btn btn-primary btn-cta" onclick="window.closeStudy()">Done</button>`
 }
 
 const speakerIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`

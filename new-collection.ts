@@ -3,8 +3,8 @@
 // Example Collections in a grid (every one in view): one for each HSK level
 // (the official words, from the dictionary) and the topic lists (topics.ts).
 // Typing a name filters them, and slides in My Collections above them: the
-// collections (archived ones too) whose names match, or, with none, where
-// Add New is.
+// collections (archived ones too) whose names match, or, with none, a ghost
+// tile of the one the name would make, with Add New on it.
 //
 // Add New (in the main bar, or Enter) makes an empty collection with the
 // name typed, or opens the one that already has it. An example, chosen,
@@ -80,11 +80,11 @@ function collectionsFor(q: string): { name: string; n: number; archived: boolean
 const tile = (attrs: string, title: string, sub: string, cls = "") =>
     `<button type="button" class="nc-tile${cls}" ${attrs}><b>${title}</b><span>${sub}</span></button>`
 
-// Where Add New is: the main bar is on top on a computer, at the bottom on a
-// phone (index.html BARS); CSS shows the words for the bar's place.
-const ADD_NEW_AT = `<strong>Add New</strong> <span class="nc-at-top">at the top right</span><span class="nc-at-bottom">in the bar at the bottom</span>.`
-const emptyHtml = (title: string, lead: string) =>
-    `<div class="nc-none"><p class="nc-none-title">${title}</p><p class="nc-none-hint">${lead} ${ADD_NEW_AT}</p></div>`
+// No collection has the name typed: the one it would make, as a ghost
+// tile (dashed, like every "one more" placeholder), its name and Add New on
+// it, which makes it (as the bar's Add New and Enter do).
+const ghostHtml = (q: string) =>
+    `<div class="nc-tile nc-ghost"><b>${esc(q)}</b><span>New, empty</span><button type="button" class="btn btn-primary nc-ghost-add" data-nc="new">＋ Add New</button></div>`
 
 // The page's parts stay while it's open (so My Collections can slide in);
 // what is typed or chosen redraws their contents.
@@ -96,12 +96,12 @@ const SHELL = `<div class="nc-mine" id="nc-mine" aria-hidden="true">
     </div>
     <p class="nc-label" id="nc-presets">Example Collections</p>
     <div class="nc-row" role="group" aria-labelledby="nc-presets" id="nc-examples-row"></div>
-    <div id="nc-panel"></div>
+    <div id="nc-panel" hidden></div>
     <p class="nc-note" id="nc-note" aria-live="polite"></p>`
 
 function mineHtml(q: string): string {
     const found = collectionsFor(q)
-    if (!found.length) return emptyHtml(`No collection is called “${esc(q)}” yet`, "To make it, press")
+    if (!found.length) return ghostHtml(q)
     return found
         .map((c) => tile(`data-nc="${c.archived ? "archived" : "open"}" data-name="${esc(c.name)}"`, esc(c.name), `${c.n} ${c.n === 1 ? "card" : "cards"}${c.archived ? " · archived" : ""}`))
         .join("")
@@ -153,9 +153,80 @@ function draw(what: "all" | "panel" = "all") {
         if (pnl && pnl.parentElement === grid) grid.after(pnl) // kept out of the redraw
         grid.innerHTML = examplesHtml(q)
     }
-    const panel = $("nc-panel")!
-    panel.innerHTML = preset ? presetHtml(preset) : ""
+    renderPanel()
+}
+
+// ── The example's panel opens and folds shut ───────────────────────────────
+// The panel grows open under its row, its notch growing with it, and folds
+// shut the same way (index.html #nc-panel: transitions between its closed
+// and .is-open states, nothing played only one way). Its contents stay
+// while it folds; they go, and it returns home under the grid, once it is
+// shut. Another example in the same row: the contents change in place and
+// the notch slides to its tile. In another row: this one folds shut first,
+// then the panel grows open under that row.
+let shownId: string | null = null // the example whose panel is drawn
+let afterFold: (() => void) | null = null
+const quiet = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+const tileOf = (id: string | null) => (id ? $("nc-examples-row")?.querySelector<HTMLElement>(`[data-topic="${CSS.escape(id)}"]`) ?? null : null)
+/** Runs `then` once the panel's open/shut transitions (its own and its
+ *  notch's) have finished. None running (reduced motion): at once. */
+function whenSettled(panel: HTMLElement, then: () => void) {
+    void getComputedStyle(panel).gridTemplateRows // the class change, styled: its transitions exist now
+    const running = panel.getAnimations({ subtree: true })
+    if (quiet() || !running.length) return then()
+    // a transition cut short (the panel reopened meanwhile) rejects: then
+    // whatever reopened it carries on instead
+    Promise.all(running.map((a) => a.finished)).then(then, () => {})
+}
+function renderPanel() {
+    const panel = $("nc-panel")
+    if (!panel) return
+    const open = panel.classList.contains("is-open")
+    const want = preset
+    if (!want) {
+        if (!open) return afterFold ? undefined : shut(panel)
+        panel.classList.remove("is-open")
+        afterFold = () => shut(panel)
+        return whenSettled(panel, () => afterFold?.())
+    }
+    const html = `<div class="nc-panel-inner">${presetHtml(want)}</div>`
+    const a = tileOf(shownId), b = tileOf(want.id)
+    if (open && a && b && a.offsetTop === b.offsetTop) {
+        // the same row: in place, the notch sliding over
+        if (panel.innerHTML !== html) panel.innerHTML = html
+        shownId = want.id
+        return placePanel()
+    }
+    if (open) {
+        // another row: this one folds shut first
+        panel.classList.remove("is-open")
+        afterFold = () => grow(panel, want)
+        return whenSettled(panel, () => afterFold?.())
+    }
+    if (afterFold) {
+        afterFold = () => grow(panel, want) // folding: the new one opens once it is shut
+        return
+    }
+    grow(panel, want)
+}
+function shut(panel: HTMLElement) {
+    afterFold = null
+    shownId = null
+    panel.innerHTML = ""
+    panel.hidden = true
     placePanel()
+}
+function grow(panel: HTMLElement, t: Example) {
+    afterFold = null
+    if (preset !== t) return renderPanel() // chosen otherwise meanwhile
+    panel.hidden = false
+    panel.innerHTML = `<div class="nc-panel-inner">${presetHtml(t)}</div>`
+    shownId = t.id
+    placePanel()
+    void getComputedStyle(panel).gridTemplateRows // its closed state first, so it transitions
+    panel.classList.add("is-open")
+    // in view once open, the tile and its panel (it may open below the fold)
+    whenSettled(panel, () => preset === t && panel.querySelector(".nc-preset")?.scrollIntoView({ block: "nearest", behavior: quiet() ? "auto" : "smooth" }))
 }
 /** The chosen example's panel right under its row of the grid (after the
  *  row's last tile, across the whole row), so it opens where the eye is. */
@@ -223,6 +294,8 @@ export function endNewCollection(animate = true) {
     const end = () => {
         app.creating = false
         preset = null
+        shownId = null
+        afterFold = null
         $("new-search")?.setAttribute("inert", "")
         $("start-view")?.classList.remove("is-creating")
         const rows = $("new-rows")
@@ -326,17 +399,17 @@ export function setupNewCollection() {
             return
         }
         const act = b.dataset.nc
-        if (act === "open") open(b.dataset.name || "")
-        else if (act === "archived") {
-            endNewCollection(false)
-            ;(window as any).openArchivedCollectionOptions(b.dataset.name || "")
-        } else if (act === "preset") {
+        // an archived one opens too, to read (state.ts readOnly), Restore on it
+        if (act === "open" || act === "archived") open(b.dataset.name || "")
+        else if (act === "new") createEmpty()
+        else if (act === "preset") {
             const t = EXAMPLES.find((x) => x.id === b.dataset.topic) ?? null
             preset = preset?.id === t?.id ? null : t
             levelsOff = new Set()
-            draw()
-            // in view, the tile and its panel (it may open below the fold)
-            requestAnimationFrame(() => document.querySelector(".nc-preset")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }))
+            // the tiles only change their mark: not redrawn, so the panel
+            // stays where it is and folds or slides from there (renderPanel)
+            for (const x of $("nc-examples-row")?.querySelectorAll<HTMLElement>("[data-topic]") ?? []) x.setAttribute("aria-pressed", String(preset?.id === x.dataset.topic))
+            renderPanel() // it scrolls into view once open (grow)
         } else if (act === "make") makeFromPreset()
     })
 }

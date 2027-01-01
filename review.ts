@@ -254,7 +254,8 @@ export function studyPool(scope = app.studyScope): any[] {
 /** A card by id; "id#listen" is that card in the listening direction (a study item). */
 export const findCard = (id: string) => {
     const [base, d] = String(id).split("#")
-    const c = allCards().find((x) => x.id === base)
+    // an archived collection, read and studied on its page, has its cards too
+    const c = allCards().find((x) => x.id === base) ?? getMyCards().find((x) => x.id === base)
     return c && (d === "listen" || d === "speak") ? asDir(c, d) : c
 }
 /** A study item's id: the card's, with its direction. */
@@ -277,8 +278,16 @@ export function applyAnswer(card: any, answer: Answer, now = new Date()): { move
     return { moved: true, answer }
 }
 /** Custom Study's "Practise freely": answers count in the day, not in the schedule. */
+/** What a session's answers did (the end screens, end-screen.ts): the
+ *  words whose memory grew (FSRS stability: they come back later), and
+ *  those that became known. Practice changes no schedule, so adds none.
+ *  Each session or quiz round starts it afresh (resetGains). */
+const gained = { up: new Set<string>(), known: new Set<string>() }
+export const resetGains = () => (gained.up.clear(), gained.known.clear())
+export const gains = () => ({ up: gained.up.size, known: gained.known.size })
 let practising = false
 export const setPractising = (on: boolean) => (practising = on)
+export const practisingNow = () => practising
 // Custom Study's chosen words, taken by the next session (study or quiz).
 let nextSession: any[] | null = null
 export const setNextSession = (cards: any[] | null) => (nextSession = cards)
@@ -289,7 +298,12 @@ export function recordAnswer(card: any, answer: Answer, now = new Date()) {
     const fresh = isNew(asDir(card, "read")) && dirOf(card) === "read"
     // practice: in the day's answers, never as a new word, never in the schedule
     if (practising) return void logAnswer(answer === "easy" && !isNew(card) ? "good" : answer, false, now)
+    const before = { stability: stabilityOf(card), known: isKnown(card, now) }
     const r = applyAnswer(card, answer, now)
+    // what the answer did for the word, for the session's end (gains)
+    const k = card.simp + "|" + (card.pinyin ?? "")
+    if (stabilityOf(card) > before.stability) gained.up.add(k)
+    if (!before.known && isKnown(card, now)) gained.known.add(k)
     if (r.moved) saveState()
     // the day's counts, and for a rated answer the history (reviewlog.ts)
     void logAnswer(r.answer, fresh, now, r.moved ? memKey(card) : undefined)

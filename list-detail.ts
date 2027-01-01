@@ -13,7 +13,7 @@
 // Choosing cards to print, editing the whole collection and searching keep
 // the plain list (render.ts), which needs the whole width.
 
-import { app } from "./state.ts"
+import { app, readOnly } from "./state.ts"
 import { runTransition } from "./transitions.ts"
 import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 import { esc, quoted } from "./ui.ts"
@@ -59,10 +59,10 @@ export function listDetailHtml(cards: any[], list: string, cardsHtml: string): s
                 <div class="ld-phone-title"><b>${esc(app.currentCollection ?? "")}</b><span id="ld-count">${at + 1} of ${cards.length}</span></div>
                 <span aria-hidden="true"></span>
             </div>
-            <div class="ld-tools">
+            ${readOnly() ? "" : `<div class="ld-tools">
                 <button type="button" class="btn btn-secondary" data-ld="edit">Edit word</button>
                 <button type="button" class="btn-link ld-remove" data-ld="remove">Remove from list</button>
-            </div>
+            </div>`}
             <div class="ld-slider" id="ld-slider" tabindex="-1">${cardsHtml}</div>
         </aside>
     </div>`
@@ -151,6 +151,8 @@ function addFooters() {
         // a dictionary word, previewed while searching: Add to the collection
         if (id.startsWith("sr-"))
             return card.insertAdjacentHTML("beforeend", `<div class="ld-foot"><button type="button" class="btn btn-primary" data-sr="add" data-key="${id.slice(3)}">+ Add to ${esc(quoted(app.currentCollection ?? ""))}</button></div>`)
+        // an archived collection, read: its cards have nothing to edit or remove
+        if (readOnly()) return
         card.insertAdjacentHTML(
             "beforeend",
             `<div class="ld-foot"><button type="button" class="btn btn-secondary ld-foot-edit" data-ld="edit" data-for="${id}">${ICON_EDIT}<span>Edit word</span></button><button type="button" class="btn-link ld-remove" data-ld="remove" data-for="${id}">Remove from list</button></div>`,

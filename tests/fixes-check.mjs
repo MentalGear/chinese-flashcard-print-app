@@ -291,7 +291,7 @@ for (let i = 0; i < 12; i++) {
     await page.keyboard.press("ArrowUp"); await page.waitForTimeout(420)
 }
 const end = await page.evaluate(() => document.querySelector(".study-end h3")?.textContent)
-check("study: Space reveals, ↑ answers, the session ends", revealed && total > 0 && /studied/.test(end || ""), `${total} cards, "${end}"`)
+check("study: Space reveals, ↑ answers, the session ends", revealed && total > 0 && /studied|done/.test(end || ""), `${total} cards, "${end}"`)
 // The first card was revealed before ↑ (knew it); the rest were answered
 // at once without revealing anything (easy).
 const tally = await page.textContent(".study-tally")
@@ -1288,11 +1288,11 @@ check("editing ring fades in; the HSK choice fits beside the search field", ring
     await fresh.goto(BASE); await fresh.waitForSelector(".collection-card")
     await fresh.waitForTimeout(6000) // the dictionary starts when the app is idle and is in by then
     const longest = await fresh.evaluate(() => Math.max(0, ...window.__long))
-    // nothing studied on a fresh start: no progress strip on the home page
-    const freshStrip = await fresh.evaluate(() => document.getElementById("home-progress")?.innerHTML.trim().length ?? -1)
+    // a fresh start (the example words, nothing studied): the Today card, at 0 of its goal, no vocabulary totals
+    const freshToday = await fresh.evaluate(() => { const t = document.querySelector("#home-progress .today"); return t && { ring: t.querySelector(".td-goal-ring")?.getAttribute("aria-label"), line: t.querySelector(".td-line")?.textContent, totals: /known|learning|struggling/i.test(t.textContent) } })
     await fresh.close()
     check("dictionary: loads in its worker; the page never stalls", longest < 300, JSON.stringify({ longestTaskMs: longest }))
-    check("home: no progress strip before anything is studied", freshStrip === 0, JSON.stringify({ freshStrip }))
+    check("home: on a fresh start the Today card says 0 of the goal and what is left, no vocabulary totals", !!freshToday && /^0 of \d+ cards? done today$/.test(freshToday.ring ?? "") && /more cards? to reach today's goal of \d+/.test(freshToday.line ?? "") && !freshToday.totals, JSON.stringify({ freshToday }))
 }
 
 // Recorded audio (audio.ts): a word with a recording plays it; a word left
@@ -1330,15 +1330,15 @@ check("editing ring fades in; the HSK choice fits beside the search field", ring
 // and is remembered.
 {
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(600)
-    const strip = await page.evaluate(() => document.querySelector("#home-progress .hp")?.getAttribute("aria-label") ?? null)
+    const strip = await page.evaluate(() => document.querySelector("#home-progress .today .td-line")?.textContent ?? null)
     const tiles = () => page.evaluate(() => ({ withProgress: document.querySelectorAll("#collections-grid .cp").length, pressed: document.getElementById("btn-tile-progress")?.getAttribute("aria-checked"), saved: localStorage.getItem("chinese-cards-tile-progress") }))
     const before = await tiles()
     await page.click("#btn-tile-progress"); await page.waitForTimeout(400)
     const on = await tiles()
     await page.click("#btn-tile-progress"); await page.waitForTimeout(400)
     const off = await tiles()
-    const stripAbove = await page.evaluate(() => document.querySelector("#home-progress .hp").getBoundingClientRect().bottom <= document.querySelector("#start-view .section-title").getBoundingClientRect().top)
-    await page.click("#home-progress .hp"); await page.waitForTimeout(700)
+    const stripAbove = await page.evaluate(() => document.querySelector("#home-progress .today").getBoundingClientRect().bottom <= document.querySelector("#start-view .section-title").getBoundingClientRect().top)
+    await page.click("#home-progress .td-progress"); await page.waitForTimeout(700)
     const opened = await page.evaluate(() => document.getElementById("progress-view")?.style.display !== "none")
     // Progress's main action is the bar's Study, with what the session holds
     const study = await page.evaluate(() => document.querySelector("#btn-quiz-all .study-badge")?.textContent ?? null)
@@ -1347,7 +1347,7 @@ check("editing ring fades in; the HSK choice fits beside the search field", ring
     const studying = await page.evaluate(() => !document.getElementById("study-page").hidden)
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     await page.evaluate(() => window.showStartView()); await page.waitForTimeout(500)
-    check("home: progress strip opens Progress; the switch adds progress to each collection", !!strip && /to study/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && (/^\d+$/.test(study ?? "") || /\b0 to study/.test(strip)) && noPgStudy && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, noPgStudy, studying }))
+    check("home: the Today card's Progress opens Progress; the switch adds progress to each collection", !!strip && /goal|rest day/.test(strip) && before.withProgress === 0 && on.withProgress > 0 && on.pressed === "true" && on.saved === "1" && off.withProgress === 0 && off.saved === "0" && opened && stripAbove && (/^\d+$/.test(study ?? "") || study === null) && noPgStudy && studying, JSON.stringify({ strip, stripAbove, before, on, off, opened, study, noPgStudy, studying }))
 }
 
 // Cards stay under the bars, whatever they animate: the grid is a stacking
@@ -1466,7 +1466,7 @@ check("editing ring fades in; the HSK choice fits beside the search field", ring
 {
     await page.evaluate(() => { window.openCollection("Long meanings"); window.setStudyMode("quiz"); window.openStudy(true) }); await page.waitForTimeout(1500)
     for (let i = 0; i < 40 && !(await page.$(".study-end")); i++) { await page.keyboard.press(String(1 + (i % 4))); await page.waitForTimeout(200); await page.keyboard.press("Enter"); await page.waitForTimeout(300) }
-    const end = await page.evaluate(() => ({ ended: !!document.querySelector(".study-end"), missed: /look at again/.test(document.querySelector(".study-end")?.textContent ?? ""), rows: document.querySelectorAll(".study-end .qe-words .qe-word").length, oldList: !!document.querySelector(".quiz-missed") }))
+    const end = await page.evaluate(() => ({ ended: !!document.querySelector(".study-end"), missed: /to see again/.test(document.querySelector(".study-end")?.textContent ?? ""), rows: document.querySelectorAll(".study-end .qe-words .qe-word").length, oldList: !!document.querySelector(".quiz-missed") }))
     await page.evaluate(() => window.closeStudy()); await page.waitForTimeout(500)
     check("quiz: the words to look at again are listed", end.ended && (!end.missed || end.rows > 0) && !end.oldList, JSON.stringify(end))
 }
@@ -1577,7 +1577,6 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     const { p, ctx } = await designPage()
     const home = await p.evaluate(() => ({
         badge: document.querySelector("#btn-quiz-all .study-badge")?.textContent,
-        strip: [...document.querySelectorAll("#home-progress .hp-stat")].find((x) => /to study/.test(x.textContent))?.querySelector("b")?.textContent,
         tiles: Object.fromEntries([...document.querySelectorAll(".collection-card[data-name]")].map((t) => [t.dataset.name, t.querySelector(".cp-due")?.textContent ?? ""])),
     }))
     await p.evaluate(() => window.openCollection("Basics")); await p.waitForTimeout(800)
@@ -1590,7 +1589,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     const sd = (t) => { const d = new Date(t - 4 * 3600e3); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
     const extra = sd(Date.now() + 0.2 * 864e5) === sd(Date.now()) ? 1 : 0
     const all = String(7 + extra), b = String(4 + extra)
-    check("one count to study: badge, home strip, Progress and tiles agree", home.badge === all && home.strip === all && progress === all && home.tiles.Basics === `${b} to study` && basics === b && home.tiles.Food === "2 to study", JSON.stringify({ home, basics, progress }))
+    check("one count to study: badge, Progress and tiles agree", home.badge === all && progress === all && home.tiles.Basics === `${b} to study` && basics === b && home.tiles.Food === "2 to study", JSON.stringify({ home, basics, progress }))
 }
 // 2. List rows align by construction: one hanzi column for every row, chosen
 //    by the table's width (a container), on a phone and at the quiz's end.
@@ -1687,7 +1686,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     // round can still be all right by chance: then another round, up to three.
     for (let round = 0; round < 3 && !sawNext; round++) {
         if (round) {
-            await p.locator("#quiz-foot > .btn", { hasText: "Another round" }).click().catch(() => {})
+            await p.locator("#quiz-foot > .btn", { hasText: "New round" }).click().catch(() => {})
             await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(400)
         }
         for (let i = 0; i < 30 && (await p.$("#study-stage .quiz")); i++) {
@@ -1702,7 +1701,7 @@ const designPage = async ({ width = 1280, height = 800, list = false, mobile = f
     await ctx.close()
     const equal = (l) => l.length === 2 && Math.abs(l[0][0] - l[1][0]) <= 1 && l.every((b) => b[1] === 52)
     check("thumb bar on a phone: main bar and Again / Knew it are equal 52px buttons", equal(bar) && equal(answers), JSON.stringify({ bar, answers }))
-    check("quiz: Next, then the end's buttons (Done, Another round, Practise the missed) in the sheet's footer; the stage never resizes", sawNext && heights.size === 1 && end.length >= 2 && end.every((b) => b.inView && b.h === 52 && Math.abs(b.w - end[0].w) <= 1), JSON.stringify({ sawNext, heights: [...heights], end }))
+    check("quiz: Next, then the end's buttons (Practise these, New round, Done) in the sheet's footer; the stage never resizes", sawNext && heights.size === 1 && end.length >= 2 && end.every((b) => b.inView && b.h === 52 && Math.abs(b.w - end[0].w) <= 1), JSON.stringify({ sawNext, heights: [...heights], end }))
 }
 // The card editor's pill stays in reach when the card's lower edge is off screen.
 {
@@ -2171,15 +2170,22 @@ for (const [width, height, mobile] of [[1024, 800, false], [390, 844, true]]) { 
     await ctx.close()
     check("touch: a held card's field is scrolled clear of the keyboard before focus (and the last card gets room, removed on close)", clear(mid) && clear(last) && last.room, JSON.stringify({ mid, last }))
 }
-// New collection, nothing by that name: it says so, and where Add New is.
-for (const [width, mobile, where] of [[1200, false, "at the top right"], [390, true, "in the bar at the bottom"]]) {
+// New collection, nothing by that name: a ghost tile of the one it would
+// make (dashed), its name on it, and Add New on it, which makes it.
+for (const [width, mobile] of [[1200, false], [390, true]]) {
     const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height: 800 }, hasTouch: mobile, isMobile: mobile })
     const p = await ctx.newPage()
     await p.goto(BASE); await p.waitForSelector(".collection-card")
     await p.evaluate(() => window.newCollection()); await p.waitForTimeout(700); await p.fill("#col-name-input", "Trip to Xi'an"); await p.waitForTimeout(300)
-    const text = await p.evaluate(() => document.querySelector("#new-rows .nc-none")?.innerText.replace(/\s+/g, " ").trim())
+    const ghost = await p.evaluate(() => {
+        const g = document.querySelector("#nc-mine-row .nc-ghost"), b = g?.querySelector(".nc-ghost-add")
+        const r = b?.getBoundingClientRect()
+        return g && { name: g.querySelector("b").textContent, dashed: getComputedStyle(g).borderTopStyle, add: b.textContent.trim(), h: r.height, sentence: /To make it/.test(document.getElementById("new-rows").innerText) }
+    })
+    await p.click("#nc-mine-row .nc-ghost-add"); await p.waitForTimeout(900)
+    const made = await p.evaluate(() => ({ has: Object.hasOwn(JSON.parse(localStorage.getItem("chinese-flashcards-state") || "{}").collections ?? {}, "Trip to Xi'an") || !!document.querySelector('#collections-grid [data-name="Trip to Xi\'an"]'), creating: document.getElementById("start-view").classList.contains("is-creating") }))
     await ctx.close()
-    check(`New collection, no match (${width}px): says where Add New is`, text === `No collection is called “Trip to Xi'an” yet To make it, press Add New ${where}.`, text)
+    check(`New collection, no match (${width}px): a dashed ghost tile with the name and Add New (44px) makes it`, ghost && ghost.name === "Trip to Xi'an" && ghost.dashed === "dashed" && /Add New/.test(ghost.add) && ghost.h >= 44 && !ghost.sentence && made.has && !made.creating, JSON.stringify({ ghost, made }))
 }
 // New collection: only the Example Collections (the HSK levels first) until
 // a name is typed, then My Collections slides in; the search's ✕ is there
@@ -2538,7 +2544,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
     await w.evaluate(() => window.openCollection("Greetings")); await w.waitForTimeout(600)
     await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(900)
-    const geo = () => w.evaluate(() => { const pane = document.getElementById("ld-pane"); const r = pane.getBoundingClientRect(); const l = document.querySelector(".ld-list"), lr = l.getBoundingClientRect(), rows = { right: lr.right - parseFloat(getComputedStyle(l).paddingRight) }; /* the scroller's content edge (its rows may scroll on under the card) */ const cur = document.querySelector(".ld-row[aria-current=true]"); return { hidden: pane.hidden, vis: getComputedStyle(pane).visibility, gap: Math.round(r.left - rows.right), rowsRight: Math.round(rows.right), marked: !!cur && getComputedStyle(cur).backgroundColor !== getComputedStyle(document.querySelectorAll(".ld-row")[1]).backgroundColor } })
+    const geo = () => w.evaluate(() => { const pane = document.getElementById("ld-pane"); const r = pane.getBoundingClientRect(); const l = document.getElementById("main-canvas"), lr = l.getBoundingClientRect(), rows = { right: lr.right - parseFloat(getComputedStyle(l).paddingRight) }; /* the page's content edge: the list's room (wider rows scroll the page sideways) */ const cur = document.querySelector(".ld-row[aria-current=true]"); return { hidden: pane.hidden, vis: getComputedStyle(pane).visibility, gap: Math.round(r.left - rows.right), rowsRight: Math.round(rows.right), marked: !!cur && getComputedStyle(cur).backgroundColor !== getComputedStyle(document.querySelectorAll(".ld-row")[1]).backgroundColor } })
     const open1 = await geo()
     await w.click("#ld-pane .ld-close"); await w.waitForTimeout(700)
     const shut = await geo()
@@ -2564,16 +2570,17 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await w.goto(BASE, { waitUntil: "domcontentloaded" }); await w.waitForSelector(".collection-card"); await w.waitForTimeout(800)
     await w.click('#side-nav [data-side-open="Greetings"]'); await w.waitForTimeout(900)
     await w.evaluate(() => window.setCollectionView("list")); await w.waitForTimeout(700)
-    const xs = await w.evaluate(() => { const l = document.querySelector(".ld-list"); return { sw: l.scrollWidth, cw: l.clientWidth, minRow: Math.round(document.querySelector(".ld-row").getBoundingClientRect().width) } })
+    // (the page scrolls sideways, not the list: the list's header sticks under the bar)
+    const xs = await w.evaluate(() => { const l = document.getElementById("main-canvas"); return { sw: l.scrollWidth, cw: l.clientWidth, minRow: Math.round(document.querySelector(".ld-row").getBoundingClientRect().width) } })
     const slider = await w.evaluate(() => !!document.querySelector("#view-menu #vm-rows"))
     await w.evaluate(() => { localStorage.setItem("cc-study-mode", "cards"); window.studyCollection() }); await w.waitForSelector("#study-top"); await w.waitForTimeout(600)
     for (let i = 0; i < 30; i++) { if (await w.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await w.keyboard.press(i === 1 ? "ArrowDown" : "ArrowUp"); await w.waitForTimeout(450) }
-    const end = await w.evaluate(() => ({ acts: [...document.querySelectorAll(".study-end-actions button")].map((b) => b.textContent.trim()), tally: document.querySelector(".study-tally")?.textContent }))
-    await w.locator(".study-end-actions .btn-cta").click(); await w.waitForTimeout(900)
+    const end = await w.evaluate(() => ({ acts: [...document.querySelectorAll(".study-end-actions button")].map((b) => b.textContent.trim()), more: [...document.querySelectorAll(".study-end .end-more button")].map((b) => b.textContent.trim()), tally: document.querySelector(".study-tally")?.textContent }))
+    await w.locator(".study-end .end-more button").first().click(); await w.waitForTimeout(900)
     const replay = await w.evaluate(() => document.getElementById("study-count")?.textContent)
     await ctx.close()
-    check("list: scrolls sideways beside the open card; the View menu has the row size", xs.sw > xs.cw && xs.minRow >= 550 && slider, JSON.stringify({ xs, slider }))
-    check("study end: practise the missed, quiz these, Custom Study; each word counted once", end.acts.join("|") === "Practise the 1 you missed|Quiz these words|Custom Study" && /7 easy/.test(end.tally) && /1 again/.test(end.tally) && replay === "1 / 1", JSON.stringify({ end, replay }))
+    check("list: the page scrolls sideways beside the open card (the list keeps its width); the View menu has the row size", xs.sw > xs.cw && xs.minRow >= 550 && slider, JSON.stringify({ xs, slider }))
+    check("study end: Done for today (Keep going while more is due); practise the missed, quiz these, Custom Study under them; each word counted once", end.acts.at(-1) === "Done for today" && end.acts.slice(0, -1).every((a) => /^Keep going: \d+ more due$/.test(a)) && end.more.join("|") === "Practise the 1 you missed|Quiz these words|Custom Study" && /7 easy/.test(end.tally) && /1 again/.test(end.tally) && replay === "1 / 1", JSON.stringify({ end, replay }))
 }
 
 // Settings: the accent colour and the Highlight slider (Solid at its end),
@@ -2604,7 +2611,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     await ctx.close()
     check("All my cards sorts by its headers", before !== after && after.length === before.length, JSON.stringify({ before, after }))
     check("View menu: Cards / List once each, the hanzi style as two buttons, row size", !/Cards Cards|List List/.test(menu.text) && menu.seg === 2 && menu.rows, JSON.stringify(menu))
-    check("settings: accent colours and Highlight, live on the whole page while tried, kept with Done (Solid: light text on the accent)", sw === 9 && pageBefore === "#6e4a6a" && saved.action === "#6e4a6a" && saved.hl === "solid" && saved.side === "rgb(255, 255, 255)", JSON.stringify({ sw, pageBefore, saved }))
+    check("settings: accent colours and Highlight, live on the whole page while tried, kept with Done (Solid: light text on the accent)", sw === 8 && pageBefore === "#6e4a6a" && saved.action === "#6e4a6a" && saved.hl === "solid" && saved.side === "rgb(255, 255, 255)", JSON.stringify({ sw, pageBefore, saved }))
 }
 
 // The sidebar's Study carries the day's goal; the collections list sorts by
@@ -2684,7 +2691,7 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     // the Study plan: settings, saying it took
     await p.evaluate(() => window.showProgressView()); await p.waitForTimeout(800)
     await p.evaluate(() => window.setPractiseDirs("all")); await p.waitForTimeout(300)
-    const plan = await p.evaluate(() => ({ head: document.querySelector(".pg-plan h2")?.textContent, saved: document.querySelector(".pg-saved")?.textContent ?? "", radio: getComputedStyle(document.querySelector('.pg-opt[aria-checked="true"]'), "::before").borderTopWidth }))
+    const plan = await p.evaluate(() => ({ head: document.querySelector(".pg-plan h2")?.textContent, saved: !!document.querySelector(".pg-saved"), q: document.getElementById("pg-practise")?.textContent, radio: getComputedStyle(document.querySelector('.pg-opt[aria-checked="true"]'), "::before").borderTopWidth }))
     await p.evaluate(() => window.setPractiseDirs("read")); await p.waitForTimeout(200)
     // scroll hints on the views' scrollers; the logo's hover shape
     const hints = await p.evaluate(() => ["#main-canvas", ".side-scroll"].map((s) => { const e = document.querySelector(s); const b = getComputedStyle(e, "::before"), a = getComputedStyle(e, "::after"); return b.position === "sticky" && a.position === "sticky" && b.pointerEvents === "none" }))
@@ -2694,11 +2701,220 @@ for (const [width, height, mobile] of [[1280, 800, false], [900, 800, false], [3
     check("search: on, it says so (strip with Done, a ring on the field) and shows the list's words before anything is typed; Done leaves", srch.strip && srch.own === 6 && srch.ring && left, JSON.stringify({ srch, left }))
     check("Cards view: its own size apart from the rows'; Edit ticks cards (no editors) with the same bar as Edit list", scales.card === "0.8" && scales.list === "1" && edit.cards === 6 && edit.ticked === 1 && edit.editors === 0, JSON.stringify({ scales, edit }))
     check("New collection from a collection: one transition, into the mode; the example's panel points at its tile; Create names it without a count and fits its words", nc.n === 1 && nc.creating && Math.abs(notch.x - notch.want) < 3 && notch.before !== "none" && /^Create “.+”$/.test(notch.label) && notch.wide, JSON.stringify({ nc, notch }))
-    check("Archive: the tile is quiet and dated, with what a tap does (no grey banner)", !arch.banner && /Archived/.test(arch.meta) && /Restore or delete/.test(arch.meta) && /^\d+ cards?$/.test(arch.count ?? ""), JSON.stringify(arch))
+    check("Archive: the tile is quiet and dated (no grey banner; a tap opens it to read)", !arch.banner && /Archived/.test(arch.meta) && !/Restore or delete/.test(arch.meta) && /^\d+ cards?$/.test(arch.count ?? ""), JSON.stringify(arch))
     check("Settings: the page's ground, Done at its foot, the preview boxed, no collection-motion option", set.ground && set.footInside && set.footBelow && set.stageRadius && !set.motion, JSON.stringify(set))
     check("Sync: the first device and the joining one are two labelled choices; joining asks first, saying what happens to this device's cards", sync.roles === "This is my first device|Another device already syncs" && sync.steps === 2 && ask.open && /combined|receives/.test(ask.text) && !ask.syncing, JSON.stringify({ sync, ask }))
-    check("Progress: the Study plan is set apart as settings, says it saved, and its choices are radios", plan.head === "Study plan" && /Saved/.test(plan.saved) && plan.radio === "5px", JSON.stringify(plan))
+    check("Progress: the Study plan is set apart as settings by its look and words alone (no passing note), its choices radios", plan.head === "Study plan" && !plan.saved && plan.radio === "5px" && plan.q === "What do you want to practise?", JSON.stringify(plan))
     check("scroll hints on the page and the sidebar; the logo's hover is the Collections heading's shape", hints.every(Boolean) && logo, JSON.stringify({ hints, logo }))
+}
+
+// ── This round: archive read-only, sticky headers, reset appearance, text
+// tokens, the example panel's motion, the speakable hanzi, the quiz's
+// Options count, the home Today card, the end screens ─────────────────────
+const freshPage = async ({ width = 1440, height = 900, mobile = false, reduce = false, init } = {}) => {
+    const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, isMobile: mobile, hasTouch: mobile, reducedMotion: reduce ? "reduce" : "no-preference" })
+    if (init) await ctx.addInitScript(init)
+    const p = await ctx.newPage()
+    p.on("pageerror", (e) => errors.push("round: " + String(e)))
+    await p.goto(BASE); await p.waitForSelector(".collection-card, .ld-row.coll-row"); await p.waitForTimeout(900)
+    return { p, ctx }
+}
+// An archived collection opens in its page, read only: a banner (date,
+// Restore), no editing anywhere, Study and Print still there; Restore
+// brings editing back where it is; Delete is in its ⋯ (phone: the More menu).
+for (const [width, mobile] of [[1440, false], [390, true]]) {
+    const { p, ctx } = await freshPage({ width, height: width > 600 ? 900 : 844, mobile })
+    await p.evaluate(() => window.archiveCollection("Greetings")); await p.waitForTimeout(900)
+    await p.evaluate(() => window.showArchiveView()); await p.waitForTimeout(900)
+    await p.click('#archived-collections-grid [data-name="Greetings"]'); await p.waitForTimeout(1000)
+    const ro = await p.evaluate(() => {
+        const shown = (sel) => [...document.querySelectorAll(sel)].some((e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden")
+        return {
+            view: window.app?.currentView ?? document.getElementById("collection-view").style.display,
+            banner: document.getElementById("archived-banner")?.hidden === false ? document.getElementById("archived-banner").textContent.replace(/\s+/g, " ").trim() : null,
+            restore: shown("#archived-banner .ab-restore"),
+            edit: shown(".ch-edit") || shown(".card-edit-btn") || shown(".dashed-add-card") || shown(".list-add") || shown("#btn-add-cards") || shown("#bar-search"),
+            study: shown("#btn-study"),
+            print: !!document.getElementById("btn-print-main") || !!document.querySelector('#coll-menu [data-coll-menu="print"]') || !!document.querySelector("#bar-more-menu #btn-print-main"),
+            del: !!document.querySelector('#coll-menu [data-coll-menu="delete"]') || !!document.getElementById("btn-delete-archived-open"),
+        }
+    })
+    await p.evaluate(() => window.editCurrentCollection()); await p.waitForTimeout(400)
+    const stillRead = await p.evaluate(() => !document.body.classList.contains("page-editing"))
+    await p.click("#archived-banner .ab-restore"); await p.waitForTimeout(1300)
+    const back = await p.evaluate(() => ({ banner: document.getElementById("archived-banner").hidden, edit: !!document.querySelector(".ch-edit") || !!document.querySelector(".card-edit-btn"), hash: location.hash }))
+    await ctx.close()
+    check(`archive (${width}px): an archived collection opens read only (banner with its date and Restore; no Edit, search, add or card edit; Study, Print and Delete there); Restore makes it editable in place`, ro.banner && /^Archived on /.test(ro.banner) && ro.restore && !ro.edit && ro.study && ro.print && ro.del && stillRead && back.banner && back.edit && /Greetings/.test(decodeURIComponent(back.hash)), JSON.stringify({ ro, stillRead, back }))
+}
+// Every list's header sticks under the top bar on the page's ground.
+{
+    const { p, ctx } = await freshPage({ width: 1440, height: 520 })
+    const stuck = (label) => p.evaluate((label) => {
+        const c = document.getElementById("main-canvas"), h = [...document.querySelectorAll(".ld-head")].find((e) => e.offsetParent && !e.closest(".el-cards"))
+        if (!h) return { label, none: true }
+        c.scrollTop = 0; const can = c.scrollHeight - c.clientHeight
+        c.scrollTop = can
+        const r = h.getBoundingClientRect(), top = c.getBoundingClientRect().top, hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2)
+        // stuck when its list starts above the bar's edge (else it is simply where it is)
+        const listAbove = h.parentElement.getBoundingClientRect().top < top - 1
+        return { label, can, listAbove, top: Math.round(r.top - top), onTop: h.contains(hit), bg: getComputedStyle(h).backgroundColor }
+    }, label)
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(800)
+    await p.evaluate(() => window.setCollectionView("list")); await p.waitForTimeout(800)
+    const words = await stuck("words")
+    await p.evaluate(() => window.editCurrentCollection()); await p.waitForTimeout(900)
+    const edit = await stuck("edit")
+    await p.evaluate(() => window.finishCollectionEditing(false)); await p.waitForTimeout(600)
+    await p.evaluate(() => window.showAllCards()); await p.waitForTimeout(900)
+    const all = await stuck("all")
+    await p.evaluate(() => window.showStartView()); await p.waitForTimeout(800)
+    const colls = await stuck("collections")
+    await ctx.close()
+    const ok = (x) => x.none || (x.listAbove ? x.top === 0 && x.onTop && !/rgba\(0, 0, 0, 0\)|transparent/.test(x.bg) : x.onTop)
+    check("sticky list headers: a collection's words, Edit list, All my cards and the collections keep their header under the bar, opaque", [words, edit, all].every((x) => !x.none && x.listAbove && ok(x)) && ok(colls), JSON.stringify({ words, edit, all, colls }))
+}
+// Reset appearance: every look preference back to its default at once, no
+// confirmation, with Undo that puts them back.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => { localStorage.setItem("chinese-flashcards-theme", "slate"); localStorage.setItem("chinese-flashcards-texture", "strong"); localStorage.setItem("cc-accent", "#3d5a80"); localStorage.setItem("chinese-flashcards-font", "book"); localStorage.setItem("chinese-flashcards-list-scale", "130"); localStorage.setItem("chinese-cards-pinyin", "words") })
+    await p.reload(); await p.waitForSelector(".collection-card"); await p.waitForTimeout(700)
+    const keys = ["chinese-flashcards-theme", "chinese-flashcards-texture", "cc-accent", "chinese-flashcards-font", "chinese-flashcards-list-scale", "chinese-cards-pinyin"]
+    const read = () => p.evaluate((keys) => ({ stored: keys.map((k) => localStorage.getItem(k)), theme: document.documentElement.dataset.theme, scale: getComputedStyle(document.documentElement).getPropertyValue("--list-scale").trim() }), keys)
+    const before = await read()
+    await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(700)
+    const btn = await p.evaluate(() => { const b = document.getElementById("btn-reset-appearance"); const sec = document.getElementById("settings-appearance"); return b && { text: b.textContent.trim(), last: sec.querySelector(".ap-controls").lastElementChild.contains(b), h: Math.round(b.getBoundingClientRect().height) } })
+    await p.click("#btn-reset-appearance"); await p.waitForTimeout(700)
+    const reset = await read()
+    const toast = await p.evaluate(() => ({ on: !!document.querySelector("#toast.is-on"), text: document.getElementById("toast")?.textContent ?? "", confirm: !!document.querySelector(".overlay.open:not(#settings-modal)") }))
+    await p.click("#toast [data-toast-undo]"); await p.waitForTimeout(700)
+    const undone = await read()
+    await ctx.close()
+    check("Settings → Appearance: Reset appearance to defaults (last, 44px) clears every look preference at once, no confirmation, with an Undo toast that restores them", btn && btn.text === "Reset appearance to defaults" && btn.last && btn.h >= 44 && before.stored.every((v) => v !== null) && reset.stored.every((v) => v === null || v === "syllables") && reset.scale === "1" && toast.on && /Undo/.test(toast.text) && !toast.confirm && JSON.stringify(undone.stored) === JSON.stringify(before.stored) && undone.theme === before.theme, JSON.stringify({ btn, before, reset, toast, undone }))
+}
+// Text sizes come from the named scale: Sync's intro is a lead.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => window.toggleSettingsModal()); await p.waitForTimeout(600)
+    await p.click("#settings-tab-sync"); await p.waitForTimeout(500)
+    const lead = await p.evaluate(() => { const e = document.querySelector("#sync-panel .sync-lead"); const probe = document.createElement("span"); probe.style.fontSize = "var(--text-lead)"; document.body.append(probe); const want = getComputedStyle(probe).fontSize; probe.remove(); return { size: e && getComputedStyle(e).fontSize, want } })
+    await ctx.close()
+    check("text sizes: Sync's intro uses --text-lead (larger than body text)", lead.size === lead.want && parseFloat(lead.size) > 17, JSON.stringify(lead))
+}
+// The example panel grows open and folds shut with its notch (slowed ten
+// times to watch it), moving nothing once shut; reduced motion: at once.
+{
+    const { p, ctx } = await freshPage({ width: 1440 })
+    await p.evaluate(() => window.newCollection()); await p.waitForTimeout(900)
+    const cdp = await ctx.newCDPSession(p)
+    await cdp.send("Animation.enable"); await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 })
+    const probe = () => p.evaluate(() => { const pn = document.getElementById("nc-panel"); return { h: pn.getBoundingClientRect().height, open: pn.classList.contains("is-open"), hidden: pn.hidden, notch: getComputedStyle(pn, "::before").scale, note: Math.round(document.getElementById("nc-note").getBoundingClientRect().top) } })
+    const before = await probe()
+    await p.locator('[data-nc="preset"]').nth(1).click(); await p.waitForTimeout(600)
+    const opening = await probe()
+    await p.waitForTimeout(3200)
+    const open = await probe()
+    await p.locator('[data-nc="preset"][aria-pressed="true"]').click(); await p.waitForTimeout(600)
+    const closing = await probe()
+    await p.waitForTimeout(3400)
+    const shut = await probe()
+    await ctx.close()
+    const mid = (x, full) => x.h > 4 && x.h < full - 4 && parseFloat(x.notch) > 0.02 && parseFloat(x.notch) < 0.98
+    const { p: rp, ctx: rctx } = await freshPage({ width: 1440, reduce: true })
+    await rp.evaluate(() => window.newCollection()); await rp.waitForTimeout(900)
+    await rp.locator('[data-nc="preset"]').nth(1).click(); await rp.waitForTimeout(80)
+    const instant = await rp.evaluate(() => { const pn = document.getElementById("nc-panel"); return { h: pn.getBoundingClientRect().height, anims: pn.getAnimations({ subtree: true }).length } })
+    await rctx.close()
+    check("New collection: the example's panel and its notch grow open and fold shut together (transitions, both ways); once shut nothing has moved; reduced motion opens it at once", before.hidden && opening.open && mid(opening, open.h) && open.h > 60 && !closing.open && !closing.hidden && mid(closing, open.h) && shut.hidden && shut.note === before.note && instant.h > 60 && instant.anims === 0, JSON.stringify({ before, opening, open, closing, shut, instant }))
+}
+// The hanzi that says its word hugs its characters: on the quiz's card it
+// is far narrower than the card, centred, and at least 44px to tap.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => { speechSynthesis.getVoices = () => [{ name: "Tingting", lang: "zh-CN", localService: true, voiceURI: "tingting", default: false }]; localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["tones"])) } })
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(500)
+    const say = await p.evaluate(() => { const s = document.querySelector("#study-stage .quiz-hanzi[data-say]"); if (!s) return null; const card = s.closest(".quiz-card"), a = s.getBoundingClientRect(), b = card.getBoundingClientRect(), t = getComputedStyle(s, "::before"); return { w: Math.round(a.width), card: Math.round(b.width), off: Math.round((a.left + a.right) / 2 - (b.left + b.right) / 2), tintW: Math.round(a.width + 2 * -parseFloat(t.left)), tintH: Math.round(a.height + 2 * -parseFloat(t.top)) } })
+    await ctx.close()
+    check("a word you can hear: the quiz's hanzi target hugs its characters (much narrower than the card, centred, at least 44px)", !!say && say.w < say.card * 0.6 && Math.abs(say.off) <= 2 && say.tintW >= 44 && say.tintH >= 44, JSON.stringify(say))
+}
+// The quiz's Options count is the question types switched on.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => { localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["meaning", "tones", "hanzi", "listen"])) } })
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForTimeout(1500)
+    const badge = () => p.evaluate(() => { const b = document.getElementById("study-options-btn"), x = b.querySelector(".opt-badge"); return { n: x && getComputedStyle(x).visibility !== "hidden" ? x.textContent : "", label: b.getAttribute("aria-label") } })
+    const four = await badge()
+    await p.evaluate(() => { localStorage.setItem("chinese-cards-study-sounds", "off"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["meaning", "tones"])) })
+    await p.click("#study-options-btn"); await p.waitForTimeout(300); await p.click("#study-options-btn").catch(() => {}); await p.waitForTimeout(300)
+    const two = await badge()
+    await p.evaluate(() => window.setStudyMode("cards")); await p.waitForTimeout(900)
+    const cards = await badge()
+    await ctx.close()
+    check("quiz: the Options badge counts the question types on (4 of 4 → 4; the sound switches don't count), its label says so; Flashcards has no count", four.n === "4" && four.label === "Options, 4 question types on" && two.n === "2" && two.label === "Options, 2 question types on" && cards.n === "" && cards.label === "Options", JSON.stringify({ four, two, cards }))
+}
+// Home: the Today card (the approved design) at three widths: the goal ring,
+// what is left and Study now; the days at the goal and this week from
+// Monday, days to come dashed; the week fits a phone; 56px to the heading.
+for (const [width, height, mobile] of [[1440, 900, false], [768, 1000, false], [390, 844, true]]) {
+    const { p, ctx } = await freshPage({ width, height, mobile })
+    const t = await p.evaluate(() => {
+        const c = document.querySelector("#home-progress .today"); if (!c) return null
+        const week = c.querySelector(".td-week"), days = [...week.children], cr = c.getBoundingClientRect()
+        const head = document.querySelector("#start-view .section-title").getBoundingClientRect()
+        return {
+            ring: !!c.querySelector(".td-goal-ring"), today: c.querySelector(".td-goal > span")?.textContent, line: c.querySelector(".td-line")?.textContent, study: c.querySelector(".td-study")?.textContent.trim(),
+            streak: c.querySelector(".td-streak")?.innerText.replace(/\s+/g, " ").trim(), days: days.map((d) => d.querySelector(".td-name").textContent.trim()).join(","), ghosts: days.filter((d) => d.classList.contains("is-future")).every((d) => getComputedStyle(d.querySelector(".td-ghost")).borderTopStyle === "dashed"),
+            fits: week.scrollWidth <= week.clientWidth + 1 && days.every((d) => d.getBoundingClientRect().right <= cr.right && d.getBoundingClientRect().left >= cr.left), gap: Math.round(head.top - cr.bottom), totals: /known|learning|vocabulary/i.test(c.textContent),
+        }
+    })
+    await ctx.close()
+    const order = t && t.days.split(",")
+    check(`home (${width}px): the Today card: goal ring, what is left, Study now; days in a row and this week from Monday, days to come dashed, fitting without scrolling${width === 1440 ? "; 56px to Collections" : ""}`, !!t && t.ring && t.today === "Today" && /today's goal of \d+/.test(t.line) && t.study === "Study now" && /^\d+ Days? in a row$/.test(t.streak) && order.length === 7 && (order[0] === "Mon" || order[0] === "Today") && order.includes("Today") && t.ghosts && t.fits && !t.totals && (width !== 1440 || t.gap === 56), JSON.stringify(t))
+}
+// End screens: Flashcards at the day's goal (ring closed with a check, the
+// heading, this week, what moved up), the buttons in the page when wide and
+// in the foot on a phone; a quiz round (score ring, missed words as small
+// cards) and the next round compared with it; the Today card then done.
+for (const [width, mobile] of [[1440, false], [390, true]]) {
+    const { p, ctx } = await freshPage({ width, height: mobile ? 844 : 900, mobile, init: () => { localStorage.setItem("cc-daily-goal", "10"); localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["meaning"])) } })
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
+    for (let i = 0; i < 30; i++) { if (await p.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await p.keyboard.press("ArrowUp"); await p.waitForTimeout(450) }
+    await p.waitForTimeout(400)
+    const where = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((b) => b.offsetParent && getComputedStyle(b).visibility !== "hidden").map((b) => b.textContent.trim()), sel)
+    const fc = await p.evaluate(() => ({ ring: document.querySelector(".study-end .end-ring")?.getAttribute("aria-label"), check: !!document.querySelector(".study-end .end-check"), anim: getComputedStyle(document.querySelector(".study-end .end-ring")).animationName, h: document.querySelector(".study-end h3")?.textContent, week: document.querySelectorAll(".study-end .end-week .end-day").length, chips: [...document.querySelectorAll(".study-end .end-chip")].map((c) => c.textContent) }))
+    const fcPage = await where(".study-end .study-end-actions .btn"), fcFoot = await where("#quiz-foot .btn")
+    await p.evaluate(() => window.closeStudy()); await p.waitForTimeout(700)
+    await p.evaluate(() => window.showStartView()); await p.waitForTimeout(800)
+    const home = await p.evaluate(() => ({ line: document.querySelector(".today .td-line")?.textContent, done: !!document.querySelector(".today .td-day.is-today .td-done .td-badge"), streak: document.querySelector(".today .td-streak b")?.textContent }))
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(800)
+    const quizRound = async () => {
+        await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(400)
+        for (let i = 0; i < 40 && !(await p.$(".study-end")); i++) { await p.keyboard.press(String(1 + (i % 4))); await p.waitForTimeout(250); await p.keyboard.press("Enter"); await p.waitForTimeout(350) }
+        await p.waitForTimeout(300)
+        return p.evaluate(() => ({ ring: document.querySelector(".study-end .end-ring")?.getAttribute("aria-label"), h: document.querySelector(".study-end h3")?.textContent, sub: document.querySelector(".study-end .end-sub")?.textContent ?? "", missed: document.querySelectorAll(".study-end .qe-word").length, says: document.querySelector(".end-again h4")?.textContent ?? "" }))
+    }
+    const q1 = await quizRound()
+    const qPage = await where(".study-end .study-end-actions .btn"), qFoot = await where("#quiz-foot .btn")
+    await p.evaluate(() => document.querySelector('[data-quiz="again"]').click()); await p.waitForTimeout(300)
+    for (let i = 0; i < 40 && !(await p.$(".study-end")); i++) { await p.keyboard.press(String(1 + ((i + 1) % 4))); await p.waitForTimeout(250); await p.keyboard.press("Enter"); await p.waitForTimeout(350) }
+    await p.waitForTimeout(300)
+    const q2 = await p.evaluate(() => ({ h: document.querySelector(".study-end h3")?.textContent, sub: document.querySelector(".study-end .end-sub")?.textContent ?? "" }))
+    await ctx.close()
+    const wide = width > 600
+    const buttonsRight = (pg, ft) => (wide ? pg.length > 0 && ft.length === 0 : pg.length === 0 && ft.length > 0)
+    check(`end screens (${width}px): Flashcards at the goal (closing ring with a check, "Today's N done", this week, what moved up); buttons ${wide ? "in the page" : "in the foot"}; the Today card then shows the goal reached`, /today's goal reached/.test(fc.ring ?? "") && fc.check && fc.anim === "end-pop" && /^Today's \d+ done$/.test(fc.h ?? "") && fc.week === 7 && fc.chips.some((c) => /moved up/.test(c)) && (wide ? fcPage : fcFoot).at(-1) === "Done for today" && buttonsRight(fcPage, fcFoot) && /reached/.test(home.line ?? "") && home.done && Number(home.streak) >= 1, JSON.stringify({ fc, fcPage, fcFoot, home }))
+    check(`end screens (${width}px): a quiz round (score ring, missed words as small cards, Practise these / New round / Done ${wide ? "in the page" : "in the foot"}); the next round compares with it`, /^\d+ of \d+ right$/.test(q1.ring ?? "") && (q1.missed === 0 || /to see again/.test(q1.says)) && buttonsRight(qPage, qFoot) && [...(wide ? qPage : qFoot)].includes("New round") && [...(wide ? qPage : qFoot)].at(-1) === "Done" && /last time/i.test(q2.sub + q2.h) && !/last time/i.test(q1.sub), JSON.stringify({ q1, qPage, qFoot, q2 }))
+}
+// Reduced motion: the end's ring is drawn closed, not animated.
+{
+    const { p, ctx } = await freshPage({ width: 1440, reduce: true, init: () => localStorage.setItem("cc-daily-goal", "10") })
+    await p.evaluate(() => window.openCollection("Greetings")); await p.waitForTimeout(800)
+    await p.evaluate(() => { window.setStudyMode("cards"); window.studyCollection() }); await p.waitForSelector("#study-top"); await p.waitForTimeout(600)
+    for (let i = 0; i < 30; i++) { if (await p.evaluate(() => document.getElementById("study-page").classList.contains("is-finished"))) break; await p.keyboard.press("ArrowUp"); await p.waitForTimeout(300) }
+    const still = await p.evaluate(() => { const r = document.querySelector(".study-end .end-ring"), a = document.querySelector(".study-end .end-arc"); return r && { ring: getComputedStyle(r).animationName, arc: a ? getComputedStyle(a).animationName : "none", dash: a ? getComputedStyle(a).strokeDasharray : "" } })
+    await ctx.close()
+    check("end screens: with reduced motion the ring shows closed at once", !!still && still.ring === "none" && still.arc === "none", JSON.stringify(still))
 }
 
 const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e))

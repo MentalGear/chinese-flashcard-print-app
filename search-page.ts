@@ -10,7 +10,7 @@
 // is Done.
 import { openCard } from "./list-detail.ts"
 import { dictionaryEntryFor, dictionaryReady, ensureEntriesFor, entriesFor, loadDictionary, searchDictionary, type Entry } from "./dictionary.ts"
-import { app, getMyCards, listShown } from "./state.ts"
+import { app, getMyCards, listShown, readOnly } from "./state.ts"
 import { checkBox, esc, quoted } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { cardCountText, cardHtml, cardListHtml, renderMyCards, type SearchResult, wordCells } from "./render.ts"
@@ -18,7 +18,7 @@ import { runTransition } from "./transitions.ts"
 import { renderBars } from "./bars.ts"
 import { inUse } from "./pending-delete.ts"
 import { keepOwn, restoreOwn, wordKey } from "./memory.ts"
-import { newCardMeanings } from "./meanings.ts"
+import { newCardMeanings, shownList } from "./meanings.ts"
 import { popDialogEntry, pushDialogEntry } from "./dialogs.ts"
 
 export const SEARCH_DELAY_MS = 250
@@ -213,7 +213,7 @@ function removeWord(key: string) {
 export const addedCount = () => getMyCards().filter((c: any) => app.searchAdded.has(c.id)).length
 
 ;(window as any).startSearch = () => {
-    if (!app.currentCollection || app.searching) return
+    if (!app.currentCollection || app.searching || readOnly()) return
     loadDictionary().catch(() => {})
     // to tell the collection's own words among the results (inCollection)
     ensureEntriesFor(getMyCards()).catch((err) => console.warn("Dictionary lookup failed:", err))
@@ -397,7 +397,7 @@ function rowName(card: any, own: boolean): string {
 }
 function srRow(card: any, key: string, own: boolean, entry?: Entry): string {
     const on = previewKey === key
-    const meanings = entry ? entry.definitions.slice(0, 4).join("; ") : cardFace(card).face.join("; ") || (card.customEnglish ?? "")
+    const meanings = entry ? shownList(entry.definitions).slice(0, 4).join("; ") : cardFace(card).face.join("; ") || (card.customEnglish ?? "")
     const status = own
         ? `<span class="sr-onlist"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>On list</span>`
         : `<button type="button" class="sr-add" data-sr="add" data-key="${esc(key)}" aria-label="Add ${esc(card.simp)} to ${esc(app.currentCollection ?? "")}">+ Add</button>`

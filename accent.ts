@@ -1,7 +1,7 @@
 // ── Accent colour and highlight intensity (Settings → Appearance) ──────────
 // From the highlight A/B ("S", the decided setting): an accent colour for the
 // whole app (main buttons, the logo, focus rings, progress) chosen from eight
-// presets or the theme's own, and one slider for how strongly the selection
+// presets (Ochre by default), and one slider for how strongly the selection
 // shows: a light wash of the accent from 12% up to where dark text still has
 // 4.5:1 contrast (at most 60%), then Solid as the last stop, with the text
 // that reads best on it. Both are set as custom properties on an element
@@ -21,11 +21,16 @@ export const HIGHLIGHT_STEPS = 10 // 0–8 washes, 9 solid
 export const HIGHLIGHT_DEFAULT = 2 // the light wash (about 22%), the A/B's default
 const ACCENT_KEY = "cc-accent"
 const HIGHLIGHT_KEY = "cc-highlight"
+/** Where the accent and highlight are kept (Reset appearance clears them). */
+export const ACCENT_KEYS = [ACCENT_KEY, HIGHLIGHT_KEY] as const
 
-/** The accent chosen: a preset's hex, or null for the theme's own. */
-export function accentPref(): string | null {
+/** Ochre: the accent until another is chosen. (There is no "the theme's
+ *  own" any more: every theme takes the accent, lightened on dark ones.) */
+export const DEFAULT_ACCENT = "#8a6a1f"
+/** The accent chosen: a preset's hex, Ochre if none. */
+export function accentPref(): string {
     const v = localStorage.getItem(ACCENT_KEY)
-    return v && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null
+    return v && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : DEFAULT_ACCENT
 }
 export function highlightPref(): number {
     const n = Number(localStorage.getItem(HIGHLIGHT_KEY))
@@ -33,7 +38,7 @@ export function highlightPref(): number {
 }
 export function saveAccent(hex: string | null, highlight: number) {
     try {
-        if (hex) localStorage.setItem(ACCENT_KEY, hex)
+        if (hex && hex !== DEFAULT_ACCENT) localStorage.setItem(ACCENT_KEY, hex)
         else localStorage.removeItem(ACCENT_KEY)
         localStorage.setItem(HIGHLIGHT_KEY, String(highlight))
     } catch (err) {

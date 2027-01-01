@@ -6,7 +6,7 @@
 // floating over the words (list-detail.ts). The sidebar replaces the way
 // back and the bottom bar there: Progress, All my cards (Home), Archive and
 // Settings live at its foot. Drawn from app state alone, like the bars, whenever they are.
-import { app } from "./state.ts"
+import { app, readOnly } from "./state.ts"
 import { esc } from "./ui.ts"
 import { allCards, goalToday, oneCardPerWord, studyOutlook } from "./review.ts"
 const allWords = () => oneCardPerWord(allCards()).length
@@ -40,8 +40,7 @@ function studyButton(toStudy: number, goal: ReturnType<typeof goalToday>): strin
     const share = goal.rest ? 1 : Math.min(1, goal.counted / Math.max(1, goal.target))
     const line = goal.rest ? "Nothing due today" : goal.done ? "Today's goal done ✓" : `${goal.counted} of ${goal.target} today`
     return `<button type="button" class="side-study" onclick="window.studyEverything()" title="Study the words due across every collection" aria-describedby="side-goal">
-        ${ICON_STUDY_S}<span class="side-study-text"><span>Study</span><small id="side-goal">${line}</small></span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}
-        <span class="side-study-bar" aria-hidden="true" style="--goal:${(share * 100).toFixed(1)}%"></span>
+        ${ICON_STUDY_S}<span class="side-study-text"><span>Study</span><small id="side-goal">${line}</small><span class="side-study-bar" aria-hidden="true" style="--goal:${(share * 100).toFixed(1)}%"></span></span>${toStudy ? `<span class="side-badge" aria-label="${toStudy} to study">${toStudy}</span>` : ""}
     </button>`
 }
 export function renderSidebar() {
@@ -69,7 +68,7 @@ export function renderSidebar() {
         <div class="side-foot">
             ${item({ label: "Progress", icon: ICON_PROGRESS, on: v === "progress", onclick: "window.showProgressView()" })}
             ${item({ label: "All my cards", icon: ICON_HOME, on: v === "allcards", onclick: "window.showAllCards()", count: String(allWords()) })}
-            ${item({ label: "Archive", icon: ICON_ARCHIVE, on: v === "archive", onclick: "window.showArchiveView()" })}
+            ${item({ label: "Archive", icon: ICON_ARCHIVE, on: v === "archive" || readOnly(), onclick: "window.showArchiveView()" })}
             ${item({ label: "Settings", icon: ICON_GEAR, on: settings, onclick: "window.toggleSettingsModal()" })}
         </div>`
     if (html !== drawn) {

@@ -9,10 +9,10 @@ import { clearSelection, editCardHtml, editHeadHtml, editListShown, editRowHtml,
 import { ICON_STUDY, quizAllBadge, studyBadge, whenText } from "./study.ts"
 import { oneCardPerWord, dueAt, isKnown, isStruggling, KNOWN_STABILITY_DAYS, lapsesOf, memoryStrength, recallNow, stabilityOf } from "./review.ts"
 import { hskLabel, officialHsk } from "./hsk.ts"
-import { app, getMyCards, listShown } from "./state.ts"
+import { app, currentColl, getMyCards, listShown, readOnly } from "./state.ts"
 import type { Collection } from "./storage.ts"
 import { PREF_KEYS } from "./prefs.ts"
-import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings, quoted } from "./ui.ts"
+import { ICON_ARROW_LEFT, ICON_EDIT, ICON_X, ICON_GRID, ICON_LIST, ICON_PALETTE, ICON_SPEAKER, esc, formatEnglish, uiIconButton, ICON_CHECK, openMeanings, quoted, measureHtml } from "./ui.ts"
 import { runTransition } from "./transitions.ts"
 import { isCardSelectedForPrint, updatePrintArea } from "./print.ts"
 import { cardEditorHtml, keepEditorAcrossRedraw, rowEditorHtml } from "./editor.ts"
@@ -68,9 +68,10 @@ export function cardHtml(
             </div>
             <div class="card-rule"></div>
             <div class="card-field">
-                <div class="card-field-label">Translation</div>
+                <div class="card-field-label">Meaning</div>
                 <div class="card-field-value english-value" style="font-size: 1.3rem">${formatEnglish(c, false)}</div>
             </div>
+            ${measureHtml(c)}
             <div class="card-rule" ${side === "both" ? 'style="display:none"' : ""}></div>
             <div class="card-sigs" ${side === "both" ? 'style="display:none"' : ""}>
                 <div class="card-sig" style="${isPrint && app.includeNotesInPrint && c.notes ? "" : "display:none"}">
@@ -132,7 +133,7 @@ export function cardHtml(
         // UI Single Card Combined View
         const isSelected = isCardSelectedForPrint(c.id)
         const checkboxMode = app.printSelectionMode && !preview
-        const editable = !checkboxMode && !preview && !still
+        const editable = !checkboxMode && !preview && !still && !readOnly() // an archived collection is read, not edited
         // Hearing and saying a word are not editing: every card has them, a
         // dictionary word's preview included (it showed less than a card of
         // the collection's own). Only the Edit button needs an editable card.
@@ -157,9 +158,10 @@ export function cardHtml(
                     <div class="card-field-value" lang="zh-Latn-pinyin" data-field="pinyin" style="font-size: calc(2rem * var(--ui-pinyin, 1)); color: var(--primary)">${esc(pinyinToShow)}</div>
                 </div>
                 <div class="card-field">
-                    <div class="card-field-label">Translation</div>
+                    <div class="card-field-label">Meaning</div>
                     <div class="card-field-value english-ui" data-field="translation" style="font-size: calc(1.2rem * var(--ui-english, 1)); font-weight: 500">${formatEnglish(c, true, openMeanings.has(c.id))}</div>
                 </div>
+                ${measureHtml(c)}
                 ${hasNotes ? `<div class="card-field" style="margin-top:5px"><div class="card-field-label">Note</div><div class="card-field-value" data-field="note" style="font-size: calc(1.1rem * var(--ui-notes, 1)); font-weight: normal; color: var(--secondary);">${esc(c.notes)}</div></div>` : ""}
                 ${result ? resultPillHtml(result, c.simp) : ""}
                 ${editable && !deleting && !result ? `<button type="button" class="card-edit-btn" data-ld="edit" data-for="${cardId}" title="Edit word" aria-label="Edit ${esc(c.simp)}">${ICON_EDIT_CARD}<span>Edit</span></button>` : ""}
@@ -196,10 +198,10 @@ export function renderCollectionGrid(
 
 
             return `
-            <div class="collection-card paper" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
+            <div class="collection-card paper" role="button" tabindex="0" data-action="open-collection" data-name="${esc(k)}">
                 <div class="collection-card-title" data-collection="${esc(k)}">${esc(k)}</div>
                 <div class="collection-card-count">${countStr}</div>
-                ${isArchive ? `<div class="coll-archived"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>Archived ${esc(formatChanged(map[k]!.lastModified || 0).toLowerCase())}<span class="coll-archived-act">Restore or delete</span></div>` : collectionProgressHtml(map[k]!.cards)}
+                ${isArchive ? `<div class="coll-archived"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>Archived ${esc(formatChanged(map[k]!.lastModified || 0).toLowerCase())}</div>` : collectionProgressHtml(map[k]!.cards)}
             </div>
         `
         })
@@ -264,7 +266,7 @@ export function collectionListHtml(keys: string[], map: Record<string, Collectio
         .map((k) => {
             const col = map[k]!
             const total = col.cards.length
-            return `<div class="list-row ld-row coll-row" role="button" tabindex="0" data-action="${isArchive ? "archived-options" : "open-collection"}" data-name="${esc(k)}">
+            return `<div class="list-row ld-row coll-row" role="button" tabindex="0" data-action="open-collection" data-name="${esc(k)}">
                 <div class="coll-name" data-collection="${esc(k)}">${esc(k)}${isArchive ? "" : collectionProgressHtml(col.cards)}</div>
                 <div class="coll-count">${total}</div>
                 <div class="coll-date">${formatChanged(col.lastModified || col.createdAt || 0)}</div>
@@ -465,11 +467,14 @@ const ARCHIVE_EMPTY = `<div class="empty-note" style="grid-column: 1 / -1">
     <p class="empty-note-title">Nothing archived</p>
     <p>Collections you archive rest here, out of the way. Archive one from its Edit button; restore it here any time.</p>
 </div>`
-export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div lang="zh-Hans" class="cl-hanzi">Hanzi</div><div lang="zh-Latn-pinyin" class="cl-pinyin">Pinyin</div><div class="cl-english">Translation</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
+export const LIST_HEAD = `<div class="list-row list-head cl-row" aria-hidden="true"><div lang="zh-Hans" class="cl-hanzi">Hanzi</div><div lang="zh-Latn-pinyin" class="cl-pinyin">Pinyin</div><div class="cl-english">Meaning</div><div class="cl-note">Note</div><div class="cl-mem">Memory</div><div class="cl-hsk">HSK</div></div>`
 /** The dashed "add one more" row at the end of a list: one component for
  *  every list (collections, a collection's words, the old table). */
 export const listAdd = (label: string, call: string) => `<button type="button" class="list-add" onclick="${call}">＋ ${label}</button>`
 export const LIST_ADD = listAdd("Add cards", "window.openAddModal()")
+/** The "add one more" card or row ends the words: not while only the
+ *  struggling ones show, nor on an archived collection (read, not edited). */
+const canAdd = () => !app.showStruggling && !readOnly()
 // The size of what a collection shows, one per view and independent of each
 // other (percent): the list's rows (characters, text, padding) and the Cards
 // view's cards. Separate from the card text sizes in Settings.
@@ -581,6 +586,14 @@ const swapLabels = (on: boolean, a: string, b: string) =>
     `<span class="btn-swap"><span class="btn-label"${on ? "" : " hidden"}>${a}</span><span class="btn-label"${on ? " hidden" : ""}>${b}</span></span>`
 export function pageHead(): { nav: string; head: string; edit: string } {
     const v = app.currentView
+    if (v === "collection" && readOnly())
+        // An archived collection, read: back to the Archive it is in, its
+        // name not editable, no Edit (its banner's Restore comes first).
+        return {
+            nav: `<button type="button" class="btn btn-secondary bar-btn ch-btn ch-back" onclick="window.upToArchive()" title="Back to the archive" aria-label="Back to the archive">${ICON_ARROW_LEFT}<span class="btn-label">Archive</span></button>`,
+            head: `<div class="ch-mid"><h1 class="ch-title" id="collection-title-text">${esc(app.currentCollection)}</h1><div class="ch-count" id="card-count">${cardCountText()}</div></div>`,
+            edit: "",
+        }
     if (v === "collection") {
         const ed = app.editingCollection
         return {
@@ -606,8 +619,24 @@ export function pageHead(): { nav: string; head: string; edit: string } {
     return { nav: "", head: `<div class="ch-mid"><h1 class="ch-title">Chinese Cards</h1></div>`, edit: "" }
 }
 
+/** The banner over an archived collection's words: when it was archived,
+ *  and Restore (collections.ts restoreCollection), which makes it editable
+ *  again where it is. Hidden on any other collection. */
+function drawArchivedBanner() {
+    const el = document.getElementById("archived-banner")
+    if (!el) return
+    const on = readOnly()
+    el.hidden = !on
+    if (!on) return void (el.innerHTML = "")
+    const when = currentColl()?.lastModified
+    const date = when ? new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : ""
+    const html = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg><p class="ab-text"><b>${date ? `Archived on ${esc(date)}` : "Archived"}</b><span>Read, study and print it here. Restore it to edit.</span></p><button type="button" class="btn btn-primary ab-restore" data-action="restore-open" title="Restore this collection">Restore</button>`
+    if (el.innerHTML !== html) el.innerHTML = html
+}
+
 function drawMyCards() {
     const grid = document.getElementById("my-cards-grid")
+    drawArchivedBanner()
 
     const rawCards = [...getMyCards()].sort(
         (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
@@ -648,6 +677,10 @@ function drawMyCards() {
         </div>
     `
 
+    if (myCards.length === 0 && readOnly()) {
+        grid.innerHTML = `<div class="empty-coll" role="status"><h2>No words</h2><p>${esc(app.currentCollection)} was archived with no words in it.</p></div>`
+        return
+    }
     if (myCards.length === 0) {
         // Three panes: what an empty collection is for, and the two ways to fill it.
         if (panes() && document.documentElement.hasAttribute("data-panes")) {
@@ -681,11 +714,11 @@ function drawMyCards() {
         // a phone). No row edits in place at any width.
         if (listDetailShown()) {
             const sorted = sortCards(myCards)
-            grid.innerHTML = listDetailHtml(sorted, `${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => cardListHtml(c)).join("")}</div>${app.showStruggling ? "" : LIST_ADD}`, sorted.map((c) => cardHtml(c)).join(""))
+            grid.innerHTML = listDetailHtml(sorted, `${pickHeadHtml()}<div class="ld-rows">${sorted.map((c) => cardListHtml(c)).join("")}</div>${canAdd() ? LIST_ADD : ""}`, sorted.map((c) => cardHtml(c)).join(""))
             afterListDetail()
             return
         }
-        const list = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${app.showStruggling ? "" : LIST_ADD}</div>`
+        const list = `${listToolbar()}<div class="list-table${app.printSelectionMode ? " selecting" : ""}">${LIST_HEAD}${myCards.map((c) => cardListHtml(c)).join("")}${canAdd() ? LIST_ADD : ""}</div>`
         if (listDetailShown()) {
             grid.innerHTML = listDetailHtml(myCards, list, myCards.map((c) => cardHtml(c)).join(""))
             afterListDetail()
@@ -693,12 +726,12 @@ function drawMyCards() {
     } else if (editListShown()) {
         // Edit in Cards view: the same as Edit list, the words as cards. A
         // box on each to tick, select-all above, the same bar for the ticked.
-        grid.innerHTML = `<div class="el-cards">${editHeadHtml(myCards, `<span class="el-all-label" aria-hidden="true">Select all</span>`)}<div class="el-card-grid">${myCards.map((c) => (isPendingDelete(c.id) ? cardHtml(c) : editCardHtml(c, cardHtml(c, "both", { still: true })))).join("")}${app.showStruggling ? "" : `<div class="el-keep" aria-hidden="true" inert>${addBoxHtml}</div>`}</div></div>${selectionBarHtml()}`
+        grid.innerHTML = `<div class="el-cards">${editHeadHtml(myCards, `<span class="el-all-label" aria-hidden="true">Select all</span>`)}<div class="el-card-grid">${myCards.map((c) => (isPendingDelete(c.id) ? cardHtml(c) : editCardHtml(c, cardHtml(c, "both", { still: true })))).join("")}${canAdd() ? `<div class="el-keep" aria-hidden="true" inert>${addBoxHtml}</div>` : ""}</div></div>${selectionBarHtml()}`
         markMixed()
     } else {
         grid.innerHTML =
             myCards.map((c) => cardHtml(c)).join("") +
-            (app.showStruggling ? "" : addBoxHtml)
+            (canAdd() ? addBoxHtml : "")
     }
 }
 

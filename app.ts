@@ -47,6 +47,10 @@ import "./backup.ts"
 import "./study.ts"
 import { applyPendingDeletes, isPendingDelete } from "./pending-delete.ts"
 
+// A collection's page opens for an archived one too: to read, study and
+// print (state.ts readOnly), with Restore on its banner.
+const collectionExists = (name: string) => Object.hasOwn(app.collections, name) || Object.hasOwn(app.archivedCollections, name)
+
 // The app moved from GitHub Pages to its own address. Cards saved in the
 // browser belong to the address they were saved at, so the old copy says
 // where the app went and how to take the cards along.
@@ -169,7 +173,7 @@ export async function init() {
     const PAGES: Record<string, "progress" | "archive" | "custom" | "allcards"> = { "#progress": "progress", "#archive": "archive", "#custom-study": "custom", "#all-cards": "allcards" }
     const page = PAGES[window.location.hash.split("&")[0]!]
     if (name !== null) {
-        if (Object.hasOwn(app.collections, name)) {
+        if (collectionExists(name)) {
             app.currentCollection = name
             showView("collection")
         } else {
@@ -267,7 +271,7 @@ export async function init() {
             if (event.state.view === "collection") {
                 // The collection may have been renamed, archived or deleted
                 // since this history entry was made.
-                if (!Object.hasOwn(app.collections, event.state.name || "")) {
+                if (!collectionExists(event.state.name || "")) {
                     history.replaceState({ view: "start" }, "", "#start")
                     showView("start")
                     return
@@ -286,7 +290,7 @@ export async function init() {
         } else {
             const h = window.location.hash
             const fromHash = collectionFromHash(h)
-            if (fromHash !== null && Object.hasOwn(app.collections, fromHash)) {
+            if (fromHash !== null && collectionExists(fromHash)) {
                 app.currentCollection = fromHash
                 showView("collection")
             } else if (h === "#archive") {
@@ -366,6 +370,8 @@ export function setupDelegatedActions() {
     const actions: Record<string, (el: HTMLElement, e: MouseEvent) => void> = {
         "open-collection": (el) => window.openCollection(el.dataset.name || ""),
         "archived-options": (el) => (window as any).openArchivedCollectionOptions(el.dataset.name || ""),
+        // an archived collection's banner: back among the collections, editable where it is
+        "restore-open": () => app.currentCollection && (window as any).restoreCollection(app.currentCollection),
         "edit-card": (el, e) => {
             const id = el.closest<HTMLElement>("[data-id]")?.dataset.id
             if (!id || isPendingDelete(id)) return
@@ -612,6 +618,9 @@ export function showView(view: "start" | "collection" | "archive" | "progress" |
     pushHistory({ view: "archive" }, "#archive")
     showView("archive")
 }
+/** An archived collection's way back: up to the Archive it is read from
+ *  (Back itself when the Archive is the page before, as Home is for a collection). */
+;(window as any).upToArchive = () => goUp({ view: "archive" }, "#archive", () => showView("archive"))
 // Only the words you struggle with (forgotten twice or more, or likely
 // forgotten now), and back.
 ;(window as any).toggleShowStruggling = () => {
