@@ -440,7 +440,11 @@ export function searchPanesHtml(): { list: string; card: string } {
     const head = (t: string, extra = "") => `<div class="sr-group-head"><h2>${t}</h2>${extra}</div>`
     // The mode says itself: what this page is now, and the one way out
     // (Done, or Esc), at the top of what it shows.
-    const mode = `<div class="sr-mode" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><span>Finding words for <b>${esc(quoted(app.currentCollection ?? ""))}</b></span><button type="button" class="btn btn-primary sr-done" data-sr="done" title="Back to the list (Esc)">Done</button></div>`
+    // drawn again with every change of the words typed: it comes in (its
+    // starting style) only the first time, not on each redraw, which made it
+    // flash as you typed
+    const entering = !document.querySelector(".sr-mode")
+    const mode = `<div class="sr-mode${entering ? " is-entering" : ""}" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg><span>Finding words for <b>${esc(quoted(app.currentCollection ?? ""))}</b></span><button type="button" class="btn btn-primary sr-done" data-sr="done" title="Back to the list (Esc)">Done</button></div>`
     const list = `${mode}<div class="sr-groups">
         ${own.length ? head("In this list") + `<div class="ld-rows">${own.map((c: any) => srRow(c, `id:${c.id}`, true)).join("")}</div>` : ""}
         ${head("Add from the dictionary", levelBoxes())}<div class="ld-rows">${dict}</div>
@@ -469,7 +473,16 @@ function addFromBar(key: string) {
     saveState()
     previewKey = `id:${card.id}`
     previewPicked = true
-    runTransition(() => renderMyCards(), "cards")
+    runTransition(() => {
+        renderMyCards()
+        // its row, in "In this list": brought into view below the sticky
+        // mode strip (index.html, scroll-margin), and marked for a moment
+        const row = document.querySelector<HTMLElement>(`.sr-groups [data-sr-pick="id:${CSS.escape(card.id)}"]`)
+        if (!row) return
+        row.scrollIntoView({ block: "nearest" })
+        row.classList.add("sr-row-added")
+        setTimeout(() => row.classList.remove("sr-row-added"), 1400)
+    }, "cards")
     showUndo(`Added ${card.simp} to ${quoted(name)}`, () => {
         const c = app.collections[name]
         if (!c) return

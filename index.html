@@ -573,8 +573,26 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
 .ab-restore { flex: none; min-height: 44px; }
 /* the bar beside the sidebar is narrower on a tablet: the search gives up
    room before the collection's name does */
-:root[data-tuck] body:has(#collection-view:not([style*="none"])) #bar-search { flex-basis: 240px; min-width: 150px; }
-:root[data-tuck] body:has(#collection-view:not([style*="none"])) .bar-main > .bar-head { min-width: 110px; }
+/* The tablet band (768–1099, :root[data-tuck]): the bar is too narrow for
+   the collection's name and a field, so the field is its search icon, a
+   44px button (the label: a tap focuses the input). Focused, or while a
+   search is under way, it opens across the bar in the name's place: the
+   name gives up exactly the room the field takes (flex-grow, transitioned),
+   so the actions after them don't move. Escape, Done, or leaving it empty
+   closes it again (search-page.ts empties and blurs it). */
+:root[data-tuck] body:has(#collection-view:not([style*="none"])) .bar-main > .bar-head { flex: 1 1 0; min-width: 0; overflow: hidden; transition: flex-grow .22s ease, opacity .16s ease; }
+:root[data-tuck] body:has(#collection-view:not([style*="none"])) #bar-search {
+  flex: 0 0 44px; min-width: 44px; height: 44px; padding: 0 12px; gap: 0; justify-content: flex-start; overflow: hidden; cursor: pointer;
+  transition: flex-grow .22s ease, gap .22s ease;
+}
+:root[data-tuck] #bar-search:not(:focus-within) > :is(input, .bar-search-key) { flex: 0 0 0; min-width: 0; width: 0; padding: 0; border: 0; opacity: 0; }
+:root[data-tuck] #bar-search > input { transition: opacity .16s ease; }
+:root[data-tuck] body:has(#collection-view:not([style*="none"])) .bar-main:has(#bar-search:focus-within) > .bar-head,
+:root[data-tuck] body:has(#collection-view:not([style*="none"])):has(.sr-mode) .bar-main > .bar-head { flex-grow: 0; opacity: 0; }
+:root[data-tuck] body:has(#collection-view:not([style*="none"])) #bar-search:focus-within,
+:root[data-tuck] body:has(#collection-view:not([style*="none"])):has(.sr-mode) #bar-search { flex-grow: 1; gap: 8px; cursor: text; }
+:root[data-tuck] body:has(.sr-mode) #bar-search:not(:focus-within) > input { flex: 1 1 auto; width: auto; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { :root[data-tuck] :is(.bar-head, #bar-search, #bar-search > input) { transition: none !important; } }
 .bar-search { position: relative; }
 /* The tone marks, under the field while it has focus: the next vowel typed
    gets the mark chosen (two at once for ü with a tone). */
@@ -613,9 +631,15 @@ body:has(#study-mode-quiz[aria-pressed="true"]) .study-auto { display: none; }
    and its key hint turns to Esc while it lasts. */
 .sr-mode { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 8px 8px 8px 16px; border-radius: var(--radius); background: var(--wash); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--action) 35%, transparent); }
 .sr-mode > svg { flex: none; color: var(--focus); }
+/* Rows under the sticky mode strip: a row brought into view (a word just
+   added, search-page.ts addFromBar) stops below the strip, never under it;
+   it is marked for a moment, fading back (a transition, both ways). */
+.sr-groups .ld-row { scroll-margin-top: 76px; scroll-margin-bottom: 96px; }
+.sr-groups .ld-row.sr-row-added { background: var(--wash); transition: background-color .2s ease; }
+.sr-groups .ld-row { transition: background-color .6s ease; }
 .sr-mode > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-mode .sr-done { min-height: 40px; padding: 0 20px; }
-@starting-style { .sr-mode { opacity: 0; translate: 0 -6px; } }
+@starting-style { .sr-mode.is-entering { opacity: 0; translate: 0 -6px; } } /* only as a search starts (search-page.ts), not on each redraw */
 .sr-mode { transition: opacity .2s ease, translate .2s var(--vt-ease, ease); }
 body:has(.sr-mode) #bar-search { border-color: var(--action); box-shadow: 0 0 0 2px color-mix(in srgb, var(--action) 30%, transparent); }
 body:has(.sr-mode) #bar-search .bar-search-key { font-size: 0; }

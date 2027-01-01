@@ -2186,12 +2186,12 @@ for (const [width, mobile] of [[1200, false], [390, true]]) {
     const ghost = await p.evaluate(() => {
         const g = document.querySelector("#nc-mine-row .nc-ghost"), b = g?.querySelector(".nc-ghost-add")
         const r = b?.getBoundingClientRect()
-        return g && { name: g.querySelector("b").textContent, dashed: getComputedStyle(g).borderTopStyle, add: b.textContent.trim(), h: r.height, sentence: /To make it/.test(document.getElementById("new-rows").innerText) }
+        return g && { name: g.querySelector("b").textContent, label: g.querySelector("span")?.textContent, dashed: getComputedStyle(g).borderTopStyle, add: b.textContent.trim(), h: r.height, sentence: /To make it/.test(document.getElementById("new-rows").innerText) }
     })
     await p.click("#nc-mine-row .nc-ghost-add"); await p.waitForTimeout(900)
     const made = await p.evaluate(() => ({ has: Object.hasOwn(JSON.parse(localStorage.getItem("chinese-flashcards-state") || "{}").collections ?? {}, "Trip to Xi'an") || !!document.querySelector('#collections-grid [data-name="Trip to Xi\'an"]'), creating: document.getElementById("start-view").classList.contains("is-creating") }))
     await ctx.close()
-    check(`New collection, no match (${width}px): a dashed ghost tile with the name and Add New (44px) makes it`, ghost && ghost.name === "Trip to Xi'an" && ghost.dashed === "dashed" && /Add New/.test(ghost.add) && ghost.h >= 44 && !ghost.sentence && made.has && !made.creating, JSON.stringify({ ghost, made }))
+    check(`New collection, no match (${width}px): a dashed ghost tile with the name, "New, empty collection" and Add New (44px) makes it`, ghost && ghost.name === "Trip to Xi'an" && ghost.label === "New, empty collection" && ghost.dashed === "dashed" && /Add New/.test(ghost.add) && ghost.h >= 44 && !ghost.sentence && made.has && !made.creating, JSON.stringify({ ghost, made }))
 }
 // New collection: only the Example Collections (the HSK levels first) until
 // a name is typed, then My Collections slides in; the search's ✕ is there
@@ -3101,6 +3101,45 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     check("quiz counter: the first pass's total stays fixed as questions are missed; then 'Once more: 1 / m' … 'm / m' for the m missed; then the end", misses >= 1 && totals.size === 1 && firstPass.every((t, i) => t === `${i + 1} / ${[...totals][0]}`) && JSON.stringify(again) === JSON.stringify(wantAgain), JSON.stringify({ misses, seen }))
 }
 
+// The tablet band (900px): the bar's search is a 44px icon, so the
+// collection's name shows whole; a tap opens the field across the bar in the
+// name's place (the actions don't move) and focuses it; Escape closes it.
+{
+    const { p, ctx } = await freshPage({ width: 900, height: 1000 })
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(900)
+    const st = () => p.evaluate(() => { const s = document.getElementById("bar-search").getBoundingClientRect(), i = document.getElementById("bar-search-input"), t = document.querySelector("#bar-main-head .ch-title"), a = document.querySelector(".bar-main > .bar-actions").getBoundingClientRect(); return { w: Math.round(s.width), h: Math.round(s.height), inputW: Math.round(i.getBoundingClientRect().width), name: t ? t.scrollWidth <= t.clientWidth && t.getBoundingClientRect().width > 0 : false, focused: document.activeElement === i, actions: Math.round(a.left) } })
+    const closed = await st()
+    await p.click("#bar-search"); await p.waitForTimeout(450)
+    const open = await st()
+    await p.keyboard.press("Escape"); await p.waitForTimeout(450)
+    const back = await st()
+    await ctx.close()
+    const w = await freshPage({ width: 1440 })
+    await w.p.evaluate(() => window.openCollection("Numbers")); await w.p.waitForTimeout(900)
+    const full = await w.p.evaluate(() => Math.round(document.getElementById("bar-search-input").getBoundingClientRect().width))
+    await w.ctx.close()
+    check("tablet bar (900px): the search is a 44px icon and the name shows whole; a tap opens the field in the name's place, focused, the actions still; Escape closes it; a wide screen keeps the field", closed.w === 44 && closed.h === 44 && closed.inputW === 0 && closed.name && open.focused && open.w > 150 && open.inputW > 100 && open.actions === closed.actions && back.w === 44 && !back.focused && back.name && full > 150, JSON.stringify({ closed, open, back, full }))
+}
+
+// The bar's search: the mode strip comes in once as a search starts, not
+// again on every change of the words typed (it flashed as you typed); the
+// first word added to an empty collection shows, below the strip, marked.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("chinese-flashcards-v2", JSON.stringify({ collections: { Empty: { cards: [], lastModified: 1 } }, archivedCollections: {}, currentCollection: "" })) } } })
+    await p.evaluate(() => window.openCollection("Empty")); await p.waitForTimeout(900)
+    await p.click("#bar-search")
+    await p.keyboard.type("w"); await p.waitForSelector(".sr-mode", { timeout: 10000 }); await p.waitForTimeout(400)
+    // every .sr-mode drawn from now on, and its opacity each frame while typing
+    await p.evaluate(() => { window.__srMin = 1; window.__srNodes = new Set([document.querySelector(".sr-mode")]); const tick = () => { const m = document.querySelector(".sr-mode"); if (m) { window.__srNodes.add(m); window.__srMin = Math.min(window.__srMin, Number(getComputedStyle(m).opacity)) } if (!window.__srStop) requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
+    for (const ch of "ater") { await p.keyboard.type(ch); await p.waitForTimeout(320) }
+    await p.waitForTimeout(2500)
+    const flicker = await p.evaluate(() => { window.__srStop = true; return { min: window.__srMin, entering: [...window.__srNodes].slice(1).filter((n) => n.classList.contains("is-entering")).length, text: document.querySelector(".sr-mode")?.textContent.trim() } })
+    check("bar search: the mode strip stays steady while typing (no fade-in on each redraw)", flicker.min > 0.95 && flicker.entering === 0 && /Finding words for/.test(flicker.text ?? ""), JSON.stringify(flicker))
+    await p.click(".sr-groups [data-sr='add']"); await p.waitForTimeout(1200)
+    const added = await p.evaluate(() => { const row = document.querySelector(".sr-groups .ld-rows [data-sr-pick^='id:']"); if (!row) return null; const b = row.getBoundingClientRect(), m = document.querySelector(".sr-mode").getBoundingClientRect(); const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { hit: !!at && (at === row || row.contains(at)), belowStrip: b.top >= m.bottom - 1, marked: row.classList.contains("sr-row-added") } })
+    await ctx.close()
+    check("bar search: the first word added to an empty collection shows in its row, below the mode strip (not under it), marked", !!added && added.hit && added.belowStrip && added.marked, JSON.stringify(added))
+}
 // A word card's data rows (card-rows.ts): one table under the pinyin on
 // every surface, rows with nothing to say left out; Settings → Appearance
 // hides Measure word / Traditional / Notes on screen (Reset brings them

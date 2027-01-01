@@ -84,7 +84,7 @@ const tile = (attrs: string, title: string, sub: string, cls = "") =>
 // tile (dashed, like every "one more" placeholder), its name and Add New on
 // it, which makes it (as the bar's Add New and Enter do).
 const ghostHtml = (q: string) =>
-    `<div class="nc-tile nc-ghost"><b>${esc(q)}</b><span>New, empty</span><button type="button" class="btn btn-primary nc-ghost-add" data-nc="new">＋ Add New</button></div>`
+    `<div class="nc-tile nc-ghost"><b>${esc(q)}</b><span>New, empty collection</span><button type="button" class="btn btn-primary nc-ghost-add" data-nc="new">＋ Add New</button></div>`
 
 // The page's parts stay while it's open (so My Collections can slide in);
 // what is typed or chosen redraws their contents.
