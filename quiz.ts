@@ -26,6 +26,7 @@ import { app, getMyCards } from "./state.ts"
 import { esc } from "./ui.ts"
 import { saveState } from "./persist.ts"
 import { chineseVoice, dirOf, findCard, itemId, practisingNow, recordAnswer, resetGains, sessionCards, setNextSession, setPractising, speak, studyPool } from "./review.ts"
+import { quizCounter } from "./quiz-counter.ts"
 import { countWord, endActs, endRing, gainsChips, keepRound, weekSentence } from "./end-screen.ts"
 import { quizPool, type Entry } from "./dictionary.ts"
 import { QUIZ_KINDS, quizKinds, sayOnPinyin, type QuizKind } from "./study-prefs.ts"
@@ -45,6 +46,7 @@ interface Question {
 interface Quiz {
     collection: string
     questions: Question[]
+    first: number // the round's own questions; retries are added after them (quiz-counter.ts)
     at: number
     chosen: number | null // the option picked for the current question
     right: number
@@ -148,7 +150,7 @@ export async function startQuiz(all = false) {
     const kindsFor = (c: any): QuizKind[] => (dirOf(c) === "listen" ? ["listen"] : dirOf(c) === "speak" ? ["hanzi"] : kinds)
     const questions = pick.map((c) => question(c, kindsFor(c), cards)).filter((q): q is Question => !!q)
     resetGains() // what this round moves up, for its end
-    quiz = { collection: app.currentCollection, questions, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all, marks: [], practice: practisingNow() }
+    quiz = { collection: app.currentCollection, questions, first: questions.length, at: 0, chosen: null, right: 0, asked: 0, missed: new Map(), all, marks: [], practice: practisingNow() }
     draw()
 }
 
@@ -172,10 +174,11 @@ export function restartUnansweredQuiz(): boolean {
 function progress() {
     const q = quiz!
     const total = q.questions.length
+    const c = quizCounter(q.at, q.first, total, q.chosen !== null)
     const bar = $("study-progress")?.firstElementChild as HTMLElement | null
-    if (bar) bar.style.setProperty("--p", String(total ? Math.min(q.at, total) / total : 1))
+    if (bar) bar.style.setProperty("--p", String(c.p))
     const count = $("study-count")
-    if (count) count.textContent = total && q.at < total ? `${q.at + 1} / ${total}` : ""
+    if (count) count.textContent = c.text
     $("study-progress")?.classList.toggle("is-empty", !total)
 }
 
@@ -295,6 +298,7 @@ function reveal() {
     const root = $("study-stage")?.querySelector<HTMLElement>(".quiz")
     if (!root || root.classList.contains("is-answered")) return draw()
     root.classList.add("is-answered")
+    progress() // the bar counts the answered question
     root.querySelectorAll<HTMLElement>(".quiz-option").forEach((b, i) => {
         b.classList.add(optionState(i).trim())
         if (goesOn(i)) {

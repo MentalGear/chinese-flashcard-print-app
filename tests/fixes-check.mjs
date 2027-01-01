@@ -3075,6 +3075,32 @@ for (const [width, mobile] of [[1440, false], [390, true]]) {
     await ctx.close()
     check(`remove with the card open (${width}px): the card stays open on the next word (row marked, in view); Undo (a toast: the row is under the card) brings it back, the card unchanged; the last word → the one before; an empty collection closes it`, opened.open && opened.cur === all[2] && afterMid.open && afterMid.cur === all[3] && afterMid.inView && /Removed .+ from “Greetings”/.test(toast) && afterUndo.open && afterUndo.cur === all[3] && afterUndo.back && afterLast.open && afterLast.cur === beforeLast && lastOne.open && !empty.open, JSON.stringify({ all, opened, afterMid, toast, afterUndo, afterLast, beforeLast, lastOne, empty }))
 }
+// The quiz's counter: the first pass counts only the round's own questions
+// (its total fixed, however many are missed), then "Once more: i / m" for
+// the missed ones, then the end.
+{
+    const { p, ctx } = await freshPage({ width: 1440, init: () => { localStorage.setItem("chinese-cards-quiz-set-up", "1"); localStorage.setItem("chinese-cards-quiz-kinds", JSON.stringify(["meaning"])) } })
+    await p.evaluate(() => window.openCollection("Numbers")); await p.waitForTimeout(800)
+    await p.evaluate(() => { window.setStudyMode("quiz"); window.openStudy(true) }); await p.waitForSelector("#study-stage .quiz .quiz-option", { timeout: 60000 }); await p.waitForTimeout(400)
+    const seen = []
+    let misses = 0
+    for (let i = 0; i < 60 && !(await p.$(".study-end")); i++) {
+        const before = await p.evaluate(() => document.getElementById("study-count").textContent)
+        // always the first option: some are missed (the page gives no hint which is right)
+        await p.keyboard.press("1")
+        await p.waitForTimeout(250)
+        const wrong = await p.evaluate(() => !!document.querySelector("#study-stage .quiz-option.is-wrong"))
+        if (wrong && !/Once more/.test(before)) misses++
+        seen.push(before)
+        await p.keyboard.press("Enter"); await p.waitForTimeout(500)
+    }
+    await ctx.close()
+    const firstPass = seen.filter((t) => !/Once more/.test(t)), again = seen.filter((t) => /Once more/.test(t))
+    const totals = new Set(firstPass.map((t) => t.split(" / ")[1]))
+    const wantAgain = Array.from({ length: misses }, (_, i) => `Once more: ${i + 1} / ${misses}`)
+    check("quiz counter: the first pass's total stays fixed as questions are missed; then 'Once more: 1 / m' … 'm / m' for the m missed; then the end", misses >= 1 && totals.size === 1 && firstPass.every((t, i) => t === `${i + 1} / ${[...totals][0]}`) && JSON.stringify(again) === JSON.stringify(wantAgain), JSON.stringify({ misses, seen }))
+}
+
 // A word card's data rows (card-rows.ts): one table under the pinyin on
 // every surface, rows with nothing to say left out; Settings → Appearance
 // hides Measure word / Traditional / Notes on screen (Reset brings them

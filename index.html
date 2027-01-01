@@ -1980,7 +1980,7 @@ dialog.overlay::backdrop { background: transparent; }
 }
 .study-progress { flex: 1; height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
 .study-progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--focus); border-radius: inherit; transition: width .45s var(--vt-ease, ease-out); }
-.study-count { font-size: var(--text-label); font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }
+.study-count { font-size: var(--text-label); font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; white-space: nowrap; }
 /* empty (a round's end), the count keeps its line: the row, and the stage
    under it, keep their height */
 .study-count:empty::before { content: "\00a0"; }
