@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A2: Today with the week's streak</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7a5d16}a:hover{color:#5e470f}
+</style>
+</helmet>
+<div style="width: 1200px; height: 900px; box-sizing: border-box; background: #f1ebe2; font-family: 'Source Sans 3', sans-serif; color: #221d19; padding: 56px 72px; display: flex; flex-direction: column; gap: 56px">
+  <section aria-labelledby="s-today" style="display: flex; flex-direction: column; gap: 24px; background: #fbf9f5; border-radius: 14px; padding: 28px 32px; box-shadow: 0 1px 2px rgba(34,29,25,.06), 0 0 0 1px #e4dccf">
+    <div style="display: flex; align-items: center; gap: 28px">
+      <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label="13 of 20 cards done today">
+        <circle cx="38" cy="38" r="32" fill="none" stroke="#e6ded1" stroke-width="8"></circle>
+        <circle cx="38" cy="38" r="32" fill="none" stroke="#8a6a1f" stroke-width="8" stroke-linecap="round" stroke-dasharray="130.7 201" transform="rotate(-90 38 38)"></circle>
+        <text x="38" y="44" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="19" font-weight="700" fill="#221d19">13</text>
+      </svg>
+      <div style="display: flex; flex-direction: column; gap: 4px; flex: 1">
+        <h2 id="s-today" style="margin: 0; font-size: 15px; font-weight: 600; color: #675e55">Today</h2>
+        <p style="margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2">7 more cards to reach today's 20</p>
+        <p style="margin: 0; font-size: 15px; color: #5c534b">Flashcards and quizzes both count. 21 cards are waiting.</p>
+      </div>
+      <a href="#" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 28px; border-radius: 10px; background: #8a6a1f; color: #fff; font-weight: 700; font-size: 17px; text-decoration: none">Study now</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 32px; padding-top: 22px; border-top: 1px solid #e4dccf">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 170px">
+        <span style="font-size: 32px; font-weight: 700; line-height: 1">2 days</span>
+        <span style="font-size: 14px; color: #5c534b">in a row at your goal</span>
+      </div>
+      <ol aria-label="This week" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; flex: 1">
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #675e55"><span aria-label="Monday: goal not reached" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #8f857a; box-sizing: border-box"></span>Mon</li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #675e55"><svg width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Tuesday: 9 of 20"><circle cx="18" cy="18" r="16" fill="none" stroke="#cfc6b8" stroke-width="3"></circle><circle cx="18" cy="18" r="16" fill="none" stroke="#8a6a1f" stroke-width="3" stroke-linecap="round" stroke-dasharray="45.2 100.5" transform="rotate(-90 18 18)"></circle><text x="18" y="22" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="12" font-weight="700" fill="#221d19">9</text></svg>Tue</li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #675e55"><span aria-label="Wednesday: goal reached" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #8a6a1f; box-sizing: border-box; background: #8a6a1f; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span>Wed</li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #675e55"><span aria-label="Thursday: goal reached" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #8a6a1f; box-sizing: border-box; background: #8a6a1f; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span>Thu</li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #221d19"><span aria-label="Today: 13 of 20" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #8a6a1f; box-sizing: border-box; display: grid; place-items: center; font-size: 12px; color: #7a5d16">13</span>Today</li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #9a9085"><span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; border: 2px dashed #cfc6b8; box-sizing: border-box"></span>Sat</li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #9a9085"><span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; border: 2px dashed #cfc6b8; box-sizing: border-box"></span>Sun</li>
+      </ol>
+      <a href="#" style="font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap">Progress</a>
+    </div>
+  </section>
+  <section aria-labelledby="s-coll" style="display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid #cfc6b8; padding-bottom: 12px">
+      <h1 id="s-coll" style="margin: 0; font-size: 36px; font-weight: 700">Collections</h1>
+      <span style="font-size: 15px; color: #675e55">3 collections · 57 cards</span>
+    </div>
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; padding: 8px 24px 0; font-size: 14px; font-weight: 600; color: #675e55"><span>Collection</span><span>Cards</span><span>Last changed</span></div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <a href="#" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; align-items: center; min-height: 64px; padding: 0 24px; border-radius: 10px; background: #fbf9f5; color: #221d19; text-decoration: none; box-shadow: 0 0 0 1px #e4dccf"><b style="font-size: 18px">At the office</b><span>17</span><span style="color: #5c534b">Today</span></a>
+      <a href="#" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; align-items: center; min-height: 64px; padding: 0 24px; border-radius: 10px; background: #fbf9f5; color: #221d19; text-decoration: none; box-shadow: 0 0 0 1px #e4dccf"><b style="font-size: 18px">Shopping for clothes</b><span>17</span><span style="color: #5c534b">Today</span></a>
+      <a href="#" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; align-items: center; min-height: 64px; padding: 0 24px; border-radius: 10px; background: #fbf9f5; color: #221d19; text-decoration: none; box-shadow: 0 0 0 1px #e4dccf"><b style="font-size: 18px">At a café</b><span>23</span><span style="color: #5c534b">Yesterday</span></a>
+      <a href="#" style="display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 10px; border: 1.5px dashed #b7ad9f; color: #7a5d16; font-weight: 600; text-decoration: none">+ New collection</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

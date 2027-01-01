@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C: Progress in the heading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7a5d16}a:hover{color:#5e470f}
+</style>
+</helmet>
+<div style="width: 1200px; height: 900px; box-sizing: border-box; background: #f1ebe2; font-family: 'Source Sans 3', sans-serif; color: #221d19; padding: 64px 72px; display: flex; flex-direction: column; gap: 40px">
+  <header style="display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 44px; font-weight: 700; line-height: 1.05">Collections</h1>
+        <p style="margin: 0; font-size: 18px; color: #5c534b"><b style="color: #221d19">21 cards</b> to study today · 13 answered · 2 days in a row</p>
+      </div>
+      <a href="#" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 28px; border-radius: 10px; background: #8a6a1f; color: #fff; font-weight: 700; font-size: 17px; text-decoration: none">Study now</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 16px">
+      <div role="img" aria-label="57 words: 19 learning, 38 new" style="flex: 1; display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #d9d1c4">
+        <span style="width: 33%; background: #8a6a1f"></span>
+      </div>
+      <span style="font-size: 14px; color: #5c534b; white-space: nowrap">19 of 57 words learning</span>
+      <a href="#" style="font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap">Progress</a>
+    </div>
+  </header>
+  <section aria-label="Your collections" style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; padding: 0 24px 6px; font-size: 14px; font-weight: 600; color: #675e55"><span>Collection</span><span>Cards</span><span>Last changed</span></div>
+    <a href="#" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; align-items: center; min-height: 64px; padding: 0 24px; border-radius: 10px; background: #fbf9f5; color: #221d19; text-decoration: none; box-shadow: 0 0 0 1px #e4dccf"><b style="font-size: 18px">At the office</b><span>17</span><span style="color: #5c534b">Today</span></a>
+    <a href="#" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; align-items: center; min-height: 64px; padding: 0 24px; border-radius: 10px; background: #fbf9f5; color: #221d19; text-decoration: none; box-shadow: 0 0 0 1px #e4dccf"><b style="font-size: 18px">Shopping for clothes</b><span>17</span><span style="color: #5c534b">Today</span></a>
+    <a href="#" style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px; align-items: center; min-height: 64px; padding: 0 24px; border-radius: 10px; background: #fbf9f5; color: #221d19; text-decoration: none; box-shadow: 0 0 0 1px #e4dccf"><b style="font-size: 18px">At a café</b><span>23</span><span style="color: #5c534b">Yesterday</span></a>
+    <a href="#" style="display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 10px; border: 1.5px dashed #b7ad9f; color: #7a5d16; font-weight: 600; text-decoration: none">+ New collection</a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

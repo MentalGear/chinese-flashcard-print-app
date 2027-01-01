@@ -25,5 +25,7 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false
-  }
+  },
+  // mockups and built files are not app code (design/README.md)
+  "exclude": ["node_modules", "docs", "dist", "design"]
 }
